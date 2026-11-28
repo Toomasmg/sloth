@@ -834,7 +834,7 @@ mod tests {
         let texto = invocar(&a, "feat:diagnostico:texto", vec![]).unwrap();
         let texto = texto.as_str().unwrap();
         assert!(texto.contains("WebView2 142.0.3595.53") && !texto.contains("Electron"), "{texto}");
-        assert!(texto.contains("settings, diagnostico, sleep, permissions, rendimiento, celular
+        assert!(texto.contains("settings, diagnostico, sleep, permissions, move-account, rendimiento, celular
 "), "{texto}");
         assert!(texto.contains("Funciones activas: git, "), "{texto}");
         assert!(texto.contains("La sesión anterior terminó de forma inesperada."));
@@ -935,5 +935,88 @@ mod tests {
         let guardado: Value = serde_json::from_str(&std::fs::read_to_string(a.nucleo.arranque.perfil.join("features").join("permissions.json")).unwrap()).unwrap();
         assert_eq!(guardado["rules"][0]["match"], "docs.rs");
         let _ = std::fs::remove_dir_all(&repo);
+    }
+
+    #[test]
+    fn mover_de_cuenta_valida_copia_la_conversacion_cambia_la_cuenta_y_deja_retomar_y_el_resumen() {
+        use sloth_core::features::move_account::carpeta_proyecto;
+        let base = std::env::temp_dir().join(format!("sloth-mover-cuenta-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let carpeta = |n: &str| {
+            let d = base.join(n);
+            std::fs::create_dir_all(&d).unwrap();
+            d
+        };
+        let (repo, c1, c2, c3, c4) = (carpeta("repo"), carpeta("c1"), carpeta("c2"), carpeta("c3"), carpeta("c4"));
+        for c in [&c1, &c2, &c4] {
+            std::fs::write(c.join(".claude.json"), r#"{"oauthAccount":{"emailAddress":"x@y.z"}}"#).unwrap();
+        }
+        // En c4, `projects` es un archivo: la copia falla.
+        std::fs::write(c4.join("projects"), "").unwrap();
+        let cwd = repo.to_string_lossy().into_owned();
+        let sid = "123e4567-e89b-12d3-a456-426614174000";
+        let proyecto = carpeta_proyecto(&c1, &cwd);
+        std::fs::create_dir_all(&proyecto).unwrap();
+        std::fs::write(proyecto.join(format!("{sid}.jsonl")), "{}\n").unwrap();
+        let cuenta = |id: &str, label: &str, dir: &Path| json!({ "id": id, "label": label, "configDir": dir.to_string_lossy(), "createdAt": 1, "shareSetup": false });
+        let mut estado = estado_con_espacio(&cwd);
+        estado["accounts"] = json!([
+            cuenta("a1", "Uno", &c1), cuenta("a2", "Dos", &c2), cuenta("a3", "Sin sesión", &c3), cuenta("a4", "Rota", &c4),
+            cuenta("a5", "Sin carpeta", &base.join("no-existe")),
+            { "id": "cx", "label": "Codex", "configDir": c2.to_string_lossy(), "createdAt": 1, "proveedor": "codex" }
+        ]);
+        estado["workspaces"][0]["autoStartClaude"] = json!(true);
+        let mut a = armar("mover-cuenta", Some(estado), None);
+        crate::handlers::move_account::registrar(&mut a.router, &a.nucleo);
+        let n = a.nucleo.clone();
+        let mover = |args: Vec<Value>| invocar(&a, "feat:move-account:move", args);
+
+        assert_eq!(invocar(&a, "feat:move-account:summary", vec![json!(5)]).unwrap_err(), "Espacio inválido.");
+        assert_eq!(invocar(&a, "feat:move-account:peek", vec![json!("nada")]).unwrap_err(), "Ese espacio ya no existe.");
+        let r = invocar(&a, "feat:move-account:summary", vec![json!("w1")]).unwrap();
+        let t = r["text"].as_str().unwrap();
+        assert!(t.contains("«Uno»") && t.contains("No pude leer los cambios sin confirmar"), "no es un repo: {t}");
+        assert_eq!(invocar(&a, "feat:move-account:peek", vec![json!("w1")]).unwrap(), json!({ "hasConversation": true }));
+
+        assert_eq!(mover(vec![json!("w1"), json!(7)]).unwrap_err(), "Datos inválidos.");
+        assert_eq!(mover(vec![json!("w1"), json!("a2"), json!(5)]).unwrap_err(), "El resumen tiene que ser texto.");
+        assert_eq!(mover(vec![json!("nada"), json!("a2")]).unwrap_err(), "Ese espacio ya no existe.");
+        assert_eq!(mover(vec![json!("w1"), json!("nada")]).unwrap_err(), "Esa cuenta ya no existe.");
+        assert_eq!(mover(vec![json!("w1"), json!("a1")]).unwrap_err(), "El espacio ya usa esa cuenta.");
+        assert_eq!(mover(vec![json!("w1"), json!("cx")]).unwrap_err(), sloth_core::proveedores::motivo_sin_capacidad(&n.cuenta("cx").unwrap(), "moverCuenta").unwrap());
+        assert_eq!(mover(vec![json!("w1"), json!("a5")]).unwrap_err(), "Falta la carpeta de la cuenta «Sin carpeta».");
+        assert_eq!(mover(vec![json!("w1"), json!("a3")]).unwrap_err(), "La cuenta «Sin sesión» no tiene sesión iniciada.");
+        n.fijar_agente("w1", EstadoDeAgente { estado: EstadoAgente::Working, detalle: None, at: 1 });
+        assert_eq!(mover(vec![json!("w1"), json!("a2")]).unwrap_err(), "Claude está trabajando. Esperá a que termine o movelo cuando esté libre.");
+        n.fijar_agente("w1", EstadoDeAgente { estado: EstadoAgente::Idle, detalle: None, at: 1 });
+        assert_eq!(n.espacio("w1").unwrap()["accountId"], "a1", "ningún rechazo cambia la cuenta");
+
+        let r = mover(vec![json!("w1"), json!("a4"), Value::Null]).unwrap();
+        assert_eq!(r, json!({ "ok": false, "copyFailed": true, "message": "No se pudo copiar la conversación a la otra cuenta. El espacio sigue con la cuenta anterior." }));
+        assert_eq!(n.espacio("w1").unwrap()["accountId"], "a1");
+
+        let r = mover(vec![json!("w1"), json!("a2"), json!("  seguí con los tests\u{1b}\n  ")]).unwrap();
+        assert_eq!(r, json!({ "ok": true, "resumed": true, "summary": true }));
+        assert_eq!(n.espacio("w1").unwrap()["accountId"], "a2");
+        assert!(carpeta_proyecto(&c2, &cwd).join(format!("{sid}.jsonl")).exists(), "la conversación se copió");
+        assert!(proyecto.join(format!("{sid}.jsonl")).exists(), "el origen queda");
+        let eventos = a.plataforma.eventos.lock().unwrap().clone();
+        assert!(eventos.iter().any(|(c, x)| c == "ui:command" && x[0] == json!({ "type": "reload" })));
+        assert!(eventos.iter().any(|(c, x)| c == "ui:command" && x[0] == json!({ "type": "restart-pane", "id": "w1" })));
+        // La próxima terminal del espacio retoma con la cuenta destino, una sola vez.
+        assert_eq!(n.cuentas.tomar_retomar("w1", "a1"), None);
+        assert_eq!(n.cuentas.tomar_retomar("w1", "a2").as_deref(), Some(sid));
+        assert_eq!(n.mover_cuenta.tomar_resumen("w1", ahora_ms()).as_deref(), Some("seguí con los tests"));
+
+        // Sin conversación ni resumen: vuelve sin retomar, y el SessionStart no tiene nada que pegar.
+        n.cuentas.retomar_una_vez("w1", "a1", sid);
+        let r = mover(vec![json!("w1"), json!("a1"), Value::Null, json!(false)]).unwrap();
+        assert_eq!(r, json!({ "ok": true, "resumed": false, "summary": false }));
+        assert_eq!(n.cuentas.tomar_retomar("w1", "a1"), None, "un retomar viejo no queda colgado");
+        assert_eq!(n.mover_cuenta.tomar_resumen("w1", ahora_ms()), None);
+        drop(mover);
+        drop(n);
+        drop(a);
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

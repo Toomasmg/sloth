@@ -6,6 +6,7 @@ pub mod ajustes;
 pub mod arranque;
 pub mod cuentas;
 pub mod dormir;
+pub mod mover_cuenta;
 pub mod permisos;
 pub mod terminales;
 
@@ -93,6 +94,7 @@ pub struct Nucleo {
     pub crash: sloth_core::features::diagnostico::EstadoCrash,
     pub dormir: dormir::Dormir,
     pub permisos: permisos::Permisos,
+    pub mover_cuenta: mover_cuenta::MoverCuenta,
     /// La vista de las funciones (foco de la ventana y avisos del sistema): la deja `arrancar` después de crear el núcleo.
     entorno: OnceLock<Arc<crate::entorno::Entorno>>,
     yo: Weak<Nucleo>,
@@ -154,6 +156,7 @@ impl Nucleo {
                 crash: Default::default(),
                 dormir,
                 permisos,
+                mover_cuenta: Default::default(),
                 entorno: OnceLock::new(),
                 yo: yo.clone(),
             }
@@ -485,6 +488,7 @@ impl Nucleo {
         }
         self.apoyo.evento("rust.pty", json!(["hook", p]));
         self.permisos.al_hook(self, &p);
+        self.mover_cuenta.al_hook(self, &p);
         for h in self.al_hook.read().unwrap_or_else(|e| e.into_inner()).iter() {
             h.al_hook(&p.event, Some(&p.ws));
         }
