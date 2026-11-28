@@ -116,6 +116,11 @@ pub fn trama_token(c: &Canal, token: &str, r: u64) -> Value {
     trama(&c.topico_ws(), "access_token", json!({"access_token": token}), r, None)
 }
 
+/// Un Broadcast hacia el canal ya unido (`channel.send` de realtime-js), con el `ref` del join.
+pub fn trama_broadcast(c: &Canal, evento: &str, payload: Value, r: u64, join_ref: u64) -> Value {
+    trama(&c.topico_ws(), "broadcast", json!({"type": "broadcast", "event": evento, "payload": payload}), r, Some(join_ref))
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Interpretada {
     Respuesta { topico: String, r: Option<String>, ok: bool },
@@ -174,8 +179,12 @@ enum Cmd {
     Unir(Canal),
     Salir(String),
     Token,
+    Mandar { canal: String, evento: String, payload: Value, listo: Sender<bool> },
     Cerrar,
 }
+
+/// Cuánto se espera a que el hilo del socket diga si salió un Broadcast.
+const MANDAR_MS: u64 = 5_000;
 
 pub struct Realtime {
     cmd: Sender<Cmd>,
@@ -203,6 +212,16 @@ impl Realtime {
         let _ = self.cmd.send(Cmd::Token);
     }
 
+    /// Manda un Broadcast por un canal ya unido. false si el canal no está unido o el socket no lo pudo mandar
+    /// (realtime-js caería a la API REST; acá quien llama reintenta en la próxima vuelta).
+    pub fn mandar(&self, canal: &str, evento: &str, payload: Value) -> bool {
+        let (listo, rx) = channel();
+        if self.cmd.send(Cmd::Mandar { canal: canal.into(), evento: evento.into(), payload, listo }).is_err() {
+            return false;
+        }
+        rx.recv_timeout(Duration::from_millis(MANDAR_MS)).unwrap_or(false)
+    }
+
     /// `removeAllChannels`: sale de todos los canales y cierra el socket.
     pub fn cerrar(&self) {
         let _ = self.cmd.send(Cmd::Cerrar);
@@ -217,6 +236,8 @@ struct Unido {
     pendiente: Option<(u64, Instant)>,
     /// Cuándo reintentar el join tras un error del canal.
     reunir: Option<Instant>,
+    /// `ref` del join que el servidor aceptó: con él se manda un Broadcast. None mientras no está unido.
+    unido: Option<u64>,
 }
 
 struct Bucle {
@@ -281,12 +302,15 @@ impl Bucle {
             match self.cmd.recv_timeout(resto) {
                 Ok(Cmd::Cerrar) | Err(RecvTimeoutError::Disconnected) => return true,
                 Ok(Cmd::Unir(c)) => {
-                    self.canales.insert(c.nombre.clone(), Unido { canal: c, pendiente: None, reunir: None });
+                    self.canales.insert(c.nombre.clone(), Unido { canal: c, pendiente: None, reunir: None, unido: None });
                 }
                 Ok(Cmd::Salir(n)) => {
                     self.canales.remove(&n);
                 }
                 Ok(Cmd::Token) => {}
+                Ok(Cmd::Mandar { listo, .. }) => {
+                    let _ = listo.send(false);
+                }
                 Err(RecvTimeoutError::Timeout) => return false,
             }
         }
@@ -303,6 +327,7 @@ impl Bucle {
         let Some(u) = self.canales.get_mut(nombre) else { return true };
         u.pendiente = Some((r, Instant::now() + timeout));
         u.reunir = None;
+        u.unido = None;
         let t = trama_join(&u.canal, token.as_deref(), r);
         self.mandar(ws, &t)
     }
@@ -328,7 +353,7 @@ impl Bucle {
                 match self.cmd.try_recv() {
                     Ok(Cmd::Unir(c)) => {
                         let n = c.nombre.clone();
-                        self.canales.insert(n.clone(), Unido { canal: c, pendiente: None, reunir: None });
+                        self.canales.insert(n.clone(), Unido { canal: c, pendiente: None, reunir: None, unido: None });
                         if !self.unir_canal(&mut ws, &n) {
                             return Salida::Caido;
                         }
@@ -347,6 +372,11 @@ impl Bucle {
                                 self.mandar(&mut ws, &trama_token(&c, &t, r));
                             }
                         }
+                    }
+                    Ok(Cmd::Mandar { canal, evento, payload, listo }) => {
+                        let r = self.siguiente();
+                        let trama = self.canales.get(&canal).and_then(|u| Some(trama_broadcast(&u.canal, &evento, payload, r, u.unido?)));
+                        let _ = listo.send(trama.is_some_and(|t| self.mandar(&mut ws, &t)));
                     }
                     Ok(Cmd::Cerrar) | Err(TryRecvError::Disconnected) => {
                         let canales: Vec<Canal> = self.canales.drain().map(|(_, u)| u.canal).collect();
@@ -415,6 +445,7 @@ impl Bucle {
                     return;
                 }
                 u.pendiente = None;
+                u.unido = ok.then_some(rj);
                 if ok {
                     self.estado(&n, EstadoCanal::Subscribed);
                 } else {
@@ -437,6 +468,7 @@ impl Bucle {
                 let rejoin = Instant::now() + Duration::from_millis(self.cfg.rejoin_ms);
                 if let Some(u) = self.canales.get_mut(&n) {
                     u.pendiente = None;
+                    u.unido = None;
                     if !cerrado {
                         u.reunir = Some(rejoin);
                     }
@@ -580,6 +612,25 @@ mod tests {
         rt.salir("team:a");
         let s = leer(&mut ws);
         assert_eq!((s["event"].as_str(), s["topic"].as_str()), (Some("phx_leave"), Some("realtime:team:a")));
+        rt.cerrar();
+    }
+
+    #[test]
+    fn mandar_sale_por_el_canal_unido_con_el_ref_del_join_y_sin_unir_no_sale() {
+        let (url, srv) = servidor();
+        let (rt, rx) = Realtime::conectar(cfg(url), Arc::new(|| None));
+        assert!(!rt.mandar("celu:u", "estado", json!({})), "sin socket ni canal no sale");
+        rt.unir(Canal::privado("celu:u"));
+        let mut ws = srv.join().unwrap();
+        let join = leer(&mut ws);
+        assert!(!rt.mandar("celu:u", "estado", json!({})), "antes de que acepten el join no sale");
+        enviar(&mut ws, json!({"topic": "realtime:celu:u", "event": "phx_reply", "ref": join["ref"], "payload": {"status": "ok"}}));
+        assert_eq!(rx.recv().unwrap(), EventoRealtime::Estado { canal: "celu:u".into(), estado: EstadoCanal::Subscribed });
+        assert!(rt.mandar("celu:u", "estado", json!({"v": 1})));
+        let b = leer(&mut ws);
+        assert_eq!((b["topic"].as_str(), b["event"].as_str(), b["join_ref"].clone()), (Some("realtime:celu:u"), Some("broadcast"), join["ref"].clone()));
+        assert_eq!(b["payload"], json!({"type": "broadcast", "event": "estado", "payload": {"v": 1}}));
+        assert!(!rt.mandar("otro", "estado", json!({})));
         rt.cerrar();
     }
 

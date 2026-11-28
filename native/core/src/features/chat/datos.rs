@@ -68,6 +68,8 @@ pub trait Canales: Send + Sync {
     fn unir(&self, c: Canal);
     fn salir(&self, nombre: &str);
     fn renovar_token(&self);
+    /// Un Broadcast por un canal ya unido (lo usa el canal remoto de «celular»); false si no salió.
+    fn mandar(&self, canal: &str, evento: &str, payload: Value) -> bool;
     fn cerrar(&self);
 }
 
@@ -80,6 +82,9 @@ impl Canales for super::realtime::Realtime {
     }
     fn renovar_token(&self) {
         super::realtime::Realtime::renovar_token(self)
+    }
+    fn mandar(&self, canal: &str, evento: &str, payload: Value) -> bool {
+        super::realtime::Realtime::mandar(self, canal, evento, payload)
     }
     fn cerrar(&self) {
         super::realtime::Realtime::cerrar(self)
@@ -1647,6 +1652,9 @@ mod tests {
             self.salidos.lock().unwrap().push(n.into());
         }
         fn renovar_token(&self) {}
+        fn mandar(&self, _: &str, _: &str, _: Value) -> bool {
+            false
+        }
         fn cerrar(&self) {
             *self.cerrado.lock().unwrap() = true;
         }

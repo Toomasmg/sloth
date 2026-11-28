@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex};
 /// Se renueva con este margen antes de que venza, como auth-js.
 const MARGEN_S: i64 = 90;
 const TIMEOUT_MS: u64 = 15_000;
+const CERRAR_OTRAS_MS: u64 = 8_000;
 
 type Aviso = Box<dyn Fn() + Send + Sync>;
 
@@ -154,6 +155,18 @@ impl Auth {
             let _ = self.http.pedir(&self.pedido("POST", "/auth/v1/logout?scope=local", Some(&t), None));
         }
         self.sesion.remove_item(&self.clave);
+    }
+
+    /// `auth.signOut({ scope: 'others' })` de supabase-js: cierra las sesiones de los otros dispositivos, no la de Sloth.
+    pub fn cerrar_otras(&self) -> Res<()> {
+        let token = self.token_de_acceso().ok_or("Sin sesión en el chat.")?;
+        let r = self.http.pedir(&self.pedido("POST", "/auth/v1/logout?scope=others", Some(&token), None).con_timeout(CERRAR_OTRAS_MS)).map_err(|e| e.to_string())?;
+        if r.ok() {
+            return Ok(());
+        }
+        let texto = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).map(String::from);
+        let detalle = r.json().and_then(|v| texto(&v, "msg").or_else(|| texto(&v, "message")).or_else(|| texto(&v, "error_description")));
+        Err(detalle.map(|d| d.chars().take(200).collect()).unwrap_or_else(|| format!("Supabase respondió con un error (código {}).", r.estado)))
     }
 
     /// `GET /auth/v1/settings`: si GitHub está habilitado (`None` si no se pudo saber).
@@ -315,6 +328,25 @@ mod tests {
         a.cerrar_sesion_local();
         assert!(http.urls()[0].ends_with("/auth/v1/logout?scope=local"));
         assert_eq!(ses.get_item("sb-abc-auth-token"), None);
+    }
+
+    #[test]
+    fn cerrar_otras_usa_el_token_y_devuelve_el_motivo_del_servidor() {
+        let sin = auth(HttpFalso::nuevo(|_| unreachable!("sin sesión no va a la red")), sesion("go-13"), Arc::new(AtomicI64::new(0)));
+        assert_eq!(sin.cerrar_otras().unwrap_err(), "Sin sesión en el chat.");
+        let ses = sesion("go-14");
+        con_sesion_vieja(&ses, 9999);
+        let http = HttpFalso::nuevo(|_| json_resp(204, json!(null)));
+        let a = auth(http.clone(), ses.clone(), Arc::new(AtomicI64::new(0)));
+        a.cerrar_otras().unwrap();
+        let p = http.pedidos.lock().unwrap()[0].clone();
+        assert!(p.url.ends_with("/auth/v1/logout?scope=others"));
+        assert!(p.cabeceras.contains(&("Authorization".to_string(), "Bearer a1".to_string())));
+        assert!(ses.get_item("sb-abc-auth-token").is_some(), "la sesión de Sloth sigue");
+        let mal = auth(HttpFalso::nuevo(|_| json_resp(403, json!({"msg": "no"}))), ses.clone(), Arc::new(AtomicI64::new(0)));
+        assert_eq!(mal.cerrar_otras().unwrap_err(), "no");
+        let mudo = auth(HttpFalso::nuevo(|_| json_resp(500, json!({}))), ses, Arc::new(AtomicI64::new(0)));
+        assert_eq!(mudo.cerrar_otras().unwrap_err(), "Supabase respondió con un error (código 500).");
     }
 
     #[test]

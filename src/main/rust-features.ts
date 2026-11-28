@@ -67,10 +67,10 @@ function nativo(op: string, args: unknown[]): Promise<unknown> {
   return p.nativo(op, ...args)
 }
 
-/** Un pedido nativo a Rust (`rust.<función>`, p. ej. `rust.chat`). */
+/** Pide algo al núcleo de Rust: alta y baja de espacios, terminales, agentes, cierre. */
+/** Un pedido nativo a Rust (`rust.<función>`, p. ej. `rust.avisos`). */
 export const pedirARust = (op: string, ...args: unknown[]): Promise<unknown> => nativo(op, args)
 
-/** Pide algo al núcleo de Rust: alta y baja de espacios, terminales, agentes, cierre. */
 export const pedirAlNucleo = <T = unknown>(op: string, ...args: unknown[]): Promise<T> => nativo('rust.nucleo', [op, ...args]) as Promise<T>
 
 export const pedirAlStore = (op: string, ...args: unknown[]): Promise<unknown> => nativo('rust.store', [op, ...args])

@@ -25,7 +25,6 @@ import { avisarNotify, desinstalarNotify, prepararNotify } from './codex-notify'
 import { entornoDeTerminal } from './hook-env-core'
 import { alEventoDeRust, atiendeRust, CANALES_DEL_NUCLEO_EN_RUST, pedirAlNucleo, rustEsDueno } from './rust-features'
 import { agentesRust, terminalRemota, terminalesRust } from './nucleo-rust'
-import { escucharSesionDeRust } from './features/chat'
 import { detectarAgentes, powerShell7Disponible } from './agentes'
 import { AVISO_POWERSHELL_7 } from './copilot-exe'
 import { initialPromptProblem } from '../shared/initial-prompt'
@@ -861,9 +860,6 @@ No toqué ninguno de tus datos. Cerrá otras copias de Sloth, revisá que ningú
   }
 
   // Funciones (features): cada una con sus canales feat:<nombre>:<op>.
-  if (atiendeRust('chat')) {
-    safe('sesión del chat de Rust', () => escucharSesionDeRust((e) => logger.error('rust', e)))
-  }
   if (enRust) {
     // Canales internos (la interfaz no los alcanza): Rust pregunta el comando de un espacio y avisa antes de borrar una cuenta.
     ipcMain.handle('nucleo:comando', (_e, ws: Workspace, acc: Account) => {

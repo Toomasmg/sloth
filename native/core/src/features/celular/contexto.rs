@@ -1,11 +1,11 @@
-//! Lo que la función «celular» necesita de Electron (o de su reemplazo) y del sistema, como trait sin implementar:
-//! las cuentas y espacios del store, los agentes, los permisos pendientes, las terminales del daemon, la ventana, las
-//! interfaces de red y los avisos a la UI. Equivale a lo que `celular.ts` sacaba de `FeatureContext`. La cáscara
-//! (Tauri) lo implementa; los módulos puros de al lado no lo conocen.
-use super::core::{AgenteEstado, EspacioEntrada, InterfazRed, PedidoPendiente};
+//! Lo que la función «celular» necesita de la app y del sistema: las cuentas y espacios del store, los agentes, los
+//! permisos pendientes, las terminales del daemon, la ventana, las interfaces de red, los avisos a la UI y la sesión del
+//! chat. Equivale a lo que `celular.ts` sacaba de `FeatureContext`. Lo implementa la cáscara (Tauri); `funcion.rs` lo usa.
+use super::core::{AgenteEstado, EspacioEntrada, InterfazRed, LimitesLeidos, PedidoPendiente};
 use super::servidor::Decision;
 use super::tipos::CelularVista;
 use crate::daemon_protocolo::PtyChunk;
+use crate::features::chat::principal::SesionChat;
 use crate::usage::UsoCuenta;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -43,10 +43,12 @@ pub trait ContextoCelular: Send + Sync {
     /// El último escaneo de uso por cuenta (se vuelve a leer con `escanear_uso`).
     fn uso_reciente(&self) -> HashMap<String, UsoCuenta>;
     fn escanear_uso(&self) -> Result<HashMap<String, UsoCuenta>, String>;
+    /// Los límites de una cuenta cuyo agente no los deja en la statusline (Codex): lo último leído, sin esperar.
+    fn limites_del_agente(&self, cuenta: &str) -> Option<LimitesLeidos>;
 
     fn pedidos_pendientes(&self) -> Vec<PedidoPendiente>;
-    /// Responde un permiso pendiente como si se hubiera tocado el botón en la PC.
-    fn responder_permiso(&self, id: &str, decision: Decision);
+    /// Responde un permiso pendiente como si se hubiera tocado el botón en la PC. Error si ya no está pendiente.
+    fn responder_permiso(&self, id: &str, decision: Decision) -> Result<(), String>;
 
     fn terminal_viva(&self, id: &str) -> bool;
     /// Corriendo, devuelve el buffer sin arrancar nada: si justo se cerró, falla en vez de abrir otra shell.
@@ -63,4 +65,8 @@ pub trait ContextoCelular: Send + Sync {
 
     fn ventana_enfocada(&self) -> bool;
     fn no_molestar(&self) -> bool;
+
+    /// La sesión del chat: «Celular desde cualquier red» publica por su Supabase con su token (un solo dueño del refresh
+    /// token). Se lee en cada uso porque cambia sin aviso (login, logout, otra config).
+    fn sesion_chat(&self) -> Option<SesionChat>;
 }

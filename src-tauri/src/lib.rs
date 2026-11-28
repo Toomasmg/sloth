@@ -121,7 +121,7 @@ fn arrancar(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     entorno.fijar_eventos_al_apoyo(Arc::new(move |nombre, args| apoyo_e.evento_nativo(nombre, args)));
 
     let mut router = Router::nuevo(Arc::new(ReenvioApoyo(apoyo.clone())));
-    let mut hooks = handlers::registrar_todo(&mut router, &entorno);
+    let handlers::Registradas { mut hooks, chat } = handlers::registrar_todo(&mut router, &entorno);
     let bandeja = handlers::tray::registrar_en_tauri(&mut router, entorno.clone(), app.handle().clone());
     let actualizador = handlers::updater::registrar_en_tauri(&mut router, entorno.clone(), app.handle().clone());
     hooks.push(bandeja.clone());
@@ -129,7 +129,7 @@ fn arrancar(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(bandeja);
     nucleo.sumar_al_hook(hooks);
     // El apoyo arranca su main con la primera copia: para entonces ya se atienden sus pedidos a las funciones
-    // (`rust.avisos`, `rust.chat`).
+    // (`rust.avisos`).
     nucleo.copia_inicial();
     nucleo.avisar_perfil_listo();
     let app_imagen = app.handle().clone();
@@ -140,7 +140,9 @@ fn arrancar(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     handlers::move_account::registrar(&mut router, &nucleo);
     handlers::rendimiento::registrar(&mut router, &nucleo);
     handlers::perfiles::registrar(&mut router, &nucleo);
+    handlers::celular::registrar(&mut router, &nucleo);
     nucleo.fijar_entorno(entorno.clone());
+    nucleo.arrancar_celular(Arc::new(move || chat.sesion_chat()));
     nucleo.arrancar_dormir();
     app.manage(router);
     // Los handlers piden por el router lo que atiende otro (p. ej. `workspaces:add`, que es del núcleo).

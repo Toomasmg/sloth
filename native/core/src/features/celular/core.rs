@@ -1,10 +1,11 @@
 //! Lo puro de «celular»: elegir la IP, validar lo que llega por IPC y por el archivo, leer los límites, armar el JSON de
-//! `/api/estado` y los avisos de ntfy. Equivale a `celular-core.ts`. La clasificación de permisos (`permissions-core.ts`)
-//! todavía no está en Rust: entra por `ClasificadorPermisos`.
+//! `/api/estado` y los avisos de ntfy. Equivale a `celular-core.ts`. La clasificación de permisos entra por
+//! `ClasificadorPermisos`: la de verdad es `features::permissions` (`DePermisos`) y los tests usan una mínima.
 use super::sello::derivar_claves;
 use super::tipos::{CuentaCelular, EstadoCelular, EstadoSesion, PedidoCelular, SesionCelular, UsoDelDia, VentanaLimite};
 use super::{cortar_utf16, largo_utf16};
 use crate::usage::UsoCuenta;
+use crate::features::permissions::{destructivo_de, etiqueta_de, tipo_de, titulo_de, Tipo};
 use regex::Regex;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
@@ -323,6 +324,9 @@ pub struct LimitesLeidos {
     pub at: Option<i64>,
 }
 
+/// El archivo que deja la statusline de Claude en la carpeta de la cuenta (`LIMITES_ARCHIVO` de statusline-core.ts).
+pub const LIMITES_ARCHIVO: &str = "sloth-limites.json";
+
 /// Lee lo que dejó el envoltorio de la statusline en la carpeta de la cuenta (sloth-limites.json). Tolerante: lo que no
 /// se entiende queda como «sin datos».
 pub fn leer_limites(texto: Option<&str>, ahora: i64) -> LimitesLeidos {
@@ -348,13 +352,36 @@ pub const MAX_PEDIDO: usize = 4000;
 /// Controles (salvo salto y tabulación), bidi y ancho cero: harían que el celu muestre algo distinto de lo que corre.
 static INVISIBLES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\x00-\x08\x0B-\x1F\x7F-\x{9F}\p{Cf}\p{Zl}\p{Zp}]").expect("regex fija"));
 
-/// Lo que decide, de un permiso, cómo se le muestra al celu. Equivale a `kindOf`, `labelOf`, `titleOf` y `destructivoDe`
-/// de `permissions-core.ts`, que todavía no están en Rust.
+/// Lo que decide, de un permiso, cómo se le muestra al celu: `kindOf`, `labelOf`, `titleOf` y `destructivoDe`.
 pub trait ClasificadorPermisos {
     fn clase(&self, tool: &str) -> String;
     fn etiqueta(&self, clase: &str, tool: &str, input: &Map<String, Value>) -> String;
     fn titulo(&self, clase: &str, tool: &str, input: &Map<String, Value>) -> String;
     fn destructivo(&self, clase: &str, input: &Map<String, Value>) -> Option<String>;
+}
+
+/// La clasificación de las tarjetas de la PC (`features::permissions`): el celu ve lo mismo que la PC.
+pub struct DePermisos;
+
+impl DePermisos {
+    fn tipo(clase: &str) -> Tipo {
+        Tipo::desde_texto(clase).unwrap_or(Tipo::Other)
+    }
+}
+
+impl ClasificadorPermisos for DePermisos {
+    fn clase(&self, tool: &str) -> String {
+        tipo_de(tool).texto().into()
+    }
+    fn etiqueta(&self, clase: &str, tool: &str, input: &Map<String, Value>) -> String {
+        etiqueta_de(Self::tipo(clase), tool, input)
+    }
+    fn titulo(&self, clase: &str, tool: &str, input: &Map<String, Value>) -> String {
+        titulo_de(Self::tipo(clase), tool, input)
+    }
+    fn destructivo(&self, clase: &str, input: &Map<String, Value>) -> Option<String> {
+        destructivo_de(Self::tipo(clase), input).map(String::from)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -923,5 +950,18 @@ mod tests {
         for malo in [json!("http://mi-pc.tail.ts.net"), json!("https://mi-pc.tail.ts.net.evil.com"), json!("https://evil.com/?x=.ts.net"), json!("https://mi-pc.tail.ts.net/ruta"), json!("https://ts.net"), json!("https://-a.tail.ts.net"), json!(1), json!(null)] {
             assert_eq!(https_tailscale(&malo), None, "{malo}");
         }
+    }
+
+    #[test]
+    fn de_permisos_muestra_lo_mismo_que_la_tarjeta_de_la_pc() {
+        let input = |v: Value| v.as_object().cloned().unwrap();
+        let p = pedido_para_celu("Bash", &input(json!({ "command": "rm -rf /tmp/x" })), &DePermisos);
+        assert_eq!((p.texto.as_str(), p.titulo.as_str()), ("rm -rf /tmp/x", "Claude quiere ejecutar un comando"));
+        assert!(p.destructivo.is_some());
+        let e = pedido_para_celu("Edit", &input(json!({ "file_path": "C:/x/a.ts" })), &DePermisos);
+        assert_eq!(e.titulo, "Claude quiere editar un archivo");
+        assert_eq!(e.destructivo, None);
+        assert_eq!(DePermisos.clase("WebFetch"), "net");
+        assert_eq!(DePermisos.titulo("raro", "mcp__x__y", &Map::new()), DePermisos.titulo("other", "mcp__x__y", &Map::new()));
     }
 }

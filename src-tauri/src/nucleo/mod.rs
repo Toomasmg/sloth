@@ -4,6 +4,7 @@
 //! escrituras por el puente (`rust.*`); ver docs/migracion-rust.md.
 pub mod ajustes;
 pub mod arranque;
+pub mod celular;
 pub mod cuentas;
 pub mod dormir;
 pub mod mover_cuenta;
@@ -99,6 +100,8 @@ pub struct Nucleo {
     pub mover_cuenta: mover_cuenta::MoverCuenta,
     pub perfiles: perfiles::Perfiles,
     pub rendimiento: Arc<rendimiento::Rendimiento>,
+    /// «celular»: lo arma `arrancar_celular` cuando ya está la sesión del chat.
+    celular: OnceLock<sloth_core::features::celular::principal::Celular>,
     /// La vista de las funciones (foco de la ventana y avisos del sistema): la deja `arrancar` después de crear el núcleo.
     entorno: OnceLock<Arc<crate::entorno::Entorno>>,
     yo: Weak<Nucleo>,
@@ -180,6 +183,7 @@ impl Nucleo {
                 mover_cuenta: Default::default(),
                 perfiles,
                 rendimiento,
+                celular: OnceLock::new(),
                 entorno: OnceLock::new(),
                 yo: yo.clone(),
             }
@@ -350,6 +354,23 @@ impl Nucleo {
         Some(nuevo)
     }
 
+    /// Arma «celular» y, en otro hilo, abre lo que quedó prendido (servidor del Wi-Fi, canal remoto).
+    pub fn arrancar_celular(&self, sesion: celular::SesionDelChat) {
+        let Some(yo) = self.yo.upgrade() else { return };
+        if self.celular.set(celular::armar(&yo, sesion)).is_err() {
+            return;
+        }
+        std::thread::spawn(move || {
+            if let Some(c) = yo.celular.get() {
+                c.arrancar();
+            }
+        });
+    }
+
+    pub fn celular(&self) -> Result<&sloth_core::features::celular::principal::Celular, String> {
+        self.celular.get().ok_or_else(|| "Sloth todavía está arrancando.".to_string())
+    }
+
     pub fn fijar_entorno(&self, e: Arc<crate::entorno::Entorno>) {
         let _ = self.entorno.set(e);
     }
@@ -466,6 +487,9 @@ impl Nucleo {
                 if self.es_ajena(&id) {
                     return;
                 }
+                if let Some(cel) = self.celular.get() {
+                    cel.al_salida(&id, &chunks);
+                }
                 let c = serde_json::to_value(&chunks).unwrap_or(Value::Null);
                 self.ui("pty:data", &[json!(id), c.clone()]);
                 self.apoyo.evento("rust.pty", json!(["data", id, c]));
@@ -476,6 +500,9 @@ impl Nucleo {
                 }
                 self.ui("pty:exit", &[json!(id), json!(code)]);
                 self.dormir.al_cerrar(&id);
+                if let Some(cel) = self.celular.get() {
+                    cel.al_cierre(&id);
+                }
                 self.apoyo.evento("rust.pty", json!(["exit", id, code]));
                 self.avisar_funciones("terminalCerrada", &Value::Null);
                 // Un espacio dormido sigue «Dormido» (su terminal se cerró a propósito).
@@ -519,6 +546,9 @@ impl Nucleo {
         self.apoyo.evento("rust.pty", json!(["hook", p]));
         self.permisos.al_hook(self, &p);
         self.mover_cuenta.al_hook(self, &p);
+        if let Some(cel) = self.celular.get() {
+            cel.al_hook(&p);
+        }
         for h in self.al_hook.read().unwrap_or_else(|e| e.into_inner()).iter() {
             h.al_hook(&p.event, Some(&p.ws));
         }
@@ -557,6 +587,9 @@ impl Nucleo {
         // Si una regla «Permitir siempre» lo cubre, se aprueba solo y no hace falta la tarjeta.
         if self.permisos.al_pedido(self, &r) {
             return;
+        }
+        if let Some(cel) = self.celular.get() {
+            cel.al_permiso(&r.ws, &r.tool);
         }
         let v = prompt_de_permiso(&r);
         self.ui("permission:new", &[v.clone()]);
@@ -680,6 +713,9 @@ impl Nucleo {
         }
         for h in self.al_hook.read().unwrap_or_else(|e| e.into_inner()).iter() {
             h.al_salir();
+        }
+        if let Some(cel) = self.celular.get() {
+            cel.detener();
         }
         let Some(t) = self.terminales_si_hay() else { return };
         if self.terminales_efimeras {
