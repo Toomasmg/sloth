@@ -58,12 +58,6 @@ pub struct Bandeja {
     preguntando: AtomicBool,
 }
 
-fn avisar_pendientes() {
-    for aviso in Avisos::global().tomar() {
-        sloth_core::logger_global::aviso(NOMBRE, &aviso);
-    }
-}
-
 impl Bandeja {
     pub fn nueva(entorno: Arc<Entorno>, escritorio: Arc<dyn Escritorio>) -> Arc<Bandeja> {
         let b = Arc::new(Bandeja {
@@ -88,7 +82,6 @@ impl Bandeja {
         }
         let r = f(g.as_mut().expect("recién abierto"));
         drop(g);
-        avisar_pendientes();
         r
     }
 

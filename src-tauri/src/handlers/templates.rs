@@ -28,12 +28,6 @@ pub struct Plantillas {
     creando: Mutex<bool>,
 }
 
-fn avisar_pendientes() {
-    for aviso in Avisos::global().tomar() {
-        sloth_core::logger_global::aviso(NOMBRE, &aviso);
-    }
-}
-
 impl Plantillas {
     fn con_archivo<T>(&self, f: impl FnOnce(&mut ArchivoPlantillas<'static>) -> Result<T, String>) -> Result<T, String> {
         let mut g = self.archivo.lock().unwrap_or_else(|e| e.into_inner());
@@ -43,7 +37,6 @@ impl Plantillas {
         }
         let r = f(g.as_mut().expect("recién abierto"));
         drop(g);
-        avisar_pendientes();
         r
     }
 

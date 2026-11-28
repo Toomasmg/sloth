@@ -862,9 +862,6 @@ No toqué ninguno de tus datos. Cerrá otras copias de Sloth, revisá que ningú
 
   // Funciones (features): cada una con sus canales feat:<nombre>:<op>.
   if (atiendeRust('chat')) {
-    alEventoDeRust('aviso', (texto) => {
-      if (typeof texto === 'string' && texto.length > 0 && texto.length <= 2000) avisar(texto)
-    })
     safe('sesión del chat de Rust', () => escucharSesionDeRust((e) => logger.error('rust', e)))
   }
   if (enRust) {

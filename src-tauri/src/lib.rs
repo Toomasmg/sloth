@@ -66,14 +66,6 @@ fn exe_del_daemon(app: &tauri::AppHandle, raiz: &std::path::Path) -> Option<std:
     Some(destino)
 }
 
-/// Los avisos del núcleo (archivos dañados, perfiles) los muestra la función «avisos», que sigue en el apoyo.
-fn pasar_avisos(n: &nucleo::Nucleo) {
-    let avisos = sloth_core::avisos::Avisos::global().tomar();
-    if !avisos.is_empty() {
-        n.apoyo.evento("rust.avisos", json!([avisos]));
-    }
-}
-
 fn arrancar(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     use sloth_core::app_state::{texto_perfiles_bloqueados, Plataforma, TITULO_PERFILES_BLOQUEADOS};
     let plataforma = Arc::new(plataforma::PlataformaTauri::nueva(app.handle().clone()));
@@ -127,10 +119,6 @@ fn arrancar(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let _ = puente_apoyo.0.set(apoyo.clone());
     let apoyo_e = apoyo.clone();
     entorno.fijar_eventos_al_apoyo(Arc::new(move |nombre, args| apoyo_e.evento_nativo(nombre, args)));
-    nucleo.copia_inicial();
-    pasar_avisos(&nucleo);
-    let n = nucleo.clone();
-    sloth_core::avisos::Avisos::global().al_avisar(move || pasar_avisos(&n));
 
     let mut router = Router::nuevo(Arc::new(ReenvioApoyo(apoyo.clone())));
     let mut hooks = handlers::registrar_todo(&mut router, &entorno);
@@ -140,6 +128,9 @@ fn arrancar(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     hooks.push(actualizador);
     app.manage(bandeja);
     nucleo.sumar_al_hook(hooks);
+    // El apoyo arranca su main con la primera copia: para entonces ya se atienden sus pedidos a las funciones
+    // (`rust.avisos`, `rust.chat`).
+    nucleo.copia_inicial();
     nucleo.avisar_perfil_listo();
     let app_imagen = app.handle().clone();
     handlers_estado::registrar(&mut router, &nucleo, Arc::new(move || nativo::imagen_del_portapapeles(&app_imagen)));

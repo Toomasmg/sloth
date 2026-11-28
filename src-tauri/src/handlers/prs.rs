@@ -56,9 +56,6 @@ impl Prs {
         if g.is_none() {
             let archivo = self.entorno.carpeta_features()?.join("prs.json");
             let guardado = cargar(&archivo, sloth_core::avisos::Avisos::global());
-            for aviso in sloth_core::avisos::Avisos::global().tomar() {
-                sloth_core::logger_global::aviso(NOMBRE, &aviso);
-            }
             *g = Some(Datos { archivo, snap: guardado.instantanea, ids: guardado.ids, slugs: HashMap::new(), auth: None, vista_abierta: false });
         }
         Ok(f(g.as_mut().expect("recién cargado")))

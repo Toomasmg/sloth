@@ -118,8 +118,7 @@ impl EntornoPrincipal for EntornoChat {
     }
     fn avisar(&self, texto: &str) {
         sloth_core::logger_global::aviso(NOMBRE, texto);
-        // Los avisos a la persona todavía los muestra la función «avisos» del proceso de apoyo.
-        self.entorno.al_apoyo("aviso", json!([texto]));
+        sloth_core::avisos::Avisos::global().avisar(texto.to_string());
     }
     fn carpeta_features(&self) -> PathBuf {
         self.carpeta_features.clone()

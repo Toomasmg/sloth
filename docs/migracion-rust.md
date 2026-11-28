@@ -66,7 +66,7 @@ depende de `sloth-core` por path; con el mismo `CARGO_TARGET_DIR` las dependenci
 
 Conectado: `git` (26 canales), `help` (2), `report` (4), `team-config` (11), `prs` (9), `chat` (42), `history` (9),
 `templates` (10), `worktrees` (7), `dictado` (2), `export-import` (10), `onboarding` (6), `tickets` (20),
-`team` (4), `tray` (2), `updater` (7), `broadcast` (2) y el núcleo
+`team` (4), `tray` (2), `updater` (7), `broadcast` (2), `avisos` (1) y el núcleo
 (`src-tauri/src/handlers_estado.rs`): `state:get`, `permission:pending`, `daemon:info`, `daemon:shutdown`, `accounts:add`,
 `accounts:setShareSetup`, `accounts:remove`, `accounts:statuses`, `accounts:agentes`, `accounts:usage`,
 `accounts:limitesCodex`, `accounts:setLimitesExperimentales`, `accounts:setAvisoDeTurno`, `workspaces:add|remove|update|reveal`, `ui:openPanes`,
@@ -108,13 +108,17 @@ Conectado: `git` (26 canales), `help` (2), `report` (4), `team-config` (11), `pr
 
 - `chat`: config y login (`principal`), datos y Realtime (`datos`) y el lado main del MCP (`mcp_main`), con la sesión cifrada
   como en Electron. Si una cuenta tiene terminales abiertas se pregunta con `pty:cuentaOcupada`; `cuentaPreparada`,
-  `cuentaBorrada` y `terminalCerrada` se los avisa el núcleo directo (`AlHook::al_evento`). Los avisos a la persona se
-  muestran con la función `avisos` del proceso de apoyo (evento nativo `aviso`). «celular» sigue en Node y usa la sesión del
+  `cuentaBorrada` y `terminalCerrada` se los avisa el núcleo directo (`AlHook::al_evento`). Los avisos a la persona van
+  a `Avisos::global()` (los muestra `avisos`). «celular» sigue en Node y usa la sesión del
   chat para su canal remoto: Rust le avisa URL, clave pública y usuario (`chat:sesion`, nunca tokens) y el cliente de Node
   pide el token con `rust.chat token` en cada uso; así hay un solo dueño del refresh token. El aviso del sistema de un mensaje
   no abre la conversación al hacer clic: el aviso de Tauri en Windows no avisa el clic. El TS de chat
   (`src/main/features/chat*.ts`) queda como respaldo, igual que el de git: Electron lo sigue usando.
 
+- `avisos`: `feat:avisos:tomar` y el evento `feat:avisos:nuevos` salen de `sloth_core::avisos::Avisos::global()`, donde
+  avisan el arranque, los archivos de Rust y las funciones de Rust (`handlers/avisos.rs`). Las funciones que siguen en el
+  apoyo y sus archivos (`json-file.ts`) también avisan: `mandarAvisosA` de `src/main/avisos.ts` le pasa cada texto a Rust
+  con `rust.avisos`, así hay una sola lista y nadie más la vacía. Rust deja cada aviso en el log («avisos»), como Node.
 - `broadcast`: solo guarda los «Últimos envíos» (`features/broadcast.json`, por perfil); el envío lo hace la UI con
   `pty:write`.
 - `help`: el changelog lo genera `src-tauri/build.rs` desde `src/shared/changelog.ts` (`scripts/changelog-json.mjs`, con
@@ -169,7 +173,7 @@ de los agentes: `src-tauri/src/nucleo` (`Nucleo`). Electron no cambia (no hay pu
   migración. El apoyo espera la primera copia antes de arrancar su main (`whenReady` del shim).
 - **Copia de solo lectura:** Rust empuja por el protocolo del apoyo (`native-event`) `rust.estado` (store completo,
   solo lectura, confiable) después de cada cambio, `rust.ajustes`, `rust.agentes`/`rust.agente`, `rust.pty` (data,
-  exit, hook, permission, permission-resolved, write, tam, start, sesiones, ajenas, info) y `rust.avisos`. Del lado del
+  exit, hook, permission, permission-resolved, write, tam, start, sesiones, ajenas, info). Del lado del
   apoyo: `Store` en modo espejo, `currentSettings()` de la copia, `TerminalRemota` con la forma del backend del daemon
   (`src/main/nucleo-rust.ts`, lógica pura en `espejo-rust.ts`).
 - **Escrituras del apoyo:** el store espejo aplica el cambio en su copia (quien llama lo lee enseguida) y lo pide a Rust
@@ -177,7 +181,7 @@ de los agentes: `src-tauri/src/nucleo` (`Nucleo`). Electron no cambia (no hay pu
   removeWorkspace, setOpenPanes); Rust valida, guarda y contesta con otra copia. `patchSettings` va por `rust.ajustes`.
   Terminales, agentes y lo demás por `rust.nucleo` (start, write, resize, kill, list, answer, setAgent, addWorkspace,
   removeWorkspace, prepareAccount, cerrarAjenas, cambioDePerfil, cerrar, log). `write`, `resize` y `log` se atienden en
-  el orden en que llegan.
+  el orden en que llegan. Los avisos a la persona van por `rust.avisos` (ver `avisos` más arriba).
 - **Lo que Rust le pregunta al apoyo** (canales `nucleo:*`, que la interfaz no puede invocar): el comando de un espacio
   cuando una función del apoyo lo reemplaza (`nucleo:comando`) y el aviso antes de borrar una cuenta
   (`nucleo:cuentaBorrada`). Al preparar una cuenta Rust instala hooks y setup compartido, pone el aviso de turno de Codex

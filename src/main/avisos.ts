@@ -3,8 +3,16 @@ import { logger } from './logger-global'
 
 let pendientes: string[] = []
 const oyentes = new Set<() => void>()
+let destino: ((texto: string) => void) | undefined
+
+/** En la cáscara de Tauri los avisos los junta y los muestra Rust: desde acá se le pasan, con los que ya había. */
+export function mandarAvisosA(f: (texto: string) => void): void {
+  destino = f
+  for (const t of tomarAvisos()) f(t)
+}
 
 export function avisar(texto: string): void {
+  if (destino) return destino(texto)
   if (pendientes.includes(texto)) return
   pendientes.push(texto)
   logger.aviso('avisos', texto)

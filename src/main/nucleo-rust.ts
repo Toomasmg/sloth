@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
-import { avisar } from './avisos'
+import { mandarAvisosA } from './avisos'
 import { logger } from './logger-global'
-import { alEventoDeRust, pedirAlNucleo, rustEsDueno } from './rust-features'
+import { alEventoDeRust, pedirAlNucleo, pedirARust, rustEsDueno } from './rust-features'
 import { aplicarAgente, EspejoTerminales, leerCopia, type CopiaEstado } from './espejo-rust'
 import type { BackendInfo, TerminalBackend } from './daemon-client'
 import type { HookEventPayload, PendingPermission, SessionInfo, SpawnSpec } from '../shared/daemon-protocol'
@@ -94,9 +94,7 @@ if (rustEsDueno()) {
     const r = terminalesRust.aplicar(ev)
     if (r) terminalRemota.emit(r.nombre, ...r.args)
   })
-  alEventoDeRust('rust.avisos', (lista) => {
-    if (Array.isArray(lista)) for (const t of lista) if (typeof t === 'string') avisar(t)
-  })
+  mandarAvisosA((texto) => void pedirARust('rust.avisos', texto).catch(falla('pasar un aviso')))
 }
 
 export const copiaDeRust = (): CopiaEstado | undefined => copia

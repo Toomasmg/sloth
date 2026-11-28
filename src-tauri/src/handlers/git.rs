@@ -54,9 +54,6 @@ impl Perezosa {
         }
         let archivo = self.entorno.carpeta_features()?.join("git.json");
         let f = Arc::new(GitFeature::new(Git::new(ProcesoEjecutor), ContextoDeGit { entorno: self.entorno.clone() }, archivo));
-        for aviso in sloth_core::avisos::Avisos::global().tomar() {
-            sloth_core::logger_global::aviso(NOMBRE, &aviso);
-        }
         *g = Some(f.clone());
         Ok(f)
     }
