@@ -17,6 +17,8 @@ test('F6 recorre las zonas', async ({ sloth: { page } }) => {
       const z = document.activeElement?.closest('.sl-top, .sl-rail, .sl-side, .sl-main')
       return z ? z.className : null
     })
+  // La app ya cargó cuando la terminal del panel conectó y tomó el foco; antes los paneles todavía se montan.
+  await expect(page.locator('.pane.focused .xterm-helper-textarea')).toBeFocused()
   const vistas: (string | null)[] = []
   for (let i = 0; i < 4; i++) {
     await page.keyboard.press('F6')

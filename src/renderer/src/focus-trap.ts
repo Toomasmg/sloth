@@ -8,3 +8,11 @@ export function nextFocusIndex(count: number, current: number, shift: boolean): 
   if (shift) return current === 0 ? count - 1 : current - 1
   return current === count - 1 ? 0 : current + 1
 }
+
+/**
+ * Si algo que aparece solo (una terminal que terminó de conectar) puede llevarse el foco: solo cuando nadie lo
+ * tiene (`activo` es el body o nada) o cuando ya está adentro de su propio panel. Si no, pisa lo que eligió el usuario.
+ */
+export function focoLibrePara(activo: Element | null, body: Element | null, panel: Pick<Element, 'contains'> | null): boolean {
+  return !activo || activo === body || Boolean(panel?.contains(activo))
+}
