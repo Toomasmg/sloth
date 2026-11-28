@@ -75,8 +75,9 @@ Conectado: `git` (26 canales), `help` (2), `report` (4), `team-config` (11), `pr
 (`src-tauri/src/handlers/diagnostico.rs`), `feat:sleep:wake` (`handlers/sleep.rs`),
 `feat:permissions:list|decide|rule:set|rule:remove|addRules|undo|focus` (`handlers/permissions.rs`),
 `feat:move-account:summary|peek|move` (`handlers/move_account.rs`), `feat:rendimiento:estado|reaplicar`
-(`handlers/rendimiento.rs`) y `feat:perfiles:estado|crear|renombrar|cambiar|borrar|traerDeGithub|foto|actividad|cerrarAjenas`
-(`handlers/perfiles.rs`). Estas seis son del núcleo porque viven de su estado: ver `FUNCIONES_DEL_NUCLEO`.
+(`handlers/rendimiento.rs`), `feat:perfiles:estado|crear|renombrar|cambiar|borrar|traerDeGithub|foto|actividad|cerrarAjenas`
+(`handlers/perfiles.rs`) y los 16 de `feat:celular:*` (`handlers/celular.rs`). Estas siete son del núcleo porque viven
+de su estado: ver `FUNCIONES_DEL_NUCLEO`.
 
 - `sleep`: lo decide `nucleo/dormir.rs`, que el núcleo alimenta con cada hook, escritura, salida de terminal y la
   rehidratación del daemon. Un hilo revisa cada minuto (`SLOTH_SLEEP_AFTER_MS` para probar) y cierra la terminal de los
@@ -86,7 +87,7 @@ Conectado: `git` (26 canales), `help` (2), `report` (4), `team-config` (11), `pr
   cubre una regla se aprueba antes de mostrar la tarjeta (la ruta real se revisa contra el disco con
   `permissions_paths::DiscoReal`). Los avisos de Windows («pide permiso», «terminó», «te espera») salen del núcleo con el
   foco de la ventana de `Entorno`. En Tauri el aviso no tiene «Permitir» ni «Ver» y el clic no abre el espacio: Tauri no
-  da acciones ni el clic en Windows. «celular», que sigue en el apoyo, responde con `rust.nucleo decidirPermiso`.
+  da acciones ni el clic en Windows. «celular» decide desde el celu con el mismo `Permisos::decidir` de las tarjetas.
 - `move-account`: `nucleo/mover_cuenta.rs` valida como el TS (capacidad `moverCuenta`, carpeta y sesión de la cuenta
   destino, Claude trabajando o esperando), cierra la terminal, copia la conversación con `features::move_account` y
   cambia la cuenta del espacio directo en el store del núcleo (no hay canal de la UI para eso: `workspaces:update` solo
@@ -112,6 +113,17 @@ Conectado: `git` (26 canales), `help` (2), `report` (4), `team-config` (11), `pr
   proxy del sistema, y ureq no. La actividad (`<perfil>/actividad`) la escriben el núcleo (espacios), git (PR) y tickets
   con `perfiles_actividad::agregar_actividad`.
 
+- `celular`: la función entera está en `sloth_core::features::celular::principal` (configuración, servidor del Wi-Fi y
+  por Tailscale, quién entra, actividad, visores de terminal, ntfy y los canales) y el canal remoto en `celular::remoto`,
+  que publica por un socket de Realtime propio (`chat::realtime`, ahora también manda Broadcast) con el token de la sesión
+  del chat de Rust: un solo dueño del refresh token. Los timers de celular.ts son plazos de un solo hilo. La cáscara
+  (`nucleo/celular.rs`) implementa `ContextoCelular` sobre el núcleo: cuentas, espacios y agentes del store, permisos del
+  núcleo, la foto del buffer con un `start` vacío, las interfaces de red con `GetAdaptersAddresses` (los mismos nombres que
+  `os.networkInterfaces()`), y los íconos y xterm.js dentro del ejecutable (`include_bytes!`; en Tauri instalado el apoyo no
+  los encontraba). El núcleo le pasa la salida y el cierre de cada terminal, los hooks y los pedidos de permiso que no
+  resolvió una regla. Arranca con la sesión del chat ya conectada (`Nucleo::arrancar_celular`, en `lib.rs`). El TS
+  (`src/main/features/celular*.ts`) queda como respaldo: Electron lo sigue usando.
+
 - `diagnostico`: el texto sale del log en memoria de Rust, de la marca de cierre inesperado (`logs/sesion.json`, que Rust
   toma al arrancar y deja limpia en `al_salir`; `MarcaDeSesion` en `nucleo/arranque.rs`) y de los ajustes del núcleo. Las
   funciones activas son las de Rust más las que el apoyo registró (las manda con `rust.nucleo listo`). En lugar de
@@ -120,9 +132,8 @@ Conectado: `git` (26 canales), `help` (2), `report` (4), `team-config` (11), `pr
 - `chat`: config y login (`principal`), datos y Realtime (`datos`) y el lado main del MCP (`mcp_main`), con la sesión cifrada
   como en Electron. Si una cuenta tiene terminales abiertas se pregunta con `pty:cuentaOcupada`; `cuentaPreparada`,
   `cuentaBorrada` y `terminalCerrada` se los avisa el núcleo directo (`AlHook::al_evento`). Los avisos a la persona van
-  a `Avisos::global()` (los muestra `avisos`). «celular» sigue en Node y usa la sesión del
-  chat para su canal remoto: Rust le avisa URL, clave pública y usuario (`chat:sesion`, nunca tokens) y el cliente de Node
-  pide el token con `rust.chat token` en cada uso; así hay un solo dueño del refresh token. El aviso del sistema de un mensaje
+  a `Avisos::global()` (los muestra `avisos`). «celular» toma la sesión con `Chat::sesion_chat` (cerrar las sesiones de
+  los otros dispositivos es `Auth::cerrar_otras`). El aviso del sistema de un mensaje
   no abre la conversación al hacer clic: el aviso de Tauri en Windows no avisa el clic. El TS de chat
   (`src/main/features/chat*.ts`) queda como respaldo, igual que el de git: Electron lo sigue usando.
 
@@ -165,8 +176,7 @@ Conectado: `git` (26 canales), `help` (2), `report` (4), `team-config` (11), `pr
   al dueño `accounts:add` (y `accounts:setShareSetup` si el archivo lo apaga), `workspaces:remove` y `workspaces:add`;
   plantillas, ajustes y reglas los sigue guardando la UI con sus canales.
 
-Por qué el resto sigue en el proceso de apoyo:
-
+Siguen en el proceso de apoyo `avisos` (muestra los avisos a la persona, también los de Rust) y `perfiles`.
 
 El TS de `git` (`src/main/features/git.ts`, `git-ops`, `git-run`) queda como respaldo: Electron lo sigue usando y worktrees,
 prs y otros lo importan. Se borra cuando Electron se retire.

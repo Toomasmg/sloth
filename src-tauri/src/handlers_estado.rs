@@ -499,15 +499,6 @@ pub fn atender_apoyo(n: &Nucleo, op: &str, args: &[Value]) -> Respuesta {
                     n.backend()?;
                     Ok(n.terminales_si_hay().map(|t| t.info()).unwrap_or(Value::Null))
                 }
-                // `celular` (todavía en el apoyo) responde desde el celu con la misma lógica que las tarjetas.
-                "decidirPermiso" => {
-                    let eleccion = match texto(2)? {
-                        "allow" => sloth_core::features::permissions::Eleccion::Allow,
-                        "deny" => sloth_core::features::permissions::Eleccion::Deny,
-                        _ => return Err(PEDIDO_INVALIDO.into()),
-                    };
-                    n.permisos.decidir(n, texto(1)?, eleccion, None).map(|_| Value::Null)
-                }
                 "listo" => {
                     n.marcar_apoyo_listo(nombres_de_funciones(a(1)));
                     Ok(Value::Null)
@@ -820,7 +811,7 @@ mod tests {
     fn diagnostico_lista_las_funciones_de_rust_y_del_apoyo_y_avisa_el_cierre_inesperado_una_vez() {
         let mut a = armar("diagnostico", None, None);
         crate::handlers::diagnostico::registrar(&mut a.router, &a.nucleo, "142.0.3595.53".into());
-        a.nucleo.marcar_apoyo_listo(nombres_de_funciones(&json!(["", 7, "x".repeat(65), "celular"])));
+        a.nucleo.marcar_apoyo_listo(nombres_de_funciones(&json!(["", 7, "x".repeat(65), "externa"])));
         let (_, _) = crate::nucleo::arranque::MarcaDeSesion::iniciar(&a.raiz);
         let (marca, crash) = crate::nucleo::arranque::MarcaDeSesion::iniciar(&a.raiz);
         assert!(crash);
@@ -829,7 +820,7 @@ mod tests {
         let texto = invocar(&a, "feat:diagnostico:texto", vec![]).unwrap();
         let texto = texto.as_str().unwrap();
         assert!(texto.contains("WebView2 142.0.3595.53") && !texto.contains("Electron"), "{texto}");
-        assert!(texto.contains("settings, diagnostico, sleep, permissions, move-account, rendimiento, perfiles, celular
+        assert!(texto.contains("settings, diagnostico, sleep, permissions, move-account, rendimiento, perfiles, celular, externa
 "), "{texto}");
         assert!(texto.contains("Funciones activas: git, "), "{texto}");
         assert!(texto.contains("La sesión anterior terminó de forma inesperada."));
@@ -1226,5 +1217,41 @@ mod tests {
         invocar(&a, "daemon:shutdown", vec![]).unwrap();
         drop(a);
         let _ = std::fs::remove_dir_all(&carpeta);
+    }
+
+    #[test]
+    fn celular_atiende_sus_canales_desde_el_nucleo_y_ve_cuentas_espacios_y_permisos() {
+        use sloth_core::features::celular::actividad::Quien;
+        use sloth_core::features::celular::servidor::Decision;
+        let repo = std::env::temp_dir().to_string_lossy().into_owned();
+        let mut a = armar("celular", Some(estado_con_espacio(&repo)), None);
+        crate::handlers::celular::registrar(&mut a.router, &a.nucleo);
+        assert_eq!(invocar(&a, "feat:celular:vista", vec![]).unwrap_err(), "Sloth todavía está arrancando.");
+        a.nucleo.arrancar_celular(Arc::new(|| None));
+
+        let v = invocar(&a, "feat:celular:vista", vec![]).unwrap();
+        assert_eq!((v["encendido"].clone(), v["escuchando"].clone(), v["remoto"]["estado"].clone()), (json!(false), json!(false), json!("apagado")));
+        assert_eq!(invocar(&a, "feat:celular:terminal", vec![json!("si")]).unwrap_err(), "Valor inválido.");
+        assert_eq!(invocar(&a, "feat:celular:aprobar", vec![json!(true)]).unwrap()["aprobar"], true);
+        assert!(a.plataforma.eventos.lock().unwrap().iter().any(|(c, args)| c == "feat:celular:changed" && args[0]["aprobar"] == true), "la UI se entera");
+        let r = invocar(&a, "feat:celular:remoto", vec![json!({ "encendido": true })]).unwrap();
+        assert_eq!((r["remoto"]["estado"].clone(), r["remoto"]["enlace"].clone()), (json!("sin-chat"), Value::Null), "sin sesión del chat no hay canal remoto");
+        assert_eq!(invocar(&a, "feat:celular:visto-ip", vec![]).unwrap(), Value::Null);
+        let guardado: Value = serde_json::from_str(&std::fs::read_to_string(a.nucleo.arranque.perfil.join("features").join("celular.json")).unwrap()).unwrap();
+        assert_eq!((guardado["version"].clone(), guardado["aprobar"].clone()), (json!(2), json!(true)));
+
+        a.nucleo.fijar_agente("w1", sloth_core::app_state::EstadoDeAgente { estado: EstadoAgente::Working, detalle: None, at: 3 });
+        let p = a.nucleo.celular().unwrap().proveedor();
+        let e = serde_json::to_value(p.estado(None)).unwrap();
+        assert_eq!((e["cuentas"][0]["id"].clone(), e["cuentas"][0]["nombre"].clone()), (json!("a1"), json!("Prueba")));
+        assert_eq!((e["sesiones"][0]["id"].clone(), e["sesiones"][0]["estado"].clone()), (json!("w1"), json!("working")));
+        assert_eq!(p.decidir("p1", Decision::Allow, None).unwrap_err(), "Las terminales todavía no están listas. Probá de nuevo.", "decide con los permisos del núcleo");
+        assert!(!p.puede_aprobar(Some(&Quien::nuevo("192.168.1.2", "x"))), "un celu sin acceso no aprueba");
+        assert!(p.icono(None).is_some_and(|png| png.starts_with(b"\x89PNG")));
+        assert!(p.icono(Some("otro.png")).is_none());
+        assert!(p.xterm().is_some_and(|(js, css)| js.contains("Terminal") && css.contains(".xterm")));
+
+        let redes = crate::nucleo::celular::interfaces_de_red();
+        assert!(redes.iter().flat_map(|(_, l)| l).any(|i| i.address == "127.0.0.1" && i.v4 && i.internal), "{redes:?}");
     }
 }

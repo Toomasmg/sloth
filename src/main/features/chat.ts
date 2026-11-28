@@ -16,7 +16,6 @@ import { escribirJsonAtomico, leerJson, respaldar } from '../json-file'
 import { avisar } from '../avisos'
 import { registerChatMcp } from './chat-mcp'
 import { carpetaFeatures } from '../perfil'
-import { alEventoDeRust, pedirARust } from '../rust-features'
 
 /**
  * Función «chat» (lado main): config de Supabase, login con GitHub (PKCE) y sesión cifrada.
@@ -54,49 +53,9 @@ export interface SesionChat {
 
 let leerSesion: (() => SesionChat | null) | null = null
 
-/** Se lee en cada uso porque la sesión cambia sin aviso (login, logout, otra config). En Tauri la da el chat de Rust. */
+/** Se lee en cada uso porque la sesión cambia sin aviso (login, logout, otra config). */
 export function sesionChat(): SesionChat | null {
-  return leerSesion?.() ?? sesionDeRust
-}
-
-/**
- * En Tauri el chat corre en Rust y «celular» sigue acá: Rust avisa URL, clave pública y usuario (nunca tokens) cada vez
- * que cambia la sesión, y este cliente pide el token a Rust en cada uso. Así hay un solo dueño del refresh token: si los
- * dos lo renovaran, el que llega segundo dejaría al otro sin sesión.
- */
-let sesionDeRust: SesionChat | null = null
-
-function fijarSesionDeRust(raw: unknown): void {
-  const o = isObj(raw) ? raw : {}
-  const txt = (v: unknown, max: number): string | undefined => (typeof v === 'string' && v.length > 0 && v.length <= max ? v : undefined)
-  const supabaseUrl = txt(o.supabaseUrl, 300)
-  const anonKey = txt(o.anonKey, 2000)
-  const userId = txt(o.userId, 64)
-  if (!supabaseUrl?.startsWith('https://') || !anonKey || !userId) {
-    sesionDeRust = null
-    return
-  }
-  const s = sesionDeRust
-  if (s && s.supabaseUrl === supabaseUrl && s.anonKey === anonKey && s.userId === userId) return
-  const client = createClient(supabaseUrl, anonKey, {
-    accessToken: async () => {
-      const t = await pedirARust('rust.chat', 'token')
-      return typeof t === 'string' ? t : null
-    }
-  })
-  sesionDeRust = {
-    client,
-    supabaseUrl,
-    anonKey,
-    userId,
-    cerrarOtras: () => pedirARust('rust.chat', 'cerrarOtras').then(() => null, (e: unknown) => msg(e))
-  }
-}
-
-/** Desde el arranque: la sesión que ya tenía Rust y las que vengan. */
-export function escucharSesionDeRust(falla: (e: unknown) => void): void {
-  alEventoDeRust('chat:sesion', fijarSesionDeRust)
-  pedirARust('rust.chat', 'sesion').then(fijarSesionDeRust, falla)
+  return leerSesion?.() ?? null
 }
 
 interface SavedFile {

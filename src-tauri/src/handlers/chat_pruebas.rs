@@ -5,7 +5,7 @@ use crate::tests_comunes::{EntornoDePrueba, ReenvioNulo};
 use sloth_core::features::chat::config::huella_de_key;
 use sloth_core::features::chat::datos::Canales;
 use sloth_core::features::chat::gotrue::clave_de_almacenamiento;
-use sloth_core::features::chat::http::{ErrorRed, Respuesta as RespuestaHttp};
+use sloth_core::features::chat::http::{ErrorRed, Pedido, Respuesta as RespuestaHttp};
 use sloth_core::features::chat::realtime::{Canal, EventoRealtime};
 use std::fs;
 use std::time::Instant;
@@ -75,6 +75,9 @@ impl Canales for CanalesMudos {
     fn unir(&self, _: Canal) {}
     fn salir(&self, _: &str) {}
     fn renovar_token(&self) {}
+    fn mandar(&self, _: &str, _: &str, _: Value) -> bool {
+        false
+    }
     fn cerrar(&self) {}
 }
 
@@ -236,30 +239,23 @@ async fn una_invitacion_pide_confirmar_el_servidor_y_se_valida_lo_que_llega() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn con_sesion_guardada_entra_carga_los_equipos_y_avisa_la_sesion_a_celular() {
+async fn con_sesion_guardada_entra_carga_los_equipos_y_le_da_la_sesion_a_celular() {
     let p = armar_prueba("chat-sesion", None);
     guardar_config(&p);
     guardar_sesion(&p);
     p.chat.arrancar().unwrap();
     p.esperar("sesión iniciada", |p| p.ultimo_evento("feat:chat:snapshot").is_some_and(|s| s["auth"]["status"] == "signedIn")).await;
     p.esperar("equipos cargados", |p| p.ultimo_evento("feat:chat:snapshot").is_some_and(|s| s["teams"][0]["name"] == "Equipo A")).await;
-    let sesiones: Vec<Value> = p.al_apoyo.lock().unwrap().iter().filter(|(n, _)| n == "chat:sesion").map(|(_, a)| a[0].clone()).collect();
-    assert_eq!(sesiones.last().unwrap(), &json!({ "supabaseUrl": URL, "anonKey": KEY, "userId": ME }));
-    assert!(!sesiones.iter().any(|s| s.to_string().contains("jwt")), "a celular nunca le llega un token por evento");
-    assert_eq!(p.chat.nativo("rust.chat", &[json!("token")]), Some(Ok(json!("jwt"))));
-    assert_eq!(p.chat.nativo("rust.chat", &[json!("sesion")]), Some(Ok(json!({ "supabaseUrl": URL, "anonKey": KEY, "userId": ME }))));
-    assert_eq!(p.chat.nativo("rust.chat", &[json!("cerrarOtras")]), Some(Ok(Value::Null)));
-    let logout = p.http.pedidos.lock().unwrap().iter().find(|x| x.url.contains("/auth/v1/logout")).cloned().unwrap();
-    assert_eq!(logout.url, format!("{URL}/auth/v1/logout?scope=others"));
-    assert!(logout.cabeceras.iter().any(|(k, v)| k == "authorization" && v == "Bearer jwt"));
-    assert!(p.chat.nativo("rust.chat", &[json!("otra")]).unwrap().is_err());
-    assert!(p.chat.nativo("rust.otra", &[]).is_none());
+    let s = p.chat.sesion_chat().expect("con sesión");
+    assert_eq!((s.supabase_url.as_str(), s.anon_key.as_str(), s.user_id.as_str()), (URL, KEY, ME));
+    assert_eq!(s.auth.token_de_acceso().as_deref(), Some("jwt"));
+    assert!(!p.al_apoyo.lock().unwrap().iter().any(|(n, _)| n == "chat:sesion"), "el proceso de apoyo ya no necesita la sesión");
+    assert!(p.chat.nativo("rust.chat", &[json!("token")]).is_none());
     assert_eq!(p.pedir("inviteText", vec![json!(EQ), Value::Null]).await, Err("Solo el owner o un admin puede invitar.".to_string()));
     assert_eq!(p.pedir("messages", vec![json!({ "kind": "team", "id": "no" })]).await.unwrap_err(), "Conversación inválida.");
     p.pedir("signOut", vec![]).await.unwrap();
     assert_eq!(p.ultimo_evento("feat:chat:snapshot").unwrap()["auth"]["status"], json!("signedOut"));
-    assert_eq!(p.al_apoyo.lock().unwrap().iter().rev().find(|(n, _)| n == "chat:sesion").unwrap().1, json!([null]));
-    assert_eq!(p.chat.nativo("rust.chat", &[json!("token")]), Some(Ok(Value::Null)));
+    assert!(p.chat.sesion_chat().is_none());
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -275,7 +271,7 @@ async fn una_config_guardada_invalida_se_avisa_a_la_persona() {
 #[tokio::test(flavor = "multi_thread")]
 async fn los_ajustes_de_avisos_se_leen_sin_escribirlos() {
     let p = armar_prueba("chat-ajustes", None);
-    let env = EntornoChat { entorno: p.t.entorno.clone(), carpeta_features: p.features(), principal: OnceLock::new(), sesion_avisada: Mutex::new(None) };
+    let env = EntornoChat { entorno: p.t.entorno.clone(), carpeta_features: p.features() };
     assert_eq!(env.ajustes(), AjustesAviso { notificar_equipo: true, no_molestar: false });
     fs::create_dir_all(p.features()).unwrap();
     let texto = json!({ "noMolestar": true, "notify": { "team": false } }).to_string();

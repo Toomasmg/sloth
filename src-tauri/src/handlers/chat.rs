@@ -1,7 +1,7 @@
 //! Canales `feat:chat:*` en Rust: config y login (`principal`), datos y Realtime (`datos`) y el lado main del MCP
 //! (`mcp_main`), todo de `sloth_core::features::chat`. Acá están los entornos de esas piezas sobre la cáscara: cuentas y
 //! espacios leídos del estado sin escribirlo, terminales pedidas al dueño por el router, ajustes de solo lectura, avisos
-//! del sistema y la sesión que «celular» (todavía en el proceso de apoyo) reusa para su canal remoto.
+//! del sistema y la sesión que «celular» (del núcleo) reusa para su canal remoto.
 use super::comun::{ahora_ms, nuevo_uuid, texto};
 use super::{a_json, arg, AlHook};
 use crate::entorno::Entorno;
@@ -9,21 +9,20 @@ use crate::router::{Respuesta, Router};
 use serde_json::{json, Value};
 use sloth_core::cuentas::AVISO_PROVEEDOR_DESCONOCIDO;
 use sloth_core::features::chat::datos::{AjustesAviso, Fabrica};
-use sloth_core::features::chat::http::{Http, HttpUreq, Pedido};
+use sloth_core::features::chat::http::{Http, HttpUreq};
 use sloth_core::features::chat::mcp_main::{correr_claude, CuentaMcp, EntornoMcp, EspacioMcp, McpMain, ProveedorMcp};
-use sloth_core::features::chat::principal::{EntornoPrincipal, Principal};
+use sloth_core::features::chat::principal::{EntornoPrincipal, Principal, SesionChat};
 use sloth_core::features::chat::sesion::{AlmacenSecreto, Sesion};
 use sloth_core::features::chat::tipos::ChatConvRef;
 use sloth_core::proveedores::{nombre_proveedor, proveedor_id_de, ProveedorId};
 use sloth_core::proveedores_fs::{env_cuenta, resolver_exe_claude};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, OnceLock, Weak};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 pub const NOMBRE: &str = "chat";
 
 const CLI_MS: u64 = 30_000;
-const CERRAR_OTRAS_MS: u64 = 8_000;
 const ESPERA_TERMINALES: Duration = Duration::from_secs(20);
 const MAX_ARRANQUE: Duration = Duration::from_secs(60);
 
@@ -80,38 +79,11 @@ impl AlmacenSecreto for SinCifrado {
 struct EntornoChat {
     entorno: Arc<Entorno>,
     carpeta_features: PathBuf,
-    principal: OnceLock<Weak<Principal>>,
-    /// Última sesión avisada al proceso de apoyo, para no repetir el aviso en cada snapshot.
-    sesion_avisada: Mutex<Option<String>>,
-}
-
-impl EntornoChat {
-    fn sesion_para_apoyo(&self) -> Value {
-        let s = self.principal.get().and_then(Weak::upgrade).and_then(|p| p.sesion_chat());
-        s.map(|s| json!({ "supabaseUrl": s.supabase_url, "anonKey": s.anon_key, "userId": s.user_id })).unwrap_or(Value::Null)
-    }
-
-    /// «celular» arma su canal remoto con esta sesión: se le avisa cuando cambia (nunca con tokens; los pide aparte).
-    fn avisar_sesion(&self) {
-        let v = self.sesion_para_apoyo();
-        let clave = v.to_string();
-        {
-            let mut g = self.sesion_avisada.lock().unwrap_or_else(|e| e.into_inner());
-            if g.as_deref() == Some(clave.as_str()) {
-                return;
-            }
-            *g = Some(clave);
-        }
-        self.entorno.al_apoyo("chat:sesion", json!([v]));
-    }
 }
 
 impl EntornoPrincipal for EntornoChat {
     fn emitir(&self, canal: &str, payload: Value) {
         self.entorno.emitir(NOMBRE, canal, &[payload]);
-        if canal == "snapshot" {
-            self.avisar_sesion();
-        }
     }
     fn log(&self, msg: &str) {
         sloth_core::logger_global::info(NOMBRE, msg);
@@ -289,13 +261,11 @@ impl Chat {
         let raiz = self.entorno.raiz();
         let almacen = self.opciones.almacen.clone().unwrap_or_else(|| almacen_del_sistema(&raiz));
         let sesion = Arc::new(Sesion::abrir(&features.join("chat-session.bin"), almacen, |m| sloth_core::logger_global::info(NOMBRE, m)));
-        let env = Arc::new(EntornoChat { entorno: self.entorno.clone(), carpeta_features: features.clone(), principal: OnceLock::new(), sesion_avisada: Mutex::new(None) });
+        let env = Arc::new(EntornoChat { entorno: self.entorno.clone(), carpeta_features: features.clone() });
         let principal = Principal::nuevo(env.clone(), self.opciones.http.clone(), sesion, self.opciones.fabrica.clone());
         if let Some(p) = &self.opciones.puertos {
             principal.usar_puertos(p.clone());
         }
-        let _ = env.principal.set(Arc::downgrade(&principal));
-        env.avisar_sesion();
         let mcp_env = Arc::new(EntornoMcpChat { entorno: self.entorno.clone(), claude: Mutex::new(None), exe_fijo: self.opciones.exe_claude.clone() });
         let mcp = McpMain::nuevo(mcp_env.clone(), principal.datos().clone(), raiz, features);
         let p = Arc::new(Piezas { principal, mcp, mcp_env });
@@ -318,32 +288,9 @@ impl Chat {
         Ok(())
     }
 
-    fn sesion_para_apoyo(&self) -> Respuesta {
-        let p = self.piezas()?;
-        let s = p.principal.sesion_chat();
-        Ok(s.map(|s| json!({ "supabaseUrl": s.supabase_url, "anonKey": s.anon_key, "userId": s.user_id })).unwrap_or(Value::Null))
-    }
-
-    fn token(&self) -> Respuesta {
-        let p = self.piezas()?;
-        Ok(p.principal.sesion_chat().and_then(|s| s.auth.token_de_acceso()).map(Value::String).unwrap_or(Value::Null))
-    }
-
-    /// `auth.signOut({ scope: 'others' })` de supabase-js: cierra las sesiones de los otros dispositivos, no la de Sloth.
-    fn cerrar_otras(&self) -> Respuesta {
-        let p = self.piezas()?;
-        let s = p.principal.sesion_chat().ok_or("Sin sesión en el chat.")?;
-        let token = s.auth.token_de_acceso().ok_or("Sin sesión en el chat.")?;
-        let pedido = Pedido::nuevo("POST", &format!("{}/auth/v1/logout?scope=others", s.supabase_url))
-            .con_cabecera("apikey", &s.anon_key)
-            .con_cabecera("authorization", &format!("Bearer {token}"))
-            .con_timeout(CERRAR_OTRAS_MS);
-        let r = self.opciones.http.pedir(&pedido).map_err(|e| e.to_string())?;
-        if r.ok() {
-            return Ok(Value::Null);
-        }
-        let detalle = r.json().and_then(|v| texto(&v, "msg").or_else(|| texto(&v, "message")).or_else(|| texto(&v, "error_description")));
-        Err(detalle.map(|d| d.chars().take(200).collect()).unwrap_or_else(|| format!("Supabase respondió con un error (código {}).", r.estado)))
+    /// La sesión del chat, que «celular» usa para su canal remoto. Con el perfil todavía sin cargar, no hay.
+    pub fn sesion_chat(&self) -> Option<SesionChat> {
+        self.piezas().ok()?.principal.sesion_chat()
     }
 }
 
@@ -378,18 +325,6 @@ impl AlHook for Chat {
         }
     }
 
-    fn nativo(&self, op: &str, args: &[Value]) -> Option<Respuesta> {
-        if op != "rust.chat" {
-            return None;
-        }
-        Some(match arg(args, 0).as_str() {
-            Some("sesion") => self.sesion_para_apoyo(),
-            Some("token") => self.token(),
-            Some("cerrarOtras") => self.cerrar_otras(),
-            _ => Err("Pedido inválido.".into()),
-        })
-    }
-
     fn al_salir(&self) {
         self.cerrado.store(true, std::sync::atomic::Ordering::SeqCst);
         if let Some(p) = self.ya_armado() {
@@ -419,7 +354,7 @@ pub fn armar(entorno: Arc<Entorno>, opciones: Opciones) -> Arc<Chat> {
     Arc::new(Chat { entorno, opciones, piezas: Mutex::new(None), cerrado: std::sync::atomic::AtomicBool::new(false) })
 }
 
-pub fn registrar(router: &mut Router, entorno: Arc<Entorno>) -> Arc<dyn AlHook> {
+pub fn registrar(router: &mut Router, entorno: Arc<Entorno>) -> Arc<Chat> {
     let c = armar(entorno, Opciones::default());
     registrar_canales(router, &c);
     arrancar_cuando_haya_perfil(c.clone());
