@@ -7,6 +7,7 @@ pub mod arranque;
 pub mod cuentas;
 pub mod dormir;
 pub mod mover_cuenta;
+pub mod perfiles;
 pub mod permisos;
 pub mod rendimiento;
 pub mod terminales;
@@ -96,6 +97,7 @@ pub struct Nucleo {
     pub dormir: dormir::Dormir,
     pub permisos: permisos::Permisos,
     pub mover_cuenta: mover_cuenta::MoverCuenta,
+    pub perfiles: perfiles::Perfiles,
     pub rendimiento: Arc<rendimiento::Rendimiento>,
     /// La vista de las funciones (foco de la ventana y avisos del sistema): la deja `arrancar` después de crear el núcleo.
     entorno: OnceLock<Arc<crate::entorno::Entorno>>,
@@ -114,6 +116,7 @@ impl Nucleo {
         for id in dormir.dormidos() {
             agentes.fijar(&id, EstadoDeAgente { estado: EstadoAgente::Sleeping, detalle: None, at: ahora_ms() });
         }
+        let perfiles = perfiles::Perfiles::nuevos(arranque.indice.clone());
         let ajuste_de_rendimiento = ajustes.actuales().get("rendimiento").cloned().unwrap_or(Value::Null);
         Arc::new_cyclic(|yo: &Weak<Nucleo>| {
             let debil = yo.clone();
@@ -175,6 +178,7 @@ impl Nucleo {
                 dormir,
                 permisos,
                 mover_cuenta: Default::default(),
+                perfiles,
                 rendimiento,
                 entorno: OnceLock::new(),
                 yo: yo.clone(),

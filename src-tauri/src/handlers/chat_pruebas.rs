@@ -268,9 +268,8 @@ async fn una_config_guardada_invalida_se_avisa_a_la_persona() {
     fs::create_dir_all(p.features()).unwrap();
     fs::write(p.features().join("chat.json"), json!({ "config": { "supabaseUrl": "http://x", "anonKey": "" } }).to_string()).unwrap();
     p.pedir("state", vec![]).await.unwrap();
-    let avisos: Vec<Value> = p.al_apoyo.lock().unwrap().iter().filter(|(n, _)| n == "aviso").map(|(_, a)| a[0].clone()).collect();
+    let avisos: Vec<String> = sloth_core::avisos::Avisos::global().tomar().into_iter().filter(|a| a.starts_with("La configuración guardada del chat no es válida")).collect();
     assert_eq!(avisos.len(), 1, "{avisos:?}");
-    assert!(avisos[0].as_str().unwrap().starts_with("La configuración guardada del chat no es válida"));
 }
 
 #[tokio::test(flavor = "multi_thread")]

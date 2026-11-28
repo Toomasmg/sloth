@@ -6,6 +6,7 @@ use serde::Serialize;
 use serde_json::Value;
 use std::sync::Arc;
 
+pub mod avisos;
 pub mod broadcast;
 pub mod chat;
 pub mod comun;
@@ -17,6 +18,7 @@ pub mod help;
 pub mod history;
 pub mod move_account;
 pub mod onboarding;
+pub mod perfiles;
 pub mod permissions;
 pub mod prs;
 pub mod rendimiento;
@@ -42,11 +44,11 @@ pub fn a_json<T: Serialize>(r: Result<T, String>) -> Respuesta {
 }
 
 /// Las funciones del lado main que atiende Rust. El proceso de apoyo no las registra ni las corre.
-pub const FUNCIONES_EN_RUST: &[&str] = &[git::NOMBRE, help::NOMBRE, report::NOMBRE, team_config::NOMBRE, prs::NOMBRE, chat::NOMBRE, history::NOMBRE, templates::NOMBRE, worktrees::NOMBRE, dictado::NOMBRE, export_import::NOMBRE, onboarding::NOMBRE, tickets::NOMBRE, team::NOMBRE, tray::NOMBRE, updater::NOMBRE, broadcast::NOMBRE];
+pub const FUNCIONES_EN_RUST: &[&str] = &[git::NOMBRE, help::NOMBRE, report::NOMBRE, team_config::NOMBRE, prs::NOMBRE, chat::NOMBRE, history::NOMBRE, templates::NOMBRE, worktrees::NOMBRE, dictado::NOMBRE, export_import::NOMBRE, onboarding::NOMBRE, tickets::NOMBRE, team::NOMBRE, tray::NOMBRE, updater::NOMBRE, broadcast::NOMBRE, avisos::NOMBRE];
 
 /// Las que atiende el núcleo porque viven de su estado (`handlers_estado.rs`, `diagnostico.rs`, `sleep.rs`,
-/// `permissions.rs`, `move_account.rs` y `rendimiento.rs`).
-pub const FUNCIONES_DEL_NUCLEO: &[&str] = &[crate::handlers_estado::NOMBRE_SETTINGS, diagnostico::NOMBRE, sleep::NOMBRE, permissions::NOMBRE, move_account::NOMBRE, rendimiento::NOMBRE];
+/// `permissions.rs`, `move_account.rs`, `rendimiento.rs` y `perfiles.rs`).
+pub const FUNCIONES_DEL_NUCLEO: &[&str] = &[crate::handlers_estado::NOMBRE_SETTINGS, diagnostico::NOMBRE, sleep::NOMBRE, permissions::NOMBRE, move_account::NOMBRE, rendimiento::NOMBRE, perfiles::NOMBRE];
 
 /// Todas las funciones que atiende Rust: las de los handlers y las del núcleo.
 pub fn nombres_en_rust() -> impl Iterator<Item = &'static str> {
@@ -68,10 +70,11 @@ pub fn registrar_todo(router: &mut Router, entorno: &Arc<Entorno>) -> Vec<Arc<dy
     export_import::registrar(router, entorno.clone());
     onboarding::registrar(router, entorno.clone());
     broadcast::registrar(router, entorno.clone());
+    let avisos = avisos::registrar(router, entorno.clone());
     // Equipo arma su vista con lo que Tickets tiene en memoria: van juntas.
     let t = tickets::registrar(router, entorno.clone());
     team::registrar(router, entorno.clone(), t.clone());
-    vec![git::registrar(router, entorno.clone()), prs::registrar(router, entorno.clone()), chat::registrar(router, entorno.clone()), t as Arc<dyn AlHook>]
+    vec![git::registrar(router, entorno.clone()), prs::registrar(router, entorno.clone()), chat::registrar(router, entorno.clone()), t as Arc<dyn AlHook>, avisos]
 }
 
 /// Los hooks de Claude que el núcleo (dueño de la conexión con el daemon) les pasa a las funciones de Rust.

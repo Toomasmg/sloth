@@ -66,7 +66,7 @@ depende de `sloth-core` por path; con el mismo `CARGO_TARGET_DIR` las dependenci
 
 Conectado: `git` (26 canales), `help` (2), `report` (4), `team-config` (11), `prs` (9), `chat` (42), `history` (9),
 `templates` (10), `worktrees` (7), `dictado` (2), `export-import` (10), `onboarding` (6), `tickets` (20),
-`team` (4), `tray` (2), `updater` (7), `broadcast` (2) y el núcleo
+`team` (4), `tray` (2), `updater` (7), `broadcast` (2), `avisos` (1) y el núcleo
 (`src-tauri/src/handlers_estado.rs`): `state:get`, `permission:pending`, `daemon:info`, `daemon:shutdown`, `accounts:add`,
 `accounts:setShareSetup`, `accounts:remove`, `accounts:statuses`, `accounts:agentes`, `accounts:usage`,
 `accounts:limitesCodex`, `accounts:setLimitesExperimentales`, `accounts:setAvisoDeTurno`, `workspaces:add|remove|update|reveal`, `ui:openPanes`,
@@ -74,8 +74,9 @@ Conectado: `git` (26 canales), `help` (2), `report` (4), `team-config` (11), `pr
 `feat:settings:get|set|reset|pickProjectsDir`, `feat:diagnostico:texto|crashPrevio|errorRenderer`
 (`src-tauri/src/handlers/diagnostico.rs`), `feat:sleep:wake` (`handlers/sleep.rs`),
 `feat:permissions:list|decide|rule:set|rule:remove|addRules|undo|focus` (`handlers/permissions.rs`),
-`feat:move-account:summary|peek|move` (`handlers/move_account.rs`) y `feat:rendimiento:estado|reaplicar`
-(`handlers/rendimiento.rs`). Estas cinco son del núcleo porque viven de su estado: ver `FUNCIONES_DEL_NUCLEO`.
+`feat:move-account:summary|peek|move` (`handlers/move_account.rs`), `feat:rendimiento:estado|reaplicar`
+(`handlers/rendimiento.rs`) y `feat:perfiles:estado|crear|renombrar|cambiar|borrar|traerDeGithub|foto|actividad|cerrarAjenas`
+(`handlers/perfiles.rs`). Estas seis son del núcleo porque viven de su estado: ver `FUNCIONES_DEL_NUCLEO`.
 
 - `sleep`: lo decide `nucleo/dormir.rs`, que el núcleo alimenta con cada hook, escritura, salida de terminal y la
   rehidratación del daemon. Un hilo revisa cada minuto (`SLOTH_SLEEP_AFTER_MS` para probar) y cierra la terminal de los
@@ -101,6 +102,16 @@ Conectado: `git` (26 canales), `help` (2), `report` (4), `team-config` (11), `pr
   energía al núcleo además de al apoyo. Sin `stderr`, el error de un script que falla o vence es «El script de
   rendimiento falló.» (Node mostraba «Command failed: …»).
 
+- `perfiles`: `nucleo/perfiles.rs` con `perfiles_fs`, `perfiles_actividad` y `perfiles_github` de `sloth-core`, mismos textos
+  que el TS. `perfiles.json` lo escribe solo Rust (tmp + rename, `version: 1`); el índice que se ve se relee después de
+  cada cambio y, si releerlo falla, se conserva el anterior. Cambiar valida el destino antes de cerrar nada, cierra las
+  terminales del perfil si se pidió, guarda el activo, marca `cambiando_perfil` y 150 ms después (para que la respuesta
+  llegue a la UI) reinicia con `Plataforma::reiniciar` desde otro hilo: así pasa por `RunEvent::Exit`, `al_salir`
+  conserva las terminales y se cierra el apoyo. «Traer de GitHub» corre `gh api user` con el ejecutor de git (15 s,
+  16 KB) y baja la foto con ureq sin redirecciones y cortada a 512 KB; Electron la bajaba con `net.fetch`, que usa el
+  proxy del sistema, y ureq no. La actividad (`<perfil>/actividad`) la escriben el núcleo (espacios), git (PR) y tickets
+  con `perfiles_actividad::agregar_actividad`.
+
 - `diagnostico`: el texto sale del log en memoria de Rust, de la marca de cierre inesperado (`logs/sesion.json`, que Rust
   toma al arrancar y deja limpia en `al_salir`; `MarcaDeSesion` en `nucleo/arranque.rs`) y de los ajustes del núcleo. Las
   funciones activas son las de Rust más las que el apoyo registró (las manda con `rust.nucleo listo`). En lugar de
@@ -108,13 +119,17 @@ Conectado: `git` (26 canales), `help` (2), `report` (4), `team-config` (11), `pr
 
 - `chat`: config y login (`principal`), datos y Realtime (`datos`) y el lado main del MCP (`mcp_main`), con la sesión cifrada
   como en Electron. Si una cuenta tiene terminales abiertas se pregunta con `pty:cuentaOcupada`; `cuentaPreparada`,
-  `cuentaBorrada` y `terminalCerrada` se los avisa el núcleo directo (`AlHook::al_evento`). Los avisos a la persona se
-  muestran con la función `avisos` del proceso de apoyo (evento nativo `aviso`). «celular» sigue en Node y usa la sesión del
+  `cuentaBorrada` y `terminalCerrada` se los avisa el núcleo directo (`AlHook::al_evento`). Los avisos a la persona van
+  a `Avisos::global()` (los muestra `avisos`). «celular» sigue en Node y usa la sesión del
   chat para su canal remoto: Rust le avisa URL, clave pública y usuario (`chat:sesion`, nunca tokens) y el cliente de Node
   pide el token con `rust.chat token` en cada uso; así hay un solo dueño del refresh token. El aviso del sistema de un mensaje
   no abre la conversación al hacer clic: el aviso de Tauri en Windows no avisa el clic. El TS de chat
   (`src/main/features/chat*.ts`) queda como respaldo, igual que el de git: Electron lo sigue usando.
 
+- `avisos`: `feat:avisos:tomar` y el evento `feat:avisos:nuevos` salen de `sloth_core::avisos::Avisos::global()`, donde
+  avisan el arranque, los archivos de Rust y las funciones de Rust (`handlers/avisos.rs`). Las funciones que siguen en el
+  apoyo y sus archivos (`json-file.ts`) también avisan: `mandarAvisosA` de `src/main/avisos.ts` le pasa cada texto a Rust
+  con `rust.avisos`, así hay una sola lista y nadie más la vacía. Rust deja cada aviso en el log («avisos»), como Node.
 - `broadcast`: solo guarda los «Últimos envíos» (`features/broadcast.json`, por perfil); el envío lo hace la UI con
   `pty:write`.
 - `help`: el changelog lo genera `src-tauri/build.rs` desde `src/shared/changelog.ts` (`scripts/changelog-json.mjs`, con
@@ -169,15 +184,15 @@ de los agentes: `src-tauri/src/nucleo` (`Nucleo`). Electron no cambia (no hay pu
   migración. El apoyo espera la primera copia antes de arrancar su main (`whenReady` del shim).
 - **Copia de solo lectura:** Rust empuja por el protocolo del apoyo (`native-event`) `rust.estado` (store completo,
   solo lectura, confiable) después de cada cambio, `rust.ajustes`, `rust.agentes`/`rust.agente`, `rust.pty` (data,
-  exit, hook, permission, permission-resolved, write, tam, start, sesiones, ajenas, info) y `rust.avisos`. Del lado del
+  exit, hook, permission, permission-resolved, write, tam, start, sesiones, ajenas, info). Del lado del
   apoyo: `Store` en modo espejo, `currentSettings()` de la copia, `TerminalRemota` con la forma del backend del daemon
   (`src/main/nucleo-rust.ts`, lógica pura en `espejo-rust.ts`).
 - **Escrituras del apoyo:** el store espejo aplica el cambio en su copia (quien llama lo lee enseguida) y lo pide a Rust
   (`rust.store`: addAccount, updateAccount, updateWorkspace con los campos a quitar, removeAccount, addWorkspace,
   removeWorkspace, setOpenPanes); Rust valida, guarda y contesta con otra copia. `patchSettings` va por `rust.ajustes`.
   Terminales, agentes y lo demás por `rust.nucleo` (start, write, resize, kill, list, answer, setAgent, addWorkspace,
-  removeWorkspace, prepareAccount, cerrarAjenas, cambioDePerfil, cerrar, log). `write`, `resize` y `log` se atienden en
-  el orden en que llegan.
+  removeWorkspace, prepareAccount, cerrar, log). `write`, `resize` y `log` se atienden en
+  el orden en que llegan. Los avisos a la persona van por `rust.avisos` (ver `avisos` más arriba).
 - **Lo que Rust le pregunta al apoyo** (canales `nucleo:*`, que la interfaz no puede invocar): el comando de un espacio
   cuando una función del apoyo lo reemplaza (`nucleo:comando`) y el aviso antes de borrar una cuenta
   (`nucleo:cuentaBorrada`). Al preparar una cuenta Rust instala hooks y setup compartido, pone el aviso de turno de Codex
@@ -189,5 +204,6 @@ de los agentes: `src-tauri/src/nucleo` (`Nucleo`). Electron no cambia (no hay pu
   terminales en proceso de Electron. Al cerrar decide con `decidir_cierre_terminales` («Terminales vivas», cambio de
   perfil, terminales de otros perfiles).
 - **Sigue en el apoyo y escribe en userData sin ser estado:** los scripts de hooks (`writeHookScript`) y los archivos
-  de cada función que no pasó. `perfiles.json` lo reescribe la función `perfiles`
-  (crear, renombrar, cambiar); Rust solo lo lee y migra al arrancar.
+  de cada función que no pasó. `perfiles.json` es de Rust: el arranque lo migra y la función `perfiles` lo reescribe
+  (crear, renombrar, borrar, cambiar). El apoyo recibe el índice del arranque en `SLOTH_PERFIL_RUST` y ya no lo usa
+  después: ninguna de sus funciones lee perfiles.

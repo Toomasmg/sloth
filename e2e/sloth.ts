@@ -26,6 +26,8 @@ export interface Seed {
   chromiumArgs?: string[]
   /** Nombre de la cuenta principal (por defecto «Prueba»). */
   accountLabel?: string
+  /** Archivos de más en la carpeta de datos, por ruta relativa (p. ej. uno dañado). */
+  archivos?: Record<string, string>
 }
 
 export const ACCOUNT_ID = 'acc-e2e'
@@ -44,6 +46,7 @@ function seedUserData(dir: string, seed: Seed): void {
   writeFileSync(join(features, 'help.json'), JSON.stringify({ lastSeen: version }))
   if (seed.settings) writeFileSync(join(features, 'settings.json'), JSON.stringify(seed.settings))
   if (seed.asleep?.length) writeFileSync(join(features, 'sleep.json'), JSON.stringify({ asleep: seed.asleep }))
+  for (const [ruta, texto] of Object.entries(seed.archivos ?? {})) writeFileSync(join(dir, ruta), texto)
   const ws = seed.workspaces ?? []
   if (!ws.length && !seed.extraAccounts?.length) return
   const configDir = join(dir, 'accounts', ACCOUNT_ID)

@@ -66,9 +66,6 @@ impl Historial {
         let validar = |v: &Value| es_objeto(v).then(|| parsear_prefs(v));
         let por_defecto = PrefsHistorial::default;
         let r = leer_json(&self.archivo_prefs()?, &OpcionesLectura::nuevas(&validar, &por_defecto), Avisos::global());
-        for aviso in Avisos::global().tomar() {
-            sloth_core::logger_global::aviso(NOMBRE, &aviso);
-        }
         Ok(r.valor)
     }
 

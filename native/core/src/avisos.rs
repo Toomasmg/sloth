@@ -32,6 +32,7 @@ impl Avisos {
             if p.contains(&texto) {
                 return;
             }
+            crate::logger_global::aviso("avisos", &texto);
             p.push(texto);
         }
         let oyentes: Vec<Oyente> = self.oyentes.lock().unwrap_or_else(|e| e.into_inner()).clone();
