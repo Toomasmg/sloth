@@ -127,7 +127,7 @@ fn arrancar_terminal(n: &Nucleo, id: &Value, cols: &Value, rows: &Value) -> Resp
     let ws = if corriendo { None } else { n.espacio(id) };
     if let Some(ws) = &ws {
         let nombre = ws["name"].as_str().unwrap_or_default();
-        if let Err(x) = crate::entorno::agregar_actividad_espacio(&n.arranque.perfil.join("actividad"), nombre, ahora_ms()) {
+        if let Err(x) = sloth_core::perfiles_actividad::agregar_actividad(&n.arranque.perfil.join("actividad"), &json!({ "t": ahora_ms(), "tipo": "espacio", "espacio": nombre })) {
             sloth_core::logger_global::aviso("perfiles", &format!("no se pudo registrar la actividad: {x}"));
         }
         let pendiente = ws["initialPrompt"].as_str().is_some_and(|p| !p.is_empty()) && ws["initialPromptUsed"] != Value::Bool(true);
@@ -499,11 +499,6 @@ pub fn atender_apoyo(n: &Nucleo, op: &str, args: &[Value]) -> Respuesta {
                     n.backend()?;
                     Ok(n.terminales_si_hay().map(|t| t.info()).unwrap_or(Value::Null))
                 }
-                "cerrarAjenas" => n.cerrar_terminales_ajenas().map(|x| json!(x)),
-                "cambioDePerfil" => {
-                    n.cambiando_perfil.store(true, std::sync::atomic::Ordering::SeqCst);
-                    Ok(Value::Null)
-                }
                 // `celular` (todavía en el apoyo) responde desde el celu con la misma lógica que las tarjetas.
                 "decidirPermiso" => {
                     let eleccion = match texto(2)? {
@@ -834,7 +829,7 @@ mod tests {
         let texto = invocar(&a, "feat:diagnostico:texto", vec![]).unwrap();
         let texto = texto.as_str().unwrap();
         assert!(texto.contains("WebView2 142.0.3595.53") && !texto.contains("Electron"), "{texto}");
-        assert!(texto.contains("settings, diagnostico, sleep, permissions, move-account, rendimiento, celular
+        assert!(texto.contains("settings, diagnostico, sleep, permissions, move-account, rendimiento, perfiles, celular
 "), "{texto}");
         assert!(texto.contains("Funciones activas: git, "), "{texto}");
         assert!(texto.contains("La sesión anterior terminó de forma inesperada."));
@@ -1073,5 +1068,163 @@ mod tests {
         assert_eq!((r["aplicado"]["nucleos"].clone(), r["aplicado"]["procesos"].clone(), r["aplicando"].clone()), (json!(1), json!(2.0), json!(false)));
         assert_eq!(script.0.lock().unwrap().len(), veces + 1, "«Volver a aplicar» corre el script aunque nada cambie");
         invocar(&a, "daemon:shutdown", vec![]).unwrap();
+    }
+
+    struct GithubSimulado {
+        usuario: Result<(i32, String), String>,
+        foto: Result<Vec<u8>, String>,
+        pedidas: Mutex<Vec<String>>,
+    }
+
+    impl crate::nucleo::perfiles::Github for GithubSimulado {
+        fn usuario(&self) -> Result<(i32, String), String> {
+            self.usuario.clone()
+        }
+        fn foto(&self, url: &str) -> Result<Vec<u8>, String> {
+            self.pedidas.lock().unwrap().push(url.into());
+            self.foto.clone()
+        }
+    }
+
+    const PNG: [u8; 9] = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0];
+
+    fn github(usuario: Result<(i32, String), String>, foto: Result<Vec<u8>, String>) -> Arc<GithubSimulado> {
+        Arc::new(GithubSimulado { usuario, foto, pedidas: Mutex::default() })
+    }
+
+    fn indice_en_disco(a: &Armado) -> Value {
+        serde_json::from_str(&std::fs::read_to_string(a.raiz.join("perfiles.json")).unwrap()).unwrap()
+    }
+
+    fn cambios_de_perfiles(a: &Armado) -> usize {
+        a.plataforma.eventos.lock().unwrap().iter().filter(|(c, _)| c == "feat:perfiles:cambio").count()
+    }
+
+    #[test]
+    fn perfiles_crea_renombra_trae_de_github_y_borra_escribiendo_perfiles_json_desde_rust() {
+        let mut a = armar("perfiles", None, None);
+        crate::handlers::perfiles::registrar(&mut a.router, &a.nucleo);
+        let e = invocar(&a, "feat:perfiles:estado", vec![]).unwrap();
+        assert_eq!(e["activo"], "principal");
+        assert_eq!(e["perfiles"], json!([{ "id": "principal", "nombre": "Mi perfil", "creado": e["perfiles"][0]["creado"], "tieneFoto": false, "activo": true }]));
+        assert_eq!((e["ajenas"].clone(), e["modoRaiz"].clone(), e["terminalesVivas"].clone(), e["puedeConservarTerminales"].clone()), (json!({ "cantidad": 0 }), json!(false), json!(0), json!(false)));
+
+        let p = invocar(&a, "feat:perfiles:crear", vec![json!("  Trabajo ")]).unwrap();
+        let id = p["id"].as_str().unwrap().to_string();
+        assert!(id.starts_with("p-") && p["nombre"] == "Trabajo", "{p}");
+        assert_eq!(cambios_de_perfiles(&a), 1);
+        let disco = indice_en_disco(&a);
+        assert_eq!((disco["version"].clone(), disco["activo"].clone(), disco["perfiles"][1]["id"].clone()), (json!(1), json!("principal"), json!(id)));
+        assert_eq!(invocar(&a, "feat:perfiles:crear", vec![json!("trabajo")]).unwrap_err(), "Ya hay un perfil con ese nombre.");
+        assert!(invocar(&a, "feat:perfiles:crear", vec![json!(7)]).unwrap_err().starts_with("El nombre del perfil tiene que tener entre 1 y 40"));
+        assert_eq!(invocar(&a, "feat:perfiles:renombrar", vec![json!(id), json!("Casa")]).unwrap()["nombre"], "Casa");
+        for malo in [json!("nada"), json!(5), json!("../principal")] {
+            assert_eq!(invocar(&a, "feat:perfiles:renombrar", vec![malo, json!("x")]).unwrap_err(), "Ese perfil no existe.");
+        }
+        assert_eq!(invocar(&a, "feat:perfiles:estado", vec![]).unwrap()["perfiles"][1]["nombre"], "Casa", "el índice se relee");
+
+        let usuario = json!({ "login": "octo-cat", "name": "Octo Cat", "avatar_url": "https://avatars.githubusercontent.com/u/1?v=4" }).to_string();
+        let gh = github(Ok((0, usuario.clone())), Ok(PNG.to_vec()));
+        a.nucleo.perfiles.fijar_github(gh.clone());
+        let r = invocar(&a, "feat:perfiles:traerDeGithub", vec![json!(id), Value::Null]).unwrap();
+        assert_eq!(r, json!({ "login": "octo-cat", "nombreAplicado": false, "foto": true }), "con un nombre propio no se pisa");
+        assert_eq!(gh.pedidas.lock().unwrap().as_slice(), ["https://avatars.githubusercontent.com/u/1?v=4&s=128"]);
+        assert_eq!(invocar(&a, "feat:perfiles:traerDeGithub", vec![json!(id), json!({ "usarNombre": true })]).unwrap()["nombreAplicado"], true);
+        let e = invocar(&a, "feat:perfiles:estado", vec![]).unwrap();
+        assert_eq!((e["perfiles"][1]["nombre"].clone(), e["perfiles"][1]["ghLogin"].clone(), e["perfiles"][1]["tieneFoto"].clone()), (json!("Octo Cat"), json!("octo-cat"), json!(true)));
+        assert!(invocar(&a, "feat:perfiles:foto", vec![json!(id)]).unwrap().as_str().unwrap().starts_with("data:image/png;base64,"));
+        assert_eq!(invocar(&a, "feat:perfiles:foto", vec![json!("principal")]).unwrap(), Value::Null);
+        assert_eq!(invocar(&a, "feat:perfiles:traerDeGithub", vec![json!(id), json!({ "usarNombre": "si" })]).unwrap_err(), "Opciones inválidas.");
+
+        a.nucleo.perfiles.fijar_github(github(Ok((0, usuario)), Err("se cortó".into())));
+        let r = invocar(&a, "feat:perfiles:traerDeGithub", vec![json!("principal"), json!({})]).unwrap();
+        assert_eq!(r, json!({ "login": "octo-cat", "nombreAplicado": false, "foto": false, "aviso": "Traje tu usuario, pero no pude bajar la foto." }), "«Octo Cat» ya es de otro perfil");
+        let sin_gh = "No encontré un GitHub conectado en esta PC. Iniciá sesión con `gh auth login`.";
+        a.nucleo.perfiles.fijar_github(github(Err("no está".into()), Ok(vec![])));
+        assert_eq!(invocar(&a, "feat:perfiles:traerDeGithub", vec![json!(id)]).unwrap_err(), sin_gh);
+        a.nucleo.perfiles.fijar_github(github(Ok((1, String::new())), Ok(vec![])));
+        assert_eq!(invocar(&a, "feat:perfiles:traerDeGithub", vec![json!(id)]).unwrap_err(), sin_gh);
+        a.nucleo.perfiles.fijar_github(github(Ok((0, "{\"login\":\"x\"}".into())), Ok(vec![])));
+        assert_eq!(invocar(&a, "feat:perfiles:traerDeGithub", vec![json!(id)]).unwrap_err(), "GitHub devolvió una respuesta que Sloth no pudo usar.");
+
+        let dir = a.raiz.join("perfiles").join(&id).join("actividad");
+        sloth_core::perfiles_actividad::agregar_actividad(&dir, &json!({ "t": 1, "tipo": "pr", "pr": "#1" })).unwrap();
+        sloth_core::perfiles_actividad::agregar_actividad(&dir, &json!({ "t": 2, "tipo": "espacio", "espacio": "api", "prompt": "no" })).unwrap();
+        assert_eq!(invocar(&a, "feat:perfiles:actividad", vec![json!(id), json!(1)]).unwrap(), json!([{ "t": 2, "tipo": "espacio", "espacio": "api" }]));
+        assert_eq!(invocar(&a, "feat:perfiles:actividad", vec![json!(id), json!("todo")]).unwrap().as_array().unwrap().len(), 2);
+
+        assert_eq!(invocar(&a, "feat:perfiles:borrar", vec![json!("principal")]).unwrap_err(), "No se puede borrar el perfil activo. Cambiá a otro primero.");
+        let r = invocar(&a, "feat:perfiles:borrar", vec![json!(id)]).unwrap();
+        assert!(std::path::Path::new(r["respaldo"].as_str().unwrap()).join("perfil.json").is_file(), "un perfil borrado va a respaldos/: {r}");
+        assert_eq!(indice_en_disco(&a)["perfiles"].as_array().unwrap().len(), 1);
+        assert_eq!(invocar(&a, "feat:perfiles:estado", vec![]).unwrap()["perfiles"].as_array().unwrap().len(), 1);
+        assert!(a.apoyo.reenviados.lock().unwrap().is_empty(), "nada de perfiles va al apoyo");
+    }
+
+    #[test]
+    fn cambiar_de_perfil_valida_antes_guarda_el_activo_y_reinicia_conservando_las_terminales() {
+        let mut a = armar("perfiles-cambio", None, None);
+        crate::handlers::perfiles::registrar(&mut a.router, &a.nucleo);
+        let otro = invocar(&a, "feat:perfiles:crear", vec![json!("Otro")]).unwrap()["id"].as_str().unwrap().to_string();
+        assert_eq!(invocar(&a, "feat:perfiles:cambiar", vec![json!("principal")]).unwrap_err(), "Ya estás en ese perfil.");
+        assert_eq!(invocar(&a, "feat:perfiles:cambiar", vec![json!(otro), json!([])]).unwrap_err(), "Opciones inválidas.");
+        std::fs::remove_file(a.raiz.join("perfiles").join(&otro).join("perfil.json")).unwrap();
+        assert_eq!(invocar(&a, "feat:perfiles:cambiar", vec![json!(otro)]).unwrap_err(), "La carpeta de ese perfil no está o está dañada.");
+        assert_eq!(indice_en_disco(&a)["activo"], "principal");
+        assert!(!a.nucleo.cambiando_perfil.load(std::sync::atomic::Ordering::SeqCst));
+
+        let bueno = invocar(&a, "feat:perfiles:crear", vec![json!("Bueno")]).unwrap()["id"].as_str().unwrap().to_string();
+        assert_eq!(invocar(&a, "feat:perfiles:cambiar", vec![json!(bueno), json!({})]).unwrap(), json!({ "reiniciando": true }));
+        assert_eq!(indice_en_disco(&a)["activo"], json!(bueno));
+        assert!(a.nucleo.cambiando_perfil.load(std::sync::atomic::Ordering::SeqCst), "al salir se conservan las terminales");
+        assert_eq!(a.plataforma.reinicios.load(std::sync::atomic::Ordering::SeqCst), 0, "primero llega la respuesta");
+        let limite = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while a.plataforma.reinicios.load(std::sync::atomic::Ordering::SeqCst) == 0 && std::time::Instant::now() < limite {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert_eq!(a.plataforma.reinicios.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn sin_perfiles_preparados_solo_se_ve_el_estado() {
+        let raiz = std::env::temp_dir().join(format!("sloth-nucleo-modo-raiz-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&raiz);
+        let mut arranque = arrancar(&raiz, None, &sloth_core::avisos::Avisos::nuevo());
+        arranque.modo_raiz = true;
+        let n = Nucleo::nuevo(Arc::new(PlataformaSimulada::default()), arranque, Arc::new(ApoyoSimulado::default()), ConfDaemon { raiz: raiz.clone(), version: "x".into(), exe: None });
+        let mut router = Router::nuevo(Arc::new(crate::tests_comunes::ReenvioNulo));
+        crate::handlers::perfiles::registrar(&mut router, &n);
+        let pedir = |canal: &str, args: Vec<Value>| tauri::async_runtime::block_on(router.invocar(canal.into(), args));
+        assert_eq!(pedir("feat:perfiles:estado", vec![]).unwrap()["modoRaiz"], true);
+        let sin = "Los perfiles no están disponibles: Sloth está usando tus datos de siempre. Reiniciá para reintentar.";
+        assert_eq!(pedir("feat:perfiles:crear", vec![json!("Nuevo")]).unwrap_err(), sin);
+        assert_eq!(pedir("feat:perfiles:cambiar", vec![json!("principal")]).unwrap_err(), sin);
+        let _ = std::fs::remove_dir_all(&raiz);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn con_el_daemon_real_perfiles_cuenta_las_terminales_vivas_y_las_cierra_al_cambiar_si_se_pide() {
+        let Some(exe) = crate::tests_comunes::exe_del_daemon() else {
+            eprintln!("SIN DAEMON: compilá native/daemon en el mismo CARGO_TARGET_DIR para correr esta prueba");
+            return;
+        };
+        let carpeta = std::env::temp_dir().join(format!("sloth-perfiles-repo-{}", std::process::id()));
+        std::fs::create_dir_all(carpeta.join("cuenta")).unwrap();
+        let mut estado = estado_con_espacio(&carpeta.to_string_lossy());
+        estado["accounts"][0]["configDir"] = json!(carpeta.join("cuenta").to_string_lossy());
+        let mut a = armar("perfiles-daemon", Some(estado), Some(exe));
+        crate::handlers::perfiles::registrar(&mut a.router, &a.nucleo);
+        invocar(&a, "feat:settings:set", vec![json!({ "terminal": { "shell": "Símbolo del sistema" } })]).unwrap();
+        invocar(&a, "pty:start", vec![json!("w1"), json!(80), json!(24)]).unwrap();
+        let e = invocar(&a, "feat:perfiles:estado", vec![]).unwrap();
+        assert_eq!((e["terminalesVivas"].clone(), e["puedeConservarTerminales"].clone()), (json!(1), json!(true)));
+        assert_eq!(invocar(&a, "feat:perfiles:cerrarAjenas", vec![]).unwrap(), json!(0), "las del perfil no son ajenas");
+        let otro = invocar(&a, "feat:perfiles:crear", vec![json!("Otro")]).unwrap()["id"].as_str().unwrap().to_string();
+        invocar(&a, "feat:perfiles:cambiar", vec![json!(otro), json!({ "cerrarTerminales": true })]).unwrap();
+        assert_eq!(invocar(&a, "daemon:info", vec![]).unwrap()["sessions"], 0, "se cerraron las del perfil antes de cambiar");
+        invocar(&a, "daemon:shutdown", vec![]).unwrap();
+        drop(a);
+        let _ = std::fs::remove_dir_all(&carpeta);
     }
 }

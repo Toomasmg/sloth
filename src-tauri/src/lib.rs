@@ -139,6 +139,7 @@ fn arrancar(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     handlers::permissions::registrar(&mut router, &nucleo);
     handlers::move_account::registrar(&mut router, &nucleo);
     handlers::rendimiento::registrar(&mut router, &nucleo);
+    handlers::perfiles::registrar(&mut router, &nucleo);
     nucleo.fijar_entorno(entorno.clone());
     nucleo.arrancar_dormir();
     app.manage(router);

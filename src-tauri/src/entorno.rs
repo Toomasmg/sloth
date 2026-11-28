@@ -3,15 +3,12 @@
 use crate::router::{Futuro, Respuesta};
 use serde_json::Value;
 use sloth_core::app_state::Plataforma;
-use std::fs::{self, OpenOptions};
-use std::io::Write;
+use sloth_core::perfiles_actividad::agregar_actividad;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, OnceLock, RwLock};
 use std::time::Duration;
-
-pub const ACTIVIDAD_MAX_BYTES: u64 = 256 * 1024;
-const ACTIVIDAD_ARCHIVOS: usize = 3;
 
 /// Diálogo de archivo: título, ruta sugerida y un filtro por extensión (`Markdown` → `md`).
 pub struct DialogoArchivo<'a> {
@@ -172,11 +169,11 @@ impl Entorno {
     }
 
     pub fn registrar_pr(&self, pr: &str, ahora_ms: u64) -> Result<(), String> {
-        agregar_actividad_pr(&self.perfil()?.join("actividad"), pr, ahora_ms)
+        agregar_actividad(&self.perfil()?.join("actividad"), &serde_json::json!({ "t": ahora_ms, "tipo": "pr", "pr": pr }))
     }
 
     pub fn registrar_ticket(&self, ticket: &str, espacio: &str, ahora_ms: u64) -> Result<(), String> {
-        agregar_actividad_ticket(&self.perfil()?.join("actividad"), ticket, espacio, ahora_ms)
+        agregar_actividad(&self.perfil()?.join("actividad"), &serde_json::json!({ "t": ahora_ms, "tipo": "ticket", "espacio": espacio, "ticket": ticket }))
     }
 }
 
@@ -187,68 +184,6 @@ fn cwd_de(v: &Value, id: &str) -> Option<String> {
 fn leer_estado(archivo: &Path) -> Option<Value> {
     let texto = fs::read_to_string(archivo).ok()?;
     serde_json::from_str(texto.strip_prefix('\u{feff}').unwrap_or(&texto)).ok()
-}
-
-fn nombre_actividad(i: usize) -> String {
-    if i == 0 { "actividad.jsonl".into() } else { format!("actividad-{i}.jsonl") }
-}
-
-fn campo_limpio(s: &str) -> String {
-    let sin_control: String = s.chars().map(|c| if c.is_control() || c == '\u{2028}' || c == '\u{2029}' { ' ' } else { c }).collect();
-    sin_control.trim().chars().take(120).collect::<String>().trim().to_string()
-}
-
-pub fn agregar_actividad_pr(dir: &Path, pr: &str, ahora_ms: u64) -> Result<(), String> {
-    let pr = campo_limpio(pr);
-    if pr.is_empty() {
-        return Err("actividad inválida".into());
-    }
-    agregar_actividad(dir, ahora_ms, serde_json::json!({ "t": ahora_ms, "tipo": "pr", "pr": pr }))
-}
-
-/// «Empezar en Sloth» de un ticket: `{ t, tipo: 'ticket', espacio, ticket }`, en el orden de `limpiarEntrada`.
-pub fn agregar_actividad_ticket(dir: &Path, ticket: &str, espacio: &str, ahora_ms: u64) -> Result<(), String> {
-    let (ticket, espacio) = (campo_limpio(ticket), campo_limpio(espacio));
-    if ticket.is_empty() {
-        return Err("actividad inválida".into());
-    }
-    let mut linea = serde_json::Map::new();
-    linea.insert("t".into(), ahora_ms.into());
-    linea.insert("tipo".into(), "ticket".into());
-    if !espacio.is_empty() {
-        linea.insert("espacio".into(), espacio.into());
-    }
-    linea.insert("ticket".into(), ticket.into());
-    agregar_actividad(dir, ahora_ms, Value::Object(linea))
-}
-
-/// Abrir la terminal de un espacio: `{ t, tipo: 'espacio', espacio }`.
-pub fn agregar_actividad_espacio(dir: &Path, espacio: &str, ahora_ms: u64) -> Result<(), String> {
-    let espacio = campo_limpio(espacio);
-    if espacio.is_empty() {
-        return Err("actividad inválida".into());
-    }
-    agregar_actividad(dir, ahora_ms, serde_json::json!({ "t": ahora_ms, "tipo": "espacio", "espacio": espacio }))
-}
-
-/// Misma rotación que `agregarActividad` de src/main/perfiles-actividad.ts.
-fn agregar_actividad(dir: &Path, ahora_ms: u64, linea: Value) -> Result<(), String> {
-    if ahora_ms == 0 {
-        return Err("actividad inválida".into());
-    }
-    fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    let actual = dir.join(nombre_actividad(0));
-    if fs::metadata(&actual).map(|m| m.len() > ACTIVIDAD_MAX_BYTES).unwrap_or(false) {
-        let _ = fs::remove_file(dir.join(nombre_actividad(ACTIVIDAD_ARCHIVOS - 1)));
-        for i in (0..ACTIVIDAD_ARCHIVOS - 1).rev() {
-            let origen = dir.join(nombre_actividad(i));
-            if origen.exists() {
-                fs::rename(&origen, dir.join(nombre_actividad(i + 1))).map_err(|e| e.to_string())?;
-            }
-        }
-    }
-    let mut f = OpenOptions::new().create(true).append(true).open(&actual).map_err(|e| e.to_string())?;
-    writeln!(f, "{linea}").map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -282,30 +217,5 @@ mod tests {
         let f = d.join("sloth-state.json");
         fs::write(&f, "{no es json").unwrap();
         assert_eq!(leer_estado(&f).and_then(|v| cwd_de(&v, "a")), None);
-    }
-
-    #[test]
-    fn la_actividad_de_pr_queda_como_la_deja_el_main_de_node() {
-        let d = carpeta("act");
-        agregar_actividad_pr(&d, "#12", 1700).unwrap();
-        agregar_actividad_pr(&d, "#13", 1800).unwrap();
-        let t = fs::read_to_string(d.join("actividad.jsonl")).unwrap();
-        assert_eq!(t, "{\"t\":1700,\"tipo\":\"pr\",\"pr\":\"#12\"}\n{\"t\":1800,\"tipo\":\"pr\",\"pr\":\"#13\"}\n");
-    }
-
-    #[test]
-    fn la_actividad_rota_cuando_pasa_el_tope() {
-        let d = carpeta("rota");
-        fs::write(d.join("actividad.jsonl"), vec![b'x'; ACTIVIDAD_MAX_BYTES as usize + 1]).unwrap();
-        agregar_actividad_pr(&d, "#1", 5).unwrap();
-        assert_eq!(fs::metadata(d.join("actividad-1.jsonl")).unwrap().len(), ACTIVIDAD_MAX_BYTES + 1);
-        assert_eq!(fs::read_to_string(d.join("actividad.jsonl")).unwrap(), "{\"t\":5,\"tipo\":\"pr\",\"pr\":\"#1\"}\n");
-    }
-
-    #[test]
-    fn la_actividad_invalida_se_rechaza() {
-        let d = carpeta("inv");
-        assert!(agregar_actividad_pr(&d, "  ", 5).is_err());
-        assert!(agregar_actividad_pr(&d, "#1", 0).is_err());
     }
 }

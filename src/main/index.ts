@@ -847,9 +847,9 @@ No toqué ninguno de tus datos. Cerrá otras copias de Sloth, revisá que ningú
     return cerradas
   }
 
-  // Como el cierre que conserva las terminales, pero sin pasar por el cierre de ventana (bandeja, confirmaciones).
+  // Como el cierre que conserva las terminales, pero sin pasar por el cierre de ventana (bandeja, confirmaciones). En Tauri
+  // la función «perfiles» es de Rust y cambia de perfil ella misma.
   async function reiniciarPorPerfil(): Promise<void> {
-    if (enRust) await pedirAlNucleo('cambioDePerfil')
     marcarCambioDePerfil()
     marcarCierreLimpio()
     quitPrepared = true
@@ -931,7 +931,7 @@ No toqué ninguno de tus datos. Cerrá otras copias de Sloth, revisá que ningú
       prepareAccount,
       accountBusy,
       terminalesAjenas: () => (enRust ? [...terminalesRust.ajenas] : [...ajenas]),
-      cerrarTerminalesAjenas: enRust ? () => pedirAlNucleo<number>('cerrarAjenas') : cerrarTerminalesAjenas,
+      cerrarTerminalesAjenas,
       reiniciarPorPerfil,
       onPrepareAccount: (cb) => prepareListeners.push(cb),
       onRemoveAccount: (cb) => removeListeners.push(cb),

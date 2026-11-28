@@ -146,6 +146,9 @@ quedate con lo de ambos lados.
 1. **Terminar `feat/cuentas-rust` y `feat/updater-tray-rust`** (sección 4).
 2. **Conectar al router lo que sigue en Node** (cada una en `src-tauri/src/handlers/<nombre>.rs`, con el núcleo que ya
    está en `native/core`):
+   - `avisos` y `perfiles`: conectados (`handlers/avisos.rs`, `handlers/perfiles.rs` con `nucleo/perfiles.rs`).
+     `perfiles.json` lo escribe solo Rust y cambiar de perfil reinicia desde Rust. Con eso, en el proceso de apoyo
+     solo queda `celular`; las funciones que siguen ahí avisan a la persona con `rust.avisos`.
    - `celular`: usa terminales y agentes (ya en Rust desde #205). Al pasarlo, sacar el puente provisorio que dejó
      chat en `src/main/features/chat.ts` para que celular use la sesión del chat.
    - `sleep`, `permissions` y `broadcast`: dependen de terminales y agentes.

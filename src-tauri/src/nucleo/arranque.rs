@@ -25,13 +25,13 @@ pub struct Arranque {
     pub modo_raiz: bool,
     /// Ya hay perfiles y no se puede usar ninguno: no hay un lugar seguro donde escribir.
     pub bloqueado: Option<String>,
-    pub indice: Value,
+    pub indice: IndicePerfiles,
 }
 
 impl Arranque {
     /// Lo que el proceso de apoyo necesita para no repetir el arranque (ver `SLOTH_PERFIL_RUST` en src/main/perfil.ts).
     pub fn para_el_apoyo(&self) -> Value {
-        json!({ "id": self.id_perfil, "carpeta": self.perfil.to_string_lossy(), "modoRaiz": self.modo_raiz, "indice": self.indice })
+        json!({ "id": self.id_perfil, "carpeta": self.perfil.to_string_lossy(), "modoRaiz": self.modo_raiz, "indice": self.indice.a_json() })
     }
 }
 
@@ -104,10 +104,6 @@ fn renombrar_estado_viejo(raiz: &Path) {
     }
 }
 
-fn indice_json(i: &IndicePerfiles) -> Value {
-    json!({ "version": 1, "activo": i.activo, "perfiles": i.perfiles.iter().map(|p| p.a_json()).collect::<Vec<_>>() })
-}
-
 /// `antirea`: la carpeta vieja, o None en una instancia de prueba.
 pub fn arrancar(raiz: &Path, antirea: Option<&Path>, avisos: &Avisos) -> Arranque {
     if let Some(v) = antirea {
@@ -142,7 +138,7 @@ pub fn arrancar(raiz: &Path, antirea: Option<&Path>, avisos: &Avisos) -> Arranqu
     if r.bloqueado.is_none() {
         let _ = fs::create_dir_all(&perfil);
     }
-    Arranque { raiz: raiz.to_path_buf(), perfil, id_perfil: id, modo_raiz, bloqueado: r.bloqueado.clone(), indice: indice_json(&r.indice) }
+    Arranque { raiz: raiz.to_path_buf(), perfil, id_perfil: id, modo_raiz, bloqueado: r.bloqueado.clone(), indice: r.indice.clone() }
 }
 
 #[cfg(test)]

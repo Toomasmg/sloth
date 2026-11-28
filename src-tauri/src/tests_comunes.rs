@@ -19,6 +19,7 @@ pub struct PlataformaSimulada {
     pub guardar_en: Mutex<Option<PathBuf>>,
     pub elegido: Mutex<Option<PathBuf>>,
     pub papelera: Mutex<Vec<PathBuf>>,
+    pub reinicios: std::sync::atomic::AtomicUsize,
 }
 
 impl PlataformaSimulada {
@@ -44,7 +45,9 @@ impl Plataforma for PlataformaSimulada {
         true
     }
     fn salir(&self, _: i32) {}
-    fn reiniciar(&self) {}
+    fn reiniciar(&self) {
+        self.reinicios.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
     fn enviar_a_la_ventana(&self, canal: &str, args: &[Value]) {
         self.eventos.lock().unwrap().push((canal.to_string(), args.to_vec()));
     }
