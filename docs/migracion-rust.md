@@ -73,8 +73,9 @@ Conectado: `git` (26 canales), `help` (2), `report` (4), `team-config` (11), `pr
 `dialog:pickFolder`, `pty:start|write|resize|kill|cuentaOcupada|running|resumeOnce`, `clipboard:read|write`,
 `feat:settings:get|set|reset|pickProjectsDir`, `feat:diagnostico:texto|crashPrevio|errorRenderer`
 (`src-tauri/src/handlers/diagnostico.rs`), `feat:sleep:wake` (`handlers/sleep.rs`) y
-`feat:permissions:list|decide|rule:set|rule:remove|addRules|undo|focus` (`handlers/permissions.rs`). Estas tres son del
-núcleo porque viven de su estado: ver `FUNCIONES_DEL_NUCLEO`.
+`feat:permissions:list|decide|rule:set|rule:remove|addRules|undo|focus` (`handlers/permissions.rs`) y
+`feat:move-account:summary|peek|move` (`handlers/move_account.rs`). Estas cuatro son del núcleo porque viven de su
+estado: ver `FUNCIONES_DEL_NUCLEO`.
 
 - `sleep`: lo decide `nucleo/dormir.rs`, que el núcleo alimenta con cada hook, escritura, salida de terminal y la
   rehidratación del daemon. Un hilo revisa cada minuto (`SLOTH_SLEEP_AFTER_MS` para probar) y cierra la terminal de los
@@ -85,6 +86,12 @@ núcleo porque viven de su estado: ver `FUNCIONES_DEL_NUCLEO`.
   `permissions_paths::DiscoReal`). Los avisos de Windows («pide permiso», «terminó», «te espera») salen del núcleo con el
   foco de la ventana de `Entorno`. En Tauri el aviso no tiene «Permitir» ni «Ver» y el clic no abre el espacio: Tauri no
   da acciones ni el clic en Windows. «celular», que sigue en el apoyo, responde con `rust.nucleo decidirPermiso`.
+- `move-account`: `nucleo/mover_cuenta.rs` valida como el TS (capacidad `moverCuenta`, carpeta y sesión de la cuenta
+  destino, Claude trabajando o esperando), cierra la terminal, copia la conversación con `features::move_account` y
+  cambia la cuenta del espacio directo en el store del núcleo (no hay canal de la UI para eso: `workspaces:update` solo
+  cambia nombre e ícono). La próxima terminal retoma con `claude --resume <id>` solo con la cuenta destino y una vez
+  (`Cuentas::retomar_una_vez`, lo mismo que `pty:resumeOnce`), sin preguntarle al apoyo. El resumen se pega entre
+  corchetes en el primer `SessionStart` que llegue en 10 minutos (`Nucleo::al_hook`), con Enter aparte.
 
 - `diagnostico`: el texto sale del log en memoria de Rust, de la marca de cierre inesperado (`logs/sesion.json`, que Rust
   toma al arrancar y deja limpia en `al_salir`; `MarcaDeSesion` en `nucleo/arranque.rs`) y de los ajustes del núcleo. Las
@@ -137,10 +144,6 @@ núcleo porque viven de su estado: ver `FUNCIONES_DEL_NUCLEO`.
 
 Por qué el resto sigue en el proceso de apoyo:
 
-- `move-account`: cambia la cuenta de un espacio (`store.updateWorkspace(accountId)`) y no hay canal del dueño para eso
-  (`workspaces:update` solo cambia nombre e ícono); además escribe el resumen en la terminal al primer `SessionStart`.
-  En Tauri funciona con el store espejo (el cambio va a Rust por `rust.store`); para pasar a Rust le falta el pegado del
-  resumen, que necesita los hooks que ya tiene el núcleo.
 - `rendimiento`: vive de eventos del proceso de apoyo que Rust no recibe: cambios de ajustes (`onSettingsChanged`), salida de
   las terminales sin daemon (`onPtyData`), reconexión del daemon y la energía (`powerMonitor`). Ptys y ajustes ya son del núcleo; falta mover la energía.
 
@@ -170,7 +173,7 @@ de los agentes: `src-tauri/src/nucleo` (`Nucleo`). Electron no cambia (no hay pu
   removeWorkspace, prepareAccount, cerrarAjenas, cambioDePerfil, cerrar, log). `write`, `resize` y `log` se atienden en
   el orden en que llegan.
 - **Lo que Rust le pregunta al apoyo** (canales `nucleo:*`, que la interfaz no puede invocar): el comando de un espacio
-  cuando una función lo reemplaza (`nucleo:comando`, retomar tras mover de cuenta) y el aviso antes de borrar una cuenta
+  cuando una función del apoyo lo reemplaza (`nucleo:comando`) y el aviso antes de borrar una cuenta
   (`nucleo:cuentaBorrada`). Al preparar una cuenta Rust instala hooks y setup compartido, pone el aviso de turno de Codex
   (`notify`, con `sloth-hook.exe`) y avisa `rust.cuentaPreparada`: el apoyo corre las funciones que escuchan.
 - **Logger:** el archivo, el log en memoria y la marca de sesión son de Rust. El apoyo manda cada línea a Rust.

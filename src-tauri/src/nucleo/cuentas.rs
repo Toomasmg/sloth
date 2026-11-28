@@ -201,8 +201,12 @@ impl Cuentas {
         self.retomar.lock().unwrap_or_else(|e| e.into_inner()).insert(ws.into(), (cuenta.into(), sesion.into()));
     }
 
+    pub fn no_retomar(&self, ws: &str) {
+        self.retomar.lock().unwrap_or_else(|e| e.into_inner()).remove(ws);
+    }
+
     /// La sesión a retomar si se pidió para ese espacio y esa cuenta; se gasta al usarla.
-    fn tomar_retomar(&self, ws: &str, cuenta: &str) -> Option<String> {
+    pub(crate) fn tomar_retomar(&self, ws: &str, cuenta: &str) -> Option<String> {
         let mut r = self.retomar.lock().unwrap_or_else(|e| e.into_inner());
         if r.get(ws).is_some_and(|(c, _)| c == cuenta) { r.remove(ws).map(|(_, s)| s) } else { None }
     }
