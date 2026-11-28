@@ -215,6 +215,7 @@ impl Entorno for EntornoDeDatos {
 }
 
 /// La sesión que reusa «celular» para el canal remoto.
+#[derive(Clone)]
 pub struct SesionChat {
     pub sb: Arc<Supabase>,
     pub auth: Arc<Auth>,

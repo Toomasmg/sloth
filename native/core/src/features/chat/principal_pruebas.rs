@@ -98,6 +98,9 @@ impl Canales for CanalesMudos {
     fn unir(&self, _: Canal) {}
     fn salir(&self, _: &str) {}
     fn renovar_token(&self) {}
+    fn mandar(&self, _: &str, _: &str, _: serde_json::Value) -> bool {
+        false
+    }
     fn cerrar(&self) {}
 }
 
