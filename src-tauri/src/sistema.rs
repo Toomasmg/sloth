@@ -47,6 +47,27 @@ pub fn con_corriente() -> Option<bool> {
     None
 }
 
+/// La RAM física en MB, como `os.totalmem()` de Node.
+#[cfg(windows)]
+pub fn ram_total_mb() -> u64 {
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    // SAFETY: MEMORYSTATUSEX es POD; se pone dwLength antes de la llamada, como pide la API.
+    let mut m: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
+    m.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
+    // SAFETY: `m` es válido y vive durante la llamada.
+    let ok = unsafe { GlobalMemoryStatusEx(&mut m) };
+    if ok == 0 {
+        0
+    } else {
+        m.ullTotalPhys / 1024 / 1024
+    }
+}
+
+#[cfg(not(windows))]
+pub fn ram_total_mb() -> u64 {
+    0
+}
+
 /// Lo que el main necesita saber apenas arranca, y el aviso cuando la batería o el tema cambian.
 pub fn empujar_estado(app: &AppHandle) {
     let Some(a) = app.try_state::<Apoyo>() else { return };
@@ -59,6 +80,7 @@ pub fn empujar_estado(app: &AppHandle) {
     }
     let inicio = app.autolaunch().is_enabled().unwrap_or(false);
     apoyo.evento_nativo("login-item", json!([inicio]));
+    let app = app.clone();
     std::thread::spawn(move || {
         let mut anterior: Option<bool> = None;
         loop {
@@ -66,6 +88,9 @@ pub fn empujar_estado(app: &AppHandle) {
             if ahora != anterior {
                 if let Some(c) = ahora {
                     apoyo.evento_nativo("power:battery", json!([!c]));
+                    if let Some(n) = app.try_state::<std::sync::Arc<crate::nucleo::Nucleo>>() {
+                        n.rendimiento.al_cambiar_energia(!c);
+                    }
                     if anterior.is_some() {
                         apoyo.evento_nativo("power", json!([if c { "on-ac" } else { "on-battery" }]));
                     }

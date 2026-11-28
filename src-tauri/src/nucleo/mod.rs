@@ -8,6 +8,7 @@ pub mod cuentas;
 pub mod dormir;
 pub mod mover_cuenta;
 pub mod permisos;
+pub mod rendimiento;
 pub mod terminales;
 
 use crate::entorno::PlataformaCompartida;
@@ -95,6 +96,7 @@ pub struct Nucleo {
     pub dormir: dormir::Dormir,
     pub permisos: permisos::Permisos,
     pub mover_cuenta: mover_cuenta::MoverCuenta,
+    pub rendimiento: Arc<rendimiento::Rendimiento>,
     /// La vista de las funciones (foco de la ventana y avisos del sistema): la deja `arrancar` después de crear el núcleo.
     entorno: OnceLock<Arc<crate::entorno::Entorno>>,
     yo: Weak<Nucleo>,
@@ -112,8 +114,24 @@ impl Nucleo {
         for id in dormir.dormidos() {
             agentes.fijar(&id, EstadoDeAgente { estado: EstadoAgente::Sleeping, detalle: None, at: ahora_ms() });
         }
+        let ajuste_de_rendimiento = ajustes.actuales().get("rendimiento").cloned().unwrap_or(Value::Null);
         Arc::new_cyclic(|yo: &Weak<Nucleo>| {
             let debil = yo.clone();
+            let para_rendimiento: Weak<dyn rendimiento::Contexto> = yo.clone();
+            let rendimiento = rendimiento::Rendimiento::nuevo(
+                para_rendimiento,
+                Arc::new(sloth_core::features::proceso::Real),
+                sloth_core::features::rendimiento::EstadoRendimiento {
+                    soportado: cfg!(windows),
+                    en_bateria: crate::sistema::con_corriente() == Some(false),
+                    ram_total_mb: crate::sistema::ram_total_mb(),
+                    nucleos_totales: std::thread::available_parallelism().map_or(1, |n| n.get() as u64),
+                    aplicado: None,
+                    error: None,
+                    aplicando: false,
+                },
+                ajuste_de_rendimiento,
+            );
             let limites = Arc::new(sloth_core::codex_limites::LectorLimites::nuevo(sloth_core::codex_limites::DepsLimites::reales()));
             let para_permiso = yo.clone();
             limites.conectar_permiso(move |id| {
@@ -157,6 +175,7 @@ impl Nucleo {
                 dormir,
                 permisos,
                 mover_cuenta: Default::default(),
+                rendimiento,
                 entorno: OnceLock::new(),
                 yo: yo.clone(),
             }
@@ -275,6 +294,7 @@ impl Nucleo {
     pub fn guardar_ajustes(&self, nuevos: Objeto) -> Value {
         bloquear(&self.ajustes).cambiar(nuevos, Avisos::global());
         let p = self.payload_de_ajustes();
+        self.rendimiento.al_cambiar_ajustes(p["settings"].get("rendimiento"));
         *bloquear(&self.oscuro_previo) = p["dark"].as_bool();
         self.ui("feat:settings:changed", &[p.clone()]);
         self.empujar_ajustes();
@@ -395,6 +415,8 @@ impl Nucleo {
         self.terminales.asegurar()?;
         if !self.rehidratado.swap(true, Ordering::SeqCst) {
             self.rehidratar();
+            // Un daemon recién conectado (al arrancar o después de apagarlo) necesita su propio Job.
+            self.rendimiento.aplicar(false);
         }
         Ok(self.terminales.clone())
     }
@@ -468,7 +490,11 @@ impl Nucleo {
                 self.apoyo.evento("rust.pty", json!(["permission-resolved", id]));
             }
             Evento::Disconnect => sloth_core::logger_global::aviso("terminales", "desconectado del daemon"),
-            Evento::Reconnect(_) => self.apoyo.evento("rust.pty", json!(["info", self.terminales.info()])),
+            Evento::Reconnect(_) => {
+                self.apoyo.evento("rust.pty", json!(["info", self.terminales.info()]));
+                // Daemon relanzado: es otro proceso y necesita su propio Job.
+                self.rendimiento.aplicar(false);
+            }
         }
     }
 
@@ -744,6 +770,21 @@ impl Nucleo {
         self.empujar_ajustes();
         self.apoyo.evento("rust.agentes", json!([self.agentes_json()]));
         self.empujar_estado();
+    }
+}
+
+impl rendimiento::Contexto for Nucleo {
+    fn ajustes_de_rendimiento(&self) -> Value {
+        self.ajustes().get("rendimiento").cloned().unwrap_or(Value::Null)
+    }
+
+    fn pid_del_daemon(&self) -> Result<u32, String> {
+        let pid = self.backend()?.info()["pid"].as_u64();
+        pid.and_then(|p| u32::try_from(p).ok()).ok_or_else(|| "El daemon no avisó su PID.".to_string())
+    }
+
+    fn emitir(&self, estado: &sloth_core::features::rendimiento::EstadoRendimiento) {
+        self.ui("feat:rendimiento:estado", &[serde_json::to_value(estado).unwrap_or(Value::Null)]);
     }
 }
 

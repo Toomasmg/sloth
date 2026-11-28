@@ -19,6 +19,7 @@ pub mod move_account;
 pub mod onboarding;
 pub mod permissions;
 pub mod prs;
+pub mod rendimiento;
 pub mod report;
 pub mod sleep;
 pub mod team;
@@ -44,8 +45,8 @@ pub fn a_json<T: Serialize>(r: Result<T, String>) -> Respuesta {
 pub const FUNCIONES_EN_RUST: &[&str] = &[git::NOMBRE, help::NOMBRE, report::NOMBRE, team_config::NOMBRE, prs::NOMBRE, chat::NOMBRE, history::NOMBRE, templates::NOMBRE, worktrees::NOMBRE, dictado::NOMBRE, export_import::NOMBRE, onboarding::NOMBRE, tickets::NOMBRE, team::NOMBRE, tray::NOMBRE, updater::NOMBRE, broadcast::NOMBRE];
 
 /// Las que atiende el núcleo porque viven de su estado (`handlers_estado.rs`, `diagnostico.rs`, `sleep.rs`,
-/// `permissions.rs` y `move_account.rs`).
-pub const FUNCIONES_DEL_NUCLEO: &[&str] = &[crate::handlers_estado::NOMBRE_SETTINGS, diagnostico::NOMBRE, sleep::NOMBRE, permissions::NOMBRE, move_account::NOMBRE];
+/// `permissions.rs`, `move_account.rs` y `rendimiento.rs`).
+pub const FUNCIONES_DEL_NUCLEO: &[&str] = &[crate::handlers_estado::NOMBRE_SETTINGS, diagnostico::NOMBRE, sleep::NOMBRE, permissions::NOMBRE, move_account::NOMBRE, rendimiento::NOMBRE];
 
 /// Todas las funciones que atiende Rust: las de los handlers y las del núcleo.
 pub fn nombres_en_rust() -> impl Iterator<Item = &'static str> {

@@ -825,7 +825,7 @@ mod tests {
     fn diagnostico_lista_las_funciones_de_rust_y_del_apoyo_y_avisa_el_cierre_inesperado_una_vez() {
         let mut a = armar("diagnostico", None, None);
         crate::handlers::diagnostico::registrar(&mut a.router, &a.nucleo, "142.0.3595.53".into());
-        a.nucleo.marcar_apoyo_listo(nombres_de_funciones(&json!(["rendimiento", "", 7, "x".repeat(65), "celular"])));
+        a.nucleo.marcar_apoyo_listo(nombres_de_funciones(&json!(["", 7, "x".repeat(65), "celular"])));
         let (_, _) = crate::nucleo::arranque::MarcaDeSesion::iniciar(&a.raiz);
         let (marca, crash) = crate::nucleo::arranque::MarcaDeSesion::iniciar(&a.raiz);
         assert!(crash);
@@ -1018,5 +1018,60 @@ mod tests {
         drop(n);
         drop(a);
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// El script de PowerShell nunca corre en las pruebas: el Job quedaría sobre procesos de verdad.
+    #[derive(Default)]
+    struct JobSimulado(Mutex<Vec<std::collections::BTreeMap<String, String>>>);
+
+    impl sloth_core::features::proceso::Ejecutor for JobSimulado {
+        fn ejecutar(&self, _: &str, _: &[String], _: Option<&Path>, _: std::time::Duration) -> sloth_core::features::proceso::Salida {
+            unreachable!("el script necesita su entorno")
+        }
+        fn ejecutar_con_entorno(&self, _: &str, _: &[String], entorno: &std::collections::BTreeMap<String, String>, _: std::time::Duration) -> sloth_core::features::proceso::Salida {
+            self.0.lock().unwrap().push(entorno.clone());
+            sloth_core::features::proceso::Salida::ok("{\"procesos\":2,\"vistos\":3}")
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn rendimiento_pone_el_limite_al_daemon_al_cambiar_los_ajustes_y_lo_avisa_a_la_ui() {
+        let exe = crate::tests_comunes::exe_del_daemon();
+        let mut a = armar("rendimiento", None, exe.clone());
+        crate::handlers::rendimiento::registrar(&mut a.router, &a.nucleo);
+        let script = Arc::new(JobSimulado::default());
+        a.nucleo.rendimiento.usar_ejecutor(script.clone());
+
+        let e = invocar(&a, "feat:rendimiento:estado", vec![]).unwrap();
+        assert_eq!((e["soportado"].clone(), e["aplicado"].clone(), e["error"].clone(), e["aplicando"].clone()), (json!(true), Value::Null, Value::Null, json!(false)));
+        assert!(e["ramTotalMB"].as_u64().unwrap() > 0 && e["nucleosTotales"].as_u64().unwrap() >= 1, "{e}");
+        assert!(e.get("enBateria").is_some_and(Value::is_boolean));
+        assert!(invocar(&a, "feat:settings:set", vec![json!({ "rendimiento": { "enchufada": { "nucleos": "uno" } } })]).is_err());
+        let Some(_) = exe else {
+            eprintln!("SIN DAEMON: compilá native/daemon en el mismo CARGO_TARGET_DIR para probar el Job con el daemon real");
+            return;
+        };
+        if e["nucleosTotales"].as_u64() < Some(2) {
+            return;
+        }
+
+        invocar(&a, "feat:settings:set", vec![json!({ "rendimiento": { "enchufada": { "nucleos": 1 } } })]).unwrap();
+        let aviso_con = |n: u64| a.plataforma.eventos.lock().unwrap().iter().any(|(c, args)| c == "feat:rendimiento:estado" && args[0]["aplicado"]["nucleos"] == n);
+        let limite = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while !aviso_con(1) && std::time::Instant::now() < limite {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        assert!(aviso_con(1), "la UI se entera de lo aplicado");
+        let pid = invocar(&a, "daemon:info", vec![]).unwrap()["pid"].as_u64().unwrap().to_string();
+        let entorno = script.0.lock().unwrap().last().cloned().unwrap();
+        assert_eq!((entorno["SLOTH_JOB_RAIZ"].as_str(), entorno["SLOTH_JOB_DUENO"].as_str(), entorno["SLOTH_JOB_INCLUIR_RAIZ"].as_str()), (pid.as_str(), pid.as_str(), "1"), "el daemon entra al Job");
+        assert_eq!(entorno["SLOTH_JOB_AFINIDAD"], "1");
+
+        let veces = script.0.lock().unwrap().len();
+        let r = invocar(&a, "feat:rendimiento:reaplicar", vec![]).unwrap();
+        assert_eq!((r["aplicado"]["nucleos"].clone(), r["aplicado"]["procesos"].clone(), r["aplicando"].clone()), (json!(1), json!(2.0), json!(false)));
+        assert_eq!(script.0.lock().unwrap().len(), veces + 1, "«Volver a aplicar» corre el script aunque nada cambie");
+        invocar(&a, "daemon:shutdown", vec![]).unwrap();
     }
 }
