@@ -72,10 +72,10 @@ Conectado: `git` (26 canales), `help` (2), `report` (4), `team-config` (11), `pr
 `accounts:limitesCodex`, `accounts:setLimitesExperimentales`, `accounts:setAvisoDeTurno`, `workspaces:add|remove|update|reveal`, `ui:openPanes`,
 `dialog:pickFolder`, `pty:start|write|resize|kill|cuentaOcupada|running|resumeOnce`, `clipboard:read|write`,
 `feat:settings:get|set|reset|pickProjectsDir`, `feat:diagnostico:texto|crashPrevio|errorRenderer`
-(`src-tauri/src/handlers/diagnostico.rs`), `feat:sleep:wake` (`handlers/sleep.rs`) y
-`feat:permissions:list|decide|rule:set|rule:remove|addRules|undo|focus` (`handlers/permissions.rs`) y
-`feat:move-account:summary|peek|move` (`handlers/move_account.rs`). Estas cuatro son del núcleo porque viven de su
-estado: ver `FUNCIONES_DEL_NUCLEO`.
+(`src-tauri/src/handlers/diagnostico.rs`), `feat:sleep:wake` (`handlers/sleep.rs`),
+`feat:permissions:list|decide|rule:set|rule:remove|addRules|undo|focus` (`handlers/permissions.rs`),
+`feat:move-account:summary|peek|move` (`handlers/move_account.rs`) y `feat:rendimiento:estado|reaplicar`
+(`handlers/rendimiento.rs`). Estas cinco son del núcleo porque viven de su estado: ver `FUNCIONES_DEL_NUCLEO`.
 
 - `sleep`: lo decide `nucleo/dormir.rs`, que el núcleo alimenta con cada hook, escritura, salida de terminal y la
   rehidratación del daemon. Un hilo revisa cada minuto (`SLOTH_SLEEP_AFTER_MS` para probar) y cierra la terminal de los
@@ -92,6 +92,14 @@ estado: ver `FUNCIONES_DEL_NUCLEO`.
   cambia nombre e ícono). La próxima terminal retoma con `claude --resume <id>` solo con la cuenta destino y una vez
   (`Cuentas::retomar_una_vez`, lo mismo que `pty:resumeOnce`), sin preguntarle al apoyo. El resumen se pega entre
   corchetes en el primer `SessionStart` que llegue en 10 minutos (`Nucleo::al_hook`), con Enter aparte.
+- `rendimiento`: `nucleo/rendimiento.rs` arma el Job Object con el script de PowerShell de `sloth-core` (el mismo texto que
+  el de Node, lo revisa un test), corrido con el ejecutor del núcleo (sin ventana, 30 s de plazo y los datos por variables
+  de entorno) en un hilo propio que hace las pasadas de a una. El dueño del Job es el daemon: entra con sus terminales y las
+  nuevas lo heredan, así que no se suman al abrirse (eso es solo de Electron sin daemon). Se aplica al conectar el daemon
+  (al arrancar o después de apagarlo), al reconectar (`Evento::Reconnect`), cuando `rendimiento` cambia en los ajustes
+  (`Nucleo::guardar_ajustes`, 700 ms después del último cambio) y al enchufar o desenchufar: `sistema.rs` le pasa la
+  energía al núcleo además de al apoyo. Sin `stderr`, el error de un script que falla o vence es «El script de
+  rendimiento falló.» (Node mostraba «Command failed: …»).
 
 - `diagnostico`: el texto sale del log en memoria de Rust, de la marca de cierre inesperado (`logs/sesion.json`, que Rust
   toma al arrancar y deja limpia en `al_salir`; `MarcaDeSesion` en `nucleo/arranque.rs`) y de los ajustes del núcleo. Las
@@ -144,8 +152,6 @@ estado: ver `FUNCIONES_DEL_NUCLEO`.
 
 Por qué el resto sigue en el proceso de apoyo:
 
-- `rendimiento`: vive de eventos del proceso de apoyo que Rust no recibe: cambios de ajustes (`onSettingsChanged`), salida de
-  las terminales sin daemon (`onPtyData`), reconexión del daemon y la energía (`powerMonitor`). Ptys y ajustes ya son del núcleo; falta mover la energía.
 
 El TS de `git` (`src/main/features/git.ts`, `git-ops`, `git-run`) queda como respaldo: Electron lo sigue usando y worktrees,
 prs y otros lo importan. Se borra cuando Electron se retire.

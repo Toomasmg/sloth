@@ -31,6 +31,12 @@ impl Salida {
 
 pub trait Ejecutor: Send + Sync {
     fn ejecutar(&self, cmd: &str, args: &[String], cwd: Option<&Path>, timeout: Duration) -> Salida;
+
+    /// Con variables sumadas al entorno: los datos que un script lee de `$env:`, nunca dentro de su código. Un ejecutor
+    /// que no las implementa falla en lugar de correr el programa sin ellas.
+    fn ejecutar_con_entorno(&self, cmd: &str, _args: &[String], _entorno: &BTreeMap<String, String>, _timeout: Duration) -> Salida {
+        Salida::error(-1, &format!("Este ejecutor no pasa variables de entorno a {cmd}."))
+    }
 }
 
 const MAX_SALIDA: usize = 8 * 1024 * 1024;
@@ -83,41 +89,49 @@ fn leer_hilo<R: Read + Send + 'static>(mut r: R) -> std::thread::JoinHandle<Vec<
 
 impl Ejecutor for Real {
     fn ejecutar(&self, cmd: &str, args: &[String], cwd: Option<&Path>, timeout: Duration) -> Salida {
-        let mut c = Command::new(cmd);
-        c.args(args).envs(entorno_sin_preguntas()).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-        if let Some(d) = cwd {
-            c.current_dir(d);
-        }
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            // CREATE_NO_WINDOW: sin consola que parpadee.
-            c.creation_flags(0x0800_0000);
-        }
-        let mut hijo = match c.spawn() {
-            Ok(h) => h,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Salida { code: -1, falta: true, ..Salida::default() },
-            Err(e) => return Salida { code: -1, stderr: e.to_string(), ..Salida::default() },
-        };
-        let out = hijo.stdout.take().map(leer_hilo);
-        let err = hijo.stderr.take().map(leer_hilo);
-        let limite = Instant::now() + timeout;
-        let mut vencio = false;
-        let estado = loop {
-            match hijo.try_wait() {
-                Ok(Some(s)) => break Some(s),
-                Ok(None) if Instant::now() >= limite => {
-                    vencio = true;
-                    let _ = hijo.kill();
-                    break hijo.wait().ok();
-                }
-                Ok(None) => std::thread::sleep(Duration::from_millis(15)),
-                Err(_) => break None,
-            }
-        };
-        let texto = |h: Option<std::thread::JoinHandle<Vec<u8>>>| h.and_then(|h| h.join().ok()).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
-        Salida { code: estado.and_then(|s| s.code()).unwrap_or(-1), stdout: texto(out), stderr: texto(err), falta: false, vencio }
+        correr(cmd, args, cwd, &BTreeMap::new(), timeout)
     }
+
+    fn ejecutar_con_entorno(&self, cmd: &str, args: &[String], entorno: &BTreeMap<String, String>, timeout: Duration) -> Salida {
+        correr(cmd, args, None, entorno, timeout)
+    }
+}
+
+fn correr(cmd: &str, args: &[String], cwd: Option<&Path>, entorno: &BTreeMap<String, String>, timeout: Duration) -> Salida {
+    let mut c = Command::new(cmd);
+    c.args(args).envs(entorno_sin_preguntas()).envs(entorno).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    if let Some(d) = cwd {
+        c.current_dir(d);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // CREATE_NO_WINDOW: sin consola que parpadee.
+        c.creation_flags(0x0800_0000);
+    }
+    let mut hijo = match c.spawn() {
+        Ok(h) => h,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Salida { code: -1, falta: true, ..Salida::default() },
+        Err(e) => return Salida { code: -1, stderr: e.to_string(), ..Salida::default() },
+    };
+    let out = hijo.stdout.take().map(leer_hilo);
+    let err = hijo.stderr.take().map(leer_hilo);
+    let limite = Instant::now() + timeout;
+    let mut vencio = false;
+    let estado = loop {
+        match hijo.try_wait() {
+            Ok(Some(s)) => break Some(s),
+            Ok(None) if Instant::now() >= limite => {
+                vencio = true;
+                let _ = hijo.kill();
+                break hijo.wait().ok();
+            }
+            Ok(None) => std::thread::sleep(Duration::from_millis(15)),
+            Err(_) => break None,
+        }
+    };
+    let texto = |h: Option<std::thread::JoinHandle<Vec<u8>>>| h.and_then(|h| h.join().ok()).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
+    Salida { code: estado.and_then(|s| s.code()).unwrap_or(-1), stdout: texto(out), stderr: texto(err), falta: false, vencio }
 }
 
 fn re_prefijo() -> &'static Regex {
@@ -213,6 +227,15 @@ mod tests {
         let s = entorno_sin_preguntas();
         assert_eq!(s["GIT_TERMINAL_PROMPT"], "0");
         assert_eq!(s["GH_PROMPT_DISABLED"], "1");
+    }
+
+    #[test]
+    fn el_entorno_extra_le_llega_al_programa() {
+        let mut e = BTreeMap::new();
+        e.insert("SLOTH_PRUEBA_ENTORNO".to_string(), "hola-entorno".to_string());
+        let (cmd, args) = if cfg!(windows) { ("cmd", vec!["/c".to_string(), "echo %SLOTH_PRUEBA_ENTORNO%".to_string()]) } else { ("sh", vec!["-c".to_string(), "echo $SLOTH_PRUEBA_ENTORNO".to_string()]) };
+        let r = Real.ejecutar_con_entorno(cmd, &args, &e, Duration::from_secs(10));
+        assert_eq!((r.code, r.stdout.trim()), (0, "hola-entorno"), "{r:?}");
     }
 
     #[test]

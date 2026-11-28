@@ -152,7 +152,6 @@ quedate con lo de ambos lados.
    - `move-account`: falta un canal del dueño del estado para cambiar la cuenta de un espacio. Hoy funciona en
      Tauri porque el cambio llega a Rust por el store espejo.
    - `teclado › F6`: falla de forma intermitente en Tauri y en Electron; está sin investigar.
-   - `rendimiento`: necesita los eventos de ajustes, salida de terminales, reconexión del daemon y energía.
    - `diagnostico`: lee el log en memoria; ahora el logger es de Rust (#205), así que ya se puede pasar.
    - Los cinco canales de cuentas, si `feat/cuentas-rust` no llega a entrar (`accounts:agentes`, `accounts:usage`,
      `accounts:limitesCodex`, `accounts:setLimitesExperimentales`, `accounts:setAvisoDeTurno`): la lógica ya
