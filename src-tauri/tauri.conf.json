@@ -51,7 +51,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEY0NTZBQzU4NDEzQkYzMjEKUldRaDh6dEJXS3hXOU04cHI0NUdaczhDZVprM2dMVXZNK2NNZGVkbEVBNC9KMGpYNTJORmtDcjAK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEIxNzdDQTQxRDRCN0U2RUIKUldUcjVyZlVRY3Azc2F1RVNBU0Z1WkdTaEp2YnZJcjBPTVhGZXhLcThIM0UzOG94a1VqbC9QOGUK",
       "endpoints": [
         "https://github.com/Toomasmg/sloth/releases/latest/download/latest.json"
       ],

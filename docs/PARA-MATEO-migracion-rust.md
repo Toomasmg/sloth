@@ -169,7 +169,7 @@ quedate con lo de ambos lados.
    - Regenerar las capturas de los e2e, con OK de Tomy. Las referencias actuales son de Electron y en Tauri difieren
      un 2-3 % por cómo dibuja WebView2.
    - Changelog y versión solo en la rama de release.
-   - Respaldar la clave de firma del updater (`D:\sloth-keys\updater.key` en la PC de Tomy). No se commitea nunca.
+   - Respaldar la clave de firma del updater (`%USERPROFILE%\.sloth-keys\updater.key` en la PC de Mateo; la de `D:\sloth-keys` en la PC de Tomy ya no sirve). No se commitea nunca.
 
 ## 6. Cómo trabajar
 

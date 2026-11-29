@@ -242,9 +242,8 @@ flowchart LR
 <details>
 <summary><b>Daemon</b>: las terminales viven aparte de la ventana</summary>
 
-- Las PowerShell corren en un daemon (`node`, ~56 MB, 0 % de CPU en reposo) separado de la ventana. Por eso cerrar Sloth no corta a los agentes.
+- Las PowerShell corren en un daemon en Rust (~9 MB, 0 % de CPU en reposo) separado de la ventana. Por eso cerrar Sloth no corta a los agentes.
 - El daemon se apaga solo a los 30 s si no quedan terminales ni ventanas.
-- Si no hay `node` en el PATH, las terminales corren dentro de la app («Modo simple»).
 - Desde la barra de título: «Apagar todas las terminales».
 
 </details>
@@ -266,16 +265,16 @@ Sloth acompaña a agentes que ya consumen lo suyo. No tiene que competir con ell
 
 <table>
 <tr>
-<td align="center" width="25%"><h3>~56 MB</h3><sub>el daemon de terminales,<br>0 % de CPU en reposo</sub></td>
+<td align="center" width="25%"><h3>~9 MB</h3><sub>el daemon de terminales,<br>0 % de CPU en reposo</sub></td>
 <td align="center" width="25%"><h3>16 ms</h3><sub>salida de las terminales<br>agrupada, sin polling</sub></td>
 <td align="center" width="25%"><h3>1 MB</h3><sub>bloques para leer transcripts<br>de cientos de MB</sub></td>
-<td align="center" width="25%"><h3>~109 MB</h3><sub>instalador: solo español,<br>inglés y Windows x64</sub></td>
+<td align="center" width="25%"><h3>~10 MB</h3><sub>instalador: usa el WebView2<br>que ya trae Windows</sub></td>
 </tr>
 </table>
 
-- Sin workers de fondo, telemetría, navegador embebido ni plugins: solo ventana y daemon.
-- Chromium sin renderer de repuesto, media, traducción, autocompletado ni corrector ortográfico.
-- **Modo liviano automático**: en PCs con 8 GB de RAM o menos se apaga la GPU (≈ 90 MB menos). Se fuerza con `SLOTH_GPU=1` (encendida) o `SLOTH_GPU=0` (apagada).
+- Hecho con Tauri y Rust: no lleva Chromium ni Node adentro. La ventana usa el WebView2 de Windows, y la app y el daemon son dos procesos nativos (~80 MB entre los dos).
+- Sin workers de fondo, telemetría ni plugins: solo ventana y daemon.
+- **Modo liviano** (en Configuración): el historial lee solo la última semana, el chat no carga fotos y las actualizaciones se buscan cada 12 h en vez de cada 6 h.
 
 <p align="center"><img src="docs/img/divisor.svg" width="100%"></p>
 
