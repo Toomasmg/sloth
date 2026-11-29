@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { EstadoCelular } from '../../src/shared/celular'
 import { abrirPedido, crearRepetidos, derivarClaves, fechaValida, sellarRespuesta, type Claves } from './sello'
@@ -17,8 +18,9 @@ export interface ProveedorDePrueba {
   terminal(cuerpo: unknown): Promise<{ status: number; error: string } | Record<string, unknown>>
 }
 
-const PAGINA = new URL('../../native/core/src/features/celular/pagina/', import.meta.url)
-const leer = (archivo: string): string => readFileSync(new URL(archivo, PAGINA), 'utf8')
+// Playwright carga los specs como CommonJS: sin import.meta.
+const PAGINA = join(__dirname, '..', '..', 'native', 'core', 'src', 'features', 'celular', 'pagina')
+const leer = (archivo: string): string => readFileSync(join(PAGINA, archivo), 'utf8')
 const HTML = leer('index.html')
 const CSS = leer('app.css')
 // Igual que PAGINA_JS en Rust: el sello y después la página.
@@ -49,7 +51,7 @@ export function crearServidorDePrueba(p: ProveedorDePrueba): { iniciar(): Promis
 
   async function atender(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const ruta = (req.url ?? '/').split('?')[0]
-    if (ruta === '/api/estado' || ruta === '/api/permiso' || ruta === '/api/terminal') {
+    if (ruta === '/api/estado' || ruta === '/api/permiso' || ruta === '/api/terminal' || ruta === '/api/emparejar') {
       if (req.method !== 'POST') return enviar(res, 401, null)
       const texto = await leerCuerpo(req)
       if (texto === null) return enviar(res, 413, null)
@@ -66,6 +68,8 @@ export function crearServidorDePrueba(p: ProveedorDePrueba): { iniciar(): Promis
       if (!sobre || typeof sobre !== 'object') return enviar(res, 401, null)
       if (!fechaValida(sobre.t, Date.now())) return sellado(409, { error: 'reloj' })
       if (repetidos.vistoAntes(ab.iv, Date.now())) return sellado(409, { error: 'repetido' })
+      // La clave del QR da acceso directo: no hay emparejamiento que aprobar en la PC.
+      if (ruta === '/api/emparejar') return sellado(200, { ya: true })
       if (ruta === '/api/estado') return sellado(200, await p.estado())
       if (ruta === '/api/terminal') {
         const r = await p.terminal(sobre.b)
