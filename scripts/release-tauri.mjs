@@ -17,7 +17,6 @@ const correr = (cmd, args, opts = {}) => execFileSync(cmd, args, { stdio: 'inher
 const npm = (...args) => correr(process.execPath, [npmCli, ...args])
 
 npm('run', 'build')
-npm('run', 'build:sidecar')
 correr(process.execPath, [join(raiz, 'scripts', 'prepare-tauri.mjs')])
 npm('exec', '--', 'tauri', 'build', '--bundles', 'nsis')
 

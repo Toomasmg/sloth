@@ -135,7 +135,6 @@ impl Cuentas {
                 sloth_core::logger_global::aviso("setup", &t);
             }
         }
-        n.apoyo.evento("rust.cuentaPreparada", json!([acc]));
         n.avisar_funciones("cuentaPreparada", acc);
     }
 
@@ -217,8 +216,8 @@ impl Cuentas {
         if r.get(ws).is_some_and(|(c, _)| c == cuenta) { r.remove(ws).map(|(_, s)| s) } else { None }
     }
 
-    /// argv del agente para la terminal del espacio. Los reemplazos de las funciones del apoyo (retomar tras mover de
-    /// cuenta) escriben comandos de `claude`: con otro agente no corren.
+    /// argv del agente para la terminal del espacio. Los reemplazos (retomar tras mover de cuenta o al despertar) escriben
+    /// comandos de `claude`: con otro agente no corren.
     fn comando(&self, n: &Nucleo, ws: &Value, acc: &Value, id: ProveedorId) -> Option<Vec<String>> {
         if id.capacidades().override_claude {
             if let Some(sesion) = self.tomar_retomar(ws["id"].as_str().unwrap_or_default(), acc["id"].as_str().unwrap_or_default()) {
@@ -227,11 +226,6 @@ impl Cuentas {
             // Un espacio dormido retoma su conversación al abrirse.
             if n.dormir.tomar_para_retomar(ws["id"].as_str().unwrap_or_default()) {
                 return Some(sloth_core::features::sleep::COMANDO_AL_DESPERTAR.split(' ').map(str::to_owned).collect());
-            }
-            match n.apoyo.pedir("nucleo:comando", vec![ws.clone(), acc.clone()]) {
-                Ok(Value::String(c)) if !c.trim().is_empty() => return Some(c.split_whitespace().map(str::to_owned).collect()),
-                Ok(_) => {}
-                Err(e) => sloth_core::logger_global::error("override", e),
             }
         }
         if ws["autoStartClaude"] != Value::Bool(true) {

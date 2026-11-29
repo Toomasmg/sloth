@@ -23,8 +23,6 @@ import { lectorLimites, limitesDeCuenta } from './codex-limites'
 import type { LecturaLimitesCodex } from '../shared/celular'
 import { avisarNotify, desinstalarNotify, prepararNotify } from './codex-notify'
 import { entornoDeTerminal } from './hook-env-core'
-import { alEventoDeRust, atiendeRust, CANALES_DEL_NUCLEO_EN_RUST, pedirAlNucleo, rustEsDueno } from './rust-features'
-import { agentesRust, terminalRemota, terminalesRust } from './nucleo-rust'
 import { detectarAgentes, powerShell7Disponible } from './agentes'
 import { AVISO_POWERSHELL_7 } from './copilot-exe'
 import { initialPromptProblem } from '../shared/initial-prompt'
@@ -60,15 +58,12 @@ import {
   type RevealTarget,
   type Workspace
 } from '../shared/types'
-import { cambiandoDePerfil, iniciarPerfiles, marcarCambioDePerfil, raizDatos, rutaPerfil } from './perfil'
+import { cambiandoDePerfil, iniciarPerfiles, marcarCambioDePerfil, raizDatos } from './perfil'
 import { decidirCierreTerminales, esTerminalPropia, terminalesAjenas } from './perfiles-core'
 
 let win: BrowserWindow | null = null
 const windowListeners: ((w: BrowserWindow) => void)[] = []
-// Con Rust como dueño del estado (cáscara de Tauri) este proceso no lleva el estado de los agentes ni las terminales:
-// los ve en la copia que empuja Rust y le pide los cambios (ver src/main/rust-features.ts).
-const enRust = rustEsDueno()
-const agents = enRust ? agentesRust : new Map<string, AgentStatus>()
+const agents = new Map<string, AgentStatus>()
 
 function send(channel: string, ...args: unknown[]): void {
   if (win && !win.isDestroyed()) win.webContents.send(channel, ...args)
@@ -99,13 +94,11 @@ const instanciaUnica = app.requestSingleInstanceLock()
 if (!instanciaUnica) app.quit()
 
 // Antes de whenReady para que queden registrados también los errores de arranque. La segunda instancia
-// (la que cierra enseguida) no toca el log ni el marcador: son de la primera. Con Rust como dueño, el marcador y la
-// línea de arranque son de Rust (src-tauri/src/nucleo/arranque.rs).
+// (la que cierra enseguida) no toca el log ni el marcador: son de la primera.
 const logsDir = join(raizDatos(), 'logs')
-const marcadorPropio = instanciaUnica && !enRust
 let inicioSesion = Date.now()
-if (instanciaUnica) iniciarLogger(logsDir)
-if (marcadorPropio) {
+if (instanciaUnica) {
+  iniciarLogger(logsDir)
   const sesion = iniciarSesion(logsDir)
   inicioSesion = sesion.inicio
   marcarCrashPrevio(sesion.crashPrevio)
@@ -183,7 +176,7 @@ app.whenReady().then(async () => {
   // Con perfiles ya creados que no se pueden usar no hay un lugar seguro donde trabajar (la raíz quedó congelada): se avisa y no se toca nada.
   const arranque = iniciarPerfiles()
   if (arranque.bloqueado) {
-    if (marcadorPropio) cerrarSesion(logsDir, inicioSesion)
+    cerrarSesion(logsDir, inicioSesion)
     dialog.showErrorBox('Sloth no puede abrir tus perfiles', `${arranque.bloqueado}
 
 No toqué ninguno de tus datos. Cerrá otras copias de Sloth, revisá que ningún antivirus tenga esos archivos y volvé a abrir Sloth.`)
@@ -202,8 +195,6 @@ No toqué ninguno de tus datos. Cerrá otras copias de Sloth, revisá que ningú
   // Trabajo que no hace falta para pintar (setup de cada cuenta, daemon de terminales) va después de mostrar.
   createWindow(() =>
     setTimeout(() => {
-      // Con Rust como dueño, Rust prepara las cuentas y se conecta al daemon por su cuenta.
-      if (enRust) return void backend()
       for (const acc of store.accounts) safe('preparar cuenta', () => prepareAccount(acc))
       void backend()
     }, 1500).unref()
@@ -219,14 +210,6 @@ No toqué ninguno de tus datos. Cerrá otras copias de Sloth, revisá que ningú
   const prepareListeners: ((acc: Account) => void)[] = []
   const removeListeners: ((acc: Account) => void)[] = []
   const commandOverrides: ((ws: Workspace, acc: Account) => string | undefined)[] = []
-  // Las funciones que en Tauri atiende Rust no pueden sumar un reemplazo acá: piden retomar por `pty:resumeOnce`.
-  const retomarUnaVez = new Map<string, { sessionId: string; accountId: string }>()
-  commandOverrides.push((ws, acc) => {
-    const r = retomarUnaVez.get(ws.id)
-    if (!r || r.accountId !== acc.id) return undefined
-    retomarUnaVez.delete(ws.id)
-    return `claude --resume ${r.sessionId}`
-  })
   /** Primer mensaje que no se pudo pasar como argumento: se pega en el primer SessionStart del espacio. */
   const pendingPaste = new Map<string, { text: string; until: number }>()
   const safe = (name: string, fn: () => void): void => {
@@ -292,24 +275,6 @@ No toqué ninguno de tus datos. Cerrá otras copias de Sloth, revisá que ningú
   let term: TerminalBackend | undefined
   let termPromise: Promise<TerminalBackend> | undefined
   function backend(): Promise<TerminalBackend> {
-    if (enRust && !termPromise) {
-      // Lo que pasa en las terminales ya lo atendió Rust (UI, agentes, permisos): acá solo llega a las funciones.
-      const b = terminalRemota
-      term = b
-      b.on('data', (id: string, chunks: PtyChunk[]) => {
-        for (const l of dataListeners) safe('pty-data', () => l(id, chunks))
-      })
-      b.on('exit', (id: string, code: number) => {
-        for (const l of exitListeners) safe('pty-exit', () => l(id, code))
-      })
-      b.on('hook', (p: HookEventPayload) => {
-        for (const l of hookListeners) safe('hook', () => l(p))
-      })
-      b.on('write', (id: string, data: string) => {
-        for (const l of writeListeners) safe('pty-write', () => l(id, data))
-      })
-      termPromise = Promise.resolve(b)
-    }
     if (!termPromise) {
       termPromise = createTerminalBackend({
         userDataDir: raizDatos(),
@@ -401,10 +366,6 @@ No toqué ninguno de tus datos. Cerrá otras copias de Sloth, revisá que ningú
 
   /** Deja la cuenta lista antes de abrir Claude: settings + hooks y tu setup compartido. */
   function prepareAccount(acc: Account): void {
-    if (enRust) {
-      pedirAlNucleo('prepareAccount', acc.id).catch((e: unknown) => logger.error('preparar cuenta', e))
-      return
-    }
     // Una cuenta de un agente que esta versión no conoce no se toca: ni hooks ni setup de Claude en su carpeta.
     const p = proveedorDe(acc)
     if (!p) return
@@ -427,13 +388,6 @@ No toqué ninguno de tus datos. Cerrá otras copias de Sloth, revisá que ningú
     }
     for (const l of prepareListeners) safe('preparar cuenta', () => l(acc))
   }
-
-  if (enRust)
-    alEventoDeRust('rust.cuentaPreparada', (a) => {
-      const acc = typeof a === 'object' && a !== null ? store.account((a as Account).id) : undefined
-      if (!acc || !proveedorDe(acc)) return
-      for (const l of prepareListeners) safe('preparar cuenta', () => l(acc))
-    })
 
   /** Con el aviso activado deja el `notify` de Sloth en la cuenta; apagado, saca el que puso Sloth. Devuelve el motivo si no quedó como se pidió. */
   function ajustarNotify(acc: Account): string | undefined {
@@ -518,14 +472,12 @@ No toqué ninguno de tus datos. Cerrá otras copias de Sloth, revisá que ningú
   // Un iframe o una página que se cuele en la ventana no puede mandar pedidos al núcleo: solo vale el origen de la app.
   const desdeLaApp = (e: { senderFrame?: { url: string } | null }): boolean => origenConfiable(e.senderFrame?.url, devUrl)
   function handle<A extends unknown[]>(canal: string, fn: (e: IpcMainInvokeEvent, ...args: A) => unknown): void {
-    if (enRust && CANALES_DEL_NUCLEO_EN_RUST.has(canal)) return
     ipcMain.handle(canal, (e, ...args) => {
       if (!desdeLaApp(e)) throw new Error('Pedido de un origen no permitido.')
       return fn(e, ...(args as A))
     })
   }
   function on<A extends unknown[]>(canal: string, fn: (e: IpcMainEvent, ...args: A) => void): void {
-    if (enRust && CANALES_DEL_NUCLEO_EN_RUST.has(canal)) return
     ipcMain.on(canal, (e, ...args) => {
       if (desdeLaApp(e)) fn(e, ...(args as A))
     })
@@ -651,15 +603,6 @@ No toqué ninguno de tus datos. Cerrá otras copias de Sloth, revisá que ningú
   handle('accounts:statuses', () =>
     Object.fromEntries(store.accounts.map((a) => [a.id, accountStatus(a)]))
   )
-
-  // Las funciones de Rust que tocan la config de una cuenta (el MCP del chat) preguntan antes si tiene terminales abiertas.
-  // `conocidas` es false hasta que el backend arranca y reporta las que sobrevivieron en el daemon.
-  handle('pty:cuentaOcupada', async (_e, id?: unknown) => {
-    if (id !== undefined && id !== null && !idValido(id)) throw new Error('Pedido inválido.')
-    const b = await backend().catch(() => undefined)
-    const conocidas = !!b && term !== undefined
-    return { conocidas, ocupada: typeof id === 'string' ? !conocidas || accountBusy(id) : false }
-  })
 
   async function addWorkspace(input: NewWorkspaceInput): Promise<Workspace> {
     store.exigirEscritura()
@@ -788,17 +731,6 @@ No toqué ninguno de tus datos. Cerrá otras copias de Sloth, revisá que ningú
     if (store.workspace(id)) moveAgent(id, 'start')
     return result
   })
-  // Las terminales siguen siendo de este proceso: las funciones que atiende Rust las consultan por estos canales.
-  handle('pty:running', async (_e, id: unknown) => {
-    if (!idValido(id)) throw new Error('Pedido inválido.')
-    return (await backend()).isRunning(id)
-  })
-  handle('pty:resumeOnce', (_e, wsId: unknown, accountId: unknown, sessionId: unknown) => {
-    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-    if (!idValido(wsId) || !idValido(accountId) || typeof sessionId !== 'string' || !uuid.test(sessionId)) throw new Error('Pedido inválido.')
-    if (!store.workspace(wsId)) throw new Error('Ese espacio ya no existe.')
-    retomarUnaVez.set(wsId, { sessionId, accountId })
-  })
   // El tamaño que le dio la PC a cada terminal: el celu la muestra igual y, si la achica, después la devuelve a este.
   const tamPc = new Map<string, { cols: number; rows: number }>()
   const escribirPty = (id: string, data: string): void => {
@@ -846,8 +778,7 @@ No toqué ninguno de tus datos. Cerrá otras copias de Sloth, revisá que ningú
     return cerradas
   }
 
-  // Como el cierre que conserva las terminales, pero sin pasar por el cierre de ventana (bandeja, confirmaciones). En Tauri
-  // la función «perfiles» es de Rust y cambia de perfil ella misma.
+  // Como el cierre que conserva las terminales, pero sin pasar por el cierre de ventana (bandeja, confirmaciones).
   async function reiniciarPorPerfil(): Promise<void> {
     marcarCambioDePerfil()
     marcarCierreLimpio()
@@ -860,31 +791,7 @@ No toqué ninguno de tus datos. Cerrá otras copias de Sloth, revisá que ningú
   }
 
   // Funciones (features): cada una con sus canales feat:<nombre>:<op>.
-  if (enRust) {
-    // Canales internos (la interfaz no los alcanza): Rust pregunta el comando de un espacio y avisa antes de borrar una cuenta.
-    ipcMain.handle('nucleo:comando', (_e, ws: Workspace, acc: Account) => {
-      for (const o of commandOverrides) {
-        let cmd: string | undefined
-        safe('override', () => (cmd = o(ws, acc)))
-        if (cmd) return cmd
-      }
-      return null
-    })
-    ipcMain.handle('nucleo:cuentaBorrada', (_e, acc: Account) => {
-      for (const l of removeListeners) safe('borrar cuenta', () => l(acc))
-    })
-  }
-  const ctxRust = {
-    writePty: (id: string, data: string): void => void pedirAlNucleo('write', id, data).catch((e: unknown) => logger.error('pty-write', e)),
-    resizePty: (id: string, cols: number, rows: number): void => void pedirAlNucleo('resize', id, cols, rows).catch((e: unknown) => logger.error('pty-resize', e)),
-    setAgent: (id: string, st: AgentStatus): void => {
-      // Quien lo fija lo lee enseguida (dormir y despertar): queda ya en la copia y Rust lo confirma.
-      agentesRust.set(id, st)
-      pedirAlNucleo('setAgent', id, st).catch((e: unknown) => logger.error('agentes', e))
-    }
-  }
   for (const f of FEATURES) {
-    if (atiendeRust(f.name)) continue
     const ctx: FeatureContext = {
       name: f.name,
       store,
@@ -906,19 +813,16 @@ No toqué ninguno de tus datos. Cerrá otras copias de Sloth, revisá que ningú
       onPtyExit: (cb) => exitListeners.push(cb),
       onPtyWrite: (cb) => writeListeners.push(cb),
       writePty: (id, data) => {
-        if (enRust) return ctxRust.writePty(id, data)
         if (!esAjena(id)) escribirPty(id, data)
       },
-      ptySize: (id) => (enRust ? terminalesRust.tam.get(id) : tamPc.get(id)) ?? null,
+      ptySize: (id) => tamPc.get(id) ?? null,
       resizePty: (id, cols, rows) => {
-        if (enRust) return ctxRust.resizePty(id, cols, rows)
         if (!esAjena(id)) term?.resize(id, cols, rows)
       },
       agents: () => agents,
-      setAgent: enRust ? ctxRust.setAgent : setAgent,
-      addWorkspace: enRust ? (input) => pedirAlNucleo<Workspace>('addWorkspace', input) : addWorkspace,
+      setAgent,
+      addWorkspace,
       removeWorkspace: async (id) => {
-        if (enRust) return void (await pedirAlNucleo('removeWorkspace', id))
         store.exigirEscritura()
         await (await backend()).kill(id)
         agents.delete(id)
@@ -926,7 +830,7 @@ No toqué ninguno de tus datos. Cerrá otras copias de Sloth, revisá que ningú
       },
       prepareAccount,
       accountBusy,
-      terminalesAjenas: () => (enRust ? [...terminalesRust.ajenas] : [...ajenas]),
+      terminalesAjenas: () => [...ajenas],
       cerrarTerminalesAjenas,
       reiniciarPorPerfil,
       onPrepareAccount: (cb) => prepareListeners.push(cb),
@@ -949,11 +853,6 @@ No toqué ninguno de tus datos. Cerrá otras copias de Sloth, revisá que ningú
     }
   }
 
-  // El proceso de apoyo de Tauri retiene los pedidos de la UI que llegaron antes de que se registraran los canales, y
-  // Rust espera a que las funciones fijen su estado inicial antes de entregar `state:get`.
-  app.emit('main-listo')
-  if (enRust) pedirAlNucleo('listo', FEATURES.filter((f) => !atiendeRust(f.name)).map((f) => f.name)).catch((e: unknown) => logger.error('rust', e))
-
   /** De a una: node-pty en Windows no soporta cerrar varias a la vez (ver daemon/shutdown.ts). */
   async function cerrarTerminalesPropias(b: TerminalBackend): Promise<void> {
     const ids = [...store.workspaces.map((w) => w.id), ...store.accounts.map((a) => loginPaneId(a.id))]
@@ -972,25 +871,13 @@ No toqué ninguno de tus datos. Cerrá otras copias de Sloth, revisá que ningú
   // Se marca limpio apenas se decide cerrar: el instalador del updater o el apagado de Windows pueden matar
   // el proceso durante la espera del shutdown, y eso no es un cierre inesperado.
   const marcarCierreLimpio = (): void => {
-    if (marcadorPropio) cerrarSesion(logsDir, inicioSesion)
+    if (instanciaUnica) cerrarSesion(logsDir, inicioSesion)
   }
   // Windows no emite before-quit al apagar, reiniciar o cerrar sesión: solo estos dos avisos.
   powerMonitor.on('shutdown', marcarCierreLimpio)
   app.on('before-quit', (e) => {
     if (quitPrepared) return
     marcarCierreLimpio()
-    if (enRust) {
-      // Rust decide qué pasa con las terminales (conservarlas, cerrar las de este perfil o apagar el daemon).
-      e.preventDefault()
-      quitPrepared = true
-      void Promise.race([pedirAlNucleo('cerrar'), new Promise((r) => setTimeout(r, 5000))])
-        .catch((err: unknown) => logger.error('cierre', err))
-        .finally(() => {
-          finishQuit(undefined)
-          app.quit()
-        })
-      return
-    }
     const b = term
     // En proceso no hay daemon que las conserve: se espera el cierre ordenado igual (ver daemon/shutdown.ts).
     // Al cambiar de perfil el daemon las conserva para cuando se vuelva. Con terminales de otros perfiles
@@ -1024,8 +911,7 @@ function createWindow(onShown?: () => void): void {
   )
   // Tema guardado ANTES de crear la ventana (sin destello) y tamaño/posición de la última vez.
   const chrome = initialChrome()
-  // Con Rust como dueño, el tamaño y la posición los guarda y los restaura Rust (src-tauri/src/ventana.rs).
-  const saved = enRust ? {} : loadWindowState()
+  const saved = loadWindowState()
   win = new BrowserWindow({
     width: saved.bounds?.width ?? 1500,
     height: saved.bounds?.height ?? 920,
@@ -1082,11 +968,9 @@ function createWindow(onShown?: () => void): void {
     win.show()
     onShown?.()
   })
-  if (!enRust) trackWindowState(win)
+  trackWindowState(win)
 
-  win.on('session-end', () => {
-    if (marcadorPropio) cerrarSesion(logsDir, inicioSesion)
-  })
+  win.on('session-end', () => cerrarSesion(logsDir, inicioSesion))
   win.on('closed', () => (win = null))
   for (const cb of windowListeners) {
     try {

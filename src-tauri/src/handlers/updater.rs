@@ -365,7 +365,7 @@ impl<R: Runtime> Fuente for FuenteTauri<R> {
 
 /// Instalada (con los recursos del instalador), como `app.isPackaged`: en desarrollo y en las pruebas e2e no se busca.
 fn instalada(app: &AppHandle) -> bool {
-    crate::sidecar::raiz_de_la_app(app).1
+    crate::recursos::raiz_de_la_app(app).1
 }
 
 /// Arma el actualizador sobre `tauri_plugin_updater` y programa la búsqueda; sus canales los registra `canales.rs`.
@@ -385,7 +385,7 @@ pub fn armar_en_tauri(entorno: Arc<Entorno>, app: AppHandle) -> Arc<Actualizador
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tests_comunes::{EntornoDePrueba, ReenvioNulo};
+    use crate::tests_comunes::EntornoDePrueba;
     use serde_json::json;
     use std::io::{Read, Write};
     use std::net::TcpListener;
@@ -555,7 +555,7 @@ mod tests {
     fn armar(nombre: &str, habilitado: bool, ajustes: Value) -> Prueba {
         let t = EntornoDePrueba::nuevo(nombre);
         t.plataforma.fijar_version("0.8.0");
-        t.fijar_apoyo(move |canal, _| if canal == "feat:settings:get" { Ok(json!({ "settings": ajustes })) } else { Ok(Value::Null) });
+        t.fijar_dueno(move |canal, _| if canal == "feat:settings:get" { Ok(json!({ "settings": ajustes })) } else { Ok(Value::Null) });
         let fuente = Arc::new(FuenteSimulada::default());
         let salidas = Arc::new(Mutex::new(0));
         let s = salidas.clone();
@@ -718,7 +718,7 @@ mod tests {
     #[tokio::test]
     async fn los_canales_de_la_ui_responden_por_el_router() {
         let p = armar("upd-canales", false, json!({}));
-        let mut r = Router::nuevo(Arc::new(ReenvioNulo));
+        let mut r = Router::nuevo();
         registrar(&mut r, &p.a);
         for op in ["status", "check", "download", "cancel", "later", "queue", "install"] {
             assert!(r.atiende(&format!("feat:updater:{op}")), "{op}");

@@ -180,7 +180,7 @@ impl Perfiles {
         let plataforma = n.plataforma.clone();
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(ESPERA_RESPUESTA_MS));
-            // Desde otro hilo pasa por `RunEvent::Exit`: el núcleo suelta las terminales (`al_salir`) y se cierra el apoyo.
+            // Desde otro hilo pasa por `RunEvent::Exit`: el núcleo suelta las terminales (`al_salir`).
             plataforma.reiniciar();
         });
         Ok(json!({ "reiniciando": true }))

@@ -24,7 +24,7 @@ struct Maquina {
 impl Maquina {
     fn leer(entorno: &Entorno) -> Maquina {
         let var = |k: &str| std::env::var(k).unwrap_or_default();
-        // Las cuentas las guarda el proceso de apoyo: solo se leen sus ids para taparlos.
+        // Las cuentas las guarda el núcleo: solo se leen sus ids para taparlos.
         let cuentas = entorno.lista_del_estado("accounts").iter().filter_map(|a| a.get("id").and_then(Value::as_str).map(String::from)).collect();
         Maquina { home: var("USERPROFILE"), usuario: var("USERNAME"), host: var("COMPUTERNAME"), cuentas }
     }
@@ -81,7 +81,7 @@ fn version_de_windows() -> String {
     format!("{producto} · {release}")
 }
 
-/// Como `daemonLine` de report.ts. Las terminales siguen en el proceso de apoyo: se le pregunta sin esperar de más.
+/// Como `daemonLine` de report.ts. Las terminales son del núcleo: se le pregunta sin esperar de más.
 fn linea_del_daemon(entorno: &Entorno) -> String {
     let Ok(info) = entorno.pedir("daemon:info", vec![], Duration::from_millis(1500)) else { return "sin iniciar".into() };
     let texto = |k: &str| info.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
@@ -113,7 +113,7 @@ fn sistema_y_registro(entorno: &Entorno, m: &Maquina) -> Previa {
         sloth: &version,
         windows: &windows,
         arch: arquitectura(),
-        // En la versión Tauri no hay Electron: la línea queda vacía, como la dejaba el proceso de apoyo.
+        // En la versión Tauri no hay Electron: la línea queda vacía.
         electron: "",
         daemon: &daemon,
         accounts: m.cuentas.len(),
@@ -148,7 +148,7 @@ fn enviar(entorno: &Entorno, raw: &Value) -> Result<Value, String> {
 pub fn registrar(router: &mut Router, entorno: Arc<Entorno>) {
     let e = entorno.clone();
     router.registrar("feat:report:preview", move |_| previa(&e));
-    // WebView2 no expone la captura por Tauri; el proceso de apoyo tampoco la tenía (window.capturePage no existe).
+    // WebView2 no expone la captura por Tauri.
     router.registrar("feat:report:capture", |_| Err("La captura de la ventana todavía no está disponible en esta versión de Sloth.".into()));
     let e = entorno.clone();
     router.registrar("feat:report:submit", move |a| enviar(&e, arg(&a, 0)));
@@ -165,11 +165,11 @@ pub fn registrar(router: &mut Router, entorno: Arc<Entorno>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tests_comunes::{EntornoDePrueba, ReenvioNulo};
+    use crate::tests_comunes::EntornoDePrueba;
     use std::fs;
 
     fn router(t: &EntornoDePrueba) -> Router {
-        let mut r = Router::nuevo(Arc::new(ReenvioNulo));
+        let mut r = Router::nuevo();
         registrar(&mut r, t.entorno.clone());
         r
     }
@@ -187,7 +187,7 @@ mod tests {
         let t = EntornoDePrueba::nuevo("report-previa");
         t.plataforma.fijar_version("1.2.3");
         t.fijar_estado(&json!({ "version": 1, "accounts": [{ "id": "acc-secreta" }], "workspaces": [{ "id": "a" }, { "id": "b" }] }));
-        t.fijar_apoyo(|canal, _| if canal == "daemon:info" { Ok(json!({ "mode": "daemon", "version": "9" })) } else { Err("no".into()) });
+        t.fijar_dueno(|canal, _| if canal == "daemon:info" { Ok(json!({ "mode": "daemon", "version": "9" })) } else { Err("no".into()) });
         let reciente = chrono_like(ahora_ms());
         fs::write(t.carpeta.join("daemon.log"), format!("2001-01-01T00:00:00.000Z viejo\n{reciente} usé la cuenta acc-secreta\n")).unwrap();
         let v = router(&t).invocar("feat:report:preview".into(), vec![]).await.unwrap();
@@ -222,7 +222,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn sin_respuesta_del_apoyo_el_daemon_figura_sin_iniciar() {
+    async fn sin_respuesta_del_nucleo_el_daemon_figura_sin_iniciar() {
         let t = EntornoDePrueba::nuevo("report-sindaemon");
         let v = router(&t).invocar("feat:report:preview".into(), vec![]).await.unwrap();
         assert_eq!(v["sys"][3], json!("Daemon: sin iniciar"));

@@ -126,7 +126,6 @@ impl Bandeja {
 
     pub fn mostrar(&self) {
         self.escritorio.mostrar();
-        self.entorno.al_apoyo("window", json!(["visible", true]));
         // Con la ventana oculta Windows quita el botón de la barra de tareas y su punto: se vuelve a pintar.
         self.pintado.lock().unwrap_or_else(|e| e.into_inner()).firma = None;
         self.pedir_refresco();
@@ -134,7 +133,6 @@ impl Bandeja {
 
     fn ocultar(&self) {
         self.escritorio.ocultar();
-        self.entorno.al_apoyo("window", json!(["visible", false]));
     }
 
     pub fn al_menu(self: &Arc<Self>, accion: Accion) {
@@ -402,13 +400,10 @@ impl Escritorio for EscritorioTauri {
     }
 }
 
-/// El proceso de apoyo cierra la ventana como en Electron: guarda su estado, decide qué hacer con las terminales y sale
-/// (y Tauri llega a `RunEvent::Exit`). Sin proceso de apoyo, se sale directo.
+/// Sale por el camino de siempre: `RunEvent::ExitRequested` guarda la ventana y `RunEvent::Exit` decide qué pasa con las
+/// terminales (`Nucleo::al_salir`).
 pub fn salir_de_la_app(app: &AppHandle) {
-    match app.try_state::<crate::Apoyo>() {
-        Some(a) => a.0.evento_nativo("window", json!(["close"])),
-        None => app.exit(0),
-    }
+    app.exit(0);
 }
 
 /// Arma la bandeja de la app (en el hilo principal, desde `setup`); sus canales los registra `canales.rs`. En las pruebas
@@ -441,7 +436,7 @@ pub fn armar_en_tauri(router: &mut Router, entorno: Arc<Entorno>, app: AppHandle
 mod tests {
     use super::*;
     use crate::router::Respuesta;
-    use crate::tests_comunes::{EntornoDePrueba, ReenvioNulo};
+    use crate::tests_comunes::EntornoDePrueba;
     use std::fs;
 
     #[derive(Default)]
@@ -508,7 +503,7 @@ mod tests {
         let vivas: Vec<String> = vivas.iter().map(|s| s.to_string()).collect();
         let estado = Arc::new(Mutex::new(estado));
         let del_dueno = estado.clone();
-        t.fijar_apoyo(move |canal, args| -> Respuesta {
+        t.fijar_dueno(move |canal, args| -> Respuesta {
             anotados.lock().unwrap().push((canal.to_string(), args.to_vec()));
             match canal {
                 "state:get" => Ok(del_dueno.lock().unwrap().clone()),
@@ -655,7 +650,7 @@ mod tests {
     async fn los_canales_leen_y_guardan_tray_json() {
         let t = EntornoDePrueba::nuevo("tray-canales");
         let bandeja = Bandeja::nueva(t.entorno.clone(), Arc::new(EscritorioSimulado::default()));
-        let mut r = Router::nuevo(Arc::new(ReenvioNulo));
+        let mut r = Router::nuevo();
         registrar(&mut r, &bandeja);
         assert_eq!(r.invocar("feat:tray:get".into(), vec![]).await, Ok(json!({ "closeToTray": false })));
         assert_eq!(r.invocar("feat:tray:set".into(), vec![json!({ "closeToTray": "si" })]).await, Err("closeToTray tiene que ser true o false.".into()));

@@ -54,7 +54,7 @@ fn whatsnew(entorno: &Entorno) -> Result<Value, String> {
     let ruta = archivo(entorno)?;
     let actual = entorno.plataforma.version();
     let vista = fs::read_to_string(&ruta).ok().and_then(|t| leer_ultima_vista(&t));
-    // Cuentas y espacios los sigue guardando el proceso de apoyo: acá solo se leen.
+    // Cuentas y espacios los guarda el núcleo: acá solo se leen.
     let hay_datos = !entorno.lista_del_estado("accounts").is_empty() || !entorno.lista_del_estado("workspaces").is_empty();
     Ok(match decidir_novedades(changelog(), vista.as_deref(), &actual, hay_datos) {
         Decision::Desde04(n) | Decision::Normal(n) => a_valor(n),
@@ -80,10 +80,10 @@ pub fn registrar(router: &mut Router, entorno: Arc<Entorno>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tests_comunes::{EntornoDePrueba, ReenvioNulo};
+    use crate::tests_comunes::EntornoDePrueba;
 
     fn router(t: &EntornoDePrueba) -> Router {
-        let mut r = Router::nuevo(Arc::new(ReenvioNulo));
+        let mut r = Router::nuevo();
         registrar(&mut r, t.entorno.clone());
         r
     }

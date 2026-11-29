@@ -127,7 +127,7 @@ impl EstadoDeVentana {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tests_comunes::{EntornoDePrueba, ReenvioNulo};
+    use crate::tests_comunes::EntornoDePrueba;
     use serde_json::json;
 
     const R: Rect = Rect { x: 10.0, y: 20.0, width: 1200.0, height: 800.0 };
@@ -161,7 +161,7 @@ mod tests {
     #[test]
     fn los_enlaces_de_la_interfaz_se_abren_afuera_y_solo_si_son_web() {
         let t = EntornoDePrueba::nuevo("ventana-enlaces");
-        let mut r = Router::nuevo(Arc::new(ReenvioNulo));
+        let mut r = Router::nuevo();
         registrar(&mut r, t.entorno.clone());
         r.enviar(ABRIR_AFUERA.into(), vec![json!("https://github.com/x")]);
         r.enviar(ABRIR_AFUERA.into(), vec![json!(42)]);

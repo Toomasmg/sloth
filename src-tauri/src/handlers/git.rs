@@ -40,7 +40,7 @@ impl ContextoGit for ContextoDeGit {
 
 type Funcion = GitFeature<ProcesoEjecutor, ContextoDeGit>;
 
-/// La función se arma en la primera llamada: necesita la carpeta del perfil, que decide el proceso de apoyo al arrancar.
+/// La función se arma en la primera llamada: necesita la carpeta del perfil, que se decide al arrancar.
 struct Perezosa {
     entorno: Arc<Entorno>,
     dentro: Mutex<Option<Arc<Funcion>>>,
@@ -117,7 +117,7 @@ pub fn registrar(router: &mut Router, entorno: Arc<Entorno>) -> Arc<dyn AlHook> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tests_comunes::{EntornoDePrueba, ReenvioNulo};
+    use crate::tests_comunes::EntornoDePrueba;
     use std::fs;
     use std::process::Command;
 
@@ -142,7 +142,7 @@ mod tests {
     }
 
     fn router(t: &EntornoDePrueba) -> Router {
-        let mut r = Router::nuevo(Arc::new(ReenvioNulo));
+        let mut r = Router::nuevo();
         registrar(&mut r, t.entorno.clone());
         r
     }
@@ -162,7 +162,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn antes_de_que_el_apoyo_avise_el_perfil_responde_que_esta_arrancando() {
+    async fn antes_de_que_haya_perfil_responde_que_esta_arrancando() {
         let t = EntornoDePrueba::sin_perfil("sinperfil");
         let r = router(&t);
         assert_eq!(r.invocar("feat:git:status".into(), vec![json!("w1")]).await, Err("Sloth todavía está arrancando.".to_string()));
@@ -206,7 +206,7 @@ mod tests {
     #[test]
     fn el_hook_stop_avisa_a_la_ui_y_los_demas_no() {
         let (t, _) = repo("hook");
-        let mut r = Router::nuevo(Arc::new(ReenvioNulo));
+        let mut r = Router::nuevo();
         let h = registrar(&mut r, t.entorno.clone());
         h.al_hook("PreToolUse", Some("w1"));
         h.al_hook("Stop", None);

@@ -294,7 +294,7 @@ pub(crate) fn registrar_con(router: &mut Router, t: Arc<Team>) {
 mod tests {
     use super::*;
     use crate::handlers::tickets::{self, Sistema};
-    use crate::tests_comunes::{EntornoDePrueba, ReenvioNulo};
+    use crate::tests_comunes::EntornoDePrueba;
     use sloth_core::features::proceso::Salida;
     use sloth_core::features::tickets::claude_run::{Mirada, Peticion, ProcesoRun, SalidaRun};
     use std::path::Path;
@@ -345,7 +345,7 @@ mod tests {
         let gh = Arc::new(Github(Mutex::new(0)));
         let sis = Sistema { proceso: Arc::new(SinProcesos), git: gh.clone(), exe: Arc::new(|_| None) };
         let tk = tickets::Tickets::nuevo(t.entorno.clone(), sis);
-        let mut router = Router::nuevo(Arc::new(ReenvioNulo));
+        let mut router = Router::nuevo();
         tickets::registrar_con(&mut router, tk.clone());
         registrar_con(&mut router, armar_team(&t, gh.clone(), tk.clone()));
         Prueba { t, router, gh, tickets: tk }

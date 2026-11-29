@@ -41,7 +41,7 @@ mod tests {
     use crate::handlers::updater::{Actualizador, Fuente};
     use crate::nucleo::arranque::arrancar;
     use crate::nucleo::terminales::ConfDaemon;
-    use crate::tests_comunes::{ApoyoNulo, EntornoDePrueba, ReenvioNulo};
+    use crate::tests_comunes::EntornoDePrueba;
     use std::collections::BTreeSet;
     use std::fs;
     use sloth_core::features::tray::{Dialogo, ItemMenu, RespuestaDialogo};
@@ -149,8 +149,8 @@ mod tests {
         let t = EntornoDePrueba::nuevo("canales-ui");
         let raiz = t.carpeta.join("datos");
         let arranque = arrancar(&raiz, None, sloth_core::avisos::Avisos::global());
-        let nucleo = Nucleo::nuevo(t.plataforma.clone(), arranque, Arc::new(ApoyoNulo), ConfDaemon { raiz: raiz.clone(), version: "0.0.0-prueba".into(), exe: None });
-        let mut router = Router::nuevo(Arc::new(ReenvioNulo));
+        let nucleo = Nucleo::nuevo(t.plataforma.clone(), arranque, ConfDaemon { raiz: raiz.clone(), version: "0.0.0-prueba".into(), exe: None });
+        let mut router = Router::nuevo();
         let piezas = Piezas {
             bandeja: Bandeja::nueva(t.entorno.clone(), Arc::new(SinEscritorio)),
             actualizador: Actualizador::nuevo(t.entorno.clone(), Arc::new(SinUpdates), false, Arc::new(|| {})),

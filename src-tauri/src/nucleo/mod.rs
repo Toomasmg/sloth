@@ -1,7 +1,6 @@
 //! El dueño del estado de Sloth en la cáscara de Tauri: cuentas, espacios y paneles (`sloth-state.json`), la
 //! Configuración (`features/settings.json`), las terminales (el daemon) y el estado de cada agente. Equivale al cuerpo
-//! de src/main/index.ts. El proceso de apoyo ve una copia de solo lectura que se le empuja con cada cambio y pide sus
-//! escrituras por el puente (`rust.*`); ver docs/migracion-rust.md.
+//! de src/main/index.ts; ver docs/migracion-rust.md.
 pub mod ajustes;
 pub mod arranque;
 pub mod celular;
@@ -30,28 +29,8 @@ use sloth_core::store::Store;
 use sloth_core::versionado::Objeto;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, RwLock, Weak};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, RwLock, Weak};
 use terminales::{ConfDaemon, Terminales};
-
-/// Lo que Rust le dice y le pide al proceso de apoyo mientras convivan. En los tests, uno simulado.
-pub trait Apoyo: Send + Sync {
-    /// Evento nativo (`native-event`): la copia del estado, los eventos de las terminales, los avisos.
-    fn evento(&self, nombre: &str, args: Value);
-    /// Pedido a un canal interno del apoyo (`nucleo:*`), esperando la respuesta.
-    fn pedir(&self, canal: &str, args: Vec<Value>) -> Result<Value, String>;
-}
-
-pub fn texto_de_estado(s: &str) -> Option<EstadoAgente> {
-    Some(match s {
-        "idle" => EstadoAgente::Idle,
-        "working" => EstadoAgente::Working,
-        "waiting" => EstadoAgente::Waiting,
-        "done" => EstadoAgente::Done,
-        "exited" => EstadoAgente::Exited,
-        "sleeping" => EstadoAgente::Sleeping,
-        _ => return None,
-    })
-}
 
 pub fn es_login(id: &str) -> bool {
     id.starts_with("login:")
@@ -64,7 +43,6 @@ fn bloquear<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 pub struct Nucleo {
     pub plataforma: Arc<dyn PlataformaCompartida>,
     pub arranque: Arranque,
-    pub apoyo: Arc<dyn Apoyo>,
     store: Mutex<Store>,
     ajustes: Mutex<ajustes::Ajustes>,
     agentes: Mutex<Agentes>,
@@ -84,14 +62,10 @@ pub struct Nucleo {
     pub cuentas: cuentas::Cuentas,
     /// Pruebas (`SLOTH_INPROCESS=1`): las terminales no sobreviven a la app, como las de proceso de Electron.
     pub terminales_efimeras: bool,
-    /// Las funciones del apoyo terminaron de registrarse (algunas fijan estado al arrancar, como los espacios dormidos).
-    apoyo_listo: (Mutex<bool>, Condvar),
     /// Consumo de las cuentas (`accounts:usage`).
     pub uso: Mutex<sloth_core::usage::EscanerUso>,
     /// Límites de Codex (experimental): nunca se leen con una terminal abierta de la misma cuenta.
     pub limites: Arc<sloth_core::codex_limites::LectorLimites>,
-    /// Las funciones que registró el proceso de apoyo (las que todavía no son de Rust), para el diagnóstico.
-    funciones_del_apoyo: Mutex<Vec<String>>,
     marca_de_sesion: OnceLock<arranque::MarcaDeSesion>,
     /// La sesión anterior no cerró limpia (`feat:diagnostico:crashPrevio` lo avisa una sola vez).
     pub crash: sloth_core::features::diagnostico::EstadoCrash,
@@ -108,7 +82,7 @@ pub struct Nucleo {
 }
 
 impl Nucleo {
-    pub fn nuevo(plataforma: Arc<dyn PlataformaCompartida>, arranque: Arranque, apoyo: Arc<dyn Apoyo>, conf: ConfDaemon) -> Arc<Nucleo> {
+    pub fn nuevo(plataforma: Arc<dyn PlataformaCompartida>, arranque: Arranque, conf: ConfDaemon) -> Arc<Nucleo> {
         let avisos = Avisos::global();
         let store = Store::cargar(&arranque.perfil.join("sloth-state.json"), &antirea_vieja(&arranque.raiz), &arranque.raiz.to_string_lossy(), avisos);
         let ajustes = ajustes::Ajustes::cargar(&arranque.perfil.join("features").join("settings.json"), avisos);
@@ -157,7 +131,6 @@ impl Nucleo {
                 cuentas: cuentas::Cuentas::nuevas(&arranque.raiz),
                 plataforma,
                 arranque,
-                apoyo,
                 store: Mutex::new(store),
                 ajustes: Mutex::new(ajustes),
                 agentes: Mutex::new(agentes),
@@ -172,10 +145,8 @@ impl Nucleo {
                 sistema_oscuro: AtomicBool::new(true),
                 oscuro_previo: Mutex::new(None),
                 terminales_efimeras: std::env::var("SLOTH_INPROCESS").as_deref() == Ok("1"),
-                apoyo_listo: (Mutex::new(false), Condvar::new()),
                 uso: Mutex::default(),
                 limites,
-                funciones_del_apoyo: Mutex::default(),
                 marca_de_sesion: OnceLock::new(),
                 crash: Default::default(),
                 dormir,
@@ -206,12 +177,6 @@ impl Nucleo {
         for h in self.al_hook.read().unwrap_or_else(|e| e.into_inner()).iter() {
             h.al_evento_ui(canal);
         }
-    }
-
-    /// Un pedido `rust.<función>` del proceso de apoyo para una función de Rust.
-    pub fn nativo_de_funciones(&self, op: &str, args: &[Value]) -> Result<Value, String> {
-        let hooks = self.al_hook.read().unwrap_or_else(|e| e.into_inner()).clone();
-        hooks.iter().find_map(|h| h.nativo(op, args)).unwrap_or_else(|| Err(format!("operación desconocida: {op}")))
     }
 
     /// El perfil ya está cargado (Rust lo decide antes de registrar las funciones): las que mandan su estado a la UI
@@ -246,22 +211,9 @@ impl Nucleo {
         self.store().account(id).cloned()
     }
 
-    pub fn copia_del_estado(&self) -> Value {
-        let s = self.store();
-        let solo = s.solo_lectura().as_ref().map(sloth_core::app_state::solo_lectura_json);
-        json!({ "estado": s.instantanea(), "soloLectura": solo, "confiable": s.confiable() })
-    }
-
-    /// Después de cada cambio del store: el proceso de apoyo trabaja con la copia nueva.
-    pub fn empujar_estado(&self) {
-        self.apoyo.evento("rust.estado", json!([self.copia_del_estado()]));
-    }
-
-    /// Cambia el store y empuja la copia. El cierre recibe el store bloqueado: no tiene que llamar al apoyo adentro.
+    /// Cambia el store. El cierre recibe el store bloqueado: no tiene que pedir nada al núcleo adentro.
     pub fn cambiar<R>(&self, f: impl FnOnce(&mut Store) -> Result<R, String>) -> Result<R, String> {
-        let r = f(&mut self.store());
-        self.empujar_estado();
-        r
+        f(&mut self.store())
     }
 
     // ---- ajustes ----
@@ -294,10 +246,6 @@ impl Nucleo {
         })
     }
 
-    pub fn empujar_ajustes(&self) {
-        self.apoyo.evento("rust.ajustes", json!([self.ajustes()]));
-    }
-
     fn inicio_con_windows_soportado(&self) -> bool {
         self.plataforma.empaquetada() && cfg!(windows)
     }
@@ -310,7 +258,7 @@ impl Nucleo {
     }
 
     /// Guarda la Configuración nueva, la aplica (fondo de la ventana, inicio con Windows) y avisa a la interfaz
-    /// (`feat:settings:changed`) y al proceso de apoyo.
+    /// (`feat:settings:changed`).
     pub fn guardar_ajustes(&self, nuevos: Objeto) -> Value {
         let inicio_antes = self.ajuste_bool("openAtLogin");
         bloquear(&self.ajustes).cambiar(nuevos, Avisos::global());
@@ -325,7 +273,6 @@ impl Nucleo {
         self.rendimiento.al_cambiar_ajustes(p["settings"].get("rendimiento"));
         *bloquear(&self.oscuro_previo) = p["dark"].as_bool();
         self.ui("feat:settings:changed", &[p.clone()]);
-        self.empujar_ajustes();
         p
     }
 
@@ -355,8 +302,7 @@ impl Nucleo {
 
     fn avisar_agente(&self, ws: &str, e: &EstadoDeAgente) {
         let v = e.a_json();
-        self.ui("agent:status", &[json!(ws), v.clone()]);
-        self.apoyo.evento("rust.agente", json!([ws, v]));
+        self.ui("agent:status", &[json!(ws), v]);
     }
 
     pub fn fijar_agente(&self, ws: &str, e: EstadoDeAgente) {
@@ -366,7 +312,6 @@ impl Nucleo {
 
     pub fn olvidar_agente(&self, ws: &str) {
         bloquear(&self.agentes).quitar(ws);
-        self.apoyo.evento("rust.agente", json!([ws, Value::Null]));
     }
 
     pub fn mover_agente(&self, ws: &str, entrada: EntradaAgente, detalle: Option<String>, at: Option<u64>) -> Option<EstadoDeAgente> {
@@ -413,26 +358,7 @@ impl Nucleo {
         let _ = self.marca_de_sesion.set(marca);
     }
 
-    pub fn funciones_del_apoyo(&self) -> Vec<String> {
-        bloquear(&self.funciones_del_apoyo).clone()
-    }
-
-    /// `funciones`: los nombres que registró el apoyo (solo texto, para el diagnóstico).
-    pub fn marcar_apoyo_listo(&self, funciones: Vec<String>) {
-        *bloquear(&self.funciones_del_apoyo) = funciones;
-        *bloquear(&self.apoyo_listo.0) = true;
-        self.apoyo_listo.1.notify_all();
-    }
-
-    /// Como en Electron, el estado se entrega con las funciones ya registradas: si no, la interfaz abriría la terminal
-    /// de un espacio que una función todavía no marcó como dormido. Con un apoyo caído no se espera para siempre.
-    fn esperar_apoyo(&self) {
-        let g = bloquear(&self.apoyo_listo.0);
-        let _ = self.apoyo_listo.1.wait_timeout_while(g, std::time::Duration::from_secs(15), |listo| !*listo);
-    }
-
     pub fn estado_ui(&self) -> Value {
-        self.esperar_apoyo();
         let mut paneles = self.store().open_panes();
         // «Reabrir los espacios» apagado: solo vuelven los paneles cuyas terminales siguen vivas en el daemon.
         if !self.ajuste_bool("reopenSpaces") {
@@ -499,7 +425,6 @@ impl Nucleo {
         for r in self.terminales.permisos() {
             self.al_permiso(r);
         }
-        self.apoyo.evento("rust.pty", json!(["sesiones", corriendo.iter().collect::<Vec<_>>(), ajenas]));
     }
 
     fn al_evento(&self, ev: Evento) {
@@ -512,8 +437,7 @@ impl Nucleo {
                     cel.al_salida(&id, &chunks);
                 }
                 let c = serde_json::to_value(&chunks).unwrap_or(Value::Null);
-                self.ui("pty:data", &[json!(id), c.clone()]);
-                self.apoyo.evento("rust.pty", json!(["data", id, c]));
+                self.ui("pty:data", &[json!(id), c]);
             }
             Evento::Exit { id, code } => {
                 if bloquear(&self.ajenas).remove(&id) {
@@ -524,7 +448,6 @@ impl Nucleo {
                 if let Some(cel) = self.celular.get() {
                     cel.al_cierre(&id);
                 }
-                self.apoyo.evento("rust.pty", json!(["exit", id, code]));
                 self.avisar_funciones("terminalCerrada", &Value::Null);
                 // Un espacio dormido sigue «Dormido» (su terminal se cerró a propósito).
                 if self.espacio(&id).is_some() {
@@ -539,11 +462,9 @@ impl Nucleo {
             Evento::Permission(r) => self.al_permiso(r),
             Evento::PermissionResolved(id) => {
                 self.ui("permission:resolved", &[json!(id)]);
-                self.apoyo.evento("rust.pty", json!(["permission-resolved", id]));
             }
             Evento::Disconnect => sloth_core::logger_global::aviso("terminales", "desconectado del daemon"),
             Evento::Reconnect(_) => {
-                self.apoyo.evento("rust.pty", json!(["info", self.terminales.info()]));
                 // Daemon relanzado: es otro proceso y necesita su propio Job.
                 self.rendimiento.aplicar(false);
             }
@@ -564,7 +485,6 @@ impl Nucleo {
         if let Some(n) = en_fondo {
             p.en_fondo = Some(n as u64);
         }
-        self.apoyo.evento("rust.pty", json!(["hook", p]));
         self.permisos.al_hook(self, &p);
         self.mover_cuenta.al_hook(self, &p);
         if let Some(cel) = self.celular.get() {
@@ -612,9 +532,7 @@ impl Nucleo {
         if let Some(cel) = self.celular.get() {
             cel.al_permiso(&r.ws, &r.tool);
         }
-        let v = prompt_de_permiso(&r);
-        self.ui("permission:new", &[v.clone()]);
-        self.apoyo.evento("rust.pty", json!(["permission", r]));
+        self.ui("permission:new", &[prompt_de_permiso(&r)]);
     }
 
     pub fn permisos_pendientes(&self) -> Vec<Value> {
@@ -654,14 +572,13 @@ impl Nucleo {
         }
     }
 
-    /// Lo que la persona escribe en una terminal (desde la UI o desde una función del apoyo).
+    /// Lo que la persona escribe en una terminal (desde la interfaz o desde el celu).
     pub fn escribir(&self, id: &str, data: &str) {
         if self.es_ajena(id) {
             return;
         }
         self.terminales.write(id, data);
         self.dormir.al_escribir(id, data, ahora_ms() as f64);
-        self.apoyo.evento("rust.pty", json!(["write", id, data]));
         // Un agente sin hooks (Codex) no avisa al empezar otro turno: lo que escribís lo saca de «terminó» a «idle».
         let Some(ws) = self.espacio(id) else { return };
         let con_hooks = ws["accountId"].as_str().and_then(|a| self.cuenta(a)).map(|c| sloth_core::proveedores::capacidades_de(&c).map(|k| k.hooks) != Some(false));
@@ -679,7 +596,6 @@ impl Nucleo {
         }
         if recordar {
             bloquear(&self.tam_pc).insert(id.to_string(), (cols, rows));
-            self.apoyo.evento("rust.pty", json!(["tam", id, cols, rows]));
         }
         self.terminales.resize(id, cols, rows);
     }
@@ -708,7 +624,6 @@ impl Nucleo {
                 Err(e) => sloth_core::logger_global::error("perfiles", e),
             }
         }
-        self.apoyo.evento("rust.pty", json!(["ajenas", self.ajenas()]));
         Ok(cerradas)
     }
 
@@ -808,7 +723,6 @@ impl Nucleo {
         self.rehidratado.store(false, Ordering::SeqCst);
         for s in sesiones.into_iter().filter(|s| s.running) {
             self.ui("pty:exit", &[json!(s.id), json!(-1)]);
-            self.apoyo.evento("rust.pty", json!(["exit", s.id, -1]));
             if self.espacio(&s.id).is_some() {
                 self.mover_agente(&s.id, EntradaAgente::Exit, None, None);
             }
@@ -824,13 +738,6 @@ impl Nucleo {
         let Some(t) = self.terminales_si_hay() else { return false };
         let s = self.store();
         sloth_core::cuentas::cuenta_ocupada(id, s.workspaces(), &|x| t.esta_corriendo(x))
-    }
-
-    /// Todo lo que el proceso de apoyo necesita al arrancar para trabajar sin tocar los archivos (se manda una vez).
-    pub fn copia_inicial(&self) {
-        self.empujar_ajustes();
-        self.apoyo.evento("rust.agentes", json!([self.agentes_json()]));
-        self.empujar_estado();
     }
 }
 

@@ -81,6 +81,5 @@ jobs:
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: 1
       - run: npm run build
-      - run: npm run build:sidecar
       - run: node scripts/prepare-tauri.mjs
       - run: cargo test --manifest-path src-tauri/Cargo.toml

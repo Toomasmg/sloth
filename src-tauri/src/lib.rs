@@ -3,56 +3,21 @@ mod e2e;
 mod entorno;
 mod handlers;
 mod handlers_estado;
-mod nativo;
 pub mod nucleo;
 mod permisos;
 mod plataforma;
-mod puente;
+mod recursos;
 pub mod router;
-pub mod sidecar;
 mod sistema;
 #[cfg(test)]
 mod tests_comunes;
 mod ventana;
 mod ventanas_win;
 
+use router::Router;
 use serde_json::Value;
-use router::{Futuro, Reenvio, Respuesta, Router};
-use sidecar::Sidecar;
 use std::sync::Arc;
-use serde_json::json;
 use tauri::{Manager, State, Window, WindowEvent};
-
-pub struct Apoyo(pub Arc<Sidecar>);
-
-/// El proceso de apoyo visto desde el núcleo. Se conecta después de crear el núcleo: el apoyo arranca con el perfil y
-/// la copia del estado que el núcleo ya decidió.
-#[derive(Default)]
-struct ApoyoDelNucleo(std::sync::OnceLock<Arc<Sidecar>>);
-
-impl nucleo::Apoyo for ApoyoDelNucleo {
-    fn evento(&self, nombre: &str, args: Value) {
-        if let Some(s) = self.0.get() {
-            s.evento_nativo(nombre, args);
-        }
-    }
-
-    fn pedir(&self, canal: &str, args: Vec<Value>) -> Result<Value, String> {
-        let s = self.0.get().ok_or("el proceso de apoyo no arrancó")?.clone();
-        let canal = canal.to_string();
-        tauri::async_runtime::block_on(async move {
-            tokio::time::timeout(std::time::Duration::from_secs(10), s.invocar(canal, args)).await.map_err(|_| "el proceso de apoyo no respondió".to_string())?
-        })
-    }
-}
-
-/// Un ejecutable de `native/` que trae la app: en los recursos del instalador (`daemon/`) o, en desarrollo, en `out/daemon`.
-fn exe_de_la_app(app: &tauri::AppHandle, nombre: &str) -> std::path::PathBuf {
-    match sidecar::raiz_de_la_app(app) {
-        (r, true) => r.join("daemon").join(nombre),
-        (r, false) => r.join("out").join("daemon").join(nombre),
-    }
-}
 
 /// El daemon de terminales: instalado, copiado a userData/daemon-bin/<versión> (así no queda abierto el de la carpeta
 /// de instalación y el instalador puede actualizar con terminales vivas); en desarrollo, el de `out/daemon`.
@@ -61,8 +26,8 @@ fn exe_del_daemon(app: &tauri::AppHandle, raiz: &std::path::Path) -> Option<std:
         return Some(p.into());
     }
     let nombre = "sloth-daemon.exe";
-    let origen = exe_de_la_app(app, nombre);
-    if !sidecar::raiz_de_la_app(app).1 {
+    let origen = recursos::exe_de_la_app(app, nombre);
+    if !recursos::raiz_de_la_app(app).1 {
         return Some(origen).filter(|p| p.exists());
     }
     let version: String = app.package_info().version.to_string().chars().map(|c| if c.is_ascii_alphanumeric() || ".+-".contains(c) { c } else { '_' }).collect();
@@ -103,12 +68,10 @@ fn arrancar(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         std::process::exit(1);
     }
     entorno.fijar_perfil(arranque.perfil.clone());
-    let para_apoyo = arranque.para_el_apoyo().to_string();
     let conf = nucleo::terminales::ConfDaemon { raiz: raiz.clone(), version: app.package_info().version.to_string(), exe: exe_del_daemon(app.handle(), &raiz) };
-    let puente_apoyo = Arc::new(ApoyoDelNucleo::default());
-    let nucleo = nucleo::Nucleo::nuevo(plataforma.clone(), arranque, puente_apoyo.clone(), conf);
+    let nucleo = nucleo::Nucleo::nuevo(plataforma.clone(), arranque, conf);
     nucleo.fijar_sesion(marca, crash_previo);
-    nucleo.cuentas.fijar_origen_del_helper(exe_de_la_app(app.handle(), "sloth-hook.exe"));
+    nucleo.cuentas.fijar_origen_del_helper(recursos::exe_de_la_app(app.handle(), "sloth-hook.exe"));
     let n = nucleo.clone();
     entorno.fijar_fuente_del_estado(move || n.store().instantanea());
     if plataforma.empaquetada() {
@@ -127,13 +90,7 @@ fn arrancar(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(nucleo.clone());
     app.manage(ventana::EstadoDeVentana::nuevo(&raiz));
 
-    let extra = [("SLOTH_PERFIL_RUST", para_apoyo)];
-    let apoyo = sidecar::lanzar(app.handle().clone(), nativo::atender, &extra).map_err(|e| format!("Sloth no pudo arrancar: {e}"))?;
-    let _ = puente_apoyo.0.set(apoyo.clone());
-    let apoyo_e = apoyo.clone();
-    entorno.fijar_eventos_al_apoyo(Arc::new(move |nombre, args| apoyo_e.evento_nativo(nombre, args)));
-
-    let mut router = Router::nuevo(Arc::new(ReenvioApoyo(apoyo.clone())));
+    let mut router = Router::nuevo();
     let bandeja = handlers::tray::armar_en_tauri(&mut router, entorno.clone(), app.handle().clone());
     if e2e::activas() {
         e2e::registrar(&mut router, app.handle().clone());
@@ -145,13 +102,10 @@ fn arrancar(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         bandeja,
         actualizador,
         webview: tauri::webview_version().unwrap_or_default(),
-        imagen: Arc::new(move || nativo::imagen_del_portapapeles(&app_imagen)),
+        imagen: Arc::new(move || plataforma::imagen_del_portapapeles(&app_imagen)),
     };
     let handlers::Registradas { hooks, chat } = canales::registrar(&mut router, &entorno, &nucleo, piezas);
     nucleo.sumar_al_hook(hooks);
-    // El apoyo arranca su main con la primera copia: para entonces ya se atienden sus pedidos a las funciones
-    // (`rust.avisos`).
-    nucleo.copia_inicial();
     nucleo.avisar_perfil_listo();
     nucleo.fijar_entorno(entorno.clone());
     nucleo.arrancar_celular(Arc::new(move || chat.sesion_chat()));
@@ -168,7 +122,6 @@ fn arrancar(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             }
         })
     }));
-    app.manage(Apoyo(apoyo));
 
     // En otro hilo, sin esperar a la ventana: así la primera terminal que pide la interfaz ya encuentra el daemon
     // conectado y las shells detectadas. Después, el setup de cada cuenta.
@@ -186,20 +139,6 @@ fn arrancar(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-/// El proceso de apoyo como destino de los canales que Rust no atiende.
-struct ReenvioApoyo(Arc<Sidecar>);
-
-impl Reenvio for ReenvioApoyo {
-    fn invocar(&self, canal: String, args: Vec<Value>) -> Futuro<Respuesta> {
-        let apoyo = self.0.clone();
-        Box::pin(async move { apoyo.invocar(canal, args).await })
-    }
-
-    fn enviar(&self, canal: String, args: Vec<Value>) {
-        self.0.enviar(canal, args);
-    }
-}
-
 #[tauri::command]
 async fn ipc_invoke(router: State<'_, Router>, channel: String, args: Vec<Value>) -> Result<Value, String> {
     let respuesta = router.invocar(channel, args);
@@ -212,52 +151,35 @@ fn ipc_send(router: State<'_, Router>, channel: String, args: Vec<Value>) {
 }
 
 fn avisar_ventana(v: &Window, evento: &WindowEvent) {
-    if let (WindowEvent::Focused(f), Some(e)) = (evento, v.app_handle().try_state::<Arc<entorno::Entorno>>()) {
+    let app = v.app_handle();
+    if let (WindowEvent::Focused(f), Some(e)) = (evento, app.try_state::<Arc<entorno::Entorno>>()) {
         e.fijar_foco(*f);
     }
-    if let (WindowEvent::Focused(true), Some(n)) = (evento, v.app_handle().try_state::<Arc<nucleo::Nucleo>>()) {
+    if let (WindowEvent::Focused(true), Some(n)) = (evento, app.try_state::<Arc<nucleo::Nucleo>>()) {
         n.al_enfocar();
     }
-    if let Some(e) = v.app_handle().try_state::<Arc<ventana::EstadoDeVentana>>() {
+    if let (WindowEvent::ThemeChanged(t), Some(n)) = (evento, app.try_state::<Arc<nucleo::Nucleo>>()) {
+        n.al_cambiar_tema_del_sistema(sistema::es_oscuro(*t));
+    }
+    if let Some(e) = app.try_state::<Arc<ventana::EstadoDeVentana>>() {
         match evento {
             WindowEvent::Resized(_) | WindowEvent::Moved(_) => e.al_cambiar(v),
             WindowEvent::CloseRequested { .. } => e.guardar_ahora(v),
             _ => {}
         }
     }
-    let Some(a) = v.app_handle().try_state::<Apoyo>() else { return };
-    let apoyo = &a.0;
-    match evento {
-        WindowEvent::ThemeChanged(t) => {
-            apoyo.evento_nativo("theme", json!([sistema::es_oscuro(*t)]));
-            if let Some(n) = v.app_handle().try_state::<Arc<nucleo::Nucleo>>() {
-                n.al_cambiar_tema_del_sistema(sistema::es_oscuro(*t));
-            }
+    if let WindowEvent::CloseRequested { api, .. } = evento {
+        // La bandeja decide: ocultar, preguntar o salir (y al salir el núcleo decide qué pasa con las terminales).
+        api.prevent_close();
+        match app.try_state::<Arc<handlers::tray::Bandeja>>() {
+            Some(b) => b.inner().al_pedir_cierre(),
+            None => app.exit(0),
         }
-        WindowEvent::Focused(f) => apoyo.evento_nativo("window", json!(["focused", f])),
-        WindowEvent::Resized(_) | WindowEvent::Moved(_) => {
-            // Primero el estado y después el rectángulo: así el del tamaño normal no toma el de maximizada.
-            apoyo.evento_nativo("window", json!(["maximized", v.is_maximized().unwrap_or(false)]));
-            apoyo.evento_nativo("window", json!(["minimized", v.is_minimized().unwrap_or(false)]));
-            if let Some(b) = ventana::limites(v) {
-                apoyo.evento_nativo("window", json!(["bounds", { "x": b.x, "y": b.y, "width": b.width, "height": b.height }]));
-            }
-        }
-        WindowEvent::CloseRequested { api, .. } => {
-            // La bandeja decide (ocultar, preguntar o cerrar); el cierre de verdad lo hace el main, que guarda el estado y
-            // decide qué pasa con las terminales.
-            api.prevent_close();
-            match v.app_handle().try_state::<Arc<handlers::tray::Bandeja>>() {
-                Some(b) => b.inner().al_pedir_cierre(),
-                None => apoyo.evento_nativo("window", json!(["close"])),
-            }
-        }
-        _ => {}
     }
 }
 
 /// El tamaño de arranque (1500x920) puede ser mayor que la pantalla: se achica al área de trabajo y se centra.
-/// Si el main tiene un tamaño guardado, lo aplica después con `setBounds`.
+/// Si hay un tamaño guardado, después lo aplica `EstadoDeVentana::restaurar`.
 fn ajustar_a_pantalla(app: &tauri::AppHandle) {
     let Some(w) = app.get_webview_window("main") else { return };
     let (Ok(Some(m)), Ok(actual)) = (w.current_monitor(), w.outer_size()) else { return };
@@ -280,9 +202,6 @@ pub fn run() {
                 let _ = w.show();
                 let _ = w.set_focus();
             }
-            if let Some(a) = app.try_state::<Apoyo>() {
-                a.0.evento_nativo("app", json!(["second-instance"]));
-            }
         }))
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .plugin(tauri_plugin_opener::init())
@@ -297,7 +216,7 @@ pub fn run() {
             if let (Some(e), Some(n)) = (app.try_state::<Arc<ventana::EstadoDeVentana>>(), app.try_state::<Arc<nucleo::Nucleo>>()) {
                 e.restaurar(app.handle(), n.plataforma.as_ref());
             }
-            sistema::empujar_estado(app.handle());
+            sistema::vigilar_energia(app.handle());
             permisos::conceder_microfono(app.handle());
             Ok(())
         })
@@ -309,13 +228,8 @@ pub fn run() {
             if let (tauri::RunEvent::ExitRequested { .. }, Some(e), Some(w)) = (&evento, app.try_state::<Arc<ventana::EstadoDeVentana>>(), app.get_webview_window("main")) {
                 e.guardar_ahora(&w.as_ref().window());
             }
-            if let tauri::RunEvent::Exit = evento {
-                if let Some(n) = app.try_state::<Arc<nucleo::Nucleo>>() {
-                    n.al_salir();
-                }
-                if let Some(a) = app.try_state::<Apoyo>() {
-                    a.0.cerrar();
-                }
+            if let (tauri::RunEvent::Exit, Some(n)) = (&evento, app.try_state::<Arc<nucleo::Nucleo>>()) {
+                n.al_salir();
             }
         });
 }

@@ -378,7 +378,7 @@ pub fn registrar(router: &mut Router, entorno: Arc<Entorno>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tests_comunes::{EntornoDePrueba, ReenvioNulo};
+    use crate::tests_comunes::EntornoDePrueba;
     use std::fs;
 
     const SID: &str = "11111111-2222-3333-4444-555555555555";
@@ -416,7 +416,7 @@ mod tests {
         t.fijar_estado(&json!({ "version": 1, "accounts": [{ "id": "acc", "label": "Trabajo", "configDir": config.to_string_lossy() }], "workspaces": espacios }));
         let pedidos: Arc<Mutex<Vec<(String, Vec<Value>)>>> = Arc::default();
         let anotados = pedidos.clone();
-        t.fijar_apoyo(move |canal, args| {
+        t.fijar_dueno(move |canal, args| {
             anotados.lock().unwrap().push((canal.to_string(), args.to_vec()));
             match canal {
                 "pty:running" => Ok(json!(viva)),
@@ -425,7 +425,7 @@ mod tests {
                 _ => Ok(Value::Null),
             }
         });
-        let mut router = Router::nuevo(Arc::new(ReenvioNulo));
+        let mut router = Router::nuevo();
         registrar(&mut router, t.entorno.clone());
         Prueba { t, router, config, repo, pedidos }
     }

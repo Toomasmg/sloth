@@ -284,7 +284,7 @@ fn registrar_con(router: &mut Router, d: Arc<Dictado>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tests_comunes::{EntornoDePrueba, ReenvioNulo};
+    use crate::tests_comunes::EntornoDePrueba;
     use sloth_core::features::dictado_core::encode_wav;
     use sloth_core::features::proceso::Salida;
 
@@ -343,7 +343,7 @@ mod tests {
             fs::create_dir_all(t.carpeta.join("motor")).unwrap();
             fs::write(t.carpeta.join("motor/whisper-cli.exe"), b"").unwrap();
         }
-        t.fijar_apoyo(|canal, _| match canal {
+        t.fijar_dueno(|canal, _| match canal {
             "feat:settings:get" => Ok(json!({ "settings": { "terminal": { "dictadoPreciso": false } } })),
             _ => Ok(Value::Null),
         });
@@ -351,7 +351,7 @@ mod tests {
         let pedidas: Arc<Mutex<Vec<String>>> = Arc::default();
         let p2 = pedidas.clone();
         let deps: FabricaDeps = Arc::new(move || Box::new(Red { contenido: b"modelo falso".to_vec(), pedidas: p2.clone() }) as Box<dyn ModeloDeps>);
-        let mut router = Router::nuevo(Arc::new(ReenvioNulo));
+        let mut router = Router::nuevo();
         registrar_con(&mut router, armar(t.entorno.clone(), whisper.clone(), deps));
         Prueba { t, router, whisper, pedidas }
     }

@@ -20,15 +20,15 @@ Regla que pidió Tomy: código escalable, sin parches ni duplicados. Antes de es
 | `native/core` (crate `sloth-core`) | La lógica de todo `src/main` y de todas las features, en Rust puro, sin Tauri. ~2060 tests (`cargo test --lib`). Lo que toca el SO o la UI entra por traits (`Entorno`, `Contexto…`) que implementa la cáscara. |
 | `native/daemon` | El daemon de terminales en Rust (protocolo v2). |
 | `native/helper` | `sloth-hook.exe`: hooks, statusline, aviso de Codex y el servidor MCP del chat (`sloth-hook chat-mcp`). Reemplaza a los `.cjs` que se corrían con `node`. |
-| `src-tauri` | La app Tauri. `router.rs`: `ipc_invoke` usa el handler Rust del canal si existe y, si no, lo reenvía al **proceso de apoyo** (Node). |
-| `src/sidecar` | El proceso de apoyo: corre `src/main` (el TS de siempre) con un shim de `electron`. Es lo que se retira al final. |
-| `src-tauri/src/handlers/` | Una función por archivo, conectada al router. La lista de las que atiende Rust es `FUNCIONES_EN_RUST` en `handlers/mod.rs`; de ahí sale `SLOTH_RUST_FEATURES`, que hace que el proceso de apoyo **no** registre esas funciones. |
+| `src-tauri` | La app Tauri, sin Node en ejecución. `router.rs`: `ipc_invoke` atiende cada canal con su handler de Rust; un canal sin handler es un error. `canales.rs` registra todos y su test falla si la interfaz usa uno que Rust no atiende. |
+| `src-tauri/src/nucleo/` | El dueño del estado: perfil, store, ajustes, terminales (daemon), agentes, cuentas. |
+| `src-tauri/src/handlers/` | Una función por archivo, conectada al router. Las listas son `FUNCIONES_EN_RUST` y `FUNCIONES_DEL_NUCLEO` en `handlers/mod.rs`. |
+| `src-tauri/src/e2e.rs` | Lo que los e2e le piden a la app (tamaño y X de la ventana, eventos a la UI, salir...), solo con `SLOTH_E2E=1`. |
 
 Piezas que conviene conocer de la cáscara:
 
 - `entorno.rs`: `Entorno::estado` lee el store (`sloth-state.json`) de solo consulta y `Entorno::pedir(canal, args)` le
-  pide un cambio al dueño del store por el router (ej. `workspaces:add`). Así una función funciona tenga el store quien
-  lo tenga.
+  pide un cambio al dueño del store (el núcleo) por el router (ej. `workspaces:add`).
 - `plataforma.rs`: eventos a la UI, abrir URL o carpeta, diálogos, portapapeles, papelera, guardar como, etc.
 - `handlers/comun.rs`: helpers compartidos (`ahora_ms`, `nuevo_uuid`, `texto`, `fecha_local`, `ui`, `espacios`).
 - `AlHook` (en `handlers/mod.rs`): avisos a las funciones, como `al_hook` (hooks de Claude), `al_enfocar`
@@ -94,7 +94,7 @@ Rust al preparar la cuenta.
 # rama feat/cuentas-rust
 (cd src-tauri && cargo test)
 npm run typecheck
-npx electron-vite build && npm run build:sidecar && node scripts/prepare-tauri.mjs && npx tauri build --no-bundle
+npx electron-vite build && node scripts/prepare-tauri.mjs && npx tauri build --no-bundle
 SLOTH_TAURI_EXE=<target>/release/sloth.exe node scripts/e2e-tauri.mjs e2e/configuracion.spec.ts e2e/pantallas.spec.ts e2e/cierre.spec.ts
 git checkout -- src-tauri/tauri.conf.json
 ```
@@ -131,7 +131,7 @@ nativa de Tauri, respetando el canal estable o beta de los ajustes.
 
 ```sh
 cd <worktree de feat/updater-tray-rust>
-node scripts/prepare-tauri.mjs     # sin esto el build de src-tauri falla: falta binaries\node-x86_64-pc-windows-msvc.exe
+node scripts/prepare-tauri.mjs     # arma src-tauri/stage (daemon, sloth-hook, ícono, Whisper)
 cargo test --manifest-path src-tauri/Cargo.toml handlers::
 cargo test --manifest-path native/core/Cargo.toml && npm test && npm run typecheck
 npx tauri build --no-bundle && SLOTH_TAURI_EXE=<target>/release/sloth.exe node scripts/e2e-tauri.mjs e2e/cierre.spec.ts
@@ -149,19 +149,18 @@ quedate con lo de ambos lados.
    - `avisos`, `perfiles` y `celular`: conectados (`handlers/avisos.rs`, `handlers/perfiles.rs` con `nucleo/perfiles.rs`,
      `handlers/celular.rs` con `nucleo/celular.rs`). Con eso el proceso de apoyo ya no registra ninguna función.
    - `sleep`, `permissions` y `broadcast`: dependen de terminales y agentes.
-   - `move-account`: falta un canal del dueño del estado para cambiar la cuenta de un espacio. Hoy funciona en
-     Tauri porque el cambio llega a Rust por el store espejo.
+   - `move-account`: conectado (`handlers/move_account.rs` con `nucleo/mover_cuenta.rs`).
    - `teclado › F6`: falla de forma intermitente en Tauri y en Electron; está sin investigar.
    - `diagnostico`: lee el log en memoria; ahora el logger es de Rust (#205), así que ya se puede pasar.
    - Los cinco canales de cuentas, si `feat/cuentas-rust` no llega a entrar (`accounts:agentes`, `accounts:usage`,
      `accounts:limitesCodex`, `accounts:setLimitesExperimentales`, `accounts:setAvisoDeTurno`): la lógica ya
      está en `native/core` (`agentes.rs`, `codex_limites.rs`, `codex_notify.rs`, `cuentas.rs`, `usage.rs`).
      Cómo enchufar cada uno está en la descripción del PR #204.
-3. **Retiro de Node**: sacar `src/sidecar`, el shim de `electron`, `node.exe` del instalador, `externalBin` y
-   `scripts/build-sidecar.mjs`. Borrar el TypeScript de `src/main` que ya está en Rust (solo cuando su función
-   está probada de punta a punta en Tauri). Pasar los e2e a hablar con Rust. El build sigue usando Node para el
-   frontend (React/Vite) y para generar el changelog (`scripts/changelog-json.mjs`); eso no es dependencia en
-   ejecución.
+3. **Retiro de Node** — hecho: la app Tauri ya no lanza el proceso de apoyo; se fueron `src/sidecar`, el shim de
+   `electron`, `node.exe` del instalador (`externalBin`) y `scripts/build-sidecar.mjs`, y los e2e hablan con Rust. El
+   detalle está en `migracion-rust.md` («Retiro de Node»). El TypeScript de `src/main` queda: es la app de Electron. El
+   build sigue usando Node para el frontend (React/Vite) y para generar el changelog (`scripts/changelog-json.mjs`); eso
+   no es dependencia en ejecución.
 4. **Antes de publicar la versión Tauri**:
    - Probar la migración Electron → Tauri sobre una instalación real en otra PC o VM. El instalador desinstala el
      Sloth Electron y conserva `%APPDATA%\Sloth`. Nunca se probó sobre una instalación de verdad.
