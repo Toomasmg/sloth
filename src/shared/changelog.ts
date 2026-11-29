@@ -9,6 +9,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.9.0',
+    date: '2026-11-29',
+    title: 'Sloth, hecho de nuevo en Rust: más liviano y sin Node',
+    items: [
+      'Sloth ahora es una app nativa hecha con Tauri y Rust: ya no lleva Chromium ni Node adentro. El instalador pasa de ~109 MB a ~10 MB y las actualizaciones bajan mucho menos.',
+      'El daemon de las terminales está hecho en Rust: usa ~9 MB en vez de ~56 MB, y para usar Sloth ya no hace falta tener Node instalado.',
+      'Tus cuentas, espacios, ajustes y la sesión del chat pasan solos a la versión nueva: la actualización desinstala la anterior sin tocar tus datos.',
+      'La terminal que termina de conectar ya no le saca el foco a lo que estabas escribiendo.'
+    ]
+  },
+  {
     version: '0.8.3',
     date: '2026-11-27',
     title: 'Scroll suave y deslizar sin quedar a medias',
