@@ -1,9 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { COMANDOS_PROHIBIDOS, ConectorInvalidoError, idNormalizado, idParaComando, nombreCompleto, problemaComandoTicket, regexDeId, regexDePersona, validarConector, type ConectorMcp } from './conector'
-import { CONECTORES, conectorPorId } from './conectores'
-import github from './conectores/github'
-import gruv from './conectores/gruv'
+import { COMANDOS_PROHIBIDOS, ConectorInvalidoError, idNormalizado, idParaComando, nombreCompleto, problemaComandoTicket, regexDeId, regexDePersona, validarConector, type ConectorDef, type ConectorMcp } from './conector'
+import { readFileSync } from 'node:fs'
+
+// Los conectores que trae Sloth: los mismos datos que embebe el núcleo en Rust.
+const CONECTORES = JSON.parse(readFileSync(new URL('../../native/core/src/features/tickets/conectores_incluidos.json', import.meta.url), 'utf8')) as ConectorDef[]
+const conectorPorId = (id: string): ConectorDef | undefined => CONECTORES.find((c) => c.id === id)
+const gruv = conectorPorId('gruv') as ConectorMcp
+const github = conectorPorId('github') as ConectorDef
 
 const BORRAR = Symbol('borrar')
 

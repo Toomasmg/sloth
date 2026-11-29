@@ -14,7 +14,7 @@ import { useTemplates, openDialog, peekPreselect, takePreselect, usesTicket, typ
 import { TEMPLATE_COLORS, colorHex } from './features/templates/catalog'
 import { setBoardOpen, useSnapshot } from './features/tickets/model'
 import { cuentaSugerida, nombreProveedor, proveedorIdDe } from '../../shared/proveedores'
-import { idParaComando } from '../../main/features/tickets/conector'
+import { idParaComando } from '../../shared/conector'
 import { ayudaPrimerMensaje } from '../../shared/primer-mensaje-texto'
 import { applyVars, folderLabel, missingVars, normTicketId, TEMPLATE_COLOR_KEYS, today, validBranch, type VarValues } from '../../shared/templates-shared'
 import './NewWorkspaceDialog.css'

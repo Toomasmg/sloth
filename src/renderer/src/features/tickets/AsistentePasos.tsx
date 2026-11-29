@@ -1,6 +1,6 @@
 import { ACCIONES, CATEGORIAS, type Accion, type Categoria } from '../../../../shared/tickets'
-import { PLACEHOLDERS } from '../../../../main/features/tickets/conector'
-import { pareceDeLectura } from '../../../../main/features/tickets/propios'
+import { PLACEHOLDERS } from '../../../../shared/conector'
+import { pareceDeLectura } from '../../../../shared/conector-propios'
 import { ACCION_ETIQUETA, argsPorDefecto, FORMATOS, revisarComando, revisarId, type Borrador, type FormatoId, type Rol } from './borrador'
 import { Button, Input, Select } from '../../ui'
 

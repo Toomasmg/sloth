@@ -4,8 +4,8 @@
  * Módulo puro (lo corre `node --test` con type stripping): sin enums, namespaces ni parameter
  * properties, y los tipos se importan con `type`.
  */
-import { ACCIONES, CATEGORIAS, type Accion, type Estado } from '../../../shared/tickets'
-import { normTicketId } from '../../../shared/templates-shared'
+import { ACCIONES, CATEGORIAS, type Accion, type Estado } from './tickets'
+import { normTicketId } from './templates-shared'
 
 export type ArgValor = string | number | boolean | null | { [k: string]: ArgValor }
 

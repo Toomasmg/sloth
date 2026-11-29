@@ -1,4 +1,4 @@
-import type { Estado } from '../../../../shared/tickets'
+import type { Estado } from './tickets'
 
 /** Los nombres de estado más comunes en inglés y en español, con su clave en snake_case. */
 export const ESTADOS_COMUNES: Estado[] = [
