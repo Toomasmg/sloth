@@ -217,3 +217,34 @@ de los agentes: `src-tauri/src/nucleo` (`Nucleo`). Electron no cambia (no hay pu
   de cada función que no pasó. `perfiles.json` es de Rust: el arranque lo migra y la función `perfiles` lo reescribe
   (crear, renombrar, borrar, cambiar). El apoyo recibe el índice del arranque en `SLOTH_PERFIL_RUST` y ya no lo usa
   después: ninguna de sus funciones lee perfiles.
+
+## Retiro de Node: lo que todavía pasaba por el apoyo
+
+Inventario para sacar el proceso de apoyo (etapa 6 de «Orden»). Con #217 todas las funciones de
+`src/main/features/index.ts` y los canales del núcleo los atiende Rust.
+
+- **Canales de la interfaz:** el único que seguía yendo al apoyo era `tauri:open-external` (los enlaces de `window.open`
+  y `target=_blank` de `tauri-bridge.ts`); ahora lo atiende `ventana.rs`. Todos los canales se registran en
+  `canales.rs`, y su test `cada_canal_que_usa_la_interfaz_tiene_handler_en_rust` falla si la interfaz usa uno sin handler
+  en Rust: lee los del núcleo de `src/shared/api-bridge.ts`, los `feat:<función>:<op>` que registra el main de Electron
+  (`ctx.handle` en `src/main/features`, que es con lo único que la interfaz puede hablar) y los de `tauri-bridge.ts`.
+- **Lo que el apoyo hacía por su cuenta y pasó a Rust:**
+  - Tamaño, posición y maximizado de la ventana (`window-state.json`): `ventana.rs` con `sloth_core::window_state_fs`, el
+    mismo archivo y el mismo formato que `window-state.ts`. Se restaura al arrancar y se guarda 500 ms después de cada
+    cambio, y al tocar la X y al salir aunque no se haya movido.
+  - El fondo de la ventana según el tema y «Abrir Sloth al iniciar Windows»: `settings.ts` los aplicaba con cada copia
+    `rust.ajustes`; ahora `Nucleo::guardar_ajustes` y `Nucleo::pintar_ventana` (`settings_model::fondo_de_ventana`).
+  - `sloth-hook.exe`: Rust lo buscaba con `SLOTH_RESOURCES` y `SLOTH_APP_PATH`, que solo tenía el apoyo, y el instalador
+    de Tauri no lo llevaba. Instalado, los hooks quedaban con `node sloth-hook.cjs` (los scripts que escribe
+    `writeHookScript`). Ahora sale de los recursos (`daemon/sloth-hook.exe`, lo copia `prepare-tauri.mjs`).
+- **Lo que solo existe para el apoyo y se va con él:**
+  - Rust → apoyo: las copias `rust.estado`, `rust.ajustes`, `rust.agentes`, `rust.agente`, `rust.pty` y
+    `rust.cuentaPreparada`, y los eventos `window`, `theme`, `screen:displays`, `login-item`, `power`, `power:battery`,
+    `app` y `notification:click`. Ya no los lee nadie: ninguna función corre en el apoyo.
+  - Rust le pregunta `nucleo:comando` (siempre `null`: retomar y despertar ya los resuelve `Cuentas::comando`) y
+    `nucleo:cuentaBorrada` (no hay funciones que escuchen).
+  - Apoyo → Rust: `rust.nucleo listo` (`state:get` lo espera hasta 15 s), `rust.nucleo cerrar` y `app.exit` (el cierre: la
+    bandeja le manda `window close` y el apoyo sale), `rust.nucleo log` y `rust.avisos`.
+  - Pruebas: `e2e:evaluate`, que corre en el apoyo lo que los specs hacían con `app.evaluate` en Electron.
+  - Arranque y build: `sidecar.rs` (con `node.exe` junto al ejecutable por `externalBin`), `build-sidecar.mjs`, y node-pty
+    y el daemon de Node en el instalador. `sistema::empujar_estado` solo mira la energía (para «rendimiento») si hay apoyo.

@@ -124,6 +124,9 @@ impl Plataforma for PlataformaTauri {
         if !es_enlace_externo(url) {
             return Err("Solo se abren links http o https.".into());
         }
+        if crate::e2e::anotar_enlace(url) {
+            return Ok(());
+        }
         self.app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
     }
 
@@ -201,6 +204,21 @@ impl PlataformaCompartida for PlataformaTauri {
 
     fn abrir_uri(&self, uri: &str) -> Result<(), String> {
         self.app.opener().open_url(uri, None::<&str>).map_err(|e| e.to_string())
+    }
+
+    fn pintar_fondo(&self, color: &str) {
+        let h = color.trim_start_matches('#');
+        let canal = |i: usize| h.get(i..i + 2).and_then(|x| u8::from_str_radix(x, 16).ok());
+        let (Some(r), Some(g), Some(b), 6) = (canal(0), canal(2), canal(4), h.len()) else { return };
+        if let Some(w) = self.ventana() {
+            let _ = w.set_background_color(Some(tauri::window::Color(r, g, b, 255)));
+        }
+    }
+
+    fn fijar_inicio_con_windows(&self, activo: bool) -> Result<(), String> {
+        use tauri_plugin_autostart::ManagerExt;
+        let a = self.app.autolaunch();
+        if activo { a.enable() } else { a.disable() }.map_err(|e| e.to_string())
     }
 }
 

@@ -30,6 +30,10 @@ pub trait PlataformaCompartida: Plataforma + Send + Sync {
     fn carpeta_whisper(&self) -> PathBuf;
     /// Abre una URI de una lista cerrada que no es http(s) (las pantallas `ms-settings:` de Windows).
     fn abrir_uri(&self, uri: &str) -> Result<(), String>;
+    /// Color de fondo de la ventana (`#rrggbb`), el del tema.
+    fn pintar_fondo(&self, color: &str);
+    /// «Abrir Sloth al iniciar Windows».
+    fn fijar_inicio_con_windows(&self, activo: bool) -> Result<(), String>;
 }
 
 /// Invoca un canal por el router, como si lo pidiera la UI: lo atiende quien sea su dueño (Rust o el proceso de apoyo).

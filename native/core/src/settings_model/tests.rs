@@ -261,6 +261,17 @@ fn resolver_oscuro_sigue_al_sistema_solo_con_sistema() {
 }
 
 #[test]
+fn el_fondo_de_la_ventana_es_la_superficie_del_tema_de_la_interfaz() {
+    let ts = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/shared/surfaces.ts")).unwrap();
+    let superficie = |clave: &str| ts.lines().find_map(|l| l.trim().strip_prefix(&format!("{clave}: '"))?.split('\'').next()).unwrap().to_string();
+    assert_eq!(fondo_de_ventana("oscuro", true), superficie("dark"));
+    assert_eq!(fondo_de_ventana("sistema", true), superficie("dark"));
+    assert_eq!(fondo_de_ventana("noche", true), superficie("night"));
+    assert_eq!(fondo_de_ventana("claro", false), superficie("light"));
+    assert_eq!(fondo_de_ventana("sistema", false), superficie("light"));
+}
+
+#[test]
 fn los_colores_de_la_paleta_son_hex_unicos() {
     let hex: Vec<&str> = ACCOUNT_PALETTE.iter().map(|c| c.0).collect();
     let mut unicos = hex.clone();

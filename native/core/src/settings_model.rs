@@ -535,5 +535,17 @@ pub fn resolver_oscuro(theme: &str, sistema_oscuro: bool) -> bool {
     }
 }
 
+/// Fondo de la ventana de cada tema (el `--surface` de src/shared/surfaces.ts): con el del tema no hay un destello de otro
+/// color mientras la página se dibuja.
+pub fn fondo_de_ventana(theme: &str, oscuro: bool) -> &'static str {
+    if !oscuro {
+        "#ededea"
+    } else if theme == "noche" {
+        "#0b0c10"
+    } else {
+        "#101218"
+    }
+}
+
 #[cfg(test)]
 mod tests;

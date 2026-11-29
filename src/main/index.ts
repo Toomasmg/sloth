@@ -1024,7 +1024,8 @@ function createWindow(onShown?: () => void): void {
   )
   // Tema guardado ANTES de crear la ventana (sin destello) y tamaño/posición de la última vez.
   const chrome = initialChrome()
-  const saved = loadWindowState()
+  // Con Rust como dueño, el tamaño y la posición los guarda y los restaura Rust (src-tauri/src/ventana.rs).
+  const saved = enRust ? {} : loadWindowState()
   win = new BrowserWindow({
     width: saved.bounds?.width ?? 1500,
     height: saved.bounds?.height ?? 920,
@@ -1081,7 +1082,7 @@ function createWindow(onShown?: () => void): void {
     win.show()
     onShown?.()
   })
-  trackWindowState(win)
+  if (!enRust) trackWindowState(win)
 
   win.on('session-end', () => {
     if (marcadorPropio) cerrarSesion(logsDir, inicioSesion)
