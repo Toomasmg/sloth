@@ -1,6 +1,6 @@
 /**
  * Canales IPC de las funciones (features). Cada función usa `feat:<nombre>:<operación>`:
- * así cada una vive en su carpeta y nadie toca el preload ni el index de main.
+ * así cada una vive en su carpeta y su handler de Rust.
  */
 export const FEAT_CHANNEL = /^feat:[a-z0-9-]+:[A-Za-z0-9-]+$/
 

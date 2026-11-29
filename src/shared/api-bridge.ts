@@ -1,7 +1,7 @@
 import type { PermissionPrompt, PtyChunk, AgentStatus, SlothApi } from './types'
 import { isFeatChannel, type UiCommand } from './features'
 
-/** Lo único que cambia entre la ventana de Electron y la de Tauri: cómo viajan los mensajes. */
+/** Cómo viajan los mensajes entre la interfaz y Rust (lo pone tauri-bridge.ts). */
 export interface Transporte {
   invoke<T>(canal: string, ...args: unknown[]): Promise<T>
   send(canal: string, ...args: unknown[]): void
