@@ -187,13 +187,11 @@ export function patchSettings(patch: Partial<SlothSettings>): void {
   commit(applyPatch(settings, patch))
 }
 
-// Con Rust como dueño la Configuración llega como copia: acá solo se aplica lo nativo y se avisa a las funciones.
+// Con Rust como dueño la Configuración llega como copia y Rust aplica lo nativo (fondo de la ventana, inicio con Windows):
+// acá solo se avisa a las funciones.
 if (rustEsDueno()) {
   alCambiarAjustes((v) => {
-    const previa = settings
     settings = normalize(v)
-    applyNative()
-    if (previa && previa.openAtLogin !== settings.openAtLogin) applyLoginItem()
     for (const cb of alCambiar) {
       try {
         cb(settings)

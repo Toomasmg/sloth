@@ -368,12 +368,12 @@ fn instalada(app: &AppHandle) -> bool {
     crate::sidecar::raiz_de_la_app(app).1
 }
 
-pub fn registrar_en_tauri(router: &mut Router, entorno: Arc<Entorno>, app: AppHandle) -> Arc<Actualizador> {
+/// Arma el actualizador sobre `tauri_plugin_updater` y programa la búsqueda; sus canales los registra `canales.rs`.
+pub fn armar_en_tauri(entorno: Arc<Entorno>, app: AppHandle) -> Arc<Actualizador> {
     let fuente = Arc::new(FuenteTauri::nueva(app.clone(), API_GITHUB));
     let app_salir = app.clone();
     // Sale como el menú «Salir» de la bandeja; el instalador corre en `al_salir`.
     let a = Actualizador::nuevo(entorno, fuente, instalada(&app), Arc::new(move || super::tray::salir_de_la_app(&app_salir)));
-    registrar(router, &a);
     let app_v = app.clone();
     a.programar(move || {
         let ventana_a_la_vista = app_v.get_webview_window("main").is_some_and(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false));

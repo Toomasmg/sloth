@@ -25,7 +25,7 @@ use sloth_core::daemon_protocolo::{HookEventPayload, PendingPermission};
 use sloth_core::hooks::estado_para_evento;
 use sloth_core::perfiles_core::{decidir_cierre_terminales, es_terminal_propia, terminales_ajenas, CierreTerminales, Sesion};
 use sloth_core::segundo_plano::{self as fondo, EventoFondo, Fondo};
-use sloth_core::settings_model::resolver_oscuro;
+use sloth_core::settings_model::{fondo_de_ventana, resolver_oscuro};
 use sloth_core::store::Store;
 use sloth_core::versionado::Objeto;
 use std::collections::{HashMap, HashSet};
@@ -289,7 +289,7 @@ impl Nucleo {
         json!({
             "settings": s,
             "dark": resolver_oscuro(&theme, self.sistema_oscuro.load(Ordering::Relaxed)),
-            "loginItemSupported": self.plataforma.empaquetada() && cfg!(windows),
+            "loginItemSupported": self.inicio_con_windows_soportado(),
             "documentsDir": documentos,
         })
     }
@@ -298,9 +298,29 @@ impl Nucleo {
         self.apoyo.evento("rust.ajustes", json!([self.ajustes()]));
     }
 
-    /// Guarda la Configuración nueva, avisa a la interfaz (`feat:settings:changed`) y al proceso de apoyo.
+    fn inicio_con_windows_soportado(&self) -> bool {
+        self.plataforma.empaquetada() && cfg!(windows)
+    }
+
+    /// El fondo de la ventana sigue al tema, como `paintWindow` de settings.ts.
+    pub fn pintar_ventana(&self) {
+        let s = self.ajustes();
+        let theme = s.get("theme").and_then(Value::as_str).unwrap_or("oscuro");
+        self.plataforma.pintar_fondo(fondo_de_ventana(theme, resolver_oscuro(theme, self.sistema_oscuro.load(Ordering::Relaxed))));
+    }
+
+    /// Guarda la Configuración nueva, la aplica (fondo de la ventana, inicio con Windows) y avisa a la interfaz
+    /// (`feat:settings:changed`) y al proceso de apoyo.
     pub fn guardar_ajustes(&self, nuevos: Objeto) -> Value {
+        let inicio_antes = self.ajuste_bool("openAtLogin");
         bloquear(&self.ajustes).cambiar(nuevos, Avisos::global());
+        let inicio = self.ajuste_bool("openAtLogin");
+        if inicio != inicio_antes && self.inicio_con_windows_soportado() {
+            if let Err(e) = self.plataforma.fijar_inicio_con_windows(inicio) {
+                sloth_core::logger_global::aviso(crate::handlers_estado::NOMBRE_SETTINGS, &format!("no se pudo cambiar el inicio con Windows: {e}"));
+            }
+        }
+        self.pintar_ventana();
         let p = self.payload_de_ajustes();
         self.rendimiento.al_cambiar_ajustes(p["settings"].get("rendimiento"));
         *bloquear(&self.oscuro_previo) = p["dark"].as_bool();
@@ -319,6 +339,7 @@ impl Nucleo {
         }
         *previo = p["dark"].as_bool();
         drop(previo);
+        self.pintar_ventana();
         self.ui("feat:settings:changed", &[p]);
     }
 

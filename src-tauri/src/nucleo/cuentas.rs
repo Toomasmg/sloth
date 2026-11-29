@@ -16,6 +16,8 @@ use std::sync::{Mutex, OnceLock};
 
 pub struct Cuentas {
     raiz: PathBuf,
+    /// El `sloth-hook.exe` que trae la app (lo fija `lib.rs`): de ahí se copia a userData/bin.
+    origen_del_helper: OnceLock<PathBuf>,
     /// (ejecutable, ruta para escribir en un comando de shell).
     helper: OnceLock<Option<(PathBuf, String)>>,
     hay_node: OnceLock<bool>,
@@ -56,7 +58,11 @@ pub fn texto_de_reporte(r: &SetupSyncReport) -> Value {
 
 impl Cuentas {
     pub fn nuevas(raiz: &Path) -> Cuentas {
-        Cuentas { raiz: raiz.to_path_buf(), helper: OnceLock::new(), hay_node: OnceLock::new(), avisados: Mutex::default(), exes: Mutex::default(), retomar: Mutex::default() }
+        Cuentas { raiz: raiz.to_path_buf(), origen_del_helper: OnceLock::new(), helper: OnceLock::new(), hay_node: OnceLock::new(), avisados: Mutex::default(), exes: Mutex::default(), retomar: Mutex::default() }
+    }
+
+    pub fn fijar_origen_del_helper(&self, exe: PathBuf) {
+        let _ = self.origen_del_helper.set(exe);
     }
 
     /// `sloth-hook.exe` copiado a userData/bin (no se corre desde la instalación, que el instalador tiene que poder
@@ -64,11 +70,11 @@ impl Cuentas {
     fn helper(&self) -> Option<(PathBuf, String)> {
         self.helper
             .get_or_init(|| {
-                let app = std::env::var("SLOTH_APP_PATH").map(PathBuf::from).unwrap_or_default();
-                let origen = [std::env::var("SLOTH_HELPER").ok().map(PathBuf::from), std::env::var("SLOTH_RESOURCES").ok().map(|r| Path::new(&r).join("daemon").join("sloth-hook.exe")), Some(app.join("out").join("daemon").join("sloth-hook.exe"))]
-                    .into_iter()
-                    .flatten()
-                    .find(|p| p.exists())?;
+                let origen = std::env::var_os("SLOTH_HELPER").map(PathBuf::from).or_else(|| self.origen_del_helper.get().cloned()).filter(|p| p.exists());
+                let Some(origen) = origen else {
+                    sloth_core::logger_global::aviso("hooks", "no está sloth-hook.exe: los hooks quedan con los scripts de Node");
+                    return None;
+                };
                 let bin = self.raiz.join("bin");
                 let destino = bin.join("sloth-hook.exe");
                 std::fs::create_dir_all(&bin).ok()?;

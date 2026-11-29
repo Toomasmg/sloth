@@ -48,6 +48,11 @@ impl Router {
         self.handlers.contains_key(canal)
     }
 
+    /// Si un envío (`ipc_send`) tiene oyente en Rust.
+    pub fn escucha(&self, canal: &str) -> bool {
+        self.oyentes.contains_key(canal)
+    }
+
     pub fn canales(&self) -> Vec<String> {
         let mut c: Vec<String> = self.handlers.keys().cloned().collect();
         c.sort();

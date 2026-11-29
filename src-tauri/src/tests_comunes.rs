@@ -20,6 +20,8 @@ pub struct PlataformaSimulada {
     pub elegido: Mutex<Option<PathBuf>>,
     pub papelera: Mutex<Vec<PathBuf>>,
     pub reinicios: std::sync::atomic::AtomicUsize,
+    pub fondos: Mutex<Vec<String>>,
+    pub inicio_con_windows: Mutex<Vec<bool>>,
 }
 
 impl PlataformaSimulada {
@@ -104,6 +106,13 @@ impl PlataformaCompartida for PlataformaSimulada {
         self.abiertos.lock().unwrap().push(uri.to_string());
         Ok(())
     }
+    fn pintar_fondo(&self, color: &str) {
+        self.fondos.lock().unwrap().push(color.to_string());
+    }
+    fn fijar_inicio_con_windows(&self, activo: bool) -> Result<(), String> {
+        self.inicio_con_windows.lock().unwrap().push(activo);
+        Ok(())
+    }
 }
 
 pub struct EntornoDePrueba {
@@ -154,6 +163,16 @@ impl Drop for EntornoDePrueba {
 }
 
 pub struct ReenvioNulo;
+
+/// Sin proceso de apoyo: los eventos se pierden y los pedidos no tienen respuesta.
+pub struct ApoyoNulo;
+
+impl crate::nucleo::Apoyo for ApoyoNulo {
+    fn evento(&self, _: &str, _: Value) {}
+    fn pedir(&self, canal: &str, _: Vec<Value>) -> Result<Value, String> {
+        Err(format!("Sin handler para {canal}"))
+    }
+}
 
 impl Reenvio for ReenvioNulo {
     fn invocar(&self, canal: String, _: Vec<Value>) -> Futuro<Respuesta> {

@@ -1,3 +1,5 @@
+mod canales;
+mod e2e;
 mod entorno;
 mod handlers;
 mod handlers_estado;
@@ -11,6 +13,7 @@ pub mod sidecar;
 mod sistema;
 #[cfg(test)]
 mod tests_comunes;
+mod ventana;
 mod ventanas_win;
 
 use serde_json::Value;
@@ -43,6 +46,14 @@ impl nucleo::Apoyo for ApoyoDelNucleo {
     }
 }
 
+/// Un ejecutable de `native/` que trae la app: en los recursos del instalador (`daemon/`) o, en desarrollo, en `out/daemon`.
+fn exe_de_la_app(app: &tauri::AppHandle, nombre: &str) -> std::path::PathBuf {
+    match sidecar::raiz_de_la_app(app) {
+        (r, true) => r.join("daemon").join(nombre),
+        (r, false) => r.join("out").join("daemon").join(nombre),
+    }
+}
+
 /// El daemon de terminales: instalado, copiado a userData/daemon-bin/<versión> (así no queda abierto el de la carpeta
 /// de instalación y el instalador puede actualizar con terminales vivas); en desarrollo, el de `out/daemon`.
 fn exe_del_daemon(app: &tauri::AppHandle, raiz: &std::path::Path) -> Option<std::path::PathBuf> {
@@ -50,11 +61,10 @@ fn exe_del_daemon(app: &tauri::AppHandle, raiz: &std::path::Path) -> Option<std:
         return Some(p.into());
     }
     let nombre = "sloth-daemon.exe";
-    let (app_raiz, instalada) = sidecar::raiz_de_la_app(app);
-    if !instalada {
-        return Some(app_raiz.join("out").join("daemon").join(nombre)).filter(|p| p.exists());
+    let origen = exe_de_la_app(app, nombre);
+    if !sidecar::raiz_de_la_app(app).1 {
+        return Some(origen).filter(|p| p.exists());
     }
-    let origen = app_raiz.join("daemon").join(nombre);
     let version: String = app.package_info().version.to_string().chars().map(|c| if c.is_ascii_alphanumeric() || ".+-".contains(c) { c } else { '_' }).collect();
     let destino = raiz.join("daemon-bin").join(version).join(nombre);
     if std::fs::read(&destino).ok() != std::fs::read(&origen).ok() {
@@ -98,6 +108,7 @@ fn arrancar(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let puente_apoyo = Arc::new(ApoyoDelNucleo::default());
     let nucleo = nucleo::Nucleo::nuevo(plataforma.clone(), arranque, puente_apoyo.clone(), conf);
     nucleo.fijar_sesion(marca, crash_previo);
+    nucleo.cuentas.fijar_origen_del_helper(exe_de_la_app(app.handle(), "sloth-hook.exe"));
     let n = nucleo.clone();
     entorno.fijar_fuente_del_estado(move || n.store().instantanea());
     if plataforma.empaquetada() {
@@ -112,7 +123,9 @@ fn arrancar(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             nucleo.al_cambiar_tema_del_sistema(sistema::es_oscuro(t));
         }
     }
+    nucleo.pintar_ventana();
     app.manage(nucleo.clone());
+    app.manage(ventana::EstadoDeVentana::nuevo(&raiz));
 
     let extra = [("SLOTH_PERFIL_RUST", para_apoyo)];
     let apoyo = sidecar::lanzar(app.handle().clone(), nativo::atender, &extra).map_err(|e| format!("Sloth no pudo arrancar: {e}"))?;
@@ -121,26 +134,25 @@ fn arrancar(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     entorno.fijar_eventos_al_apoyo(Arc::new(move |nombre, args| apoyo_e.evento_nativo(nombre, args)));
 
     let mut router = Router::nuevo(Arc::new(ReenvioApoyo(apoyo.clone())));
-    let handlers::Registradas { mut hooks, chat } = handlers::registrar_todo(&mut router, &entorno);
-    let bandeja = handlers::tray::registrar_en_tauri(&mut router, entorno.clone(), app.handle().clone());
-    let actualizador = handlers::updater::registrar_en_tauri(&mut router, entorno.clone(), app.handle().clone());
-    hooks.push(bandeja.clone());
-    hooks.push(actualizador);
-    app.manage(bandeja);
+    let bandeja = handlers::tray::armar_en_tauri(&mut router, entorno.clone(), app.handle().clone());
+    if e2e::activas() {
+        e2e::registrar(&mut router);
+    }
+    let actualizador = handlers::updater::armar_en_tauri(entorno.clone(), app.handle().clone());
+    app.manage(bandeja.clone());
+    let app_imagen = app.handle().clone();
+    let piezas = canales::Piezas {
+        bandeja,
+        actualizador,
+        webview: tauri::webview_version().unwrap_or_default(),
+        imagen: Arc::new(move || nativo::imagen_del_portapapeles(&app_imagen)),
+    };
+    let handlers::Registradas { hooks, chat } = canales::registrar(&mut router, &entorno, &nucleo, piezas);
     nucleo.sumar_al_hook(hooks);
     // El apoyo arranca su main con la primera copia: para entonces ya se atienden sus pedidos a las funciones
     // (`rust.avisos`).
     nucleo.copia_inicial();
     nucleo.avisar_perfil_listo();
-    let app_imagen = app.handle().clone();
-    handlers_estado::registrar(&mut router, &nucleo, Arc::new(move || nativo::imagen_del_portapapeles(&app_imagen)));
-    handlers::diagnostico::registrar(&mut router, &nucleo, tauri::webview_version().unwrap_or_default());
-    handlers::sleep::registrar(&mut router, &nucleo);
-    handlers::permissions::registrar(&mut router, &nucleo);
-    handlers::move_account::registrar(&mut router, &nucleo);
-    handlers::rendimiento::registrar(&mut router, &nucleo);
-    handlers::perfiles::registrar(&mut router, &nucleo);
-    handlers::celular::registrar(&mut router, &nucleo);
     nucleo.fijar_entorno(entorno.clone());
     nucleo.arrancar_celular(Arc::new(move || chat.sesion_chat()));
     nucleo.arrancar_dormir();
@@ -199,20 +211,19 @@ fn ipc_send(router: State<'_, Router>, channel: String, args: Vec<Value>) {
     router.enviar(channel, args);
 }
 
-/// Rectángulo lógico (DIP) de la ventana, como lo da `getBounds()` en Electron.
-fn limites(v: &Window) -> Option<Value> {
-    let f = v.scale_factor().ok()?;
-    let p = v.outer_position().ok()?.to_logical::<f64>(f);
-    let t = v.outer_size().ok()?.to_logical::<f64>(f);
-    Some(json!({ "x": p.x.round(), "y": p.y.round(), "width": t.width.round(), "height": t.height.round() }))
-}
-
 fn avisar_ventana(v: &Window, evento: &WindowEvent) {
     if let (WindowEvent::Focused(f), Some(e)) = (evento, v.app_handle().try_state::<Arc<entorno::Entorno>>()) {
         e.fijar_foco(*f);
     }
     if let (WindowEvent::Focused(true), Some(n)) = (evento, v.app_handle().try_state::<Arc<nucleo::Nucleo>>()) {
         n.al_enfocar();
+    }
+    if let Some(e) = v.app_handle().try_state::<Arc<ventana::EstadoDeVentana>>() {
+        match evento {
+            WindowEvent::Resized(_) | WindowEvent::Moved(_) => e.al_cambiar(v),
+            WindowEvent::CloseRequested { .. } => e.guardar_ahora(v),
+            _ => {}
+        }
     }
     let Some(a) = v.app_handle().try_state::<Apoyo>() else { return };
     let apoyo = &a.0;
@@ -228,8 +239,8 @@ fn avisar_ventana(v: &Window, evento: &WindowEvent) {
             // Primero el estado y después el rectángulo: así el del tamaño normal no toma el de maximizada.
             apoyo.evento_nativo("window", json!(["maximized", v.is_maximized().unwrap_or(false)]));
             apoyo.evento_nativo("window", json!(["minimized", v.is_minimized().unwrap_or(false)]));
-            if let Some(b) = limites(v) {
-                apoyo.evento_nativo("window", json!(["bounds", b]));
+            if let Some(b) = ventana::limites(v) {
+                apoyo.evento_nativo("window", json!(["bounds", { "x": b.x, "y": b.y, "width": b.width, "height": b.height }]));
             }
         }
         WindowEvent::CloseRequested { api, .. } => {
@@ -283,6 +294,9 @@ pub fn run() {
         .setup(|app| {
             arrancar(app)?;
             ajustar_a_pantalla(app.handle());
+            if let (Some(e), Some(n)) = (app.try_state::<Arc<ventana::EstadoDeVentana>>(), app.try_state::<Arc<nucleo::Nucleo>>()) {
+                e.restaurar(app.handle(), n.plataforma.as_ref());
+            }
             sistema::empujar_estado(app.handle());
             permisos::conceder_microfono(app.handle());
             Ok(())
@@ -291,6 +305,10 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("no se pudo iniciar Sloth")
         .run(|app, evento| {
+            // Antes de que se cierre la ventana se guarda cómo quedó.
+            if let (tauri::RunEvent::ExitRequested { .. }, Some(e), Some(w)) = (&evento, app.try_state::<Arc<ventana::EstadoDeVentana>>(), app.get_webview_window("main")) {
+                e.guardar_ahora(&w.as_ref().window());
+            }
             if let tauri::RunEvent::Exit = evento {
                 if let Some(n) = app.try_state::<Arc<nucleo::Nucleo>>() {
                     n.al_salir();

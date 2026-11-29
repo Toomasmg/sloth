@@ -729,6 +729,11 @@ mod tests {
         let r = invocar(&a, "feat:settings:reset", vec![json!("apariencia")]).unwrap();
         assert_eq!(r["settings"]["theme"], "oscuro");
         assert!(invocar(&a, "feat:settings:reset", vec![json!("inventada")]).is_err());
+        // La ventana toma el fondo de cada tema, como paintWindow de settings.ts.
+        assert_eq!(*a.plataforma.fondos.lock().unwrap(), ["#ededea", "#101218"]);
+        // Sin instalar (desarrollo, pruebas) no se toca el inicio con Windows, como `loginItemSupported`.
+        invocar(&a, "feat:settings:set", vec![json!({ "openAtLogin": true })]).unwrap();
+        assert!(a.plataforma.inicio_con_windows.lock().unwrap().is_empty());
     }
 
     #[test]

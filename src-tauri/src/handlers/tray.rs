@@ -411,15 +411,15 @@ pub fn salir_de_la_app(app: &AppHandle) {
     }
 }
 
-/// Arma la bandeja de la app (en el hilo principal, desde `setup`) y registra sus canales.
-pub fn registrar_en_tauri(router: &mut Router, entorno: Arc<Entorno>, app: AppHandle) -> Arc<Bandeja> {
+/// Arma la bandeja de la app (en el hilo principal, desde `setup`); sus canales los registra `canales.rs`. En las pruebas
+/// e2e, además, los que contestan los diálogos.
+pub fn armar_en_tauri(router: &mut Router, entorno: Arc<Entorno>, app: AppHandle) -> Arc<Bandeja> {
     if let Err(e) = crear_bandeja(&app) {
         sloth_core::logger_global::aviso(NOMBRE, &format!("no se pudo crear el ícono de la bandeja: {e}"));
     }
     let e2e = std::env::var_os("SLOTH_E2E").is_some();
     let escritorio = Arc::new(EscritorioTauri { app, e2e: e2e.then(Mutex::default) });
     let bandeja = Bandeja::nueva(entorno, escritorio.clone());
-    registrar(router, &bandeja);
     if e2e {
         let e = escritorio.clone();
         router.registrar("e2e:dialogos:responder", move |a| {
