@@ -93,6 +93,22 @@ fn chunks_json(c: &[Chunk]) -> Value {
     Value::Array(c.iter().map(|c| json!({ "seq": c.seq, "data": c.data })).collect())
 }
 
+#[cfg(windows)]
+extern "system" {
+    fn SetConsoleCtrlHandler(handler: Option<unsafe extern "system" fn(u32) -> i32>, add: i32) -> i32;
+}
+
+/// La app lanza el daemon con CREATE_NEW_PROCESS_GROUP, y eso lo hace ignorar Ctrl C. Las terminales heredan esa marca:
+/// el \x03 que llega por la consola pseudo no corta nada (Start-Sleep, ping, un build). node-pty la limpia igual al
+/// crear cada consola pseudo.
+fn atender_ctrl_c_en_las_terminales() {
+    #[cfg(windows)]
+    // SAFETY: con handler nulo solo cambia la marca de ignorar Ctrl C del proceso, que heredan los hijos.
+    unsafe {
+        SetConsoleCtrlHandler(None, 0);
+    }
+}
+
 fn uuid() -> String {
     let mut b = [0u8; 16];
     getrandom::getrandom(&mut b).expect("sin fuente de azar del sistema");
@@ -226,6 +242,7 @@ impl Core {
         let pair = native_pty_system()
             .openpty(PtySize { rows, cols, pixel_width: 0, pixel_height: 0 })
             .map_err(|e| e.to_string())?;
+        atender_ctrl_c_en_las_terminales();
         let mut child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
         drop(pair.slave);
         let mut reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
@@ -536,6 +553,37 @@ mod tests {
         assert!(evento_de_hook(&json!({ "ws": "w", "event": "Otro" }), 1).is_none());
         assert!(evento_de_hook(&json!({ "event": "Stop" }), 1).is_none());
         assert!(evento_de_hook(&json!([1]), 1).is_none());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn ctrl_c_llega_a_la_terminal_aunque_el_daemon_lo_ignore() {
+        // Como cuando la app lanza el daemon con CREATE_NEW_PROCESS_GROUP: el proceso arranca ignorando Ctrl C.
+        unsafe { SetConsoleCtrlHandler(None, 1) };
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let core = Core::new(tx, Arc::new(Log::new(None)), rt.handle().clone());
+        let raiz = std::env::var("SystemRoot").unwrap();
+        let spec = json!({ "file": format!(r"{raiz}\System32\PING.EXE"), "args": ["-n", "30", "127.0.0.1"], "env": { "SystemRoot": raiz }, "cols": 80, "rows": 24 });
+        core.start("t", &spec).unwrap();
+        let hasta = Instant::now() + Duration::from_secs(10);
+        while !core.start("t", &spec).unwrap()["chunks"].to_string().contains("127.0.0.1") {
+            assert!(Instant::now() < hasta, "ping no arrancó");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        core.write("t", "\x03");
+        let salio = rt.block_on(async {
+            tokio::time::timeout(Duration::from_secs(5), async {
+                while let Some(e) = rx.recv().await {
+                    if matches!(e, Event::Exit { .. }) {
+                        return;
+                    }
+                }
+            })
+            .await
+        });
+        core.kill("t");
+        assert!(salio.is_ok(), "el Ctrl C no cortó el ping");
     }
 
     #[test]
