@@ -1,6 +1,4 @@
-import { test, expect } from './sloth'
-
-const enTauri = process.env.SLOTH_E2E_RUNTIME === 'tauri'
+import { test, expect, enTauri } from './sloth'
 
 test('el diagnóstico trae versiones, funciones activas y los errores de la interfaz', async ({ sloth: { page } }) => {
   const invocar = (canal: string, ...args: unknown[]): Promise<unknown> =>

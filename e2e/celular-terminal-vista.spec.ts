@@ -1,6 +1,6 @@
 import { networkInterfaces } from 'node:os'
 import { chromium, devices, webkit, type BrowserContext, type Page } from '@playwright/test'
-import { test, expect } from './sloth'
+import { test, expect, fijarTamano } from './sloth'
 import { shellReady } from './terminal'
 import { elegirIp } from '../src/main/features/celular-core'
 import { prenderCelular } from './celular-celu'
@@ -68,7 +68,7 @@ const caja = (p: Page, sel: string): Promise<Caja> =>
 test('Celular: terminal de PC ancha en Galaxy e iPhone, vertical y horizontal; la PC no cambia de tamaño', async ({ sloth: { app, page } }) => {
   test.skip(!ip, 'Esta PC no tiene una red privada: no hay dónde abrir el servidor.')
   test.setTimeout(420_000)
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(2300, 900))
+  await fijarTamano(app, 2300, 900)
   await shellReady(page)
   await expect.poll(async () => (await tamPc(page)).cols, { timeout: 10_000 }).toBeGreaterThan(150)
   const url = await prenderCelular(app, page, ip as string, 47394)

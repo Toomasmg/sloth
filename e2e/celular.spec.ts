@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { networkInterfaces } from 'node:os'
 import { join } from 'node:path'
-import { test, expect } from './sloth'
+import { test, expect, carpetaDeDatos } from './sloth'
 import { elegirIp } from '../src/main/features/celular-core'
 import { abrirRespuesta, derivarClaves, sellarPedido } from '../src/main/features/celular-sello'
 import { emparejar } from './celular-celu'
@@ -13,7 +13,7 @@ const ip = elegirIp(networkInterfaces())
 
 test('Celular: prende el servidor del Wi-Fi, muestra el QR y la API solo habla con celus que la PC dejó entrar', async ({ sloth: { app, page } }) => {
   test.skip(!ip, 'Esta PC no tiene una red privada: no hay dónde abrir el servidor.')
-  const userData = await app.evaluate(({ app: a }) => a.getPath('userData'))
+  const userData = carpetaDeDatos(app)
   const clave = (): string => (JSON.parse(readFileSync(join(userData, 'perfiles', 'principal', 'features', 'celular.json'), 'utf8')) as { clave: string }).clave
 
   await page.keyboard.press('Control+k')

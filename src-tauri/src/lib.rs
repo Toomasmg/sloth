@@ -136,7 +136,7 @@ fn arrancar(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let mut router = Router::nuevo(Arc::new(ReenvioApoyo(apoyo.clone())));
     let bandeja = handlers::tray::armar_en_tauri(&mut router, entorno.clone(), app.handle().clone());
     if e2e::activas() {
-        e2e::registrar(&mut router);
+        e2e::registrar(&mut router, app.handle().clone());
     }
     let actualizador = handlers::updater::armar_en_tauri(entorno.clone(), app.handle().clone());
     app.manage(bandeja.clone());

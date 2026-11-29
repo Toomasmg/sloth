@@ -171,9 +171,7 @@ pub fn atender(app: &AppHandle, op: &str, args: Vec<Value>) -> Result<Value, Str
             let n = |i: usize| args.get(i).and_then(Value::as_f64).unwrap_or(0.0);
             let w = ventana(app)?;
             let _ = w.unmaximize();
-            // En las pruebas e2e el navegador va con escala 1 forzada: un pixel de la página es un pixel físico.
-            let tam: tauri::Size = if std::env::var_os("SLOTH_E2E").is_some() { tauri::PhysicalSize::new(n(0) as u32, n(1) as u32).into() } else { LogicalSize::new(n(0), n(1)).into() };
-            w.set_size(tam).map_err(|e| e.to_string()).map(|_| Value::Null)
+            w.set_size(LogicalSize::new(n(0), n(1))).map_err(|e| e.to_string()).map(|_| Value::Null)
         }
         "window.maximize" => ventana(app)?.maximize().map_err(|e| e.to_string()).map(|_| Value::Null),
         "window.close" => ventana(app)?.close().map_err(|e| e.to_string()).map(|_| Value::Null),
@@ -203,22 +201,6 @@ pub fn atender(app: &AppHandle, op: &str, args: Vec<Value>) -> Result<Value, Str
             // Archivos copiados en el Explorador (CF_HDROP): el plugin del portapapeles no los lee.
             let archivos: Vec<String> = clipboard_win::get_clipboard(clipboard_win::formats::FileList).map_err(|e| e.to_string())?;
             Ok(json!(archivos))
-        }
-        // Solo para las pruebas e2e: una segunda ventana con una URL (el celu simulado). La app nunca abre otras.
-        "window.open" => {
-            if std::env::var_os("SLOTH_E2E").is_none() {
-                return Err("no disponible".into());
-            }
-            static CONTADOR: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-            let url: tauri::Url = texto(&args, 0)?.parse().map_err(|e: <tauri::Url as std::str::FromStr>::Err| e.to_string())?;
-            let n = CONTADOR.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            let ancho = args.get(1).and_then(Value::as_f64).unwrap_or(390.0);
-            let alto = args.get(2).and_then(Value::as_f64).unwrap_or(780.0);
-            tauri::WebviewWindowBuilder::new(app, format!("extra-{n}"), tauri::WebviewUrl::External(url))
-                .inner_size(ancho, alto)
-                .build()
-                .map_err(|e| e.to_string())?;
-            nulo
         }
         "shell.trashItem" => {
             trash::delete(texto(&args, 0)?).map_err(|e| e.to_string())?;

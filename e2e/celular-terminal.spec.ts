@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { networkInterfaces } from 'node:os'
 import { join } from 'node:path'
-import { test, expect } from './sloth'
+import { test, expect, abrirVentana, carpetaDeDatos } from './sloth'
 import { shellReady } from './terminal'
 import { elegirIp } from '../src/main/features/celular-core'
 
@@ -13,7 +13,7 @@ test('Celular: la terminal del espacio se abre desde el celu, se escribe y vuelv
   test.skip(!ip, 'Esta PC no tiene una red privada: no hay dónde abrir el servidor.')
   test.setTimeout(150_000)
   await shellReady(page)
-  const userData = await app.evaluate(({ app: a }) => a.getPath('userData'))
+  const userData = carpetaDeDatos(app)
   const clave = (JSON.parse(readFileSync(join(userData, 'perfiles', 'principal', 'features', 'celular.json'), 'utf8')) as { clave: string }).clave
 
   await page.keyboard.press('Control+k')
@@ -27,10 +27,7 @@ test('Celular: la terminal del espacio se abre desde el celu, se escribe y vuelv
 
   // Una ventana con tamaño de teléfono que abre el enlace del QR, como el celu.
   const ventana = app.waitForEvent('window')
-  await app.evaluate(({ BrowserWindow }, url) => {
-    const w = new BrowserWindow({ width: 390, height: 780, show: true, webPreferences: { sandbox: true, contextIsolation: true } })
-    void w.loadURL(url)
-  }, `http://${ip}:47389/#k=${clave}`)
+  await abrirVentana(app, `http://${ip}:47389/#k=${clave}`, 390, 780)
   const celu = await ventana
   // El QR solo deja pedir entrar: el celu muestra un código y la PC, el mismo, hasta que alguien lo deja entrar.
   await expect(celu.getByRole('heading', { name: 'Confirmá en la PC' })).toBeVisible()

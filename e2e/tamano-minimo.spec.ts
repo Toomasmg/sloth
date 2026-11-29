@@ -1,4 +1,4 @@
-import { test, expect } from './sloth'
+import { test, expect, carpetaDeDatos, enviarALaUi, fijarTamanoDeContenido } from './sloth'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -16,7 +16,7 @@ const TAMANOS = [
 ]
 
 async function tamano(app: ElectronApplication, page: Page, w: number, h: number): Promise<void> {
-  await app.evaluate(({ BrowserWindow }, [ancho, alto]) => BrowserWindow.getAllWindows()[0].setContentSize(ancho, alto), [w, h])
+  await fijarTamanoDeContenido(app, w, h)
   await expect.poll(() => page.evaluate(() => `${window.innerWidth}x${window.innerHeight}`)).toBe(`${w}x${h}`)
   await page.waitForTimeout(300)
 }
@@ -76,7 +76,7 @@ test.describe('cajón de Git', () => {
 
   for (const { w, h } of TAMANOS) {
     test(`a ${w}×${h} el commit queda a la vista y el diff tiene altura`, async ({ sloth: { app, page } }) => {
-      const userData = await app.evaluate(({ app: a }) => a.getPath('userData'))
+      const userData = carpetaDeDatos(app)
       const repo = join(userData, 'repos', 'ws-git')
       const git = (...args: string[]): string => execFileSync('git', args, { cwd: repo, encoding: 'utf8' })
       git('init', '-q')
@@ -173,5 +173,5 @@ async function inyectarTickets(app: ElectronApplication, page: Page): Promise<vo
       { id: 'TCK-220', titulo: 'Migrar el envío de mails a la cola nueva', estado: 'review', prioridad: 'Media', proyecto: 'api-pagos', responsable: 'Tomás', responsableId: 'u1' }
     ]
   }
-  await app.evaluate(({ BrowserWindow }, snap) => BrowserWindow.getAllWindows()[0]!.webContents.send('feat:tickets:changed', snap), fake)
+  await enviarALaUi(app, 'feat:tickets:changed', fake)
 }

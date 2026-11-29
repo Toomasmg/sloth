@@ -3,10 +3,11 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { abrirRespuesta, derivarClaves, sellarPedido } from '../src/main/features/celular-sello'
+import { carpetaDeDatos } from './sloth'
 
 /** La clave del QR (solo sirve para pedir entrar). */
 export async function claveQr(app: ElectronApplication): Promise<string> {
-  const userData = await app.evaluate(({ app: a }) => a.getPath('userData'))
+  const userData = carpetaDeDatos(app)
   return (JSON.parse(readFileSync(join(userData, 'perfiles', 'principal', 'features', 'celular.json'), 'utf8')) as { clave: string }).clave
 }
 

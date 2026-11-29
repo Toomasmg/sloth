@@ -78,8 +78,9 @@ Se prueba a mano con `npx electron-vite build && npm run build:daemon && npm run
 - Micrófono del dictado: WebView2 lo concede sin preguntar (`permisos.rs`), como hacía `session` en Electron.
 - Zoom con Ctrl + / - / 0 (`zoom-keys.ts` compartido con el main).
 - e2e sobre Tauri: `SLOTH_E2E_RUNTIME=tauri npx playwright test ...` lanza `src-tauri/target/release/sloth.exe`
-  (compilar con `node scripts/prepare-tauri.mjs && npx tauri build --no-bundle`) y se conecta por CDP. El proceso de
-  apoyo ejecuta lo que los specs hacían con `app.evaluate` (solo con `SLOTH_E2E=1`). Las capturas de referencia son de
+  (compilar con `node scripts/prepare-tauri.mjs && npx tauri build --no-bundle`) y se conecta por CDP. Lo que en
+  Electron es `app.evaluate` lo atienden los canales `e2e:*` de Rust (`src-tauri/src/e2e.rs`, solo con `SLOTH_E2E=1`),
+  detrás de las funciones de `e2e/sloth.ts`. Las capturas de referencia son de
   Electron: los specs con `toHaveScreenshot` no se comparan hasta rehacerlas con autorización.
 - CI: job `tauri` (daemon Rust con sus tests y `cargo check` de la cáscara).
 

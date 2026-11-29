@@ -37,8 +37,8 @@ también Rust, así las dos implementaciones se prueban contra el mismo archivo.
 4. **Features medianas**: history, git, worktrees, prs, team-config, team, perfiles, export-import, tickets, dictado.
 5. **Features grandes**: chat (`chat`, `chat-data`, `chat-mcp`, `chat-auth`...), celular (servidor, remoto, terminal,
    página web), updater y tray (conectados en Rust: `handlers/updater.rs` y `handlers/tray.rs`).
-6. **Retiro de Node**: quitar el proceso de apoyo, el shim, `node.exe`, `build-sidecar` y dejar los e2e hablando con
-   Rust (hoy usan `e2e:evaluate` del proceso de apoyo).
+6. **Retiro de Node**: quitar el proceso de apoyo, el shim, `node.exe` y `build-sidecar`. Los e2e ya hablan con Rust
+   (`src-tauri/src/e2e.rs`).
 
 ## Reglas del port
 
@@ -228,6 +228,11 @@ Inventario para sacar el proceso de apoyo (etapa 6 de «Orden»). Con #217 todas
   `canales.rs`, y su test `cada_canal_que_usa_la_interfaz_tiene_handler_en_rust` falla si la interfaz usa uno sin handler
   en Rust: lee los del núcleo de `src/shared/api-bridge.ts`, los `feat:<función>:<op>` que registra el main de Electron
   (`ctx.handle` en `src/main/features`, que es con lo único que la interfaz puede hablar) y los de `tauri-bridge.ts`.
+- **Pruebas:** lo que los specs hacen en Electron con `app.evaluate` (tamaño y X de la ventana, el celu simulado, eventos
+  a la interfaz, salir, espiar los enlaces) pasa por funciones de `e2e/sloth.ts` (`fijarTamano`, `cerrarConX`,
+  `abrirVentana`, `enviarALaUi`, `salir`, `espiarNavegador`...). En Tauri usan los canales `e2e:*` de
+  `src-tauri/src/e2e.rs`, que solo existen con `SLOTH_E2E=1`; los diálogos de la X siguen en `handlers/tray.rs`. Ya no
+  hay `e2e:evaluate` en el apoyo.
 - **Lo que el apoyo hacía por su cuenta y pasó a Rust:**
   - Tamaño, posición y maximizado de la ventana (`window-state.json`): `ventana.rs` con `sloth_core::window_state_fs`, el
     mismo archivo y el mismo formato que `window-state.ts`. Se restaura al arrancar y se guarda 500 ms después de cada
@@ -245,6 +250,5 @@ Inventario para sacar el proceso de apoyo (etapa 6 de «Orden»). Con #217 todas
     `nucleo:cuentaBorrada` (no hay funciones que escuchen).
   - Apoyo → Rust: `rust.nucleo listo` (`state:get` lo espera hasta 15 s), `rust.nucleo cerrar` y `app.exit` (el cierre: la
     bandeja le manda `window close` y el apoyo sale), `rust.nucleo log` y `rust.avisos`.
-  - Pruebas: `e2e:evaluate`, que corre en el apoyo lo que los specs hacían con `app.evaluate` en Electron.
   - Arranque y build: `sidecar.rs` (con `node.exe` junto al ejecutable por `externalBin`), `build-sidecar.mjs`, y node-pty
     y el daemon de Node en el instalador. `sistema::empujar_estado` solo mira la energía (para «rendimiento») si hay apoyo.

@@ -1,4 +1,4 @@
-import { test, expect } from './sloth'
+import { test, expect, enviarALaUi } from './sloth'
 import type { Page, ElectronApplication } from '@playwright/test'
 
 /**
@@ -210,5 +210,5 @@ async function inyectarTickets(app: ElectronApplication, page: Page): Promise<vo
       { id: 'TCK-230', titulo: 'Rate limit por cliente en la API pública', estado: 'todo', prioridad: 'Alta', proyecto: 'api-pagos' }
     ]
   }
-  await app.evaluate(({ BrowserWindow }, snap) => BrowserWindow.getAllWindows()[0]!.webContents.send('feat:tickets:changed', snap), fake)
+  await enviarALaUi(app, 'feat:tickets:changed', fake)
 }
