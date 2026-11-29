@@ -1,7 +1,7 @@
 import { networkInterfaces } from 'node:os'
 import { test, expect } from './sloth'
 import { claveQr, emparejar } from './celular-celu'
-import { elegirIp, ipTailscale } from '../src/main/features/celular-core'
+import { elegirIp, ipTailscale } from './celu/red'
 
 test.use({ seed: { workspaces: [{ id: 'ws-web', name: 'web', open: true }] } })
 

@@ -1,6 +1,6 @@
 # Línea base de rendimiento de listas
 
-Banco: `npm run perf` (compila y corre `perf/listas.spec.ts` sobre `out/`, con datos sintéticos y carpetas `SLOTH_USER_DATA` temporales). Deja `perf/reporte.md` y `perf/reporte.json` (ignorados por git). `PERF_CV=1 npx playwright test -c perf/playwright.config.ts` repite todo con `content-visibility:auto` inyectado y escribe `perf/reporte-cv.*`. No corre en `npm test` ni en la CI.
+Banco: `npm run perf` (compila y corre `perf/listas.spec.ts` sobre el ejecutable de Tauri, con datos sintéticos y carpetas `SLOTH_USER_DATA` temporales). Deja `perf/reporte.md` y `perf/reporte.json` (ignorados por git). `PERF_CV=1 npx playwright test -c perf/playwright.config.ts` (con el ejecutable ya armado) repite todo con `content-visibility:auto` inyectado y escribe `perf/reporte-cv.*`. No corre en `npm test` ni en la CI.
 
 Máquina: AMD Ryzen 5 4600H, 12 hilos, 15 GB, Windows 11 (10.0.26300), 2026-11-18. Las tablas de la base («código actual») son de una sola corrida. Los tiempos varían mucho entre corridas y entre sesiones (el primer render del tablero de 2000 tarjetas dio de 343 a 1376 ms con el mismo código), así que desde E-4 los resultados se informan con mediana y rango de al menos 5 corridas, y las comparaciones entre sesiones distintas no son confiables. Los nodos del DOM, en cambio, son exactos.
 

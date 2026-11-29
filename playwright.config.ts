@@ -1,8 +1,9 @@
 import { defineConfig } from '@playwright/test'
 
 /**
- * Pruebas visuales de Sloth (Electron) con Playwright. Prueban el build de `out/`:
- * `npm run test:e2e` compila y corre; `npm run test:e2e:update` rehace las capturas de referencia.
+ * Pruebas visuales de Sloth con Playwright, sobre el ejecutable de Tauri (`src-tauri/target/release/sloth.exe`, o el
+ * de SLOTH_TAURI_EXE). `npm run test:e2e` compila y corre; con el ejecutable ya armado alcanza `npx playwright test`.
+ * `npm run test:e2e:update` rehace las capturas de referencia.
  */
 export default defineConfig({
   testDir: 'e2e',

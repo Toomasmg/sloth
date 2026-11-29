@@ -1,8 +1,8 @@
-import { test, expect, carpetaDeDatos, enviarALaUi, fijarTamanoDeContenido } from './sloth'
+import { test, expect, carpetaDeDatos, enviarALaUi, fijarTamanoDeContenido, type SlothApp } from './sloth'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { ElectronApplication, Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 /**
  * Medidas, no capturas de referencia: a 900×560 (el mínimo de la ventana) y a 1280×800 el panel lateral
@@ -15,7 +15,7 @@ const TAMANOS = [
   { w: 1280, h: 800 }
 ]
 
-async function tamano(app: ElectronApplication, page: Page, w: number, h: number): Promise<void> {
+async function tamano(app: SlothApp, page: Page, w: number, h: number): Promise<void> {
   await fijarTamanoDeContenido(app, w, h)
   await expect.poll(() => page.evaluate(() => `${window.innerWidth}x${window.innerHeight}`)).toBe(`${w}x${h}`)
   await page.waitForTimeout(300)
@@ -149,7 +149,7 @@ test.describe('cabeceras y filtros', () => {
 })
 
 // No hay conector real en datos aislados: se le inyecta a la UI una foto falsa del estado con tickets.
-async function inyectarTickets(app: ElectronApplication, page: Page): Promise<void> {
+async function inyectarTickets(app: SlothApp, page: Page): Promise<void> {
   type Estado = { conectores?: { id?: string; nombre?: string }[]; conector?: Record<string, unknown>; config?: Record<string, unknown> }
   const s = (await page.evaluate(() => window.sloth.feat.invoke('feat:tickets:state'))) as Estado
   const c = s.conectores?.find((x) => /github/i.test(x.id ?? x.nombre ?? '')) ?? s.conectores?.[0]
