@@ -47,6 +47,8 @@ export interface SesionChat {
   userId: string
   supabaseUrl: string
   anonKey: string
+  /** Cierra las sesiones del chat de los otros dispositivos. Devuelve el error o null. */
+  cerrarOtras(): Promise<string | null>
 }
 
 let leerSesion: (() => SesionChat | null) | null = null
@@ -581,8 +583,8 @@ const feature: Feature = {
     })
     ctx.handle('previewInvite', (text: unknown): ChatInvitePreview => inviteState(parseInvitation(text)))
     ctx.handle('joinInvite', (text: unknown, confirmed: unknown): Promise<ChatInviteJoin> => joinInvite(text, confirmed))
-    ctx.handle('clipboardInvite', (): string | null => {
-      const t = clipboard.readText()
+    ctx.handle('clipboardInvite', async (): Promise<string | null> => {
+      const t = await clipboard.readText()
       return looksLikeInvitation(t) ? t : null
     })
     // El código llega de la UI porque al cambiarlo la lista de equipos tarda en refrescarse; se valida igual.
@@ -600,10 +602,20 @@ const feature: Feature = {
     ctx.handle('cancelSignIn', (): void => cancelSignIn())
     ctx.handle('signOut', (): Promise<void> => signOut())
 
-    leerSesion = () =>
-      client && active && auth.status === 'signedIn' && me
-        ? { client, userId: me.id, supabaseUrl: active.cfg.supabaseUrl, anonKey: active.cfg.anonKey }
-        : null
+    leerSesion = () => {
+      const c = client
+      if (!c || !active || auth.status !== 'signedIn' || !me) return null
+      return {
+        client: c,
+        userId: me.id,
+        supabaseUrl: active.cfg.supabaseUrl,
+        anonKey: active.cfg.anonKey,
+        cerrarOtras: async () => {
+          const { error } = await c.auth.signOut({ scope: 'others' })
+          return error ? error.message : null
+        }
+      }
+    }
 
     refresh()
 

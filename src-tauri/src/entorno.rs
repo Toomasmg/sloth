@@ -1,0 +1,209 @@
+//! Lo que comparten los handlers de Rust: la plataforma, la carpeta del perfil de esta sesión y el estado (cuentas y
+//! espacios), que da su dueño, el núcleo (`nucleo`).
+use crate::router::{Futuro, Respuesta};
+use serde_json::Value;
+use sloth_core::app_state::Plataforma;
+use sloth_core::perfiles_actividad::agregar_actividad;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Arc, OnceLock, RwLock};
+use std::time::Duration;
+
+/// Diálogo de archivo: título, ruta sugerida y un filtro por extensión (`Markdown` → `md`).
+pub struct DialogoArchivo<'a> {
+    pub titulo: &'a str,
+    pub ruta_sugerida: Option<PathBuf>,
+    pub filtro: (&'a str, &'a [&'a str]),
+}
+
+/// Lo que piden las funciones del router además de la `Plataforma` del núcleo.
+pub trait PlataformaCompartida: Plataforma + Send + Sync {
+    /// Ruta elegida para guardar, o `None` si se canceló.
+    fn guardar_como(&self, d: &DialogoArchivo) -> Option<PathBuf>;
+    fn elegir_archivo(&self, d: &DialogoArchivo) -> Option<PathBuf>;
+    fn a_la_papelera(&self, ruta: &Path) -> Result<(), String>;
+    /// Abre el Explorador con el archivo seleccionado (`showItemInFolder`).
+    fn mostrar_en_carpeta(&self, ruta: &Path) -> Result<(), String>;
+    fn carpeta_documentos(&self) -> PathBuf;
+    /// Donde está whisper-cli: los recursos instalados o `vendor/whisper` del proyecto, como en Electron.
+    fn carpeta_whisper(&self) -> PathBuf;
+    /// Abre una URI de una lista cerrada que no es http(s) (las pantallas `ms-settings:` de Windows).
+    fn abrir_uri(&self, uri: &str) -> Result<(), String>;
+    /// Color de fondo de la ventana (`#rrggbb`), el del tema.
+    fn pintar_fondo(&self, color: &str);
+    /// «Abrir Sloth al iniciar Windows».
+    fn fijar_inicio_con_windows(&self, activo: bool) -> Result<(), String>;
+}
+
+/// Invoca un canal por el router, como si lo pidiera la UI: lo atiende su dueño (el núcleo u otra función).
+pub type Pedidos = Arc<dyn Fn(String, Vec<Value>) -> Futuro<Respuesta> + Send + Sync>;
+
+/// Aviso del sistema (título, cuerpo).
+pub type Notificador = Arc<dyn Fn(&str, &str) + Send + Sync>;
+
+
+type FuenteDelEstado = Box<dyn Fn() -> Value + Send + Sync>;
+
+pub struct Entorno {
+    pub plataforma: Arc<dyn PlataformaCompartida>,
+    perfil: RwLock<Option<PathBuf>>,
+    pedidos: RwLock<Option<Pedidos>>,
+    runtime: RwLock<Option<tokio::runtime::Handle>>,
+    foco: AtomicBool,
+    notificador: RwLock<Option<Notificador>>,
+    fuente: OnceLock<FuenteDelEstado>,
+}
+
+impl Entorno {
+    pub fn nuevo(plataforma: Arc<dyn PlataformaCompartida>) -> Arc<Entorno> {
+        Arc::new(Entorno {
+            plataforma,
+            perfil: RwLock::new(None),
+            pedidos: RwLock::new(None),
+            runtime: RwLock::new(None),
+            foco: AtomicBool::new(false),
+            notificador: RwLock::new(None),
+            fuente: OnceLock::new(),
+        })
+    }
+
+    /// Para pedir desde hilos propios de una función (fuera del runtime), como los del MCP del chat.
+    pub fn fijar_runtime(&self, h: tokio::runtime::Handle) {
+        *self.runtime.write().unwrap_or_else(|e| e.into_inner()) = Some(h);
+    }
+
+    pub fn fijar_foco(&self, enfocada: bool) {
+        self.foco.store(enfocada, Ordering::SeqCst);
+    }
+
+    pub fn con_foco(&self) -> bool {
+        self.foco.load(Ordering::SeqCst)
+    }
+
+    pub fn fijar_notificador(&self, n: Notificador) {
+        *self.notificador.write().unwrap_or_else(|e| e.into_inner()) = Some(n);
+    }
+
+    pub fn notificar(&self, titulo: &str, cuerpo: &str) {
+        let n = self.notificador.read().unwrap_or_else(|e| e.into_inner()).clone();
+        if let Some(n) = n {
+            n(titulo, cuerpo);
+        }
+    }
+
+    pub fn fijar_pedidos(&self, p: Pedidos) {
+        *self.pedidos.write().unwrap_or_else(|e| e.into_inner()) = Some(p);
+    }
+
+    /// Pide un canal al router y espera la respuesta. Desde un handler (hilo bloqueante del runtime) o desde un hilo propio
+    /// si se fijó el runtime; nunca desde una tarea async.
+    /// Sirve para lo que todavía tiene otro dueño, como dar de alta un espacio: así el store sigue con uno solo.
+    pub fn pedir(&self, canal: &str, args: Vec<Value>, espera: Duration) -> Respuesta {
+        let p = self.pedidos.read().unwrap_or_else(|e| e.into_inner()).clone().ok_or_else(|| "Sloth todavía está arrancando.".to_string())?;
+        let guardado = self.runtime.read().unwrap_or_else(|e| e.into_inner()).clone();
+        let rt = tokio::runtime::Handle::try_current().ok().or(guardado).ok_or_else(|| format!("No se pudo pedir {canal}."))?;
+        let (tx, rx) = mpsc::channel();
+        let futuro = p(canal.to_string(), args);
+        rt.spawn(async move {
+            let _ = tx.send(futuro.await);
+        });
+        rx.recv_timeout(espera).unwrap_or_else(|_| Err(format!("{canal} no respondió a tiempo.")))
+    }
+
+    /// Carpeta raíz de datos (la de los logs del daemon y los reportes), no la del perfil.
+    pub fn raiz(&self) -> PathBuf {
+        self.plataforma.carpeta_de_datos()
+    }
+
+    /// De dónde sale el estado: el store en memoria del núcleo, su único dueño.
+    pub fn fijar_fuente_del_estado(&self, f: impl Fn() -> Value + Send + Sync + 'static) {
+        let _ = self.fuente.set(Box::new(f));
+    }
+
+    /// Cuentas, espacios y paneles. Sin núcleo (pruebas de un handler suelto), `sloth-state.json` leído sin tocarlo;
+    /// `{}` si no se puede leer.
+    pub fn estado(&self) -> Value {
+        if let Some(f) = self.fuente.get() {
+            return f();
+        }
+        self.perfil().ok().and_then(|p| leer_estado(&p.join("sloth-state.json"))).unwrap_or_else(|| Value::Object(Default::default()))
+    }
+
+    pub fn lista_del_estado(&self, clave: &str) -> Vec<Value> {
+        self.estado().get(clave).and_then(Value::as_array).cloned().unwrap_or_default()
+    }
+
+    /// La carpeta del perfil la decide el arranque de Rust (migraciones incluidas), antes de registrar los handlers.
+    pub fn fijar_perfil(&self, carpeta: PathBuf) {
+        *self.perfil.write().unwrap_or_else(|e| e.into_inner()) = Some(carpeta);
+    }
+
+    pub fn perfil(&self) -> Result<PathBuf, String> {
+        self.perfil.read().unwrap_or_else(|e| e.into_inner()).clone().ok_or_else(|| "Sloth todavía está arrancando.".to_string())
+    }
+
+    pub fn carpeta_features(&self) -> Result<PathBuf, String> {
+        Ok(self.perfil()?.join("features"))
+    }
+
+    /// Evento `feat:<funcion>:<evento>` hacia la UI.
+    pub fn emitir(&self, funcion: &str, evento: &str, args: &[Value]) {
+        self.plataforma.enviar_a_la_ventana(&format!("feat:{funcion}:{evento}"), args);
+    }
+
+    pub fn cwd_de_espacio(&self, id: &str) -> Option<String> {
+        cwd_de(&self.estado(), id)
+    }
+
+    pub fn registrar_pr(&self, pr: &str, ahora_ms: u64) -> Result<(), String> {
+        agregar_actividad(&self.perfil()?.join("actividad"), &serde_json::json!({ "t": ahora_ms, "tipo": "pr", "pr": pr }))
+    }
+
+    pub fn registrar_ticket(&self, ticket: &str, espacio: &str, ahora_ms: u64) -> Result<(), String> {
+        agregar_actividad(&self.perfil()?.join("actividad"), &serde_json::json!({ "t": ahora_ms, "tipo": "ticket", "espacio": espacio, "ticket": ticket }))
+    }
+}
+
+fn cwd_de(v: &Value, id: &str) -> Option<String> {
+    v.get("workspaces")?.as_array()?.iter().find(|w| w.get("id").and_then(Value::as_str) == Some(id))?.get("cwd")?.as_str().map(str::to_string)
+}
+
+fn leer_estado(archivo: &Path) -> Option<Value> {
+    let texto = fs::read_to_string(archivo).ok()?;
+    serde_json::from_str(texto.strip_prefix('\u{feff}').unwrap_or(&texto)).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn carpeta(nombre: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("sloth-entorno-{nombre}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn la_carpeta_de_un_espacio_sale_del_estado_sin_tocarlo() {
+        let d = carpeta("estado");
+        let f = d.join("sloth-state.json");
+        let texto = format!("\u{feff}{}", json!({ "version": 1, "workspaces": [{ "id": "a", "cwd": "C:\\repo" }, { "id": "b" }] }));
+        fs::write(&f, &texto).unwrap();
+        assert_eq!(leer_estado(&f).and_then(|v| cwd_de(&v, "a")).as_deref(), Some("C:\\repo"));
+        assert_eq!(leer_estado(&f).and_then(|v| cwd_de(&v, "b")), None);
+        assert_eq!(leer_estado(&f).and_then(|v| cwd_de(&v, "z")), None);
+        assert_eq!(fs::read_to_string(&f).unwrap(), texto);
+        assert_eq!(leer_estado(&d.join("no-existe.json")).and_then(|v| cwd_de(&v, "a")), None);
+    }
+
+    #[test]
+    fn un_estado_roto_no_da_carpeta() {
+        let d = carpeta("roto");
+        let f = d.join("sloth-state.json");
+        fs::write(&f, "{no es json").unwrap();
+        assert_eq!(leer_estado(&f).and_then(|v| cwd_de(&v, "a")), None);
+    }
+}

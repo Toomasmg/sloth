@@ -1,5 +1,5 @@
-import type { ElectronApplication, Page } from '@playwright/test'
-import { test, expect } from './sloth'
+import type { Page } from '@playwright/test'
+import { test, expect, enlacesAbiertos as abiertos, espiarNavegador } from './sloth'
 import { shellReady, termText } from './terminal'
 
 /**
@@ -14,20 +14,6 @@ type Host = HTMLElement & {
     buffer: { active: { viewportY: number; length: number; getLine(i: number): { translateToString(trim: boolean): string } | undefined } }
   }
 }
-
-/** Reemplaza shell.openExternal por un registro, así la prueba no abre el navegador. */
-async function espiarNavegador(app: ElectronApplication): Promise<void> {
-  await app.evaluate(({ shell }) => {
-    const g = globalThis as { __abiertos?: string[] }
-    g.__abiertos = []
-    shell.openExternal = async (u: string) => {
-      g.__abiertos?.push(u)
-    }
-  })
-}
-
-const abiertos = (app: ElectronApplication): Promise<string[]> =>
-  app.evaluate(() => (globalThis as { __abiertos?: string[] }).__abiertos ?? [])
 
 /** Clic en el centro del texto dado, en la última línea de la terminal que lo muestra. */
 async function clicEnTexto(page: Page, texto: string): Promise<void> {

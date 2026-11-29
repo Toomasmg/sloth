@@ -1,4 +1,4 @@
-import { test, expect } from './sloth'
+import { test, expect, fijarTamanoDeContenido } from './sloth'
 
 const ANCHOS = [900, 1280, 1920]
 
@@ -15,7 +15,7 @@ test.describe('barra superior: chips de estado', () => {
 
   for (const ancho of ANCHOS) {
     test(`los 4 chips se ven completos a ${ancho} px`, async ({ sloth: { app, page } }) => {
-      await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0].setContentSize(w, 700), ancho)
+      await fijarTamanoDeContenido(app, ancho, 700)
       await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(ancho)
       await page.evaluate((chips) => {
         const caja = document.querySelector('.sl-top-status')

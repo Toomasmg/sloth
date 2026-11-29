@@ -142,15 +142,17 @@ test('Celular movil: la terminal anda en un Galaxy y un iPhone simulados, con sa
       await expect(cuadro).toHaveValue('')
 
       // Salida grande, como la de una sesión de Claude Code: un color distinto por letra, miles de ESC.
-      await escribir("$e=[char]27; 1..2000 | % { -join (1..20 | % { \"$e[3$($_ % 7 + 1)mx\" }) }; Write-Output ('fin-' + 'grande')")
-      await expect(pantalla).toContainText('fin-grande', { timeout: 30_000 })
+      // Una marca por celu: el «fin-grande» del celu anterior sigue en la misma terminal y no vale como fin de esta salida.
+      const finGrande = `fin-grande-${celu.nombre.length}`
+      await escribir(`$e=[char]27; 1..2000 | % { -join (1..20 | % { "$e[3$($_ % 7 + 1)mx" }) }; Write-Output ('fin-' + 'grande-${celu.nombre.length}')`)
+      await expect(pantalla).toContainText(finGrande, { timeout: 30_000 })
 
       // Reabrir con ese historial: la foto inicial pesa lo que pesa el visor.
       reg.cierre = Date.now()
       await term.getByRole('button', { name: 'Volver a las sesiones' }).click()
       await expect(term).toBeHidden()
       await cel.getByRole('button', { name: 'Abrir la terminal de web' }).click()
-      await expect(cel.getByRole('dialog', { name: 'web' }).locator('.xterm-rows')).toContainText('fin-grande', { timeout: 15_000 })
+      await expect(cel.getByRole('dialog', { name: 'web' }).locator('.xterm-rows')).toContainText(finGrande, { timeout: 15_000 })
       await expect(cel.locator('#term-aviso')).toBeHidden()
       expect(reg.mayor, `la respuesta más grande que vio ${celu.nombre}`).toBeLessThan(200_000)
       test.info().annotations.push({ type: `respuesta mayor de ${celu.nombre}`, description: String(reg.mayor) })

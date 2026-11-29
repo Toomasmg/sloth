@@ -10,6 +10,7 @@ import { usePaneVisible } from './visibility'
 import { PANES_FIT_EVENT } from './layout/store'
 import { MicDictado } from './features/dictado/MicDictado'
 import { PAUSA_MS, acercar, alinear, deltaEnPx, partir } from './rueda'
+import { focoLibrePara } from './focus-trap'
 
 /** window.open con la URL: setWindowOpenHandler (main) la manda al navegador del sistema. */
 function abrirLink(uri: string): void {
@@ -135,7 +136,9 @@ export const TerminalView = memo(function TerminalView({ id, label, generation, 
         for (const c of queued) if (c.seq > upTo) term.write(c.data)
         queued.length = 0
         api.ptyResize(id, term.cols, term.rows)
-        term.focus()
+        // Conectar tarda: al abrir Sloth (o al reiniciar varias) el usuario ya pudo moverse a otro lado (F6, la
+        // paleta, otro panel) y no hay que sacarle el foco.
+        if (focoLibrePara(document.activeElement, document.body, el.closest('.pane'))) term.focus()
       })
       .catch((e: Error) => {
         upTo = Number.MAX_SAFE_INTEGER
