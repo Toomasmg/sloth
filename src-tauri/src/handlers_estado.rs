@@ -794,6 +794,55 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    #[test]
+    fn el_relevo_ofrece_la_cuenta_con_aire_solo_si_el_agente_esta_libre() {
+        let base = std::env::temp_dir().join(format!("sloth-relevo-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let carpeta = |n: &str| {
+            let d = base.join(n);
+            std::fs::create_dir_all(&d).unwrap();
+            std::fs::write(d.join(".claude.json"), r#"{"oauthAccount":{"emailAddress":"x@y.z"}}"#).unwrap();
+            d
+        };
+        let (c1, c2, c3) = (carpeta("c1"), carpeta("c2"), carpeta("c3"));
+        let ahora = ahora_ms();
+        let limites = |dir: &Path, pct: u64| {
+            let texto = format!(r#"{{"fiveHour":{{"pct":{pct},"resetsAt":{}}},"at":{}}}"#, ahora + 3_600_000, ahora - 1000);
+            std::fs::write(dir.join("sloth-limites.json"), texto).unwrap();
+        };
+        limites(&c1, 100);
+        limites(&c2, 20);
+        limites(&c3, 5);
+        let cuenta = |id: &str, label: &str, dir: &Path| json!({ "id": id, "label": label, "configDir": dir.to_string_lossy(), "createdAt": 1, "shareSetup": false });
+        let mut estado = estado_con_espacio(&base.to_string_lossy());
+        estado["accounts"] = json!([
+            cuenta("a1", "Uno", &c1), cuenta("a2", "Dos", &c2), cuenta("a3", "Sin sesión", &c3),
+            { "id": "cx", "label": "Codex", "configDir": c3.to_string_lossy(), "createdAt": 1, "proveedor": "codex" }
+        ]);
+        std::fs::remove_file(c3.join(".claude.json")).unwrap();
+        estado["workspaces"][0]["autoStartClaude"] = json!(true);
+        let mut a = armar("relevo", Some(estado), None);
+        crate::handlers::move_account::registrar(&mut a.router, &a.nucleo);
+        let n = a.nucleo.clone();
+        let relevo = |ws: Value| invocar(&a, "feat:move-account:relevo", vec![ws]);
+
+        assert_eq!(relevo(json!(5)).unwrap_err(), "Datos inválidos.");
+        assert_eq!(relevo(json!("nada")).unwrap(), json!({ "offer": null }));
+        let oferta = json!({ "offer": { "from": "Uno", "toId": "a2", "toLabel": "Dos", "usedPct": 20.0, "resetsAt": ahora + 3_600_000, "autoStart": true, "text": "Continuá donde quedaste." } });
+        assert_eq!(relevo(json!("w1")).unwrap(), oferta, "la cuenta sin sesión y la de Codex no se ofrecen");
+        for ocupado in [EstadoAgente::Working, EstadoAgente::Waiting, EstadoAgente::Exited] {
+            n.fijar_agente("w1", EstadoDeAgente { estado: ocupado, detalle: None, at: 1 });
+            assert_eq!(relevo(json!("w1")).unwrap(), json!({ "offer": null }), "{ocupado:?}");
+        }
+        n.fijar_agente("w1", EstadoDeAgente { estado: EstadoAgente::Idle, detalle: None, at: 1 });
+        assert_eq!(relevo(json!("w1")).unwrap(), oferta);
+        limites(&c1, 50);
+        assert_eq!(relevo(json!("w1")).unwrap(), json!({ "offer": null }), "la actual todavía tiene cupo");
+        drop(n);
+        drop(a);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     /// El script de PowerShell nunca corre en las pruebas: el Job quedaría sobre procesos de verdad.
     #[derive(Default)]
     struct JobSimulado(Mutex<Vec<std::collections::BTreeMap<String, String>>>);
