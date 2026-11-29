@@ -34,6 +34,7 @@ pub mod primer_mensaje;
 pub mod proveedores;
 pub mod proveedores_fs;
 pub mod ptys_core;
+pub mod relevo;
 pub mod respaldo;
 pub mod rotacion;
 pub mod segundo_plano;
