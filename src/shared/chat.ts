@@ -3,7 +3,7 @@
  *
  * Arquitectura (ver docs/chat-equipo.md y el PLAN):
  *  - TODO lo de Supabase (cliente, sesión, realtime) vive en el proceso MAIN
- *    (src/main/features/chat*.ts). El renderer nunca ve tokens: solo estos tipos por `feat:chat:*`.
+ *    (native/core/src/features/chat). El renderer nunca ve tokens: solo estos tipos por `feat:chat:*`.
  *  - Login con GitHub vía Supabase Auth, flujo PKCE: navegador del sistema + callback en un
  *    servidor loopback http://127.0.0.1:<CHAT_CALLBACK_PORTS>/auth/callback del proceso main.
  *  - Sesión cifrada con safeStorage. Una sola conexión realtime mientras la ventana exista.

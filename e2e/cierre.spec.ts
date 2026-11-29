@@ -1,13 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { ElectronApplication, Page } from '@playwright/test'
-import { test, expect, launchSloth, closeSloth, cerrarConX, enTauri, estadoDeVentana, pedirARust } from './sloth'
+import type { Page } from '@playwright/test'
+import { test, expect, launchSloth, closeSloth, cerrarConX, estadoDeVentana, pedirARust, type SlothApp } from './sloth'
 
 /**
- * Aviso al cerrar con la X. El diálogo es nativo (Playwright no lo ve): se reemplaza
- * `dialog.showMessageBox` en main para leer qué pregunta Sloth y contestar como la persona.
- * En Tauri el aviso es de Rust (src-tauri/src/handlers/tray.rs): con SLOTH_E2E no abre el diálogo, contesta lo que
- * se le fija con `e2e:dialogos:responder` y anota lo que habría mostrado.
+ * Aviso al cerrar con la X. El diálogo es nativo (Playwright no lo ve) y es de Rust (src-tauri/src/handlers/tray.rs):
+ * con SLOTH_E2E no lo abre, contesta lo que se le fija con `e2e:dialogos:responder` y anota lo que habría mostrado.
  */
 
 interface Answer {
@@ -15,26 +13,12 @@ interface Answer {
   checkboxChecked?: boolean
 }
 
-async function stubDialog(app: ElectronApplication, answer: Answer): Promise<void> {
-  if (enTauri) {
-    await pedirARust(app, 'e2e:dialogos:responder', answer)
-    return
-  }
-  await app.evaluate(({ dialog }, a) => {
-    const g = globalThis as unknown as { __dialogs: unknown[] }
-    g.__dialogs = []
-    dialog.showMessageBox = (async (...args: unknown[]) => {
-      g.__dialogs.push(args.find((x) => x && typeof x === 'object' && 'message' in (x as object)))
-      return { response: a.response, checkboxChecked: a.checkboxChecked ?? false }
-    }) as typeof dialog.showMessageBox
-  }, answer)
+async function stubDialog(app: SlothApp, answer: Answer): Promise<void> {
+  await pedirARust(app, 'e2e:dialogos:responder', answer)
 }
 
 type Shown = { message: string; detail: string; buttons: string[]; type: string; checkboxLabel: string }
-const shownDialogs = (app: ElectronApplication): Promise<Shown[]> =>
-  enTauri
-    ? (pedirARust(app, 'e2e:dialogos:vistos') as Promise<Shown[]>)
-    : app.evaluate(() => (globalThis as unknown as { __dialogs: Shown[] }).__dialogs)
+const shownDialogs = (app: SlothApp): Promise<Shown[]> => pedirARust(app, 'e2e:dialogos:vistos') as Promise<Shown[]>
 
 /** Espera a que la terminal del espacio esté corriendo. */
 async function terminalRunning(page: Page): Promise<void> {

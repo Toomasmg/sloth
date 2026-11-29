@@ -81,9 +81,9 @@ const subscribe = (cb: () => void): (() => void) => {
   }
 }
 
-/** Mensaje de error sin el prefijo que agrega Electron al invocar. */
+/** El mensaje de un error de Rust (llega como texto) o de JS. */
 export function errText(e: unknown): string {
-  return String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
+  return String((e as Error)?.message ?? e)
 }
 
 /** Invoca `feat:chat:<op>` en main. */

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-/** Lo que manda main (`feat:team:state` / `feat:team:changed`). Ver src/main/features/team-core.ts. */
+/** Lo que manda main (`feat:team:state` / `feat:team:changed`). Ver native/core/src/features/team.rs. */
 export type CiState = 'pass' | 'fail' | 'running' | 'none'
 export type ReviewState = 'approved' | 'changes' | 'pending'
 

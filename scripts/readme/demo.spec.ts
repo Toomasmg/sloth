@@ -1,11 +1,11 @@
 import { test, expect } from '@playwright/test'
-import type { ElectronApplication, Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { launchSloth, closeSloth } from '../../e2e/sloth'
+import { launchSloth, closeSloth, enviarALaUi, type SlothApp } from '../../e2e/sloth'
 
 /**
- * Graba la demo del README: Sloth de verdad (el build de `out/`) con datos de ejemplo.
+ * Graba la demo del README: Sloth de verdad (el ejecutable de Tauri) con datos de ejemplo.
  * Nada de Claude corre de verdad: el estado, el permiso y el texto de las terminales se le mandan a la UI
  * por los mismos canales que usa main. Lo corre `npm run readme:demo`, nunca la CI.
  */
@@ -20,22 +20,22 @@ const negrita = (s: string): string => `${ESC}[1m${s}${ESC}[0m`
 
 const seq = new Map<string, number>()
 
-async function escribir(app: ElectronApplication, id: string, texto: string): Promise<void> {
+async function escribir(app: SlothApp, id: string, texto: string): Promise<void> {
   const n = (seq.get(id) ?? 1_000_000) + 1
   seq.set(id, n)
-  await app.evaluate(({ BrowserWindow }, a) => BrowserWindow.getAllWindows()[0]!.webContents.send('pty:data', a.id, [{ seq: a.n, data: a.texto }]), { id, n, texto })
+  await enviarALaUi(app, 'pty:data', id, [{ seq: n, data: texto }])
 }
 
 /** Escribe de a líneas, como un agente que va contando lo que hace. */
-async function contar(app: ElectronApplication, page: Page, id: string, lineas: string[], pausa = 260): Promise<void> {
+async function contar(app: SlothApp, page: Page, id: string, lineas: string[], pausa = 260): Promise<void> {
   for (const l of lineas) {
     await escribir(app, id, l + '\r\n')
     await page.waitForTimeout(pausa)
   }
 }
 
-async function estado(app: ElectronApplication, id: string, state: string, detail?: string): Promise<void> {
-  await app.evaluate(({ BrowserWindow }, a) => BrowserWindow.getAllWindows()[0]!.webContents.send('agent:status', a.id, { state: a.state, detail: a.detail, at: Date.now() }), { id, state, detail })
+async function estado(app: SlothApp, id: string, state: string, detail?: string): Promise<void> {
+  await enviarALaUi(app, 'agent:status', id, { state, detail, at: Date.now() })
 }
 
 function cabecera(pedido: string): string {
@@ -96,7 +96,7 @@ test('demo del README', async () => {
     // api-pagos pide permiso: la tarjeta aparece en la app, sin ir a buscar la terminal.
     await estado(app, 'ws-api', 'waiting', 'Bash')
     const ahora = Date.now()
-    await app.evaluate(({ BrowserWindow }, p) => BrowserWindow.getAllWindows()[0]!.webContents.send('permission:new', p), {
+    await enviarALaUi(app, 'permission:new', {
       id: 'perm-demo',
       workspaceId: 'ws-api',
       tool: 'Bash',
@@ -108,7 +108,7 @@ test('demo del README', async () => {
     await page.waitForTimeout(2200)
 
     // Se aprueba desde la tarjeta. No hay un pedido real atrás: la respuesta no llega a ningún Claude.
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.send('permission:resolved', 'perm-demo'))
+    await enviarALaUi(app, 'permission:resolved', 'perm-demo')
     await estado(app, 'ws-api', 'working')
     await contar(app, page, 'ws-api', [naranja('● ') + 'npm test -- webhooks', verde('  ✓ 9 tests pasaron')], 350)
 

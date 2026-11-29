@@ -91,37 +91,50 @@ mod tests {
         texto.match_indices(antes).filter_map(|(i, _)| texto[i + antes.len()..].trim_start().strip_prefix('\'')?.split('\'').next()).collect()
     }
 
-    fn archivos_ts(dir: &Path) -> Vec<PathBuf> {
+    fn archivos_de_la_ui(dir: &Path) -> Vec<PathBuf> {
         let mut v = vec![];
         for e in fs::read_dir(dir).unwrap().flatten() {
             let p = e.path();
+            let nombre = p.to_string_lossy();
             if p.is_dir() {
-                v.extend(archivos_ts(&p));
-            } else if p.to_string_lossy().ends_with(".ts") && !p.to_string_lossy().ends_with(".test.ts") {
+                v.extend(archivos_de_la_ui(&p));
+            } else if (nombre.ends_with(".ts") || nombre.ends_with(".tsx")) && !nombre.ends_with(".test.ts") {
                 v.push(p);
             }
         }
         v
     }
 
-    /// El nombre de la función de un archivo de src/main/features: el `name` de su `Feature`; si no lo tiene es una parte
-    /// de otra (`chat-data.ts` es de `chat`; `tickets/conector.ts`, de `tickets`).
-    fn funcion_del_archivo(features: &Path, archivo: &Path, texto: &str) -> String {
-        let propio = texto.match_indices("name: '").find_map(|(i, _)| {
-            let resto = &texto[i + 7..];
-            let (nombre, despues) = resto.split_once('\'')?;
-            let despues = despues.strip_prefix(',')?.trim_start();
-            (despues.starts_with("register") || despues.starts_with("async register")).then(|| nombre.to_string())
-        });
-        propio.unwrap_or_else(|| match archivo.parent().filter(|d| *d != features) {
-            Some(sub) => sub.file_name().unwrap().to_string_lossy().into_owned(),
-            None => archivo.file_stem().unwrap().to_string_lossy().split('-').next().unwrap().to_string(),
-        })
+    /// Los `'feat:<función>:<op>'` que se le piden a Rust escritos enteros: los que siguen a un `invoke(` o un
+    /// `invoke<Tipo>(`. Los que se escuchan (`on('feat:...')`) son eventos que manda Rust, no pedidos.
+    fn feat_invocados(texto: &str) -> Vec<String> {
+        let mut v = vec![];
+        for (i, _) in texto.match_indices("'feat:") {
+            let Some(antes) = texto[..i].trim_end().strip_suffix('(') else { continue };
+            let antes = match antes.strip_suffix('>') {
+                Some(con_tipo) => match con_tipo.rfind("invoke<") {
+                    Some(j) => &con_tipo[..j + "invoke".len()],
+                    None => continue,
+                },
+                None => antes,
+            };
+            let canal = texto[i + 1..].split('\'').next().unwrap_or_default();
+            // Solo un canal de verdad (`FEAT_CHANNEL` de src/shared/features.ts), no los ejemplos de los comentarios.
+            let valido = |parte: &str, mayusculas: bool| {
+                !parte.is_empty() && parte.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || (mayusculas && c.is_ascii_uppercase()))
+            };
+            let partes: Vec<&str> = canal.split(':').collect();
+            if antes.ends_with("invoke") && partes.len() == 3 && valido(partes[1], false) && valido(partes[2], true) {
+                v.push(canal.to_string());
+            }
+        }
+        v
     }
 
-    /// Lo que la interfaz puede pedirle al main, sacado del código: los canales del núcleo (`src/shared/api-bridge.ts`),
-    /// los `feat:<función>:<op>` que registra el main de Electron (la interfaz solo habla con esos) y los propios de la
-    /// ventana de Tauri (`tauri-bridge.ts`). Devuelve (pedidos con respuesta, envíos).
+    /// Lo que la interfaz puede pedirle a Rust, sacado del código: los canales del núcleo (`src/shared/api-bridge.ts`),
+    /// los `feat:<función>:<op>` que la interfaz invoca escritos enteros, los de `canales-ui.txt` (los que se arman con
+    /// el nombre de la operación) y los propios de la ventana de Tauri (`tauri-bridge.ts`). Devuelve (pedidos con
+    /// respuesta, envíos).
     fn canales_de_la_ui() -> (BTreeSet<String>, BTreeSet<String>) {
         let raiz = raiz_del_repo();
         let leer = |r: &str| fs::read_to_string(raiz.join(r)).unwrap();
@@ -130,18 +143,22 @@ mod tests {
         let mut envia: BTreeSet<String> = citados(&puente, "t.send(").into_iter().map(String::from).collect();
         let tauri = leer("src/renderer/src/tauri-bridge.ts");
         envia.extend(citados(&tauri, "enviar(").into_iter().map(String::from));
-        let features = raiz.join("src").join("main").join("features");
-        for archivo in archivos_ts(&features) {
-            let texto = fs::read_to_string(&archivo).unwrap();
-            let ops = citados(&texto, ".handle(");
-            if ops.is_empty() {
-                continue;
-            }
-            let nombre = funcion_del_archivo(&features, &archivo, &texto);
-            assert!(handlers::nombres_en_rust().any(|n| n == nombre), "{} registra canales de «{nombre}», que no es una función de Rust", archivo.display());
-            invoca.extend(ops.into_iter().map(|op| format!("feat:{nombre}:{op}")));
+        let lista = leer("src-tauri/src/canales-ui.txt");
+        invoca.extend(lista.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).map(String::from));
+        for archivo in archivos_de_la_ui(&raiz.join("src").join("renderer").join("src")) {
+            invoca.extend(feat_invocados(&fs::read_to_string(&archivo).unwrap()));
+        }
+        for canal in invoca.iter().filter(|c| c.starts_with("feat:")) {
+            let funcion = canal.split(':').nth(1).unwrap();
+            assert!(handlers::nombres_en_rust().any(|n| n == funcion), "la interfaz pide «{canal}», y «{funcion}» no es una función de Rust");
         }
         (invoca, envia)
+    }
+
+    #[test]
+    fn feat_invocados_toma_los_pedidos_y_no_los_eventos() {
+        let t = "ui.invoke('feat:a:uno')\nx.invoke<Foo<Bar>>(\n  'feat:a:dos', 1)\nui.on('feat:a:cambio', f)\nconst c = 'feat:a:suelto'\n/** `invoke('feat:<función>:<op>')` */";
+        assert_eq!(feat_invocados(t), ["feat:a:uno", "feat:a:dos"]);
     }
 
     #[tokio::test(flavor = "multi_thread")]

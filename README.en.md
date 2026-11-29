@@ -189,13 +189,12 @@ You need **Windows x64** and [Claude Code](https://docs.claude.com/en/docs/claud
 
 **With the installer.** Download `Sloth-Setup-<version>.exe` from [Releases](https://github.com/Toomasmg/sloth/releases/latest). After that it updates from inside the app.
 
-**From source.** With Node 22.18 or newer:
+**From source.** With Node 22.18 or newer and Rust (`cargo`, with the Visual Studio build tools):
 
 ```powershell
 npm install
-npm run dev               # development with reload
-npm run build; npm start  # compiled build
-npm run dist              # .exe installer in dist/
+npm run dev           # the app with interface reload (tauri dev)
+npm run build:tauri   # the executable in src-tauri/target/release/sloth.exe
 ```
 
 <a id="getting-started"></a>
@@ -222,7 +221,7 @@ npm run dist              # .exe installer in dist/
 
 ```mermaid
 flowchart LR
-  V["🪟 Sloth window"] <-->|"IPC"| D["🧵 Terminal daemon<br/>(survives closing)"]
+  V["🪟 Sloth window<br/>(Tauri: Rust + WebView2)"] <-->|"IPC"| D["🧵 Terminal daemon<br/>(survives closing)"]
   D --> T1["PowerShell · Personal account<br/>own CLAUDE_CONFIG_DIR"]
   D --> T2["PowerShell · Work account<br/>own CLAUDE_CONFIG_DIR"]
   T1 -. "hooks: status and permissions<br/>127.0.0.1 + token" .-> D
@@ -282,20 +281,40 @@ Sloth sits next to agents that already use their share. It shouldn't compete wit
 
 ## 🛠️ Development
 
-Electron, React and TypeScript.
+Tauri: the core in Rust and the interface in React and TypeScript, on WebView2. Node is only needed to build.
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Development with reload |
+| `npm run dev` | The app with `tauri dev`: the interface reloads by itself, Rust recompiles on save |
 | `npm run typecheck` | `tsc` without emitting |
-| `npm test` | Unit tests for the pure modules with `node --test` (Node ≥ 22.18) |
-| `npm run build` | electron-vite plus the daemon |
-| `npm run test:e2e` | Build plus the visual tests with Playwright |
-| `npm run fetch-whisper` | Downloads the dictation model to `vendor/whisper` (190 MB, hash-verified) for dev and e2e; the build doesn't fetch it and the installer doesn't ship it |
-| `npm run dist` | `.exe` installer in `dist/` |
+| `npm test` | Unit tests for the interface and `src/shared` with `node --test` (Node ≥ 22.18) |
+| `cargo test` | Rust tests, in `native/core`, `native/daemon`, `native/helper` and `src-tauri` |
+| `npm run build` | The interface (`vite build`, into `out/renderer`) and the `native/` executables (`out/daemon`) |
+| `npm run build:tauri` | The above plus the Tauri executable, without installer |
+| `npm run test:e2e` | `build:tauri` plus the visual tests with Playwright on that executable |
+| `npm run release:tauri` | Signed installer and GitHub Releases publishing (`--sin-subir` leaves it in `dist-tauri/`) |
 | `npm run readme:demo` | Records `docs/img/demo.gif` again with the real app and sample data (needs `ffmpeg` in the PATH or in `FFMPEG`) |
 
 For a test instance next to the installed one, without touching your data: `SLOTH_USER_DATA=<folder> npm run dev`.
+
+<details>
+<summary>Code layout</summary>
+
+| Folder | What's there |
+|---|---|
+| `src-tauri/` | The app: window, tray, updates and the channels the interface uses (`src/canales.rs`) |
+| `src-tauri/src/nucleo/` | Accounts, workspaces, terminals and startup |
+| `src-tauri/src/handlers/` | One feature per file: the Rust side of each `feat:<feature>:<op>` |
+| `native/core/` | The pure logic behind all of the above, with its tests: persistence and versioning, tickets, chat, phone… |
+| `native/daemon/` | The terminal daemon |
+| `native/helper/` | `sloth-hook.exe`: the Claude Code and Codex hooks |
+| `src/renderer/src/features/` | The visual side of each feature. Registered in `features/registry.ts` |
+| `src/shared/` | Interface types and logic that the phone page also uses |
+| `src/celu-web/` | The phone page for GitHub Pages |
+| `e2e/` | Visual tests with Playwright on the executable |
+| `scripts/readme/` | The demo and the animated SVGs of this README |
+
+</details>
 
 ## 🤝 Contributing
 

@@ -1,8 +1,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { arch, cpus, platform, release, totalmem } from 'node:os'
 import { join } from 'node:path'
-import type { ElectronApplication, Page } from '@playwright/test'
-import { test, type Seed } from '../e2e/sloth'
+import type { Page } from '@playwright/test'
+import { enviarALaUi, test, type Seed, type SlothApp } from '../e2e/sloth'
 import { armar, cobrar, contar, mutacionesEnReposo, scrollear, type Fila } from './medir'
 
 const CHAT_N = [200, 2000, 10000]
@@ -64,14 +64,16 @@ function mensajes(n: number): unknown[] {
   })
 }
 
-async function emitir(app: ElectronApplication, canal: string, payloads: unknown[]): Promise<void> {
+/** Muchos eventos seguidos: de a 500 por viaje a la página, cada uno por `e2e:ui:enviar` y en orden. */
+async function emitir(app: SlothApp, canal: string, payloads: unknown[]): Promise<void> {
+  const page = await app.firstWindow()
   for (let i = 0; i < payloads.length; i += 500) {
-    await app.evaluate(
-      ({ BrowserWindow }, [c, lote]) => {
-        const wc = BrowserWindow.getAllWindows()[0].webContents
-        for (const p of lote as unknown[]) wc.send(c as string, p)
+    await page.evaluate(
+      async ([c, lote]) => {
+        const t = (window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, p: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__
+        for (const p of lote) await t.invoke('ipc_invoke', { channel: 'e2e:ui:enviar', args: [c, p] })
       },
-      [canal, payloads.slice(i, i + 500)] as const
+      [canal, payloads.slice(i, i + 500)] as [string, unknown[]]
     )
   }
 }
@@ -115,10 +117,10 @@ for (const n of CHAT_N) {
       dmClearForMe: true,
       listsLoaded: true
     }
-    await app.evaluate(({ BrowserWindow }, s) => BrowserWindow.getAllWindows()[0].webContents.send('feat:chat:snapshot', s), snapshot)
+    await enviarALaUi(app, 'feat:chat:snapshot', snapshot)
     await emitir(app, 'feat:chat:message', mensajes(n))
     await armar(page, '.f-chat-scroll [data-mid]')
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('feat:chat:open', { kind: 'team', id: 't1' }))
+    await enviarALaUi(app, 'feat:chat:open', { kind: 'team', id: 't1' })
     const primerRenderMs = await cobrar(page)
     const c = await contar(page, '.f-chat-scroll', '.f-chat-scroll [data-mid]')
 
@@ -126,7 +128,7 @@ for (const n of CHAT_N) {
     for (let i = 0; i < 5; i++) {
       await page.evaluate(() => new Promise((r) => setTimeout(r, 150)))
       await armar(page, 'body')
-      await app.evaluate(({ BrowserWindow }, k) => BrowserWindow.getAllWindows()[0].webContents.send('feat:chat:typing', k), {
+      await enviarALaUi(app, 'feat:chat:typing', {
         conv: { kind: 'team', id: 't1' },
         userId: `u${i + 1}`,
         login: `escribe${i}`
@@ -183,7 +185,7 @@ for (const n of TABLERO_N) {
       })
     }, n)
     await armar(page, '.f-tickets-row')
-    await app.evaluate(({ BrowserWindow }, snap) => BrowserWindow.getAllWindows()[0].webContents.send('feat:tickets:changed', snap), fake)
+    await enviarALaUi(app, 'feat:tickets:changed', fake)
     const primerRenderMs = await cobrar(page)
     const desdeAvisoMs = await page.evaluate((ms) => {
       const w = window as unknown as { __aviso: number; __t0: number }

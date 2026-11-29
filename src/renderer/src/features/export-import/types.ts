@@ -1,4 +1,4 @@
-/** Tipos que devuelve main («feat:export-import:*»). Espejo de src/main/features/export-import*.ts. */
+/** Tipos que devuelve main («feat:export-import:*»). Espejo de native/core/src/features/export_import*.rs. */
 export interface Selection {
   espacios: string[]
   plantillas: boolean

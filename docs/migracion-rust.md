@@ -1,5 +1,10 @@
 # Sacar Node: el main de Sloth en Rust
 
+**Terminada.** El main de Electron (`src/main`), su puente (`src/preload`) y el daemon de Node (`src/daemon`) se
+retiraron en la rama `chore/sin-electron`: la única app es la de Tauri, con todo el main en Rust. Ya no hay que portar
+cambios entre TypeScript y Rust (`scripts/deriva-rust.mjs` se fue con su base). Lo que sigue es la historia del port;
+las rutas de `src/main` que nombra ya no existen. Para trabajar hoy, ver `CLAUDE.md`.
+
 Objetivo: que Sloth no lleve Node. Hecho en la app Tauri: la cáscara (`src-tauri`) corre todo el main en Rust, con la
 lógica en `native/core` (crate sin Tauri, con tests propios), y no lanza ningún proceso Node. El main de Electron
 (`src/main`, ~26 mil líneas de TypeScript en 63 archivos y 80 de features, más ~4 mil de `src/shared`) sigue igual:
@@ -9,7 +14,7 @@ Tamaño real: ~26 mil líneas de main, ~4 mil de lógica compartida y ~17 mil de
 Cada módulo se porta con sus tests del TypeScript traducidos; donde hay fixtures (`src/main/fixtures`) los lee
 también Rust, así las dos implementaciones se prueban contra el mismo archivo.
 
-## Cómo conviven Electron y Tauri
+## Cómo convivieron Electron y Tauri (hasta la 0.9.0)
 
 - Electron corre `src/main` como siempre. Tauri corre el equivalente en Rust: el núcleo (`src-tauri/src/nucleo`) y una
   función por archivo en `src-tauri/src/handlers`, sobre `native/core`.

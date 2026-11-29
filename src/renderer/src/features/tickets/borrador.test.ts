@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import type { ConectorMcp } from '../../../../main/features/tickets/conector'
-import { jsonCanonico, validarPropio } from '../../../../main/features/tickets/propios'
+import type { ConectorMcp } from '../../../../shared/conector'
+import { jsonCanonico, validarPropio } from '../../../../shared/conector-propios'
 import { aDef, argsPorDefecto, borradorNuevo, conHerramientas, deDef, revisarComando, revisarId, seEditaSinPerder, slugId, validarBorrador, type Borrador } from './borrador'
 
 const HERRAMIENTAS = ['get_me', 'search_cards', 'get_card', 'create_card', 'update_card', 'delete_board']

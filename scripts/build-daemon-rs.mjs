@@ -1,6 +1,7 @@
 // Compila los ejecutables en Rust de native/: el daemon de terminales (out/daemon/sloth-daemon.exe) y el de los hooks
-// de Claude Code y Codex (out/daemon/sloth-hook.exe). Es opcional: sin cargo, fuera de Windows o si falla se avisa y
-// la app usa el daemon de Node y los scripts de Node (out/daemon/sloth-daemon.cjs).
+// de Claude Code y Codex (out/daemon/sloth-hook.exe). Sin cargo, fuera de Windows o si falla, avisa y no deja ninguno:
+// prepare-tauri.mjs (y con él el build de la app) falla después diciendo cuál falta. El build de la interfaz no los
+// necesita, así que `npm run build` sigue en otras plataformas.
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, rmSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -22,7 +23,7 @@ const sinRust = (motivo) => {
       // En uso por un proceso vivo: queda el anterior, que se reemplaza al relanzar.
     }
   }
-  console.log(`rust: ${motivo}, se usan los de Node`)
+  console.log(`rust: ${motivo}, sin sloth-daemon.exe ni sloth-hook.exe`)
   process.exit(0)
 }
 

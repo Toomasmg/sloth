@@ -1,5 +1,5 @@
-import { test, expect, enviarALaUi } from './sloth'
-import type { Page, ElectronApplication } from '@playwright/test'
+import { test, expect, enviarALaUi, type SlothApp } from './sloth'
+import type { Page } from '@playwright/test'
 
 /**
  * Recorrido por las pantallas principales (tema oscuro, 1280×800). Es la red de seguridad del rediseño:
@@ -183,7 +183,7 @@ test.describe('uso real', () => {
 })
 
 // No hay conector real en datos aislados: se le inyecta a la UI una foto falsa del estado con tickets.
-async function inyectarTickets(app: ElectronApplication, page: Page): Promise<void> {
+async function inyectarTickets(app: SlothApp, page: Page): Promise<void> {
   type Estado = { conectores?: { id?: string; nombre?: string }[]; conector?: Record<string, unknown>; config?: Record<string, unknown> }
   const s = (await page.evaluate(() => window.sloth.feat.invoke('feat:tickets:state'))) as Estado
   const c = s.conectores?.find((x) => /github/i.test(x.id ?? x.nombre ?? '')) ?? s.conectores?.[0]

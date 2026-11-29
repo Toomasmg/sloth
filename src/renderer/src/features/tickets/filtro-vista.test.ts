@@ -1,7 +1,7 @@
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Estado, FiltroVista, PersonaEquipo, Ticket } from '../../../../shared/tickets'
-import gruv from '../../../../main/features/tickets/conectores/gruv'
 import {
   alternarAtajo,
   alternarEstado,
@@ -20,6 +20,9 @@ import {
   textoNoLeidos,
   todosLosEstados
 } from './filtro-vista'
+
+// Gruv tal como lo trae Sloth: los mismos datos que embebe el núcleo en Rust.
+const gruv = (JSON.parse(readFileSync(new URL('../../../../../native/core/src/features/tickets/conectores_incluidos.json', import.meta.url), 'utf8')) as { id: string; estados: Estado[] }[]).find((c) => c.id === 'gruv') as { estados: Estado[] }
 
 const ESTADOS: Estado[] = gruv.estados
 const YO = { id: 'u-yo', nombre: 'Tomás' }

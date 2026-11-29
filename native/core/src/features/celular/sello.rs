@@ -384,7 +384,7 @@ mod tests {
         assert!(!fecha_valida(None, ahora));
     }
 
-    // Vectores generados por `generar-fixtures.mjs` con el celular-sello.ts real sobre node:crypto.
+    // Vectores que generó la versión TypeScript (celular-sello.ts sobre node:crypto): fijan el formato que ya hablan los celus.
     fn fixtures() -> Value {
         serde_json::from_str(include_str!("fixtures/ts.json")).expect("fixtures/ts.json es JSON")
     }

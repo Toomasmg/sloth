@@ -3,7 +3,7 @@ import { networkInterfaces } from 'node:os'
 import { join } from 'node:path'
 import { test, expect, abrirVentana, carpetaDeDatos } from './sloth'
 import { shellReady } from './terminal'
-import { elegirIp } from '../src/main/features/celular-core'
+import { elegirIp } from './celu/red'
 
 test.use({ seed: { workspaces: [{ id: 'ws-web', name: 'web', open: true }] } })
 

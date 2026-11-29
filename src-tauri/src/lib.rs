@@ -191,9 +191,12 @@ fn ajustar_a_pantalla(app: &tauri::AppHandle) {
 }
 
 pub fn run() {
-    tauri::Builder::default()
-        // Primero: una segunda instancia solo trae la primera al frente y se va.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+    let mut builder = tauri::Builder::default();
+    // Primero: una segunda instancia solo trae la primera al frente y se va. Una de prueba con su propia carpeta de
+    // datos (SLOTH_USER_DATA: los e2e, o `npm run dev` al lado de la instalada) abre aparte: si no, el Sloth instalado
+    // (mismo identificador) se la quedaba y la de prueba se cerraba sin abrir.
+    if std::env::var("SLOTH_USER_DATA").map_or(true, |v| v.is_empty()) {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             // Con la ventana oculta en la bandeja, abrir Sloth otra vez la muestra.
             if let Some(b) = app.try_state::<Arc<handlers::tray::Bandeja>>() {
                 b.mostrar();
@@ -202,7 +205,9 @@ pub fn run() {
                 let _ = w.show();
                 let _ = w.set_focus();
             }
-        }))
+        }));
+    }
+    builder
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
