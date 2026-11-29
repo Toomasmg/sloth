@@ -1,5 +1,5 @@
-import type { ElectronApplication, Page } from '@playwright/test'
-import { test, expect } from './sloth'
+import type { Page } from '@playwright/test'
+import { test, expect, enlacesAbiertos as abiertos, espiarNavegador } from './sloth'
 import { shellReady, termText } from './terminal'
 
 /**
@@ -14,32 +14,6 @@ type Host = HTMLElement & {
     buffer: { active: { viewportY: number; length: number; getLine(i: number): { translateToString(trim: boolean): string } | undefined } }
   }
 }
-
-const enTauri = process.env.SLOTH_E2E_RUNTIME === 'tauri'
-
-/** En Tauri los enlaces los abre Rust (`tauri:open-external`) y el espía es suyo: src-tauri/src/e2e.rs. */
-async function invocarRust(app: ElectronApplication, canal: string): Promise<unknown> {
-  const page = await app.firstWindow()
-  return page.evaluate((c) => (window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, p: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__.invoke('ipc_invoke', { channel: c, args: [] }), canal)
-}
-
-/** Reemplaza shell.openExternal por un registro, así la prueba no abre el navegador. */
-async function espiarNavegador(app: ElectronApplication): Promise<void> {
-  if (enTauri) {
-    await invocarRust(app, 'e2e:enlaces:espiar')
-    return
-  }
-  await app.evaluate(({ shell }) => {
-    const g = globalThis as { __abiertos?: string[] }
-    g.__abiertos = []
-    shell.openExternal = async (u: string) => {
-      g.__abiertos?.push(u)
-    }
-  })
-}
-
-const abiertos = (app: ElectronApplication): Promise<string[]> =>
-  enTauri ? (invocarRust(app, 'e2e:enlaces:abiertos') as Promise<string[]>) : app.evaluate(() => (globalThis as { __abiertos?: string[] }).__abiertos ?? [])
 
 /** Clic en el centro del texto dado, en la última línea de la terminal que lo muestra. */
 async function clicEnTexto(page: Page, texto: string): Promise<void> {

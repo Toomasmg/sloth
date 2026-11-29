@@ -1,4 +1,4 @@
-import { test, expect } from './sloth'
+import { test, expect, enviarALaUi } from './sloth'
 
 const snapshot = (unreadTotal: number) => ({
   auth: { status: 'signedOut' },
@@ -10,8 +10,7 @@ const snapshot = (unreadTotal: number) => ({
 })
 
 test('el botón del chat muestra el total de no leídos y se va al leer', async ({ sloth: { app, page } }) => {
-  const send = (n: number): Promise<void> =>
-    app.evaluate(({ BrowserWindow }, s) => BrowserWindow.getAllWindows()[0].webContents.send('feat:chat:snapshot', s), snapshot(n))
+  const send = (n: number): Promise<void> => enviarALaUi(app, 'feat:chat:snapshot', snapshot(n))
   const boton = page.locator('.sl-chat')
 
   await send(3)

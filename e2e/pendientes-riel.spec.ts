@@ -1,4 +1,4 @@
-import { test, expect } from './sloth'
+import { test, expect, enviarALaUi } from './sloth'
 
 const pr = (o: Record<string, unknown>) => ({
   repo: 'acme/api',
@@ -45,8 +45,7 @@ const teamSnapshot = (summary: { ciFailing: number; waitingReview: number; block
 })
 
 test('el riel y la barra avisan de PRs rojos, revisiones pedidas y pendientes de equipo', async ({ sloth: { app, page } }) => {
-  const enviar = (canal: string, dato: unknown): Promise<void> =>
-    app.evaluate(({ BrowserWindow }, [c, d]) => BrowserWindow.getAllWindows()[0].webContents.send(c as string, d), [canal, dato])
+  const enviar = (canal: string, dato: unknown): Promise<void> => enviarALaUi(app, canal, dato)
   const riel = page.getByRole('navigation', { name: 'Navegación' })
   const chip = page.locator('.sl-sum.is-danger')
 
