@@ -160,16 +160,21 @@ fn hilo_de_canjes(e: Arc<Estado>, rx: Receiver<Trabajo>, o: Arc<OpcionesCallback
         let n = e.canjes.fetch_add(1, Ordering::SeqCst) + 1;
         let ok = (o.canjear)(&code);
         let (estado, t, x, tono) = respuesta_de_callback(Some(ok), None, true);
-        responder(s, estado, &t, &x, tono);
         if ok {
+            responder(s, estado, &t, &x, tono);
             e.terminar(ResultadoCallback::Ok);
             continue;
         }
+        // El aviso va antes de responder: quien reciba el 400 ya tiene que encontrar el verifier devuelto.
         *e.ultimo_error.lock().unwrap() = Some("No se pudo completar el login. Probá de nuevo.".into());
         if n >= MAX_CANJES {
+            responder(s, estado, &t, &x, tono);
             e.terminar(ResultadoCallback::Demasiados);
-        } else if let Some(f) = &o.canje_fallido {
-            f();
+        } else {
+            if let Some(f) = &o.canje_fallido {
+                f();
+            }
+            responder(s, estado, &t, &x, tono);
         }
     }
 }

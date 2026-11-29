@@ -83,12 +83,12 @@ function send(res: ServerResponse, status: number, body: string): void {
   res.end(body)
 }
 
-/** Intenta escuchar en un puerto. false si está ocupado; otro error se propaga. */
+/** Intenta escuchar en un puerto. false si está ocupado o Windows lo tiene reservado (EACCES); otro error se propaga. */
 function tryListen(server: Server, port: number): Promise<boolean> {
   return new Promise((resolve, reject) => {
     const onError = (e: NodeJS.ErrnoException): void => {
       server.removeListener('listening', onListening)
-      if (e.code === 'EADDRINUSE') resolve(false)
+      if (e.code === 'EADDRINUSE' || e.code === 'EACCES') resolve(false)
       else reject(e)
     }
     const onListening = (): void => {
