@@ -45,7 +45,7 @@ Hito 3: `npm run release:tauri` arma el instalador NSIS firmado (sin Node: el ej
 `sloth-hook.exe`, el ícono y Whisper), `latest.json` para el updater de Tauri y `latest.yml` para que las instalaciones de Electron se actualicen
 con electron-updater al mismo instalador (nombre `Sloth-Setup-<versión>.exe`). El instalador desinstala el Sloth de
 Electron (clave `0169b5fe-...` en HKCU) sin tocar `%APPDATA%\Sloth` y se vuelve a abrir con `--force-run`.
-La clave de firma está en `D:\sloth-keys\updater.key` (fuera del repo): hay que guardarla y pasarla en
+La clave de firma está en `%USERPROFILE%\.sloth-keys\updater.key` de la PC de Mateo (fuera del repo): hay que guardarla y pasarla en
 `TAURI_SIGNING_PRIVATE_KEY` al publicar; la pública va en `tauri.conf.json`.
 
 Probado: build del instalador y ejecutable de release con recursos en otra carpeta (UI embebida, daemon Rust).

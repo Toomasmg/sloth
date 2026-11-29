@@ -242,9 +242,8 @@ flowchart LR
 <details>
 <summary><b>Daemon</b>: terminals live apart from the window</summary>
 
-- The PowerShells run in a daemon (`node`, ~56 MB, 0 % CPU at rest) separate from the window. That's why closing Sloth doesn't stop the agents.
+- The PowerShells run in a Rust daemon (~9 MB, 0 % CPU at rest) separate from the window. That's why closing Sloth doesn't stop the agents.
 - The daemon shuts down on its own after 30 s with no terminals or windows left.
-- If there's no `node` in the PATH, terminals run inside the app ("simple mode").
 - From the title bar: "Shut down all terminals".
 
 </details>
@@ -266,16 +265,16 @@ Sloth sits next to agents that already use their share. It shouldn't compete wit
 
 <table>
 <tr>
-<td align="center" width="25%"><h3>~56 MB</h3><sub>terminal daemon,<br>0 % CPU at rest</sub></td>
+<td align="center" width="25%"><h3>~9 MB</h3><sub>terminal daemon,<br>0 % CPU at rest</sub></td>
 <td align="center" width="25%"><h3>16 ms</h3><sub>batched terminal output,<br>no polling</sub></td>
 <td align="center" width="25%"><h3>1 MB</h3><sub>chunks to read transcripts<br>hundreds of MB large</sub></td>
-<td align="center" width="25%"><h3>~109 MB</h3><sub>installer: Spanish, English<br>and Windows x64 only</sub></td>
+<td align="center" width="25%"><h3>~10 MB</h3><sub>installer: uses the WebView2<br>Windows already has</sub></td>
 </tr>
 </table>
 
-- No background workers, telemetry, embedded browser or plugins: just the window and the daemon.
-- Chromium without spare renderer, media, translation, autofill or spellchecker.
-- **Automatic light mode**: on PCs with 8 GB of RAM or less the GPU is turned off (≈ 90 MB less). Force it with `SLOTH_GPU=1` (on) or `SLOTH_GPU=0` (off).
+- Built with Tauri and Rust: no bundled Chromium or Node. The window uses Windows' WebView2, and the app and the daemon are two native processes (~80 MB together).
+- No background workers, telemetry or plugins: just the window and the daemon.
+- **Light mode** (in Settings): history reads only the last week, the chat skips profile photos and updates are checked every 12 h instead of every 6 h.
 
 <p align="center"><img src="docs/img/divisor.svg" width="100%"></p>
 
