@@ -118,8 +118,14 @@ mod tests {
                 },
                 None => antes,
             };
-            if antes.ends_with("invoke") {
-                v.extend(texto[i + 1..].split('\'').next().map(String::from));
+            let canal = texto[i + 1..].split('\'').next().unwrap_or_default();
+            // Solo un canal de verdad (`FEAT_CHANNEL` de src/shared/features.ts), no los ejemplos de los comentarios.
+            let valido = |parte: &str, mayusculas: bool| {
+                !parte.is_empty() && parte.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || (mayusculas && c.is_ascii_uppercase()))
+            };
+            let partes: Vec<&str> = canal.split(':').collect();
+            if antes.ends_with("invoke") && partes.len() == 3 && valido(partes[1], false) && valido(partes[2], true) {
+                v.push(canal.to_string());
             }
         }
         v
@@ -151,7 +157,7 @@ mod tests {
 
     #[test]
     fn feat_invocados_toma_los_pedidos_y_no_los_eventos() {
-        let t = "ui.invoke('feat:a:uno')\nx.invoke<Foo<Bar>>(\n  'feat:a:dos', 1)\nui.on('feat:a:cambio', f)\nconst c = 'feat:a:suelto'";
+        let t = "ui.invoke('feat:a:uno')\nx.invoke<Foo<Bar>>(\n  'feat:a:dos', 1)\nui.on('feat:a:cambio', f)\nconst c = 'feat:a:suelto'\n/** `invoke('feat:<función>:<op>')` */";
         assert_eq!(feat_invocados(t), ["feat:a:uno", "feat:a:dos"]);
     }
 
