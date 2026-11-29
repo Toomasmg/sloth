@@ -1,6 +1,6 @@
-//! Piezas simuladas para probar handlers y router sin ventana ni proceso de apoyo.
+//! Piezas simuladas para probar handlers y router sin ventana.
 use crate::entorno::{DialogoArchivo, Entorno, PlataformaCompartida};
-use crate::router::{Futuro, Reenvio, Respuesta};
+use crate::router::{Futuro, Respuesta};
 use serde_json::Value;
 use sloth_core::app_state::{OpcionesDeVentana, Plataforma};
 use sloth_core::window_state_core::Rect;
@@ -122,7 +122,7 @@ pub struct EntornoDePrueba {
 }
 
 impl EntornoDePrueba {
-    /// Con la carpeta del perfil ya avisada, como queda cuando el proceso de apoyo terminó de arrancar.
+    /// Con la carpeta del perfil ya avisada, como queda cuando la app terminó de arrancar.
     pub fn nuevo(nombre: &str) -> EntornoDePrueba {
         let t = EntornoDePrueba::sin_perfil(nombre);
         t.entorno.fijar_perfil(t.carpeta.join("perfil"));
@@ -142,8 +142,8 @@ impl EntornoDePrueba {
         fs::write(self.carpeta.join("perfil").join("sloth-state.json"), serde_json::to_string_pretty(estado).unwrap()).unwrap();
     }
 
-    /// Lo que contesta el proceso de apoyo a los canales que la función le pide por el router (p. ej. `workspaces:add`).
-    pub fn fijar_apoyo(&self, f: impl Fn(&str, &[Value]) -> Respuesta + Send + Sync + 'static) {
+    /// Lo que contestan los dueños de los canales que la función le pide por el router (el núcleo, con `workspaces:add`).
+    pub fn fijar_dueno(&self, f: impl Fn(&str, &[Value]) -> Respuesta + Send + Sync + 'static) {
         let f = Arc::new(f);
         self.entorno.fijar_pedidos(Arc::new(move |canal: String, args: Vec<Value>| {
             let r = f(&canal, &args);
@@ -160,25 +160,6 @@ impl Drop for EntornoDePrueba {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.carpeta);
     }
-}
-
-pub struct ReenvioNulo;
-
-/// Sin proceso de apoyo: los eventos se pierden y los pedidos no tienen respuesta.
-pub struct ApoyoNulo;
-
-impl crate::nucleo::Apoyo for ApoyoNulo {
-    fn evento(&self, _: &str, _: Value) {}
-    fn pedir(&self, canal: &str, _: Vec<Value>) -> Result<Value, String> {
-        Err(format!("Sin handler para {canal}"))
-    }
-}
-
-impl Reenvio for ReenvioNulo {
-    fn invocar(&self, canal: String, _: Vec<Value>) -> Futuro<Respuesta> {
-        Box::pin(async move { Err(format!("Sin handler para {canal}")) })
-    }
-    fn enviar(&self, _: String, _: Vec<Value>) {}
 }
 
 /// El daemon real compilado en el mismo target (`cargo build` de native/daemon) o `SLOTH_DAEMON_EXE`. Sin él, las pruebas

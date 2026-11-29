@@ -1,7 +1,7 @@
-//! Pruebas de los canales `feat:chat:*` sobre el router, con un Supabase falso, Realtime mudo y el proceso de apoyo
-//! simulado (terminales, avisos y la sesión para «celular»).
+//! Pruebas de los canales `feat:chat:*` sobre el router, con un Supabase falso, Realtime mudo y las terminales y los
+//! avisos simulados.
 use super::*;
-use crate::tests_comunes::{EntornoDePrueba, ReenvioNulo};
+use crate::tests_comunes::EntornoDePrueba;
 use sloth_core::features::chat::config::huella_de_key;
 use sloth_core::features::chat::datos::Canales;
 use sloth_core::features::chat::gotrue::clave_de_almacenamiento;
@@ -96,7 +96,6 @@ struct Prueba {
     router: Router,
     chat: Arc<Chat>,
     http: Arc<HttpFalso>,
-    al_apoyo: Anotados,
     avisos_sistema: Anotados,
     terminales: Arc<Mutex<Value>>,
 }
@@ -132,15 +131,12 @@ impl Prueba {
 fn armar_prueba(nombre: &str, exe: Option<&str>) -> Prueba {
     let t = EntornoDePrueba::nuevo(nombre);
     let http = Arc::new(HttpFalso { f: Box::new(supabase_falso), pedidos: Mutex::new(vec![]) });
-    let al_apoyo: Anotados = Arc::default();
-    let anotar = al_apoyo.clone();
-    t.entorno.fijar_eventos_al_apoyo(Arc::new(move |n, a| anotar.lock().unwrap().push((n.to_string(), a))));
     let avisos_sistema: Anotados = Arc::default();
     let anotar = avisos_sistema.clone();
     t.entorno.fijar_notificador(Arc::new(move |titulo, cuerpo| anotar.lock().unwrap().push((titulo.to_string(), json!(cuerpo)))));
     let terminales = Arc::new(Mutex::new(json!({ "conocidas": true, "ocupada": true })));
     let resp_terminales = terminales.clone();
-    t.fijar_apoyo(move |canal, _| if canal == "pty:cuentaOcupada" { Ok(resp_terminales.lock().unwrap().clone()) } else { Err(format!("Sin handler para {canal}")) });
+    t.fijar_dueno(move |canal, _| if canal == "pty:cuentaOcupada" { Ok(resp_terminales.lock().unwrap().clone()) } else { Err(format!("Sin handler para {canal}")) });
     if let Ok(h) = tokio::runtime::Handle::try_current() {
         t.entorno.fijar_runtime(h);
     }
@@ -153,9 +149,9 @@ fn armar_prueba(nombre: &str, exe: Option<&str>) -> Prueba {
         exe_claude: Some(Arc::new(move || exe.clone())),
     };
     let chat = armar(t.entorno.clone(), opciones);
-    let mut router = Router::nuevo(Arc::new(ReenvioNulo));
+    let mut router = Router::nuevo();
     registrar_canales(&mut router, &chat);
-    Prueba { t, router, chat, http, al_apoyo, avisos_sistema, terminales }
+    Prueba { t, router, chat, http, avisos_sistema, terminales }
 }
 
 fn guardar_config(p: &Prueba) {
@@ -176,7 +172,7 @@ fn guardar_sesion(p: &Prueba) {
 async fn sin_perfil_los_canales_esperan_al_arranque() {
     let t = EntornoDePrueba::sin_perfil("chat-sin-perfil");
     let chat = armar(t.entorno.clone(), Opciones { http: Arc::new(HttpFalso { f: Box::new(supabase_falso), pedidos: Mutex::new(vec![]) }), ..Opciones::default() });
-    let mut router = Router::nuevo(Arc::new(ReenvioNulo));
+    let mut router = Router::nuevo();
     registrar_canales(&mut router, &chat);
     assert_eq!(router.invocar("feat:chat:state".into(), vec![]).await, Err("Sloth todavía está arrancando.".to_string()));
     assert_eq!(router.invocar("feat:chat:mcpConfig".into(), vec![]).await, Err("Sloth todavía está arrancando.".to_string()));
@@ -249,8 +245,6 @@ async fn con_sesion_guardada_entra_carga_los_equipos_y_le_da_la_sesion_a_celular
     let s = p.chat.sesion_chat().expect("con sesión");
     assert_eq!((s.supabase_url.as_str(), s.anon_key.as_str(), s.user_id.as_str()), (URL, KEY, ME));
     assert_eq!(s.auth.token_de_acceso().as_deref(), Some("jwt"));
-    assert!(!p.al_apoyo.lock().unwrap().iter().any(|(n, _)| n == "chat:sesion"), "el proceso de apoyo ya no necesita la sesión");
-    assert!(p.chat.nativo("rust.chat", &[json!("token")]).is_none());
     assert_eq!(p.pedir("inviteText", vec![json!(EQ), Value::Null]).await, Err("Solo el owner o un admin puede invitar.".to_string()));
     assert_eq!(p.pedir("messages", vec![json!({ "kind": "team", "id": "no" })]).await.unwrap_err(), "Conversación inválida.");
     p.pedir("signOut", vec![]).await.unwrap();

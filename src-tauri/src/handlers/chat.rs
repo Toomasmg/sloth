@@ -159,8 +159,8 @@ impl EntornoMcpChat {
         c
     }
 
-    /// Las terminales son de quien tenga el backend (hoy el proceso de apoyo): se le pregunta por el router. Al arrancar
-    /// puede no estar listo todavía; se espera un rato, como el `await ctx.backend()` del TypeScript.
+    /// Las terminales son del núcleo: se le pregunta por el router. Al arrancar puede no estar listo todavía; se espera un
+    /// rato, como el `await ctx.backend()` del TypeScript.
     fn terminales(&self, cuenta: Option<&str>) -> Terminales {
         let args = cuenta.map(|c| vec![json!(c)]).unwrap_or_default();
         let inicio = std::time::Instant::now();
@@ -247,7 +247,7 @@ pub struct Chat {
 }
 
 impl Chat {
-    /// Se arma con la carpeta del perfil, que avisa el proceso de apoyo al arrancar; hasta ahí, «todavía está arrancando».
+    /// Se arma con la carpeta del perfil, que se fija al arrancar; hasta ahí, «todavía está arrancando».
     fn piezas(&self) -> Result<Arc<Piezas>, String> {
         let mut g = self.piezas.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(p) = g.as_ref() {
@@ -334,7 +334,7 @@ impl AlHook for Chat {
     }
 }
 
-/// Al arrancar, como el registro de chat.ts: espera a que el proceso de apoyo avise el perfil y arma todo.
+/// Al arrancar, como el registro de chat.ts: espera a que esté el perfil y arma todo.
 fn arrancar_cuando_haya_perfil(c: Arc<Chat>) {
     std::thread::spawn(move || {
         // Seguido: el primer snapshot tiene que salir antes de que la UI empiece a mostrar el chat.

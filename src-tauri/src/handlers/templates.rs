@@ -292,7 +292,7 @@ fn registrar_con(router: &mut Router, p: Arc<Plantillas>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tests_comunes::{EntornoDePrueba, ReenvioNulo};
+    use crate::tests_comunes::EntornoDePrueba;
     use sloth_core::features::proceso::Salida;
     use std::fs;
     use std::path::PathBuf;
@@ -331,7 +331,7 @@ mod tests {
         ] }));
         let pedidos: Arc<Mutex<Vec<(String, Vec<Value>)>>> = Arc::default();
         let anotados = pedidos.clone();
-        t.fijar_apoyo(move |canal, args| {
+        t.fijar_dueno(move |canal, args| {
             anotados.lock().unwrap().push((canal.to_string(), args.to_vec()));
             match canal {
                 "accounts:usage" => Ok(json!({ "a1": { "last5h": { "input": 900, "output": 0, "cacheWrite": 0, "cacheRead": 0 } }, "a2": { "last5h": { "input": 5, "output": 0, "cacheWrite": 0, "cacheRead": 0 } } })),
@@ -340,7 +340,7 @@ mod tests {
                 _ => Ok(Value::Null),
             }
         });
-        let mut router = Router::nuevo(Arc::new(ReenvioNulo));
+        let mut router = Router::nuevo();
         registrar_con(&mut router, armar(t.entorno.clone(), Arc::new(GitSimulado)));
         Prueba { t, router, repo, pedidos }
     }

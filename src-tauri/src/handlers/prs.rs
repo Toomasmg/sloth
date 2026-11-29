@@ -81,7 +81,7 @@ impl Prs {
     }
 
     fn espacios(&self) -> Vec<Value> {
-        // El store lo sigue guardando el proceso de apoyo: acá solo se lee.
+        // El store lo guarda el núcleo: acá solo se lee.
         self.entorno.lista_del_estado("workspaces")
     }
 
@@ -424,7 +424,7 @@ fn registrar_con(router: &mut Router, p: Arc<Prs>) -> Arc<dyn AlHook> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tests_comunes::{EntornoDePrueba, ReenvioNulo};
+    use crate::tests_comunes::EntornoDePrueba;
     use std::fs;
 
     const SHA: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -503,7 +503,7 @@ mod tests {
             { "id": "w1", "repoPath": repo.to_string_lossy(), "cwd": repo.to_string_lossy(), "accountId": "acc", "branch": "main" }
         ] }));
         let sim = Arc::new(Simulado { guion: Box::new(guion), llamadas: Mutex::new(vec![]) });
-        let mut router = Router::nuevo(Arc::new(ReenvioNulo));
+        let mut router = Router::nuevo();
         let hook = registrar_con(&mut router, armar(t.entorno.clone(), sim.clone()));
         Prueba { t, sim, router, repo, hook }
     }
@@ -617,7 +617,7 @@ mod tests {
         let p = armar_prueba("prs-rama", mundo_normal(porcelain));
         let pedidos: Arc<Mutex<Vec<(String, Vec<Value>)>>> = Arc::default();
         let anotados = pedidos.clone();
-        p.t.fijar_apoyo(move |canal, args| {
+        p.t.fijar_dueno(move |canal, args| {
             anotados.lock().unwrap().push((canal.to_string(), args.to_vec()));
             Ok(json!({ "id": "nuevo", "repoPath": args[0]["repoPath"], "cwd": args[0]["repoPath"], "accountId": "acc" }))
         });

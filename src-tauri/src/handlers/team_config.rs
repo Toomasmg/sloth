@@ -37,7 +37,7 @@ pub struct TeamConfig {
 }
 
 impl TeamConfig {
-    /// El estado se carga en la primera llamada: necesita la carpeta del perfil, que avisa el proceso de apoyo al arrancar.
+    /// El estado se carga en la primera llamada: necesita la carpeta del perfil, que se fija al arrancar.
     fn con_estado<T>(&self, f: impl FnOnce(&mut Estado) -> Result<T, String>) -> Result<T, String> {
         let mut g = self.estado.lock().unwrap_or_else(|e| e.into_inner());
         if g.is_none() {
@@ -66,7 +66,7 @@ impl TeamConfig {
         estado_de_equipo(repo, &leer_team_config_del_repo(repo), locales, e.almacen.estado.entrada(repo), &es_dir)
     }
 
-    /// Repos de los espacios (leídos del estado del proceso de apoyo) y los que ya tienen entrada.
+    /// Repos de los espacios (leídos del estado del núcleo) y los que ya tienen entrada.
     fn revisar(&self, e: &mut Estado, extra: &[String]) -> Value {
         let de_espacios: Vec<String> =
             self.entorno.lista_del_estado("workspaces").iter().filter_map(|w| w.get("repoPath").and_then(Value::as_str).map(String::from)).collect();
@@ -187,8 +187,8 @@ impl TeamConfig {
     }
 }
 
-/// Primera revisión unos segundos después de arrancar, como el setTimeout de team-config.ts. Espera a que el proceso de
-/// apoyo avise el perfil; después la UI pide otra al volver la ventana visible.
+/// Primera revisión unos segundos después de arrancar, como el setTimeout de team-config.ts. Espera a que esté el
+/// perfil; después la UI pide otra al volver la ventana visible.
 fn revisar_al_arrancar(f: Arc<TeamConfig>) {
     std::thread::spawn(move || {
         for _ in 0..600 {
@@ -240,7 +240,7 @@ fn registrar_canales(router: &mut Router, f: &Arc<TeamConfig>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tests_comunes::{EntornoDePrueba, ReenvioNulo};
+    use crate::tests_comunes::EntornoDePrueba;
     use std::path::PathBuf;
 
     struct Prueba {
@@ -258,7 +258,7 @@ mod tests {
             fs::write(repo.join(".sloth").join("team.json"), serde_json::to_string_pretty(&j).unwrap()).unwrap();
         }
         t.fijar_estado(&json!({ "version": 1, "accounts": [], "workspaces": [{ "id": "w", "repoPath": repo.to_string_lossy(), "cwd": repo.to_string_lossy() }] }));
-        let mut router = Router::nuevo(Arc::new(ReenvioNulo));
+        let mut router = Router::nuevo();
         registrar_canales(&mut router, &armar(t.entorno.clone()));
         Prueba { t, repo, router }
     }

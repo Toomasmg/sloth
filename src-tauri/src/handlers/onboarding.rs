@@ -152,7 +152,7 @@ fn registrar_con(router: &mut Router, o: Arc<Onboarding>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tests_comunes::{EntornoDePrueba, ReenvioNulo};
+    use crate::tests_comunes::EntornoDePrueba;
     use sloth_core::features::proceso::Salida;
 
     struct SinProgramas;
@@ -166,8 +166,8 @@ mod tests {
     fn armar_prueba(nombre: &str, cuentas: Value) -> (EntornoDePrueba, Router) {
         let t = EntornoDePrueba::nuevo(nombre);
         t.fijar_estado(&json!({ "version": 1, "accounts": cuentas, "workspaces": [] }));
-        t.fijar_apoyo(|canal, _| if canal == "state:get" { Ok(json!({ "agents": {} })) } else { Ok(Value::Null) });
-        let mut router = Router::nuevo(Arc::new(ReenvioNulo));
+        t.fijar_dueno(|canal, _| if canal == "state:get" { Ok(json!({ "agents": {} })) } else { Ok(Value::Null) });
+        let mut router = Router::nuevo();
         registrar_con(&mut router, armar(t.entorno.clone(), Arc::new(SinProgramas)));
         (t, router)
     }

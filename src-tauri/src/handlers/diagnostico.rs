@@ -1,5 +1,5 @@
 //! Diagnóstico (`feat:diagnostico:*`), como src/main/features/diagnostico.ts. Lo atiende el núcleo porque vive de lo
-//! que tiene él: el log en memoria, la marca de cierre inesperado, los ajustes y la lista de funciones del apoyo.
+//! que tiene él: el log en memoria, la marca de cierre inesperado y los ajustes.
 use super::arg;
 use super::report::{arquitectura, producto_y_release};
 use crate::nucleo::arranque::ahora_ms;
@@ -27,8 +27,7 @@ fn plataforma_de_node() -> &'static str {
 
 fn texto(n: &Nucleo, webview: &str) -> String {
     let entradas = log::recientes(200);
-    let mut funciones: Vec<String> = super::nombres_en_rust().map(str::to_owned).collect();
-    funciones.extend(n.funciones_del_apoyo());
+    let funciones: Vec<String> = super::nombres_en_rust().map(str::to_owned).collect();
     let (cuentas, espacios) = {
         let s = n.store();
         (s.accounts().len(), s.workspaces().len())

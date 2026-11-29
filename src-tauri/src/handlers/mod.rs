@@ -1,5 +1,5 @@
-//! Handlers de Rust del router: un archivo por función. Cada una lista sus canales en `CANALES` para que el proceso
-//! de apoyo no la registre (lo avisa `SLOTH_RUST_FEATURES`, ver `funciones_en_rust`).
+//! Handlers de Rust del router: un archivo por función, con su nombre en `NOMBRE`. Las listas de abajo sirven para que el
+//! diagnóstico las muestre y el test de `canales.rs` sepa a qué función pertenece cada canal.
 use crate::entorno::Entorno;
 use crate::router::{Respuesta, Router};
 use serde::Serialize;
@@ -44,7 +44,7 @@ pub fn a_json<T: Serialize>(r: Result<T, String>) -> Respuesta {
     r.and_then(|v| serde_json::to_value(v).map_err(|e| e.to_string()))
 }
 
-/// Las funciones del lado main que atiende Rust. El proceso de apoyo no las registra ni las corre.
+/// Las funciones del lado main (`src/main/features`) que atienden los handlers.
 pub const FUNCIONES_EN_RUST: &[&str] = &[git::NOMBRE, help::NOMBRE, report::NOMBRE, team_config::NOMBRE, prs::NOMBRE, chat::NOMBRE, history::NOMBRE, templates::NOMBRE, worktrees::NOMBRE, dictado::NOMBRE, export_import::NOMBRE, onboarding::NOMBRE, tickets::NOMBRE, team::NOMBRE, tray::NOMBRE, updater::NOMBRE, broadcast::NOMBRE, avisos::NOMBRE];
 
 /// Las que atiende el núcleo porque viven de su estado (`handlers_estado.rs`, `diagnostico.rs`, `sleep.rs`,
@@ -54,10 +54,6 @@ pub const FUNCIONES_DEL_NUCLEO: &[&str] = &[crate::handlers_estado::NOMBRE_SETTI
 /// Todas las funciones que atiende Rust: las de los handlers y las del núcleo.
 pub fn nombres_en_rust() -> impl Iterator<Item = &'static str> {
     FUNCIONES_EN_RUST.iter().chain(FUNCIONES_DEL_NUCLEO).copied()
-}
-
-pub fn funciones_en_rust() -> String {
-    nombres_en_rust().collect::<Vec<_>>().join(",")
 }
 
 /// Las funciones registradas que se enteran de lo que pasa en el núcleo, y el chat, cuya sesión usa «celular».
@@ -77,12 +73,12 @@ pub fn registrar_todo(router: &mut Router, entorno: &Arc<Entorno>) -> Registrada
     export_import::registrar(router, entorno.clone());
     onboarding::registrar(router, entorno.clone());
     broadcast::registrar(router, entorno.clone());
-    let avisos = avisos::registrar(router, entorno.clone());
+    avisos::registrar(router, entorno.clone());
     // Equipo arma su vista con lo que Tickets tiene en memoria: van juntas.
     let t = tickets::registrar(router, entorno.clone());
     team::registrar(router, entorno.clone(), t.clone());
     let chat = chat::registrar(router, entorno.clone());
-    let hooks = vec![git::registrar(router, entorno.clone()), prs::registrar(router, entorno.clone()), chat.clone() as Arc<dyn AlHook>, t as Arc<dyn AlHook>, avisos];
+    let hooks = vec![git::registrar(router, entorno.clone()), prs::registrar(router, entorno.clone()), chat.clone() as Arc<dyn AlHook>, t as Arc<dyn AlHook>];
     Registradas { hooks, chat }
 }
 
@@ -97,13 +93,8 @@ pub trait AlHook: Send + Sync {
     /// `terminalCerrada`.
     fn al_evento(&self, _evento: &str, _datos: &Value) {}
 
-    /// Pasó un evento hacia la UI (`agent:status`, `permission:new`...), venga de Rust o del proceso de apoyo.
+    /// Pasó un evento hacia la UI (`agent:status`, `permission:new`...).
     fn al_evento_ui(&self, _canal: &str) {}
-
-    /// Un pedido `rust.<algo>` del proceso de apoyo para esta función; `None` si no es suyo.
-    fn nativo(&self, _op: &str, _args: &[Value]) -> Option<Respuesta> {
-        None
-    }
 
     /// Al salir de la app.
     fn al_salir(&self) {}

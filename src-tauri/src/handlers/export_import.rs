@@ -441,7 +441,7 @@ pub fn registrar(router: &mut Router, entorno: Arc<Entorno>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tests_comunes::{EntornoDePrueba, ReenvioNulo};
+    use crate::tests_comunes::EntornoDePrueba;
 
     struct Prueba {
         t: EntornoDePrueba,
@@ -460,7 +460,7 @@ mod tests {
         ] }));
         let pedidos: Arc<Mutex<Vec<(String, Vec<Value>)>>> = Arc::default();
         let anotados = pedidos.clone();
-        t.fijar_apoyo(move |canal, args| {
+        t.fijar_dueno(move |canal, args| {
             anotados.lock().unwrap().push((canal.to_string(), args.to_vec()));
             match canal {
                 "feat:settings:get" => Ok(json!({ "settings": { "theme": "oscuro", "density": "comoda", "uiFontSize": 13, "accent": "azul", "lightMode": false, "accountColors": {}, "accountPlans": {}, "shortcuts": {} } })),
@@ -470,7 +470,7 @@ mod tests {
                 _ => Ok(Value::Null),
             }
         });
-        let mut router = Router::nuevo(Arc::new(ReenvioNulo));
+        let mut router = Router::nuevo();
         registrar(&mut router, t.entorno.clone());
         Prueba { t, router, repo, pedidos }
     }

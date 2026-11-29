@@ -1,15 +1,16 @@
 # Migración de Sloth a Tauri
 
-Decisión: incremental. Tauri pone la ventana y lo nativo; la lógica actual del main (src/main, ~32k líneas
-de TypeScript, 80 features, 161 handlers `feat:<nombre>:<op>`) sigue corriendo como un proceso Node de apoyo
-y se pasa a Rust feature por feature. Sloth anda y se publica en cada hito.
+Decisión: incremental. Tauri pone la ventana y lo nativo; la lógica del main (src/main, ~32k líneas de TypeScript,
+80 features, 161 handlers `feat:<nombre>:<op>`) corrió primero en un proceso Node de apoyo y se pasó a Rust función por
+función. Ya no queda nada en Node: la app Tauri es solo Rust (ver `migracion-rust.md`). Sloth anda y se publica en cada
+hito.
 
 ## Cómo encajan las piezas
 
 - **Rust (src-tauri):** ventana, bandeja, menú, updater, protocolos, portapapeles, diálogos, notificaciones,
   y el daemon de terminales (ya hecho en `native/daemon`).
-- **Node de apoyo (sidecar):** el main actual sin `electron`. Habla con Rust por stdio con líneas JSON
-  (mismo estilo del daemon): `invoke` desde la UI -> Rust -> sidecar -> respuesta, y eventos al revés.
+- **El main en Rust:** el núcleo (`src-tauri/src/nucleo`) y una función por archivo en `src-tauri/src/handlers`,
+  sobre `native/core`. `invoke` desde la UI -> router de Rust -> handler -> respuesta, y eventos al revés.
 - **Renderer:** React sin cambios de fondo. `window.sloth` se reimplementa sobre `invoke`/`listen` de Tauri
   (hoy solo se usan 6 llamadas distintas; los canales `feat:*` pasan por `isFeatChannel`).
 
@@ -24,7 +25,7 @@ y se pasa a Rust feature por feature. Sloth anda y se publica en cada hito.
    instalación Electron (misma carpeta, sin pérdida de datos), daemon `.exe` como recurso.
 4. **Features a Rust**, de las simples a las complejas, cada una quitando su parte del sidecar: ajustes,
    historial, plantillas, ramas/git, PRs, tickets, permisos, broadcast, celular, chat, dictado.
-5. **Apagar el sidecar** cuando no quede nada, y quitar Electron.
+5. **Apagar el sidecar** cuando no quede nada (hecho), y quitar Electron.
 
 ## Riesgos conocidos
 
@@ -38,16 +39,16 @@ y se pasa a Rust feature por feature. Sloth anda y se publica en cada hito.
 
 Rust (MSVC) con Build Tools en `D:\VS\BuildTools`; `CARGO_HOME`/`RUSTUP_HOME` en `D:\rust`.
 
-## Estado (hitos 1, 2 y 3 hechos; falta probar la migración sobre una instalación real)
+## Estado (hitos 1 a 4 hechos y el sidecar apagado; falta probar la migración sobre una instalación real)
 
-Hito 3: `npm run release:tauri` arma el instalador NSIS firmado (28 MB, con Node, el proceso de apoyo, los daemons y
-node-pty), `latest.json` para el updater de Tauri y `latest.yml` para que las instalaciones de Electron se actualicen
+Hito 3: `npm run release:tauri` arma el instalador NSIS firmado (sin Node: el ejecutable, el daemon de terminales,
+`sloth-hook.exe`, el ícono y Whisper), `latest.json` para el updater de Tauri y `latest.yml` para que las instalaciones de Electron se actualicen
 con electron-updater al mismo instalador (nombre `Sloth-Setup-<versión>.exe`). El instalador desinstala el Sloth de
 Electron (clave `0169b5fe-...` en HKCU) sin tocar `%APPDATA%\Sloth` y se vuelve a abrir con `--force-run`.
 La clave de firma está en `D:\sloth-keys\updater.key` (fuera del repo): hay que guardarla y pasarla en
 `TAURI_SIGNING_PRIVATE_KEY` al publicar; la pública va en `tauri.conf.json`.
 
-Probado: build del instalador y ejecutable de release con recursos en otra carpeta (UI embebida, node propio, daemon Rust).
+Probado: build del instalador y ejecutable de release con recursos en otra carpeta (UI embebida, daemon Rust).
 No probado: instalar encima de una instalación de Electron, el relanzado y la actualización por el updater de Tauri.
 Hacerlo en una PC o VM de prueba antes de publicar una release. El updater es de Rust (`src-tauri/src/handlers/updater.rs`)
 y respeta el canal de los ajustes: estable con el `latest.json` del endpoint y beta con el de la última prerelease de GitHub.
@@ -55,22 +56,20 @@ y respeta el canal de los ajustes: estable con el `latest.json` del endpoint y b
 Hito 2 (ventana y bandeja):
 
 Hito 2: ventana sin marco con botones propios (`layout/WindowControls.tsx`) y arrastre por `-webkit-app-region`,
-eventos de ventana (foco, mover, tamaño, maximizar) hacia el main con el rectángulo en DIP, cierre cancelable
-(`close` -> confirmación o bandeja -> `before-quit` -> `app.exit`) y bandeja del sistema con menú dinámico.
+tamaño y posición guardados en `window-state.json` (`ventana.rs`), cierre cancelable (la X -> confirmación o bandeja ->
+`app.exit`) y bandeja del sistema con menú dinámico.
 
 ## Detalle del hito 1
 
 La ventana de Tauri carga el renderer y `window.sloth` funciona sobre `ipc_invoke` / `ipc_send` / `sloth://event`.
-El main corre sin Electron en `out/sidecar/sloth-sidecar.cjs` (`npm run build:sidecar`, shim en `src/sidecar`).
-Probado: arranca, responde `state:get` y la interfaz se pinta con los datos reales.
 
-Se prueba a mano con `npx electron-vite build && npm run build:daemon && npm run build:sidecar` y
-`npx tauri build --debug --no-bundle`; el ejecutable queda en `src-tauri/target/debug/sloth.exe`.
+Se prueba a mano con `npm run build && node scripts/prepare-tauri.mjs` y `npx tauri build --debug --no-bundle`; el
+ejecutable queda en `src-tauri/target/debug/sloth.exe`.
 
 ### Resuelto después del hito 3
 
-- `safeStorage` compatible con Electron (`src/sidecar/safe-storage.ts`): clave AES en `Local State` protegida con DPAPI
-  (vía PowerShell, una vez por arranque) y formato `v10`; lo que guardó Electron se sigue leyendo.
+- `safeStorage` compatible con Electron (`sloth_core::features::chat::safestorage`): clave AES en `Local State`
+  protegida con DPAPI y formato `v10`; lo que guardó Electron se sigue leyendo.
 - Arrastrar archivos y carpetas: `tauri-archivos.ts` convierte el evento de Tauri en eventos DOM con `File` que
   recuerdan su ruta (`api.pathForFile`).
 - Portapapeles con imagen (`clipboard.read`), papelera (`shell.trashItem`), color de fondo, tema del sistema,

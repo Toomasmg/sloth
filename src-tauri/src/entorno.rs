@@ -36,14 +36,12 @@ pub trait PlataformaCompartida: Plataforma + Send + Sync {
     fn fijar_inicio_con_windows(&self, activo: bool) -> Result<(), String>;
 }
 
-/// Invoca un canal por el router, como si lo pidiera la UI: lo atiende quien sea su dueño (Rust o el proceso de apoyo).
+/// Invoca un canal por el router, como si lo pidiera la UI: lo atiende su dueño (el núcleo u otra función).
 pub type Pedidos = Arc<dyn Fn(String, Vec<Value>) -> Futuro<Respuesta> + Send + Sync>;
 
 /// Aviso del sistema (título, cuerpo).
 pub type Notificador = Arc<dyn Fn(&str, &str) + Send + Sync>;
 
-/// Evento nativo hacia el proceso de apoyo (nombre, argumentos).
-pub type EventosAlApoyo = Arc<dyn Fn(&str, Value) + Send + Sync>;
 
 type FuenteDelEstado = Box<dyn Fn() -> Value + Send + Sync>;
 
@@ -54,7 +52,6 @@ pub struct Entorno {
     runtime: RwLock<Option<tokio::runtime::Handle>>,
     foco: AtomicBool,
     notificador: RwLock<Option<Notificador>>,
-    al_apoyo: RwLock<Option<EventosAlApoyo>>,
     fuente: OnceLock<FuenteDelEstado>,
 }
 
@@ -67,7 +64,6 @@ impl Entorno {
             runtime: RwLock::new(None),
             foco: AtomicBool::new(false),
             notificador: RwLock::new(None),
-            al_apoyo: RwLock::new(None),
             fuente: OnceLock::new(),
         })
     }
@@ -93,18 +89,6 @@ impl Entorno {
         let n = self.notificador.read().unwrap_or_else(|e| e.into_inner()).clone();
         if let Some(n) = n {
             n(titulo, cuerpo);
-        }
-    }
-
-    pub fn fijar_eventos_al_apoyo(&self, f: EventosAlApoyo) {
-        *self.al_apoyo.write().unwrap_or_else(|e| e.into_inner()) = Some(f);
-    }
-
-    /// Lo que el proceso de apoyo necesita saber de una función de Rust (la sesión del chat para «celular», un aviso).
-    pub fn al_apoyo(&self, nombre: &str, args: Value) {
-        let f = self.al_apoyo.read().unwrap_or_else(|e| e.into_inner()).clone();
-        if let Some(f) = f {
-            f(nombre, args);
         }
     }
 

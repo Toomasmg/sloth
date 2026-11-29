@@ -15,7 +15,6 @@
     "fetch-whisper": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/test-hooks.mjs scripts/fetch-whisper-model.mjs",
     "build:daemon": "node scripts/build-daemon.mjs",
     "build:daemon-rs": "node scripts/build-daemon-rs.mjs",
-    "build:sidecar": "node scripts/build-sidecar.mjs",
     "build:celu-web": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/test-hooks.mjs scripts/build-celu-web.mjs",
     "postinstall": "node scripts/patch-node-pty.mjs",
     "start": "electron-vite preview",
@@ -26,7 +25,7 @@
     "release": "node scripts/release.mjs",
     "release:tauri": "node scripts/release-tauri.mjs",
     "test:e2e": "npm run build && playwright test",
-    "test:e2e:tauri": "npm run build && npm run build:sidecar && node scripts/prepare-tauri.mjs && tauri build --no-bundle && node scripts/e2e-tauri.mjs",
+    "test:e2e:tauri": "npm run build && node scripts/prepare-tauri.mjs && tauri build --no-bundle && node scripts/e2e-tauri.mjs",
     "readme:demo": "npm run build && playwright test -c playwright.readme.config.ts && node scripts/readme/gif.mjs",
     "perf": "npm run build && playwright test -c perf/playwright.config.ts",
     "test:e2e:update": "npm run build && playwright test --update-snapshots=all"

@@ -4,7 +4,7 @@
 //! memoria (`para_equipo`, `al_cambiar`).
 //!
 //! Cuentas y espacios se leen de `sloth-state.json` sin escribirlo: «Empezar» le pide el espacio a su dueño por
-//! `workspaces:add`, así anda igual sea el dueño el proceso de apoyo o Rust.
+//! `workspaces:add` (lo atiende el núcleo).
 use super::comun::{ahora_ms, fecha_local, texto, ui};
 use super::{arg, AlHook};
 use crate::entorno::{DialogoArchivo, Entorno};
@@ -1439,7 +1439,7 @@ pub(crate) fn registrar_con(router: &mut Router, t: Arc<Tickets>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tests_comunes::{EntornoDePrueba, ReenvioNulo};
+    use crate::tests_comunes::EntornoDePrueba;
     use sloth_core::features::proceso::Salida;
     use sloth_core::features::tickets::claude_run::{Mirada, Peticion, SalidaRun};
 
@@ -1501,7 +1501,7 @@ mod tests {
         let proceso = Arc::new(Proceso { guion: Box::new(guion), pedidos: Mutex::new(vec![]) });
         let sis = Sistema { proceso: proceso.clone(), git: Arc::new(Git), exe: Arc::new(|_| Some("claude.exe".into())) };
         let tickets = Tickets::nuevo(t.entorno.clone(), sis);
-        let mut router = Router::nuevo(Arc::new(ReenvioNulo));
+        let mut router = Router::nuevo();
         registrar_con(&mut router, tickets.clone());
         Prueba { t, proceso, router, tickets, repo }
     }
@@ -1553,7 +1553,7 @@ mod tests {
     }
 
     #[test]
-    fn registra_los_veinte_canales_y_tickets_y_team_quedan_fuera_del_proceso_de_apoyo() {
+    fn registra_los_veinte_canales() {
         let p = armar("tk-canales", |_| String::new());
         for op in [
             "state", "refresh", "setFiltro", "personas", "cancel", "setConfig", "hasRepo", "start", "detail", "accion", "propios", "propio", "descubrir", "revisarCuentas", "probar", "guardarPropio",
@@ -1570,7 +1570,7 @@ mod tests {
         let t = EntornoDePrueba::sin_perfil("tk-arranque");
         let sis = Sistema { proceso: Arc::new(Proceso { guion: Box::new(|_| String::new()), pedidos: Mutex::new(vec![]) }), git: Arc::new(Git), exe: Arc::new(|_| None) };
         let tickets = Tickets::nuevo(t.entorno.clone(), sis);
-        let mut router = Router::nuevo(Arc::new(ReenvioNulo));
+        let mut router = Router::nuevo();
         registrar_con(&mut router, tickets.clone());
         assert_eq!(router.invocar("feat:tickets:state".into(), vec![]).await.unwrap_err(), "Sloth todavía está arrancando.");
         assert_eq!(tickets.para_equipo()["conector"], Value::Null);
@@ -1662,7 +1662,7 @@ mod tests {
         let p = armar("tk-start", gh_con_un_issue);
         let pedidos: Arc<Mutex<Vec<(String, Vec<Value>)>>> = Arc::default();
         let anotados = pedidos.clone();
-        p.t.fijar_apoyo(move |canal, args| {
+        p.t.fijar_dueno(move |canal, args| {
             anotados.lock().unwrap().push((canal.to_string(), args.to_vec()));
             Ok(json!({ "id": "nuevo", "name": "12" }))
         });

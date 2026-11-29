@@ -61,12 +61,12 @@ pub fn registrar(router: &mut Router, entorno: Arc<Entorno>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tests_comunes::{EntornoDePrueba, ReenvioNulo};
+    use crate::tests_comunes::EntornoDePrueba;
     use serde_json::json;
 
     fn armar(nombre: &str) -> (EntornoDePrueba, Router) {
         let t = EntornoDePrueba::nuevo(nombre);
-        let mut router = Router::nuevo(Arc::new(ReenvioNulo));
+        let mut router = Router::nuevo();
         registrar(&mut router, t.entorno.clone());
         (t, router)
     }
@@ -91,7 +91,7 @@ mod tests {
         assert_eq!(ids, ["e3", "e7", "e6", "e5", "e4", "e2"], "el repetido sube y quedan 6");
         assert_eq!(l[0]["text"], "hola");
 
-        let mut otro = Router::nuevo(Arc::new(ReenvioNulo));
+        let mut otro = Router::nuevo();
         registrar(&mut otro, t.entorno.clone());
         assert_eq!(invocar(&otro, "feat:broadcast:list", vec![]).unwrap(), l, "se lee del archivo");
     }

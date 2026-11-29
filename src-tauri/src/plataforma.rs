@@ -21,6 +21,20 @@ pub fn carpeta_de_datos(appdata: Option<PathBuf>, override_pruebas: Option<Strin
     }
 }
 
+/// La imagen del portapapeles como PNG (una captura de pantalla), para pegarla en la terminal como archivo.
+pub fn imagen_del_portapapeles(app: &AppHandle) -> Option<Vec<u8>> {
+    let img = app.clipboard().read_image().ok()?;
+    let mut png_bytes = Vec::new();
+    {
+        let mut enc = png::Encoder::new(&mut png_bytes, img.width(), img.height());
+        enc.set_color(png::ColorType::Rgba);
+        enc.set_depth(png::BitDepth::Eight);
+        let mut w = enc.write_header().ok()?;
+        w.write_image_data(img.rgba()).ok()?;
+    }
+    Some(png_bytes)
+}
+
 pub struct PlataformaTauri {
     app: AppHandle,
     zoom: Mutex<f64>,
@@ -67,7 +81,11 @@ impl Plataforma for PlataformaTauri {
     }
 
     fn enviar_a_la_ventana(&self, canal: &str, args: &[Value]) {
-        crate::puente::al_evento_ui(&self.app, canal);
+        // Así una función de Rust se entera de lo que cambia en otro dueño (la bandeja, de los agentes y permisos) sin que
+        // ese dueño la conozca.
+        if let Some(n) = self.app.try_state::<std::sync::Arc<crate::nucleo::Nucleo>>() {
+            n.avisar_evento_ui(canal);
+        }
         let _ = self.app.emit(EVENTO_UI, json!({ "channel": canal, "args": args }));
     }
 
@@ -196,7 +214,7 @@ impl PlataformaCompartida for PlataformaTauri {
     }
 
     fn carpeta_whisper(&self) -> PathBuf {
-        match crate::sidecar::raiz_de_la_app(&self.app) {
+        match crate::recursos::raiz_de_la_app(&self.app) {
             (r, true) => r.join("whisper"),
             (r, false) => r.join("vendor").join("whisper"),
         }

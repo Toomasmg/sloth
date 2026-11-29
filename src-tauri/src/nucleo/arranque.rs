@@ -1,6 +1,6 @@
-//! El arranque que antes hacía el proceso de apoyo: carpeta de datos, logger, perfil activo (con sus migraciones) y la
+//! El arranque: carpeta de datos, logger, perfil activo (con sus migraciones) y la
 //! ruta del perfil con la que corre toda la sesión. Equivale a src/main/perfil.ts y al principio de src/main/index.ts.
-use serde_json::{json, Value};
+use serde_json::json;
 use sloth_core::avisos::Avisos;
 use sloth_core::features::diagnostico::{hubo_cierre_inesperado, leer_sesion};
 use sloth_core::features::redactar::{redactar, ContextoRedaccion};
@@ -26,13 +26,6 @@ pub struct Arranque {
     /// Ya hay perfiles y no se puede usar ninguno: no hay un lugar seguro donde escribir.
     pub bloqueado: Option<String>,
     pub indice: IndicePerfiles,
-}
-
-impl Arranque {
-    /// Lo que el proceso de apoyo necesita para no repetir el arranque (ver `SLOTH_PERFIL_RUST` en src/main/perfil.ts).
-    pub fn para_el_apoyo(&self) -> Value {
-        json!({ "id": self.id_perfil, "carpeta": self.perfil.to_string_lossy(), "modoRaiz": self.modo_raiz, "indice": self.indice.a_json() })
-    }
 }
 
 /// `logs/sesion.json`, como src/main/sesion-marcador.ts: al arrancar se lee cómo terminó la sesión anterior y la actual
@@ -161,7 +154,7 @@ mod tests {
         segunda.cerrar();
         let (_, crash) = MarcaDeSesion::iniciar(&raiz);
         assert!(!crash, "la segunda cerró bien");
-        let guardada: Value = serde_json::from_str(&fs::read_to_string(raiz.join("logs").join("sesion.json")).unwrap()).unwrap();
+        let guardada: serde_json::Value = serde_json::from_str(&fs::read_to_string(raiz.join("logs").join("sesion.json")).unwrap()).unwrap();
         assert_eq!(guardada["limpia"], false);
         assert!(guardada["inicio"].as_u64().unwrap() >= primera.inicio);
         let _ = fs::remove_dir_all(&raiz);
@@ -175,7 +168,7 @@ mod tests {
         assert_eq!(a.id_perfil, PERFIL_INICIAL_ID);
         assert_eq!(a.perfil, raiz.join("perfiles").join(PERFIL_INICIAL_ID));
         assert!(a.perfil.is_dir());
-        assert_eq!(a.para_el_apoyo()["indice"]["activo"], PERFIL_INICIAL_ID);
+        assert_eq!(a.indice.a_json()["activo"], PERFIL_INICIAL_ID);
         let _ = fs::remove_dir_all(&raiz);
     }
 
