@@ -445,7 +445,7 @@ mod tests {
     }
 
     // El mismo archivo que usa el test del TypeScript: las dos implementaciones tienen que leerlo igual.
-    const FIXTURE_V1: &str = include_str!("../../../src/main/fixtures/sloth-state-v1.json");
+    const FIXTURE_V1: &str = include_str!("../fixtures/sloth-state-v1.json");
 
     #[test]
     fn fixture_v1_con_version_explicita_se_lee_idéntico_al_archivo() {
