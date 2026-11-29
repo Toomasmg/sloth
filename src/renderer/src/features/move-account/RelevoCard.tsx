@@ -1,0 +1,72 @@
+import { useEffect, useState } from 'react'
+import { Button } from '../../ui/Button'
+import { useUi } from '../host'
+import { parseRelevo, textoRelevo, type RelevoOffer } from './relevo'
+import type { MoveRes } from './state'
+
+const hora = (ms: number): string => new Date(ms).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })
+
+export function RelevoCard({ paneId }: { paneId: string }): React.JSX.Element | null {
+  const ui = useUi()
+  const ws = ui.workspaces.find((w) => w.id === paneId)
+  const state = ui.agents[paneId]?.state
+  const accountId = ws?.accountId
+  const libre = state === 'idle' || state === 'done' || state === 'sleeping'
+  const [offer, setOffer] = useState<RelevoOffer | null>(null)
+  const [descartada, setDescartada] = useState<string | null>(null)
+  const [moviendo, setMoviendo] = useState(false)
+  const [err, setErr] = useState('')
+  const invoke = ui.invoke
+  const statuses = ui.statuses
+
+  useEffect(() => {
+    if (!accountId || paneId.startsWith('login:') || !libre) {
+      setOffer(null)
+      return
+    }
+    let vigente = true
+    invoke<{ offer?: unknown } | null>('feat:move-account:relevo', paneId)
+      .then((r) => {
+        if (vigente) setOffer(parseRelevo(r?.offer))
+      })
+      .catch(() => {
+        if (vigente) setOffer(null)
+      })
+    return () => {
+      vigente = false
+    }
+  }, [paneId, libre, state, accountId, statuses, invoke])
+
+  if (!ws || paneId.startsWith('login:') || !libre || !offer || descartada === accountId) return null
+
+  const mover = async (): Promise<void> => {
+    setMoviendo(true)
+    setErr('')
+    try {
+      const r = await invoke<MoveRes>('feat:move-account:move', paneId, offer.toId, offer.autoStart ? offer.text : null, true)
+      if (!r.ok) setErr(r.message)
+    } catch (e) {
+      ui.notifyError(e instanceof Error ? e.message : 'No se pudo mover el espacio.')
+    } finally {
+      setMoviendo(false)
+    }
+  }
+
+  return (
+    <div className="relevo-card" role="status">
+      <p className="relevo-title">{textoRelevo(offer, hora)}</p>
+      {!offer.autoStart && (
+        <p className="relevo-note">Este espacio no arranca Claude solo: se mueve la cuenta, pero tenés que retomar a mano.</p>
+      )}
+      {err && <p className="relevo-err">{err}</p>}
+      <div className="relevo-actions">
+        <Button look="classic" size="sm" variant="primary" disabled={moviendo} onClick={() => void mover()}>
+          Seguir en {offer.toLabel}
+        </Button>
+        <Button look="classic" size="sm" variant="ghost" disabled={moviendo} onClick={() => setDescartada(accountId ?? null)}>
+          Ahora no
+        </Button>
+      </div>
+    </div>
+  )
+}
