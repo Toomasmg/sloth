@@ -1,5 +1,11 @@
 # Migración de Sloth a Tauri
 
+**Terminada.** Sloth se publica como Tauri desde la 0.9.0 y Electron se retiró del repo en la rama
+`chore/sin-electron`: se fueron `src/main`, `src/preload`, el daemon de Node y la config de electron-builder. Lo que
+sigue queda como historia de cómo se hizo. Para trabajar hoy, ver `CLAUDE.md`. Lo único que queda de Electron es a
+propósito: la migración de las instalaciones viejas (`src-tauri/installer-hooks.nsh` y el `latest.yml` que publica
+`release-tauri.mjs`) y la lectura de los datos que dejó (por ejemplo la sesión del chat cifrada con `safeStorage`).
+
 Decisión: incremental. Tauri pone la ventana y lo nativo; la lógica del main (src/main, ~32k líneas de TypeScript,
 80 features, 161 handlers `feat:<nombre>:<op>`) corrió primero en un proceso Node de apoyo y se pasó a Rust función por
 función. Ya no queda nada en Node: la app Tauri es solo Rust (ver `migracion-rust.md`). Sloth anda y se publica en cada
@@ -25,7 +31,7 @@ hito.
    instalación Electron (misma carpeta, sin pérdida de datos), daemon `.exe` como recurso.
 4. **Features a Rust**, de las simples a las complejas, cada una quitando su parte del sidecar: ajustes,
    historial, plantillas, ramas/git, PRs, tickets, permisos, broadcast, celular, chat, dictado.
-5. **Apagar el sidecar** cuando no quede nada (hecho), y quitar Electron.
+5. **Apagar el sidecar** cuando no quede nada, y quitar Electron (hecho).
 
 ## Riesgos conocidos
 
@@ -39,7 +45,7 @@ hito.
 
 Rust (MSVC) con Build Tools en `D:\VS\BuildTools`; `CARGO_HOME`/`RUSTUP_HOME` en `D:\rust`.
 
-## Estado (hitos 1 a 4 hechos y el sidecar apagado; falta probar la migración sobre una instalación real)
+## Estado (todos los hitos hechos)
 
 Hito 3: `npm run release:tauri` arma el instalador NSIS firmado (sin Node: el ejecutable, el daemon de terminales,
 `sloth-hook.exe`, el ícono y Whisper), `latest.json` para el updater de Tauri y `latest.yml` para que las instalaciones de Electron se actualicen
@@ -76,11 +82,10 @@ ejecutable queda en `src-tauri/target/debug/sloth.exe`.
   pantallas, batería (`powerMonitor`), inicio con Windows e instancia única.
 - Micrófono del dictado: WebView2 lo concede sin preguntar (`permisos.rs`), como hacía `session` en Electron.
 - Zoom con Ctrl + / - / 0 (`zoom-keys.ts` compartido con el main).
-- e2e sobre Tauri: `SLOTH_E2E_RUNTIME=tauri npx playwright test ...` lanza `src-tauri/target/release/sloth.exe`
-  (compilar con `node scripts/prepare-tauri.mjs && npx tauri build --no-bundle`) y se conecta por CDP. Lo que en
-  Electron es `app.evaluate` lo atienden los canales `e2e:*` de Rust (`src-tauri/src/e2e.rs`, solo con `SLOTH_E2E=1`),
-  detrás de las funciones de `e2e/sloth.ts`. Las capturas de referencia son de
-  Electron: los specs con `toHaveScreenshot` no se comparan hasta rehacerlas con autorización.
+- e2e sobre Tauri: `npx playwright test` lanza `src-tauri/target/release/sloth.exe` (`npm run build:tauri`) y se
+  conecta por CDP. Lo que en Electron era `app.evaluate` lo atienden los canales `e2e:*` de Rust
+  (`src-tauri/src/e2e.rs`, solo con `SLOTH_E2E=1`), detrás de las funciones de `e2e/sloth.ts`. Las capturas de
+  referencia se rehicieron sobre WebView2 al retirar Electron.
 - CI: job `tauri` (daemon Rust con sus tests y `cargo check` de la cáscara).
 
 ### Brechas que quedan
