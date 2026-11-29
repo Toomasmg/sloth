@@ -4,37 +4,29 @@
   "version": "0.9.0",
   "description": "Sloth: varias cuentas de Claude Code, cada una en su PowerShell y su repo. Liviano a propósito.",
   "private": true,
-  "main": "./out/main/index.js",
   "engines": {
     "node": ">=22.18"
   },
   "scripts": {
-    "dev": "npm run build:daemon && npm run build:daemon-rs && electron-vite dev",
-    "build": "electron-vite build && npm run build:daemon && npm run build:daemon-rs && npm run build:whisper",
+    "dev": "npm run build:daemon-rs && node scripts/prepare-tauri.mjs && tauri dev",
+    "dev:ui": "vite",
+    "build": "vite build && npm run build:daemon-rs && npm run build:whisper",
+    "build:tauri": "npm run build && node scripts/prepare-tauri.mjs && tauri build --no-bundle",
     "build:whisper": "node scripts/fetch-whisper.mjs",
-    "fetch-whisper": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/test-hooks.mjs scripts/fetch-whisper-model.mjs",
-    "build:daemon": "node scripts/build-daemon.mjs",
     "build:daemon-rs": "node scripts/build-daemon-rs.mjs",
-    "build:celu-web": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/test-hooks.mjs scripts/build-celu-web.mjs",
-    "postinstall": "node scripts/patch-node-pty.mjs",
-    "start": "electron-vite preview",
+    "build:celu-web": "node scripts/build-celu-web.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint:css": "node scripts/lint-css.mjs --todo",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/test-hooks.mjs --test \"src/**/*.test.ts\" \"scripts/*.test.mjs\"",
-    "dist": "npm run build && electron-builder --win",
-    "release": "node scripts/release.mjs",
     "release:tauri": "node scripts/release-tauri.mjs",
-    "test:e2e": "npm run build && playwright test",
-    "test:e2e:tauri": "npm run build && node scripts/prepare-tauri.mjs && tauri build --no-bundle && node scripts/e2e-tauri.mjs",
-    "readme:demo": "npm run build && playwright test -c playwright.readme.config.ts && node scripts/readme/gif.mjs",
-    "perf": "npm run build && playwright test -c perf/playwright.config.ts",
-    "test:e2e:update": "npm run build && playwright test --update-snapshots=all"
+    "test:e2e": "npm run build:tauri && playwright test",
+    "test:e2e:update": "npm run build:tauri && playwright test --update-snapshots=all",
+    "readme:demo": "npm run build:tauri && playwright test -c playwright.readme.config.ts && node scripts/readme/gif.mjs",
+    "perf": "npm run build:tauri && playwright test -c perf/playwright.config.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",
-    "@tauri-apps/api": "^2.12.5",
-    "electron-updater": "^6.8.11",
-    "node-pty": "^1.1.0"
+    "@tauri-apps/api": "^2.12.5"
   },
   "devDependencies": {
     "@fontsource-variable/inter": "^5.3.0",
@@ -49,108 +41,11 @@
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/addon-web-links": "^0.12.0",
     "@xterm/xterm": "^6.0.0",
-    "electron": "^45.3.4",
-    "electron-builder": "^26.18.0",
-    "electron-vite": "^6.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "rolldown": "^1.2.16",
     "typescript": "^5.9.0",
     "vite": "^8.0.0"
-  },
-  "build": {
-    "appId": "com.tomy.sloth",
-    "productName": "Sloth",
-    "directories": {
-      "output": "dist"
-    },
-    "files": [
-      "out/**",
-      "!out/daemon/**",
-      "package.json",
-      "!**/node_modules/node-pty/{src,deps,third_party,scripts,typings,build}/**",
-      "!**/node_modules/node-pty/prebuilds/{darwin-arm64,darwin-x64,win32-arm64,linux-x64,linux-arm64}/**",
-      "!**/node_modules/node-pty/**/*.{pdb,md,ts,map}"
-    ],
-    "asar": true,
-    "asarUnpack": [
-      "**/node_modules/node-pty/**"
-    ],
-    "npmRebuild": false,
-    "extraResources": [
-      {
-        "from": "build/icon.png",
-        "to": "icon.png"
-      },
-      {
-        "from": "src/celu-web/iconos",
-        "to": "celu-iconos"
-      },
-      {
-        "from": "out/daemon/sloth-daemon.cjs",
-        "to": "daemon/sloth-daemon.cjs"
-      },
-      {
-        "from": "out/daemon",
-        "to": "daemon",
-        "filter": [
-          "sloth-daemon.exe"
-        ]
-      },
-      {
-        "from": "vendor/whisper",
-        "to": "whisper",
-        "filter": [
-          "**/*",
-          "!*.bin",
-          "!*.part"
-        ]
-      }
-    ],
-    "win": {
-      "icon": "build/icon.ico",
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        }
-      ]
-    },
-    "nsis": {
-      "oneClick": false,
-      "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "shortcutName": "Sloth",
-      "installerIcon": "build/icon.ico",
-      "uninstallerIcon": "build/icon.ico",
-      "artifactName": "Sloth-Setup-${version}.${ext}"
-    },
-    "electronFuses": {
-      "runAsNode": false,
-      "enableCookieEncryption": true,
-      "enableNodeOptionsEnvironmentVariable": false,
-      "enableNodeCliInspectArguments": false,
-      "enableEmbeddedAsarIntegrityValidation": true,
-      "onlyLoadAppFromAsar": true,
-      "loadBrowserProcessSpecificV8Snapshot": false,
-      "grantFileProtocolExtraPrivileges": false
-    },
-    "electronLanguages": [
-      "es",
-      "es-419",
-      "en-US"
-    ],
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "Toomasmg",
-        "repo": "sloth",
-        "releaseType": "release"
-      }
-    ]
   },
   "author": "Tomy"
 }

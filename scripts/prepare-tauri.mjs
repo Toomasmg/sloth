@@ -1,5 +1,5 @@
 // Arma lo que el instalador de Tauri lleva además del ejecutable: los ejecutables de native/ (el daemon de terminales y
-// sloth-hook), el ícono y Whisper. Todo queda en src-tauri/stage con la misma forma que tenía resources/ en Electron.
+// sloth-hook), el ícono y Whisper. Todo queda en src-tauri/stage, que el instalador copia a la carpeta de la app.
 // También pasa la versión de package.json a tauri.conf.json.
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
