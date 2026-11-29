@@ -51,125 +51,27 @@ PRs principales, por si querés leer el detalle: #172 a #182 (núcleo), #188, #1
 #190, #193, #194, #199 (chat), #191 (celular), #192 (cambios tuyos de dictado y ajustes), #198 (router y cáscara),
 #200, #201, #202, #203 (funciones conectadas al router), #204 (cuentas).
 
-## 4. Lo que quedó a medias (ramas pusheadas)
+## 4. Ramas que estaban a medias: ya entraron
 
-### `feat/estado-rust`: ya mergeado (#205)
-
-En Tauri, Rust es el **único dueño** del estado: perfil (con migraciones), `sloth-state.json`, `settings.json`, log,
-terminales (cliente del daemon de Rust, lo lanza y reconecta), hooks, permisos y estado de los agentes. Código en
-`src-tauri/src/nucleo/` y `src-tauri/src/handlers_estado.rs`. El proceso de apoyo (Node) ya no carga ni escribe el
-estado: trabaja con una copia que le empuja Rust y pide los cambios por `rust.store`, `rust.ajustes` y `rust.nucleo`.
-La frontera está en `docs/migracion-rust.md`.
-
-Canales en Rust:
-- `state:get`, `permission:pending`, `daemon:info|shutdown`
-- `accounts:add|setShareSetup|remove|statuses`
-- `workspaces:add|remove|update|reveal`
-- `ui:openPanes`, `dialog:pickFolder`, `clipboard:read|write`, `feat:settings:*`
-- `pty:start|write|resize|kill|cuentaOcupada|running|resumeOnce`
-
-Las funciones de Rust reciben `al_perfil` y los eventos de cuenta preparada, cuenta borrada y terminal cerrada directo
-del núcleo.
-
-Pruebas al mergear:
-- `src-tauri`: 139 de 139.
-- e2e de Tauri: 63 de 69. Fallan 5 capturas (sus referencias son de Electron) y `teclado › F6`.
-- Electron (`cierre`, `pegar`, `teclado`, `salidas`, `dormido`, `configuracion`): 45 de 46. Falla el mismo F6, que se
-  cae 1 de cada 4 corridas también en Electron y está sin investigar.
-
-### `feat/cuentas-rust`: los cinco canales de cuentas (WIP)
-
-Rama `feat/cuentas-rust`, commit `54c2022` (WIP, sin PR), sale de #205. Worktree en la PC de Tomy:
-`C:\Users\TOMY\Documents\Sloth-wt\estado-rs`.
-
-Pasa a Rust `accounts:agentes`, `accounts:usage`, `accounts:limitesCodex`, `accounts:setLimitesExperimentales` y
-`accounts:setAvisoDeTurno`, con la lógica del núcleo de #204. También pasa el aviso de turno de Codex, que ahora pone
-Rust al preparar la cuenta.
-
-- **Estado:** la última corrida dio 139 de 140. Falló `state_get_sale_del_store_de_rust…` porque usaba
-  `accounts:usage` como ejemplo de canal que va al apoyo; se cambió a `feat:sleep:state` pero no se volvió a correr.
-- **Próximo paso:**
-
-```sh
-# rama feat/cuentas-rust
-(cd src-tauri && cargo test)
-npm run typecheck
-npx electron-vite build && node scripts/prepare-tauri.mjs && npx tauri build --no-bundle
-SLOTH_TAURI_EXE=<target>/release/sloth.exe node scripts/e2e-tauri.mjs e2e/configuracion.spec.ts e2e/pantallas.spec.ts e2e/cierre.spec.ts
-git checkout -- src-tauri/tauri.conf.json
-```
-
-Si pasa: sacá el «WIP:» del commit, rebasá sobre `staging` (ya tiene #205) y abrí el PR.
-
-### `feat/updater-tray-rust`: actualizaciones y bandeja
-
-Pasa `updater` y `tray` (bandeja del sistema, con su configuración) a Rust sobre `tauri_plugin_updater` y la bandeja
-nativa de Tauri, respetando el canal estable o beta de los ajustes.
-
-**Estado:** commit `WIP` (`d68462a`), sin PR. Worktree en la PC de Tomy: `D:/sloth-wt/updater-tray`.
-
-- **Hecho y probado:**
-  - En `native/core`: `features/updater.rs` (estado que ve la UI, canal beta/estable, «Más tarde», textos de
-    error, `latest.json` beta desde la API de GitHub), `features/updater_notas.rs` y `features/tray.rs`
-    (tooltip, menú, decisión de la X con sus diálogos, punto ámbar, `tray.json` versionado).
-  - 48 tests en verde.
-- **Escrito pero sin compilar:**
-  - `src-tauri/src/handlers/updater.rs` y `tray.rs`.
-  - `src-tauri/src/ventanas_win.rs`: TaskDialog con «No volver a preguntar» y el punto en la barra de tareas con
-    `windows-sys`.
-  - La X la decide la bandeja de Rust.
-  - Se borró `src/sidecar/updater-shim.ts`.
-  - `e2e/cierre.spec.ts` tiene una rama para Tauri.
-- **Falta, en este orden:**
-  1. Compilar y correr `cargo test` de `src-tauri`; lo más probable que falle es `windows-sys`, la API de menú de
-     Tauri y `tauri::test`.
-  2. `cargo test` del núcleo completo, `npm test` y `npm run typecheck`.
-  3. e2e de Tauri y de Electron de `cierre.spec.ts`.
-  4. Revisar que «Ocultar en la bandeja» deje la ventana con `visible: false`.
-  5. Actualizar los docs (el overlay y el canal beta dejan de ser brecha; queda el menú de aplicación).
-  6. Sacar el «WIP:», rebasar sobre `staging`, abrir PR y esperar la CI.
-
-```sh
-cd <worktree de feat/updater-tray-rust>
-node scripts/prepare-tauri.mjs     # arma src-tauri/stage (daemon, sloth-hook, ícono, Whisper)
-cargo test --manifest-path src-tauri/Cargo.toml handlers::
-cargo test --manifest-path native/core/Cargo.toml && npm test && npm run typecheck
-npx tauri build --no-bundle && SLOTH_TAURI_EXE=<target>/release/sloth.exe node scripts/e2e-tauri.mjs e2e/cierre.spec.ts
-git checkout -- src-tauri/tauri.conf.json
-```
-
-Si al rebasar choca con `feat/estado-rust` (`lib.rs`, `handlers/mod.rs`, `nativo.rs`, `sidecar.rs`, el shim),
-quedate con lo de ambos lados.
+- `feat/estado-rust` (#205), `feat/cuentas-rust` (#207, los cinco canales `accounts:*`) y `feat/updater-tray-rust`
+  (`handlers/updater.rs` y `handlers/tray.rs`) están en `staging`. Las ramas se pueden borrar.
+- `fix/seguridad-urgente`: sus 14 parches ya están en `staging` con otros hashes (se verificaron `fsmonitor`,
+  `NoDefaultCurrentDirectoryInExePath`, `remove_member` y `EncodedCommand`). Se puede borrar.
+- Con la 0.9.0 todas las funciones y canales los atiende Rust y el proceso de apoyo ya no existe (ver
+  `migracion-rust.md`, «Retiro de Node»).
 
 ## 5. Lo que falta, en orden
 
-1. **Terminar `feat/cuentas-rust` y `feat/updater-tray-rust`** (sección 4).
-2. **Conectar al router lo que sigue en Node** (cada una en `src-tauri/src/handlers/<nombre>.rs`, con el núcleo que ya
-   está en `native/core`):
-   - `avisos`, `perfiles` y `celular`: conectados (`handlers/avisos.rs`, `handlers/perfiles.rs` con `nucleo/perfiles.rs`,
-     `handlers/celular.rs` con `nucleo/celular.rs`). Con eso el proceso de apoyo ya no registra ninguna función.
-   - `sleep`, `permissions` y `broadcast`: dependen de terminales y agentes.
-   - `move-account`: conectado (`handlers/move_account.rs` con `nucleo/mover_cuenta.rs`).
-   - `teclado › F6`: falla de forma intermitente en Tauri y en Electron; está sin investigar.
-   - `diagnostico`: lee el log en memoria; ahora el logger es de Rust (#205), así que ya se puede pasar.
-   - Los cinco canales de cuentas, si `feat/cuentas-rust` no llega a entrar (`accounts:agentes`, `accounts:usage`,
-     `accounts:limitesCodex`, `accounts:setLimitesExperimentales`, `accounts:setAvisoDeTurno`): la lógica ya
-     está en `native/core` (`agentes.rs`, `codex_limites.rs`, `codex_notify.rs`, `cuentas.rs`, `usage.rs`).
-     Cómo enchufar cada uno está en la descripción del PR #204.
-3. **Retiro de Node** — hecho: la app Tauri ya no lanza el proceso de apoyo; se fueron `src/sidecar`, el shim de
-   `electron`, `node.exe` del instalador (`externalBin`) y `scripts/build-sidecar.mjs`, y los e2e hablan con Rust. El
-   detalle está en `migracion-rust.md` («Retiro de Node»). El TypeScript de `src/main` queda: es la app de Electron. El
-   build sigue usando Node para el frontend (React/Vite) y para generar el changelog (`scripts/changelog-json.mjs`); eso
-   no es dependencia en ejecución.
-4. **Antes de publicar la versión Tauri**:
-   - Probar la migración Electron → Tauri sobre una instalación real en otra PC o VM. El instalador desinstala el
-     Sloth Electron y conserva `%APPDATA%\Sloth`. Nunca se probó sobre una instalación de verdad.
-   - Verificar `safeStorage` contra un archivo real de Electron (el formato `v10` se probó con un vector armado a
-     mano).
-   - Regenerar las capturas de los e2e, con OK de Tomy. Las referencias actuales son de Electron y en Tauri difieren
-     un 2-3 % por cómo dibuja WebView2.
-   - Changelog y versión solo en la rama de release.
-   - Respaldar la clave de firma del updater (`%USERPROFILE%\.sloth-keys\updater.key` en la PC de Mateo; la de `D:\sloth-keys` en la PC de Tomy ya no sirve). No se commitea nunca.
+1. Probar la migración Electron → Tauri sobre una instalación real en otra PC o VM. El instalador desinstala el Sloth
+   Electron y conserva `%APPDATA%\Sloth`. Nunca se probó.
+2. Verificar `safeStorage` contra un archivo real de Electron (el formato `v10` se probó con un vector armado a mano).
+3. Regenerar las capturas de los e2e, con OK de Tomy: las de referencia son de Electron y en Tauri difieren un 2-3 %.
+4. Probar a mano la bandeja (ícono, punto ámbar de la barra de tareas y el diálogo «No volver a preguntar»).
+5. Brechas de Tauri: menú de la aplicación, clic en notificaciones, adjuntar captura en «Reportar» y almacén de
+   secretos en macOS y Linux.
+6. Investigar `teclado › F6`, que falla de forma intermitente en Tauri y en Electron.
+7. Respaldar la clave de firma del updater (`%USERPROFILE%\.sloth-keys\updater.key`). No se commitea nunca.
+8. Changelog y versión solo en la rama de release.
 
 ## 6. Cómo trabajar
 
