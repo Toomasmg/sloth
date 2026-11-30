@@ -10,7 +10,7 @@ pub use crate::nucleo::rendimiento::NOMBRE;
 pub fn registrar(router: &mut Router, nucleo: &Arc<Nucleo>) {
     let n = nucleo.clone();
     router.registrar("feat:rendimiento:estado", move |_| a_json(Ok(n.rendimiento.estado())));
-    // Sin Job Objects (fuera de Windows) solo está el estado, como en Electron.
+    // Sin Job Objects (fuera de Windows) solo está el estado.
     if !nucleo.rendimiento.estado().soportado {
         return;
     }

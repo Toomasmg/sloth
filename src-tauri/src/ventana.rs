@@ -1,4 +1,4 @@
-//! La ventana principal como la dejaba el main de Electron: tamaño, posición y maximizado entre sesiones
+//! La ventana principal: tamaño, posición y maximizado entre sesiones
 //! (`window-state.json`) y los enlaces que la interfaz manda al navegador.
 use crate::entorno::Entorno;
 use crate::router::Router;
@@ -24,8 +24,7 @@ pub fn registrar(router: &mut Router, entorno: Arc<Entorno>) {
     });
 }
 
-/// Lo último que se vio de la ventana. Se guarda el rectángulo normal (el de antes de maximizar), como
-/// `getNormalBounds()` de Electron.
+/// Lo último que se vio de la ventana. Se guarda el rectángulo normal (el de antes de maximizar).
 #[derive(Debug, Default, PartialEq)]
 struct Visto {
     normal: Option<Rect>,
@@ -58,7 +57,7 @@ pub struct EstadoDeVentana {
     turno: AtomicU64,
 }
 
-/// Rectángulo lógico (DIP) de la ventana, como `getBounds()` en Electron.
+/// Rectángulo lógico (DIP) de la ventana.
 pub fn limites<R: Runtime>(v: &Window<R>) -> Option<Rect> {
     let f = v.scale_factor().ok()?;
     let p = v.outer_position().ok()?.to_logical::<f64>(f);

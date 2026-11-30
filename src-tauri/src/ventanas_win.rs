@@ -1,5 +1,5 @@
 //! Lo de Windows que Tauri no trae: el diálogo con botones propios y casilla («No volver a preguntar») de
-//! `showMessageBox`, y el punto de la barra de tareas (`setOverlayIcon`). Electron usa las mismas APIs.
+//! `showMessageBox`, y el punto de la barra de tareas (`setOverlayIcon`).
 use sloth_core::features::tray::{Dialogo, RespuestaDialogo, TipoDialogo};
 use std::ffi::c_void;
 

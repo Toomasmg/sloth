@@ -167,7 +167,7 @@ pub struct Dialogo {
 }
 
 impl Dialogo {
-    /// La forma de lo que veían las pruebas e2e en Electron (`message`, `detail`, `buttons`, `type`, `checkboxLabel`).
+    /// La forma de lo que ven las pruebas e2e (`message`, `detail`, `buttons`, `type`, `checkboxLabel`).
     pub fn a_json(&self) -> Value {
         json!({ "type": self.tipo.nombre(), "title": self.titulo, "message": self.mensaje, "detail": self.detalle, "buttons": self.botones, "checkboxLabel": self.casilla })
     }

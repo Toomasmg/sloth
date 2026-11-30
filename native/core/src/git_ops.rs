@@ -1,4 +1,4 @@
-//! Lógica de git/gh de la función «git», sin shell ni Electron. Los parseos y validaciones son funciones puras; las
+//! Lógica de git/gh de la función «git», sin shell. Los parseos y validaciones son funciones puras; las
 //! operaciones reciben un `Git<E>` (ver git_run) para poder probarlas con un ejecutor simulado o contra repos temporales
 //! reales.
 use crate::git_run::{is_dir, rama_segura, readable, Ejecutor, Git, GitError, Motivo, OpcionesRun, Programa, PROTECTED};

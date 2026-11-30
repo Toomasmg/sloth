@@ -1,4 +1,4 @@
-//! La función «git» sin Electron: valida lo que llega de la UI y arma las respuestas. Lo que toca la app (espacios, avisos
+//! La función «git»: valida lo que llega de la UI y arma las respuestas. Lo que toca la app (espacios, avisos
 //! a la UI, abrir el navegador) entra por `ContextoGit`; todo lo demás es de git_ops.
 use crate::avisos::Avisos;
 use crate::git_ops::*;

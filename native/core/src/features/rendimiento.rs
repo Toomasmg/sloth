@@ -190,7 +190,7 @@ pub struct PedidoJob {
     pub raiz: f64,
     /// El daemon entra al Job con sus terminales; Sloth (sin daemon) no, solo sus terminales.
     pub incluir_raiz: bool,
-    /// Ejecutable que nunca entra (Electron, en modo sin daemon). Vacío = ninguno.
+    /// Ejecutable que nunca entra (en modo sin daemon). Vacío = ninguno.
     pub excluir: String,
     pub limites: Limites,
     /// Proceso que se queda con un handle del Job: mientras viva, el nombre sigue y los límites se pueden cambiar.

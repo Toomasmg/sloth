@@ -1,5 +1,5 @@
-//! Lo que las pruebas e2e le piden a la app de Tauri, solo con `SLOTH_E2E=1`: lo que en Electron hacían con
-//! `app.evaluate` en el main (ver `e2e/sloth.ts`). Los diálogos de la bandeja están en `handlers/tray.rs`.
+//! Lo que las pruebas e2e le piden a la app de Tauri, solo con `SLOTH_E2E=1` (ver
+//! `e2e/sloth.ts`). Los diálogos de la bandeja están en `handlers/tray.rs`.
 use crate::handlers::arg;
 use crate::router::Router;
 use serde_json::{json, Value};

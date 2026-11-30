@@ -1,4 +1,4 @@
-//! Lógica de «Ramas aparte» (git worktrees) sin Electron. Todo con git sin shell. El escaneo reparte las
+//! Lógica de «Ramas aparte» (git worktrees). Todo con git sin shell. El escaneo reparte las
 //! ramas en hasta 4 hilos, igual que el `pool` del original.
 use crate::git_ops::{default_base, parse_porcelain, resolver};
 use crate::git_run::{norm_path, valid_branch_name, Ejecutor, Git, GitError, OpcionesRun, Programa};

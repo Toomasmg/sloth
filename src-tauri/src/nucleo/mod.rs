@@ -60,7 +60,7 @@ pub struct Nucleo {
     sistema_oscuro: AtomicBool,
     oscuro_previo: Mutex<Option<bool>>,
     pub cuentas: cuentas::Cuentas,
-    /// Pruebas (`SLOTH_INPROCESS=1`): las terminales no sobreviven a la app, como las de proceso de Electron.
+    /// Pruebas (`SLOTH_INPROCESS=1`): las terminales no sobreviven a la app.
     pub terminales_efimeras: bool,
     /// Consumo de las cuentas (`accounts:usage`).
     pub uso: Mutex<sloth_core::usage::EscanerUso>,

@@ -1,4 +1,4 @@
-//! La función «worktrees» («Ramas aparte») sin Electron. Escanea solo a pedido; solo se actúa sobre rutas que
+//! La función «worktrees» («Ramas aparte»). Escanea solo a pedido; solo se actúa sobre rutas que
 //! salieron del último escaneo. Lo que toca la app entra por `ContextoWorktrees`. Los tamaños se calculan en un
 //! hilo aparte y llegan por `emitir_tamano`.
 use crate::git_ops::has_ref;

@@ -238,7 +238,7 @@ pub fn linea_de_arranque(version: &str, crash_previo: bool) -> String {
 /// Espera máxima del cierre ordenado de terminales antes de salir igual.
 pub const ESPERA_CIERRE_MS: u64 = 5000;
 
-/// Lo que solo puede hacer el sistema o Electron. El núcleo decide; quien implemente esto ejecuta.
+/// Lo que solo puede hacer el sistema. El núcleo decide; quien implemente esto ejecuta.
 pub trait Plataforma {
     fn nombre_app(&self) -> String;
     fn version(&self) -> String;
