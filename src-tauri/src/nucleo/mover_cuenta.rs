@@ -9,10 +9,12 @@ use serde_json::{json, Map, Value};
 use sloth_core::agent_machine::EstadoAgente;
 use sloth_core::cuentas::estado_de_cuenta;
 use sloth_core::daemon_protocolo::HookEventPayload;
+use sloth_core::features::celular::core::LIMITES_ARCHIVO;
 use sloth_core::features::move_account::{armar_resumen, carpeta_proyecto, copiar_conversacion, sanear_resumen, ultima_sesion, EntradaResumen};
 use sloth_core::git_ops::change_count;
 use sloth_core::git_run::{Git, ProcesoEjecutor};
 use sloth_core::proveedores::motivo_sin_capacidad;
+use sloth_core::relevo::{proponer_relevo, CuentaRelevo, TEXTO_RELEVO};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
@@ -20,6 +22,8 @@ use std::time::Duration;
 
 pub const NOMBRE: &str = "move-account";
 
+/// Un `sloth-limites.json` más grande que esto no es de la statusline: se ignora en vez de leerlo entero.
+const MAX_LIMITES_BYTES: u64 = 64 * 1024;
 const ESPERA_RESUMEN_MS: u64 = 10 * 60 * 1000;
 /// Pegado entre corchetes: Claude Code recibe el texto de varias líneas sin enviarlo a mitad.
 const PEGADO_INICIO: &str = "\x1b[200~";
@@ -67,6 +71,13 @@ fn espacio_que_se_puede_mover(n: &Nucleo, id: &Value) -> Result<Value, String> {
     Ok(ws)
 }
 
+/// Lo que dejó la statusline en la carpeta de la cuenta; ilegible o desmesurado cuenta como «sin datos».
+fn leer_limites_de(cuenta: &Value) -> Option<String> {
+    let archivo = Path::new(texto(cuenta, "configDir")).join(LIMITES_ARCHIVO);
+    std::fs::metadata(&archivo).ok().filter(|m| m.len() <= MAX_LIMITES_BYTES)?;
+    std::fs::read_to_string(archivo).ok()
+}
+
 /// Sin daemon no hay terminal viva que cerrar: al reabrir el panel la UI la arranca (o muestra el error).
 fn cerrar_terminal(n: &Nucleo, id: &str) -> Result<(), String> {
     match n.matar(id) {
@@ -107,6 +118,29 @@ impl MoverCuenta {
         let ws = espacio_que_se_puede_mover(n, ws)?;
         let hay = n.cuenta(texto(&ws, "accountId")).and_then(|c| ultima_sesion(&carpeta_proyecto(Path::new(texto(&c, "configDir")), texto(&ws, "cwd")))).is_some();
         Ok(json!({ "hasConversation": hay }))
+    }
+
+    /// ¿Conviene proponer pasar el espacio a otra cuenta porque la suya llegó al límite? Solo propone: no mueve nada, y
+    /// el texto que se escribe después es siempre `TEXTO_RELEVO`.
+    pub fn relevo(&self, n: &Nucleo, ws: &Value) -> Result<Value, String> {
+        let ws_id = es_id(ws).ok_or("Datos inválidos.")?;
+        let sin_oferta = Ok(json!({ "offer": null }));
+        let Some(ws) = n.espacio(ws_id) else { return sin_oferta };
+        if matches!(n.estado_de_agente(ws_id).map(|e| e.estado), Some(EstadoAgente::Working | EstadoAgente::Waiting | EstadoAgente::Exited)) {
+            return sin_oferta;
+        }
+        let cuentas: Vec<Value> = n.store().accounts().iter().filter(|c| motivo_sin_capacidad(c, "moverCuenta").is_none()).cloned().collect();
+        let datos: Vec<(&Value, Option<String>, bool)> = cuentas
+            .iter()
+            .map(|c| (c, leer_limites_de(c), Path::new(texto(c, "configDir")).exists() && estado_de_cuenta(c)["loggedIn"] == Value::Bool(true)))
+            .collect();
+        let en_relevo: Vec<CuentaRelevo> = datos.iter().map(|(c, l, sesion)| CuentaRelevo { id: texto(c, "id"), etiqueta: texto(c, "label"), sesion: *sesion, limites: l.as_deref() }).collect();
+        let Some(actual) = en_relevo.iter().find(|c| c.id == texto(&ws, "accountId")) else { return sin_oferta };
+        let Some(r) = proponer_relevo(actual, &en_relevo, ahora_ms() as i64) else { return sin_oferta };
+        Ok(json!({ "offer": {
+            "from": r.desde, "toId": r.hasta_id, "toLabel": r.hasta_etiqueta, "usedPct": r.uso_pct, "resetsAt": r.reinicia_en,
+            "autoStart": ws.get("autoStartClaude") == Some(&Value::Bool(true)), "text": TEXTO_RELEVO,
+        } }))
     }
 
     /// `conservar` en false: seguir sin copiar la conversación (arranca de cero, con el resumen si hay). Se usa tras un
