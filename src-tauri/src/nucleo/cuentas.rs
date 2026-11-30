@@ -9,7 +9,7 @@ use sloth_core::initial_prompt::problema_del_primer_mensaje;
 use sloth_core::proveedores::{proveedor_id_de, ProveedorId};
 use sloth_core::proveedores_fs::{argv_interactivo, argv_login, como_instalar, env_cuenta, estado_login, hay_conversacion_previa, preparar_carpeta, quitar_del_entorno, resolver_exe_claude};
 use sloth_core::ptys_core::{entorno_limpio, PtySpec};
-use sloth_core::setup::{base_settings_para, dejar_de_compartir, leer_settings_cuenta, mezclar_base_con_cuenta, sincronizar_setup_compartido, CuentaSetup, SetupSyncReport};
+use sloth_core::setup::{aviso_de_base, base_de_cuenta, base_settings_para, dejar_de_compartir, leer_settings_cuenta, sincronizar_setup_compartido, CuentaSetup, SetupSyncReport};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
@@ -98,40 +98,33 @@ impl Cuentas {
         *self.hay_node.get_or_init(|| sin_ventana(std::process::Command::new("where.exe").arg("node")).output().map(|o| o.status.success()).unwrap_or(false))
     }
 
-    fn instalar_hooks(&self, config_dir: &Path, base: Option<&Value>) {
+    /// `aviso` es lo que se le dice a la persona si el settings.json se reescribió y la versión anterior quedó respaldada.
+    fn instalar_hooks(&self, config_dir: &Path, base: Option<&Value>, aviso: Option<String>) {
         let helper = self.helper().map(|h| h.1);
         let barras = |n: &str| self.raiz.join(n).to_string_lossy().replace('\\', "/");
         let (hook, statusline) = (barras("sloth-hook.cjs"), barras("sloth-statusline.cjs"));
         let l = Lanzador { helper: helper.as_deref(), script_hook: &hook, script_statusline: &statusline, hay_node: self.hay_node() };
         match instalar_en(config_dir, base, &l) {
-            Ok(r) => r.avisos.iter().for_each(|a| sloth_core::logger_global::aviso("hooks", a)),
+            Ok(r) => {
+                r.avisos.iter().for_each(|a| sloth_core::logger_global::aviso("hooks", a));
+                if let Some(a) = aviso.filter(|_| r.instalado && r.respaldado_en_prev) {
+                    sloth_core::avisos::Avisos::global().avisar(a);
+                }
+            }
             Err(e) => sloth_core::logger_global::error("hooks", e),
         }
     }
 
-    /// Tu settings.json con lo que la cuenta agregó por su lado (reglas de permisos, claves nuevas). Lo que pisa la
-    /// base se avisa; el respaldo de la versión anterior lo hace `instalar_en` al reescribir.
-    fn base_de(acc: &Value) -> Option<Value> {
+    /// Tu settings.json más las reglas de permisos que la cuenta acumuló, y el aviso que corresponde si algo de la cuenta
+    /// no se conserva. Si el settings.json de la cuenta no se pudo leer por un error de disco no hay base: `instalar_en`
+    /// no lo reemplaza.
+    fn base_de(acc: &Value) -> (Option<Value>, Option<String>) {
         let dir = PathBuf::from(acc["configDir"].as_str().unwrap_or_default());
-        let base = base_settings_para(&CuentaSetup { config_dir: &dir, share_setup: acc["shareSetup"].as_bool() }, &home())?;
+        let Some(base) = base_settings_para(&CuentaSetup { config_dir: &dir, share_setup: acc["shareSetup"].as_bool() }, &home()) else { return (None, None) };
         let nombre = acc["label"].as_str().filter(|n| !n.is_empty()).unwrap_or("sin nombre");
-        match leer_settings_cuenta(&dir) {
-            Ok(Some(cuenta)) => {
-                let mezcla = mezclar_base_con_cuenta(&base, &cuenta);
-                if !mezcla.perdidas.is_empty() {
-                    sloth_core::avisos::Avisos::global().avisar(format!(
-                        "En la cuenta «{nombre}» cambiaste en settings.json: {}. Como comparte tu setup, volvió a lo de ~/.claude/settings.json. La versión anterior quedó en settings.json.sloth-prev.",
-                        mezcla.perdidas.join(", ")
-                    ));
-                }
-                Some(Value::Object(mezcla.base))
-            }
-            Ok(None) => Some(Value::Object(base)),
-            Err(_) => {
-                sloth_core::avisos::Avisos::global().avisar(format!("El settings.json de la cuenta «{nombre}» no se entendía y lo reemplacé por el de ~/.claude. El anterior quedó en settings.json.sloth-prev."));
-                Some(Value::Object(base))
-            }
-        }
+        let b = base_de_cuenta(base, leer_settings_cuenta(&dir));
+        let aviso = aviso_de_base(nombre, &b);
+        (b.base.map(Value::Object), aviso)
     }
 
     /// Deja la cuenta lista antes de abrir su agente. Una cuenta de un agente que esta versión no conoce no se toca.
@@ -147,7 +140,8 @@ impl Cuentas {
         }
         // Hooks y setup compartido son de Claude Code.
         if id.capacidades().hooks {
-            self.instalar_hooks(&dir, Cuentas::base_de(acc).as_ref());
+            let (base, aviso) = Cuentas::base_de(acc);
+            self.instalar_hooks(&dir, base.as_ref(), aviso);
             let reporte = sincronizar_setup_compartido(&CuentaSetup { config_dir: &dir, share_setup: acc["shareSetup"].as_bool() }, &home(), !n.cuenta_ocupada(acc["id"].as_str().unwrap_or_default()));
             let posicion = n.store().accounts().iter().position(|a| a["id"] == acc["id"]).unwrap_or(0);
             let mut avisados = self.avisados.lock().unwrap_or_else(|e| e.into_inner());
@@ -165,10 +159,11 @@ impl Cuentas {
             if let Err(e) = dejar_de_compartir(&CuentaSetup { config_dir: &dir, share_setup: Some(false) }, &home()) {
                 sloth_core::logger_global::error("setup", e);
             }
-            self.instalar_hooks(&dir, Some(&json!({})));
+            self.instalar_hooks(&dir, Some(&json!({})), None);
             return Value::Null;
         }
-        self.instalar_hooks(&dir, Cuentas::base_de(acc).as_ref());
+        let (base, aviso) = Cuentas::base_de(acc);
+        self.instalar_hooks(&dir, base.as_ref(), aviso);
         texto_de_reporte(&sincronizar_setup_compartido(&CuentaSetup { config_dir: &dir, share_setup: Some(true) }, &home(), !n.cuenta_ocupada(acc["id"].as_str().unwrap_or_default())))
     }
 

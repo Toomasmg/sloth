@@ -55,84 +55,137 @@ pub fn base_settings_para(cuenta: &CuentaSetup, home: &Path) -> Option<Map<Strin
     Some(leer_objeto_json(&dir_claude_usuario(home).join("settings.json")).unwrap_or_default())
 }
 
-/// El settings.json de la cuenta existe pero no se pudo leer como un objeto JSON.
+/// Por qué no se pudo leer el settings.json de la cuenta: un error de disco (puede ser pasajero) no es lo mismo que un
+/// archivo que no es un objeto JSON.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct SettingsIlegible;
+pub enum SettingsIlegible {
+    Io,
+    Formato,
+}
 
 /// `Ok(None)` si la cuenta no tiene settings.json.
 pub fn leer_settings_cuenta(config_dir: &Path) -> Result<Option<Map<String, Value>>, SettingsIlegible> {
     let crudo = match fs::read(config_dir.join("settings.json")) {
         Ok(c) => c,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(_) => return Err(SettingsIlegible),
+        Err(_) => return Err(SettingsIlegible::Io),
     };
-    let texto = String::from_utf8(crudo).map_err(|_| SettingsIlegible)?;
+    let texto = String::from_utf8(crudo).map_err(|_| SettingsIlegible::Formato)?;
     match serde_json::from_str::<Value>(texto.strip_prefix('\u{feff}').unwrap_or(&texto)) {
         Ok(Value::Object(m)) => Ok(Some(m)),
-        _ => Err(SettingsIlegible),
+        _ => Err(SettingsIlegible::Formato),
     }
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct BaseMezclada {
     pub base: Map<String, Value>,
-    /// Claves de la cuenta con otro valor que la base (`permissions.<sub>` para las de permisos). Gana la base.
-    pub perdidas: Vec<String>,
+    /// Ajustes de la cuenta que tu settings.json no tiene y no se conservan (`permissions.<sub>` para los de permisos).
+    pub descartadas: Vec<String>,
 }
 
 const LISTAS_DE_PERMISOS: [&str; 4] = ["allow", "deny", "ask", "additionalDirectories"];
 
-/// Une lo hecho dentro de la cuenta (reglas de «Always allow», claves nuevas) con tu settings.json. `hooks` y
-/// `statusLine` los arma Sloth después, así que los de la cuenta no cuentan. Sin guardar la última base no se sabe
-/// quién cambió una clave en conflicto: gana siempre la base.
+/// De lo hecho dentro de la cuenta solo se conserva la unión de las listas de permisos («Always allow» y similares):
+/// agregan reglas pero no cambian el modo, el entorno ni quién ejecuta qué. Todo lo demás sale de tu settings.json, así
+/// que sacar algo de `~/.claude` lo saca también de las cuentas.
 pub fn mezclar_base_con_cuenta(base: &Map<String, Value>, cuenta: &Map<String, Value>) -> BaseMezclada {
     let mut mezcla = base.clone();
-    let mut perdidas: Vec<String> = Vec::new();
+    if let Some(Value::Object(de_cuenta)) = cuenta.get("permissions") {
+        for lista in LISTAS_DE_PERMISOS {
+            if let Some(Value::Array(extra)) = de_cuenta.get(lista) {
+                unir_lista(&mut mezcla, lista, extra);
+            }
+        }
+    }
+    let descartadas = ajustes_descartados(base, cuenta);
+    BaseMezclada { base: mezcla, descartadas }
+}
+
+fn unir_lista(mezcla: &mut Map<String, Value>, lista: &str, extra: &[Value]) {
+    let nuevas: Vec<&str> = extra.iter().filter_map(Value::as_str).filter(|s| !s.is_empty()).collect();
+    if nuevas.is_empty() {
+        return;
+    }
+    let permisos = match mezcla.entry("permissions").or_insert_with(|| Value::Object(Map::new())) {
+        Value::Object(p) => p,
+        _ => return,
+    };
+    let destino = match permisos.entry(lista).or_insert_with(|| Value::Array(Vec::new())) {
+        Value::Array(l) => l,
+        _ => return,
+    };
+    for s in nuevas {
+        if !destino.iter().any(|e| e.as_str() == Some(s)) {
+            destino.push(Value::String(s.into()));
+        }
+    }
+}
+
+/// `hooks` y `statusLine` no se anotan: la cuenta siempre tiene los de Sloth y los arma `instalar_en`.
+fn ajustes_descartados(base: &Map<String, Value>, cuenta: &Map<String, Value>) -> Vec<String> {
+    let mut fuera = Vec::new();
     for (clave, valor) in cuenta {
         if clave == "hooks" || clave == "statusLine" {
             continue;
         }
-        match (mezcla.get_mut(clave), valor) {
-            (None, _) => {
-                mezcla.insert(clave.clone(), valor.clone());
+        if clave != "permissions" {
+            if !base.contains_key(clave) {
+                fuera.push(clave.clone());
             }
-            (Some(Value::Object(de_base)), Value::Object(de_cuenta)) if clave == "permissions" => mezclar_permisos(de_base, de_cuenta, &mut perdidas),
-            (Some(actual), _) => {
-                if actual != valor {
-                    anotar(&mut perdidas, clave.clone());
-                }
+            continue;
+        }
+        match valor {
+            Value::Object(subs) => {
+                let de_base = base.get(clave).and_then(Value::as_object);
+                let conservada = |s: &str| LISTAS_DE_PERMISOS.contains(&s) || de_base.is_some_and(|p| p.contains_key(s));
+                fuera.extend(subs.keys().filter(|s| !conservada(s)).map(|s| format!("permissions.{s}")));
             }
+            _ if !base.contains_key(clave) => fuera.push(clave.clone()),
+            _ => {}
         }
     }
-    BaseMezclada { base: mezcla, perdidas }
+    fuera
 }
 
-fn mezclar_permisos(de_base: &mut Map<String, Value>, de_cuenta: &Map<String, Value>, perdidas: &mut Vec<String>) {
-    for (sub, valor) in de_cuenta {
-        match (de_base.get_mut(sub), valor) {
-            (None, _) => {
-                de_base.insert(sub.clone(), valor.clone());
-            }
-            (Some(Value::Array(lista)), Value::Array(extra)) if LISTAS_DE_PERMISOS.contains(&sub.as_str()) => {
-                for e in extra {
-                    if !lista.contains(e) {
-                        lista.push(e.clone());
-                    }
-                }
-            }
-            (Some(actual), _) => {
-                if actual != valor {
-                    anotar(perdidas, format!("permissions.{sub}"));
-                }
-            }
+#[derive(Debug, Clone, PartialEq)]
+pub struct BaseDeCuenta {
+    /// `None`: no tocar el settings.json de la cuenta (no se pudo leer) y dejar que `instalar_en` decida.
+    pub base: Option<Map<String, Value>>,
+    pub descartadas: Vec<String>,
+    /// El settings.json de la cuenta no era un objeto JSON y se reemplaza por la base.
+    pub roto: bool,
+}
+
+pub fn base_de_cuenta(base: Map<String, Value>, lectura: Result<Option<Map<String, Value>>, SettingsIlegible>) -> BaseDeCuenta {
+    match lectura {
+        Ok(Some(cuenta)) => {
+            let m = mezclar_base_con_cuenta(&base, &cuenta);
+            BaseDeCuenta { base: Some(m.base), descartadas: m.descartadas, roto: false }
         }
+        Ok(None) => BaseDeCuenta { base: Some(base), descartadas: Vec::new(), roto: false },
+        Err(SettingsIlegible::Formato) => BaseDeCuenta { base: Some(base), descartadas: Vec::new(), roto: true },
+        Err(SettingsIlegible::Io) => BaseDeCuenta { base: None, descartadas: Vec::new(), roto: false },
     }
 }
 
-fn anotar(perdidas: &mut Vec<String>, clave: String) {
-    if !perdidas.contains(&clave) {
-        perdidas.push(clave);
+const MAX_CLAVES_EN_AVISO: usize = 8;
+const MAX_LARGO_DE_CLAVE: usize = 40;
+
+/// Para mostrar después de que `instalar_en` reescribió el archivo y dejó `settings.json.sloth-prev`. Solo nombres de
+/// claves, cortados: salen de un archivo editable.
+pub fn aviso_de_base(nombre: &str, b: &BaseDeCuenta) -> Option<String> {
+    if b.roto {
+        return Some(format!("El settings.json de la cuenta «{nombre}» no se entendía y lo reemplacé por el de ~/.claude; el anterior quedó en settings.json.sloth-prev."));
     }
+    if b.descartadas.is_empty() {
+        return None;
+    }
+    let mut claves: Vec<String> = b.descartadas.iter().take(MAX_CLAVES_EN_AVISO).map(|c| c.chars().take(MAX_LARGO_DE_CLAVE).collect()).collect();
+    if b.descartadas.len() > MAX_CLAVES_EN_AVISO {
+        claves.push(format!("y {} más", b.descartadas.len() - MAX_CLAVES_EN_AVISO));
+    }
+    Some(format!("En la cuenta «{nombre}» había ajustes que no están en tu ~/.claude ({}): no se conservaron; quedaron en settings.json.sloth-prev.", claves.join(", ")))
 }
 
 fn sincronizar_carpetas(origen: &Path, destino: &Path, reporte: &mut SetupSyncReport) {

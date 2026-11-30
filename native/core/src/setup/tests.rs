@@ -226,58 +226,60 @@ fn las_listas_de_permisos_se_unen_con_la_base_primero_y_sin_duplicados() {
             "additionalDirectories": ["C:/a", "C:/b"]
         } })
     );
-    assert!(r.perdidas.is_empty());
+    assert!(r.descartadas.is_empty());
 }
 
 #[test]
-fn la_base_vacia_se_queda_con_lo_de_la_cuenta() {
-    let cuenta = obj(json!({ "permissions": { "allow": ["Read"] }, "theme": "dark" }));
+fn de_las_listas_de_la_cuenta_solo_entran_strings() {
+    let base = obj(json!({ "permissions": { "allow": ["Read"] } }));
+    let cuenta = obj(json!({ "permissions": { "allow": [null, 5, "", { "x": 1 }, ["Read"], "Write"], "deny": [1, null], "ask": "Edit" } }));
+    let r = mezclar_base_con_cuenta(&base, &cuenta);
+    assert_eq!(Value::Object(r.base), json!({ "permissions": { "allow": ["Read", "Write"] } }));
+}
+
+#[test]
+fn la_base_vacia_recibe_solo_las_listas_de_la_cuenta() {
+    let cuenta = obj(json!({ "permissions": { "allow": ["Read"], "defaultMode": "plan" }, "theme": "dark" }));
     let r = mezclar_base_con_cuenta(&Map::new(), &cuenta);
-    assert_eq!(r.base, cuenta);
-    assert!(r.perdidas.is_empty());
+    assert_eq!(Value::Object(r.base), json!({ "permissions": { "allow": ["Read"] } }));
+    assert_eq!(r.descartadas, v(&["permissions.defaultMode", "theme"]));
 }
 
 #[test]
-fn una_clave_solo_de_la_cuenta_se_conserva() {
-    let base = obj(json!({ "model": "opus", "permissions": { "allow": ["Read"] } }));
-    let cuenta = obj(json!({ "theme": "dark", "permissions": { "defaultMode": "plan" } }));
+fn todo_lo_que_no_es_una_lista_de_permisos_sale_de_la_base() {
+    let base = obj(json!({ "model": "opus", "enabledPlugins": { "a": true }, "permissions": { "defaultMode": "default", "allow": ["Read"] } }));
+    let cuenta = obj(json!({
+        "model": "sonnet",
+        "env": { "X": "1" },
+        "apiKeyHelper": "x.sh",
+        "enabledPlugins": { "b": true },
+        "permissions": { "defaultMode": "bypassPermissions", "disableBypassPermissionsMode": "x", "allow": ["Read", "Write"] }
+    }));
     let r = mezclar_base_con_cuenta(&base, &cuenta);
-    assert_eq!(r.base["theme"], "dark");
-    assert_eq!(r.base["model"], "opus");
-    assert_eq!(r.base["permissions"], json!({ "allow": ["Read"], "defaultMode": "plan" }));
-    assert!(r.perdidas.is_empty());
+    let mut esperado = base.clone();
+    esperado["permissions"]["allow"] = json!(["Read", "Write"]);
+    assert_eq!(r.base, esperado);
+    assert_eq!(r.descartadas, v(&["env", "apiKeyHelper", "permissions.disableBypassPermissionsMode"]));
 }
 
 #[test]
-fn en_un_conflicto_gana_la_base_y_se_anota_la_clave() {
-    let base = obj(json!({ "model": "opus", "permissions": { "defaultMode": "default", "allow": ["Read"] } }));
-    let cuenta = obj(json!({ "model": "sonnet", "permissions": { "defaultMode": "plan", "allow": "no es lista" } }));
-    let r = mezclar_base_con_cuenta(&base, &cuenta);
-    assert_eq!(r.base, base);
-    assert_eq!(r.perdidas, v(&["model", "permissions.defaultMode", "permissions.allow"]));
-    let r = mezclar_base_con_cuenta(&base, &obj(json!({ "permissions": "todo" })));
-    assert_eq!(r.base, base);
-    assert_eq!(r.perdidas, v(&["permissions"]));
-}
-
-#[test]
-fn hooks_y_statusline_de_la_cuenta_no_cuentan() {
+fn hooks_y_statusline_de_la_cuenta_no_pasan_y_no_se_anotan() {
     let base = obj(json!({ "hooks": { "Stop": [] }, "statusLine": { "type": "command", "command": "a" } }));
     let cuenta = obj(json!({ "hooks": { "Stop": [{ "x": 1 }] }, "statusLine": { "type": "command", "command": "b" } }));
     let r = mezclar_base_con_cuenta(&base, &cuenta);
     assert_eq!(r.base, base);
-    assert!(r.perdidas.is_empty());
+    assert!(r.descartadas.is_empty());
     let r = mezclar_base_con_cuenta(&Map::new(), &cuenta);
-    assert!(r.base.is_empty() && r.perdidas.is_empty());
+    assert!(r.base.is_empty() && r.descartadas.is_empty());
 }
 
 #[test]
-fn una_cuenta_igual_a_la_base_no_pierde_nada_y_no_se_muta_nada() {
+fn una_cuenta_igual_a_la_base_no_descarta_nada_y_no_se_muta_nada() {
     let base = obj(json!({ "model": "opus", "permissions": { "allow": ["Read", "Bash(ls)"], "deny": [] } }));
     let cuenta = base.clone();
     let (base0, cuenta0) = (base.clone(), cuenta.clone());
     let r = mezclar_base_con_cuenta(&base, &cuenta);
-    assert_eq!(r, BaseMezclada { base: base0.clone(), perdidas: vec![] });
+    assert_eq!(r, BaseMezclada { base: base0.clone(), descartadas: vec![] });
     assert_eq!((base, cuenta), (base0, cuenta0));
 }
 
@@ -287,20 +289,52 @@ fn el_orden_de_la_mezcla_es_estable() {
     let cuenta = obj(json!({ "permissions": { "allow": ["d", "c"] } }));
     let primera = mezclar_base_con_cuenta(&base, &cuenta);
     assert_eq!(primera.base["permissions"]["allow"], json!(["b", "a", "d", "c"]));
-    assert_eq!(mezclar_base_con_cuenta(&primera.base, &cuenta), BaseMezclada { base: primera.base.clone(), perdidas: vec![] });
+    assert_eq!(mezclar_base_con_cuenta(&primera.base, &cuenta), BaseMezclada { base: primera.base.clone(), descartadas: vec![] });
 }
 
 #[test]
-fn el_settings_de_la_cuenta_se_lee_distinguiendo_falta_de_roto() {
+fn el_settings_de_la_cuenta_se_lee_distinguiendo_falta_disco_y_formato() {
     let e = Entorno::nuevo();
     assert_eq!(leer_settings_cuenta(&e.cuenta), Ok(None));
     let f = e.cuenta.join("settings.json");
     fs::write(&f, "[1]").unwrap();
-    assert_eq!(leer_settings_cuenta(&e.cuenta), Err(SettingsIlegible));
+    assert_eq!(leer_settings_cuenta(&e.cuenta), Err(SettingsIlegible::Formato));
     fs::write(&f, "{ roto").unwrap();
-    assert_eq!(leer_settings_cuenta(&e.cuenta), Err(SettingsIlegible));
+    assert_eq!(leer_settings_cuenta(&e.cuenta), Err(SettingsIlegible::Formato));
     fs::write(&f, [0xff, 0xfe, 0x00]).unwrap();
-    assert_eq!(leer_settings_cuenta(&e.cuenta), Err(SettingsIlegible));
+    assert_eq!(leer_settings_cuenta(&e.cuenta), Err(SettingsIlegible::Formato));
     fs::write(&f, "\u{feff}{\"theme\":\"dark\"}").unwrap();
     assert_eq!(leer_settings_cuenta(&e.cuenta).unwrap().unwrap()["theme"], "dark");
+    fs::remove_file(&f).unwrap();
+    fs::create_dir(&f).unwrap();
+    assert_eq!(leer_settings_cuenta(&e.cuenta), Err(SettingsIlegible::Io));
+}
+
+#[test]
+fn la_base_de_la_cuenta_segun_lo_que_se_pudo_leer() {
+    let base = obj(json!({ "model": "opus" }));
+    let cuenta = obj(json!({ "model": "sonnet", "theme": "dark", "permissions": { "allow": ["Read"] } }));
+    let b = base_de_cuenta(base.clone(), Ok(Some(cuenta)));
+    assert_eq!(Value::Object(b.base.clone().unwrap()), json!({ "model": "opus", "permissions": { "allow": ["Read"] } }));
+    assert_eq!(b.descartadas, v(&["theme"]));
+    assert!(!b.roto);
+    assert_eq!(base_de_cuenta(base.clone(), Ok(None)), BaseDeCuenta { base: Some(base.clone()), descartadas: vec![], roto: false });
+    assert_eq!(base_de_cuenta(base.clone(), Err(SettingsIlegible::Formato)), BaseDeCuenta { base: Some(base.clone()), descartadas: vec![], roto: true });
+    assert_eq!(base_de_cuenta(base, Err(SettingsIlegible::Io)), BaseDeCuenta { base: None, descartadas: vec![], roto: false });
+}
+
+#[test]
+fn el_aviso_nombra_claves_cortas_y_solo_cuando_hay_algo_que_decir() {
+    let sin = BaseDeCuenta { base: Some(Map::new()), descartadas: vec![], roto: false };
+    assert_eq!(aviso_de_base("Trabajo", &sin), None);
+    let con = BaseDeCuenta { descartadas: v(&["env", "theme"]), ..sin.clone() };
+    assert_eq!(
+        aviso_de_base("Trabajo", &con).unwrap(),
+        "En la cuenta «Trabajo» había ajustes que no están en tu ~/.claude (env, theme): no se conservaron; quedaron en settings.json.sloth-prev."
+    );
+    let largas = BaseDeCuenta { descartadas: (0..10).map(|i| format!("{i}{}", "x".repeat(100))).collect(), ..sin.clone() };
+    let t = aviso_de_base("T", &largas).unwrap();
+    assert!(t.contains("y 2 más") && t.len() < 500, "{t}");
+    let roto = BaseDeCuenta { roto: true, ..sin };
+    assert!(aviso_de_base("T", &roto).unwrap().contains("no se entendía"));
 }

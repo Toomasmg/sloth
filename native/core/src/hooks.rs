@@ -110,6 +110,8 @@ pub fn envolver_statusline(actual: Option<&Value>, script: &str, helper: Option<
 pub struct ResultadoInstalar {
     /// false si no se tocó nada (el settings.json que había no se entiende).
     pub instalado: bool,
+    /// Lo que había en el settings.json se guardó en `.sloth-prev` antes de reemplazarlo.
+    pub respaldado_en_prev: bool,
     pub avisos: Vec<String>,
 }
 
@@ -173,10 +175,14 @@ pub fn instalar_en(config_dir: &Path, base: Option<&Value>, lanzador: &Lanzador)
         settings.insert("statusLine".into(), envuelta);
     }
     let texto = serde_json::to_string_pretty(&Value::Object(settings)).map_err(std::io::Error::other)?;
-    // Un respaldo que no se pudo hacer no frena la terminal: queda como aviso.
-    let respaldos = respaldar_una_vez(&file).and_then(|_| if base.is_some() { respaldar_antes_de_reemplazar(&file, &texto).map(|_| ()) } else { Ok(()) });
-    if let Err(e) = respaldos {
-        res.avisos.push(format!("no se pudo respaldar {}: {e}", file.display()));
+    // Sin respaldo no se reemplaza un archivo que ya existe: el usuario lo pudo haber tocado.
+    let respaldos = respaldar_una_vez(&file).and_then(|_| if base.is_some() { respaldar_antes_de_reemplazar(&file, &texto) } else { Ok(false) });
+    match respaldos {
+        Ok(en_prev) => res.respaldado_en_prev = en_prev,
+        Err(e) => {
+            res.avisos.push(format!("no se pudo respaldar {}: {e}; no se instalan hooks", file.display()));
+            return Ok(res);
+        }
     }
     let tmp = config_dir.join("settings.json.tmp");
     fs::write(&tmp, texto)?;
@@ -311,15 +317,40 @@ mod tests {
     }
 
     #[test]
-    fn base_ya_mezclada_conserva_permissions_y_aun_instala_hooks_y_statusline() {
+    fn mezclar_con_una_cuenta_ya_instalada_no_duplica_hooks_ni_statusline() {
         let d = dir();
-        let base = json!({ "permissions": { "allow": ["Bash(ls)", "Bash(git status)"] } });
+        let base = json!({ "model": "opus", "permissions": { "allow": ["Bash(ls)"] }, "statusLine": { "type": "command", "command": "mi-linea" } });
         instalar_en(&d, Some(&base), &con_helper()).unwrap();
-        let s = leer(&d);
-        assert_eq!(s["permissions"]["allow"], json!(["Bash(ls)", "Bash(git status)"]));
-        assert_eq!(s["hooks"].as_object().unwrap().len(), HOOK_EVENTS.len() + 1);
-        assert!(s["hooks"]["PermissionRequest"].is_array());
-        assert_eq!(s["statusLine"]["command"], json!(format!("{HELPER} statusline")));
+        let mut cuenta = leer(&d);
+        cuenta["permissions"]["allow"].as_array_mut().unwrap().push(json!("Bash(git status)"));
+        fs::write(d.join("settings.json"), cuenta.to_string()).unwrap();
+        let leida = crate::setup::leer_settings_cuenta(&d).unwrap().unwrap();
+        let mezclada = crate::setup::mezclar_base_con_cuenta(base.as_object().unwrap(), &leida);
+        assert!(mezclada.descartadas.is_empty());
+        let mezclada = Value::Object(mezclada.base);
+        let r = instalar_en(&d, Some(&mezclada), &con_helper()).unwrap();
+        assert!(r.instalado && r.respaldado_en_prev);
+        let una = leer(&d);
+        assert_eq!(una["permissions"]["allow"], json!(["Bash(ls)", "Bash(git status)"]));
+        assert_eq!(una["hooks"].as_object().unwrap().len(), HOOK_EVENTS.len() + 1);
+        for lista in una["hooks"].as_object().unwrap().values() {
+            assert_eq!(lista.as_array().unwrap().len(), 1, "un solo hook de Sloth por evento");
+        }
+        let envuelta = una["statusLine"]["command"].as_str().unwrap().to_string();
+        assert!(envuelta.starts_with(&format!("{HELPER} statusline ")) && envuelta.matches("statusline").count() == 1);
+        instalar_en(&d, Some(&mezclada), &con_helper()).unwrap();
+        assert_eq!(leer(&d), una, "volver a instalar deja lo mismo");
+    }
+
+    #[test]
+    fn si_no_se_puede_respaldar_no_se_reemplaza_el_settings_de_la_cuenta() {
+        let d = dir();
+        fs::create_dir_all(d.join("settings.json.sloth-prev")).unwrap();
+        fs::write(d.join("settings.json"), "{\"a\":1}").unwrap();
+        let r = instalar_en(&d, Some(&json!({ "model": "opus" })), &con_helper()).unwrap();
+        assert!(!r.instalado && !r.respaldado_en_prev);
+        assert!(r.avisos[0].contains("no se pudo respaldar"));
+        assert_eq!(fs::read_to_string(d.join("settings.json")).unwrap(), "{\"a\":1}");
     }
 
     #[test]
