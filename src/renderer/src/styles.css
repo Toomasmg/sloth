@@ -676,22 +676,7 @@ textarea:disabled {
   overflow: hidden;
 }
 
-/* ---------- Teclas (atajos) ---------- */
-kbd,
-.kbd {
-  display: inline-grid;
-  place-items: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
-  border-radius: var(--r-sm);
-  background: var(--btn-2);
-  box-shadow: inset 0 -1px 0 var(--divider-strong), inset 0 0 0 1px var(--divider-strong);
-  color: var(--text-2);
-  font-family: var(--font-mono);
-  font-size: var(--fs-11);
-  line-height: 1;
-}
+/* Teclas (atajos): el estilo único vive en ui/ui.css. */
 
 /* ---------- Paneles ---------- */
 /* Columna: barra de vista/pestañas + área donde cada panel se ubica por fracciones

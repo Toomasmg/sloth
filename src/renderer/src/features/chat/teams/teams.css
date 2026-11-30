@@ -28,7 +28,10 @@
   font-size: var(--fs-13);
   line-height: 1.45;
   outline: none;
-  resize: vertical;
+  height: auto;
+  resize: none;
+  field-sizing: content; /* crece con el texto hasta el máximo: no hace falta el tirador */
+  max-height: 240px;
   transition: border-color var(--t-fast), box-shadow var(--t-fast);
 }
 .f-chat-team-form textarea::placeholder {

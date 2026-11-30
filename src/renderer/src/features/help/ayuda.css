@@ -96,6 +96,12 @@
 .ay-search:focus-within {
   box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 3px var(--accent-soft);
 }
+/* El borde lo dibuja .ay-search: el del input global (themes.css) quedaría doble. */
+.ay-search input,
+.ay-search input:hover,
+.ay-search input:focus {
+  box-shadow: none;
+}
 .ay-search input {
   flex: 1;
   min-width: 0;
@@ -332,18 +338,6 @@
   align-items: center;
   gap: 4px;
 }
-.ay-keys kbd {
-  font-family: var(--font-mono);
-  font-size: var(--fs-11);
-  line-height: 1.6;
-  padding: 2px 7px;
-  border-radius: var(--r-sm);
-  background: var(--btn-2);
-  color: var(--text);
-  box-shadow: inset 0 -1px 0 var(--sunken);
-  white-space: nowrap;
-}
-.ay-plus,
 .ay-or {
   font-size: var(--fs-12);
   color: var(--text-3);

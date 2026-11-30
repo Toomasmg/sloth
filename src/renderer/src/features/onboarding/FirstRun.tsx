@@ -95,8 +95,8 @@ function CheckList({ items, onRecheck, busy }: { items: CheckItem[]; onRecheck: 
           </li>
         ))}
       </ul>
-      <Button variant="ghost" size="sm" disabled={busy} onClick={onRecheck}>
-        <UpdateIcon size={13} className={busy ? 'spin' : ''} /> {busy ? 'Revisando…' : 'Volver a revisar'}
+      <Button variant="ghost" size="sm" disabled={busy} onClick={onRecheck} icon={<UpdateIcon size={13} className={busy ? 'spin' : ''} />}>
+        {busy ? 'Revisando…' : 'Volver a revisar'}
       </Button>
     </div>
   )
@@ -472,13 +472,13 @@ export function FirstRun({ embedded = false }: { embedded?: boolean }): React.JS
             <span className="fr-card-title">
               <KeyboardIcon size={14} /> Aprender los atajos
             </span>
-            <span className="fr-card-sub">Ctrl K abre todo</span>
+            <span className="fr-card-sub">Ctrl+K abre todo</span>
           </button>
           <button type="button" className="fr-card" aria-expanded={showTeam} aria-controls="fr-team" onClick={() => setShowTeam((v) => !v)}>
             <span className="fr-card-title">
-              <TemplatesIcon size={14} /> Cargar la config. del equipo
+              <TemplatesIcon size={14} /> Cargar plantillas
             </span>
-            <span className="fr-card-sub">Plantillas de .sloth/team.json</span>
+            <span className="fr-card-sub">Las del equipo, de .sloth/team.json</span>
           </button>
         </div>
         {showTeam && <TeamLoad />}
@@ -487,7 +487,7 @@ export function FirstRun({ embedded = false }: { embedded?: boolean }): React.JS
             <button type="button" className="fr-link" onClick={hide}>
               No mostrar más esta guía
             </button>
-            <span> · queda en la paleta (Ctrl K) como «Primeros pasos».</span>
+            <span> · queda en la paleta (Ctrl+K) como «Primeros pasos».</span>
           </p>
         )}
       </div>

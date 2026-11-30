@@ -6,8 +6,12 @@ import { openHelp } from '../../help/bus'
 import { runFeatureCommand } from '../../palette'
 import { Group } from '../ui'
 import { Button } from '../../../ui'
+import { buttonClass } from '../../../ui/button-class'
 import { goAfterClose, ToggleLikeButton } from './comunes'
 /* ---------- Acerca de ---------- */
+
+// Los links se ven como «Reportar un problema» (Button secundario chico).
+const LINK_BTN = buttonClass({ look: 'ui', variant: 'secondary', size: 'sm' })
 
 export function AboutSection({ onClose }: { onClose(): void }): React.JSX.Element {
   const ui = useUi()
@@ -25,10 +29,10 @@ export function AboutSection({ onClose }: { onClose(): void }): React.JSX.Elemen
         <div className="f-set-about-name">Sloth {version}</div>
         <div className="f-set-hint">Varias cuentas de Claude, sin apuro.</div>
         <div className="f-set-actions center">
-          <a className="btn sm" href="https://github.com/Toomasmg/sloth" target="_blank" rel="noreferrer">
+          <a className={LINK_BTN} href="https://github.com/Toomasmg/sloth" target="_blank" rel="noreferrer">
             Repositorio
           </a>
-          <a className="btn sm" href="https://github.com/Toomasmg/sloth/blob/main/PRIVACY.md" target="_blank" rel="noreferrer">
+          <a className={LINK_BTN} href="https://github.com/Toomasmg/sloth/blob/main/PRIVACY.md" target="_blank" rel="noreferrer">
             Privacidad
           </a>
           <Button size="sm" onClick={go(() => openReport())}>
