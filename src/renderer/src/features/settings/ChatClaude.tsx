@@ -76,6 +76,15 @@ export function ChatClaudeGroup(): React.JSX.Element {
         onChange={(on) => void run('feat:chat:mcpSetEnabled', on)}
       />
       {err && <InlineAlert tone="danger">{err}</InlineAlert>}
+      {view?.sendAlways && (
+        <ToggleRow
+          title="Claude puede mandar mensajes sin preguntar"
+          hint={`Lo activaste desde el aviso «Permitir siempre». Vale para todas las conversaciones, hasta ${view.limits.enviarAutoPorMinuto} por minuto (pasado ese tope vuelve a preguntar) y se apaga solo al cerrar sesión del chat. Los mensajes salen con la marca «vía Claude».`}
+          checked
+          disabled={busy}
+          onChange={() => void run('feat:chat:mcpSendAlwaysOff')}
+        />
+      )}
       {view && view.accounts.length > 0 && (
         <Row
           title="Cuentas"
@@ -108,7 +117,7 @@ export function ChatClaudeGroup(): React.JSX.Element {
       {view && (view.enabled || grants.length > 0) && (
         <Row
           title="Conversaciones que Claude puede leer sin preguntar"
-          hint={grants.length === 0 ? 'Ninguna. Mandar mensajes siempre te pide confirmación.' : 'Mandar mensajes siempre te pide confirmación.'}
+          hint={`${grants.length === 0 ? 'Ninguna. ' : ''}${view.sendAlways ? 'Mandar mensajes está en «sin preguntar» (arriba).' : 'Mandar mensajes siempre te pide confirmación.'}`}
           stack
         >
           {grants.length > 0 && (

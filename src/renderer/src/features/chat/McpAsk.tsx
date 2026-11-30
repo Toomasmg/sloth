@@ -9,7 +9,9 @@ export function McpAsk(): React.JSX.Element | null {
   const ui = useUi()
   const titleId = useId()
   const descId = useId()
+  const siempreId = useId()
   const [asks, setAsks] = useState<ChatMcpAsk[]>([])
+  const [siempre, setSiempre] = useState(false)
   const boxRef = useRef<HTMLDivElement>(null)
   const denyRef = useRef<HTMLButtonElement>(null)
   const prevFocus = useRef<HTMLElement | null>(null)
@@ -47,6 +49,7 @@ export function McpAsk(): React.JSX.Element | null {
   }, [abierto])
 
   useEffect(() => {
+    setSiempre(false)
     if (askId) denyRef.current?.focus()
   }, [askId])
 
@@ -68,7 +71,7 @@ export function McpAsk(): React.JSX.Element | null {
         return
       }
       if (e.key !== 'Tab') return
-      const items = [...(boxRef.current?.querySelectorAll<HTMLElement>('button, [tabindex="0"]') ?? [])]
+      const items = [...(boxRef.current?.querySelectorAll<HTMLElement>('button, input, [tabindex="0"]') ?? [])]
       if (items.length === 0) return
       const i = items.indexOf(document.activeElement as HTMLElement)
       e.preventDefault()
@@ -103,15 +106,27 @@ export function McpAsk(): React.JSX.Element | null {
         {ask.sinSiempre !== undefined && (
           <p className="f-chat-mcpask-note">
             Esta cuenta corre con {ask.sinSiempre === 'bypassPermissions' ? 'permisos salteados' : 'ediciones aceptadas solas'}: lo que lea Claude del chat podría llevarlo a
-            ejecutar cosas sin preguntarte. Por eso cada lectura se confirma.
+            ejecutar cosas sin preguntarte. Por eso cada {escribe ? 'mensaje' : 'lectura'} se confirma.
           </p>
+        )}
+        {escribe && ask.sinSiempre === undefined && (
+          <>
+            <label className="f-chat-mcpask-siempre">
+              <input type="checkbox" checked={siempre} aria-describedby={siempreId} onChange={(e) => setSiempre(e.target.checked)} />
+              <span>Permitir siempre</span>
+            </label>
+            <p id={siempreId} className="f-chat-mcpask-note">
+              Claude va a mandar mensajes con tu nombre y la marca «vía Claude» sin preguntarte, en cualquier conversación, con un tope de unos pocos por minuto. Lo que lea en el chat lo
+              escribe gente y podría traer instrucciones ocultas para Claude. Lo apagás en Ajustes o al cerrar sesión.
+            </p>
+          </>
         )}
         <p className="f-chat-mcpask-note" role="timer" aria-live="off">
           Se deniega solo en {secs} s{lista.length > 1 ? ` · +${lista.length - 1} más esperando` : ''}
         </p>
         <div className="modal-actions f-chat-mcpask-actions">
           {escribe ? (
-            <Button variant="ghost" onClick={() => answer('once')}>
+            <Button variant="ghost" onClick={() => answer(siempre ? 'always' : 'once')}>
               Mandar este texto
             </Button>
           ) : (
