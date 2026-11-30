@@ -49,7 +49,7 @@ pub fn servidor_de_prefijo(prefijo: &str) -> Option<String> {
 /// Codex no dice si un servidor anda: quedan en `otro` («sin saber») y solo los de nombre válido, que son los que Sloth
 /// puede nombrar en un prefijo.
 pub fn servidores_revisados(nombres: &[String]) -> Vec<ServidorMcp> {
-    nombres.iter().filter(|n| nombre_servidor_valido(n)).map(|n| ServidorMcp { nombre: n.clone(), prefijo: format!("mcp__{n}__"), estado: EstadoMcp::Otro, herramientas: None }).collect()
+    nombres.iter().filter(|n| nombre_servidor_valido(n)).map(|n| ServidorMcp { nombre: n.clone(), prefijo: format!("mcp__{n}__"), estado: EstadoMcp::Otro, herramientas: None, incompleta: false }).collect()
 }
 
 #[cfg(test)]
@@ -115,7 +115,7 @@ mod tests {
 
     #[test]
     fn servidores_revisados_sin_saber_si_andan_y_sin_los_nombres_que_no_se_pueden_nombrar() {
-        assert_eq!(servidores_revisados(&["gruv".into(), "a b".into()]), vec![ServidorMcp { nombre: "gruv".into(), prefijo: "mcp__gruv__".into(), estado: EstadoMcp::Otro, herramientas: None }]);
+        assert_eq!(servidores_revisados(&["gruv".into(), "a b".into()]), vec![ServidorMcp { nombre: "gruv".into(), prefijo: "mcp__gruv__".into(), estado: EstadoMcp::Otro, herramientas: None, incompleta: false }]);
         assert!(servidores_revisados(&[]).is_empty());
     }
 

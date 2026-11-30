@@ -388,6 +388,14 @@ pub struct ServidorMcp {
     /// Nombres cortos. None = no se supo (servidor pending o sin listar).
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub herramientas: Option<Vec<String>>,
+    /// True si `herramientas` no sirve para decir que falta algo: la declaró el modelo o salió de un init con el servidor sin
+    /// conectar. Solo puede confirmar que una herramienta existe.
+    #[serde(skip_serializing_if = "es_false", default)]
+    pub incompleta: bool,
+}
+
+fn es_false(b: &bool) -> bool {
+    !*b
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

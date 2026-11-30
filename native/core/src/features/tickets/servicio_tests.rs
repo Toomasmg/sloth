@@ -99,7 +99,7 @@ fn falla<T: std::fmt::Debug>(r: Result<T, super::errores::ErrorTickets>, msg: &s
 }
 
 fn srv(nombre: &str, estado: EstadoMcp, herramientas: Option<Vec<String>>) -> ServidorMcp {
-    ServidorMcp { nombre: nombre.into(), prefijo: format!("mcp__{nombre}__"), estado, herramientas }
+    ServidorMcp { nombre: nombre.into(), prefijo: format!("mcp__{nombre}__"), estado, herramientas, incompleta: false }
 }
 
 #[test]
