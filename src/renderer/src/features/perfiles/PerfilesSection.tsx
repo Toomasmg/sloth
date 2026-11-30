@@ -38,7 +38,7 @@ function Actividad({ perfilId }: { perfilId: string }): React.JSX.Element {
     return () => {
       vivo = false
     }
-  }, [ui, perfilId])
+  }, [ui.invoke, perfilId])
 
   if (error) return <InlineAlert tone="danger">{error}</InlineAlert>
   if (!items) return <p className="f-perfil-vacio">Cargando…</p>

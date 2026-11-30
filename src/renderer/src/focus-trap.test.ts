@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { focoLibrePara, nextFocusIndex } from './focus-trap'
+import { atraparTab, focoLibrePara, nextFocusIndex } from './focus-trap'
 
 test('Tab avanza y da la vuelta al final', () => {
   assert.equal(nextFocusIndex(3, 0, false), 1)
@@ -42,4 +42,40 @@ test('si la segunda terminal conecta antes, no se lleva el foco: espera a la pri
   assert.equal(focoLibrePara(null, body, segunda, primera), false)
   assert.equal(focoLibrePara(body, body, primera, primera), true)
   assert.equal(focoLibrePara(body, body, null, null), false)
+})
+
+function caja(n: number): { root: HTMLElement; items: HTMLElement[]; enfocado: () => unknown } {
+  let foco: unknown = null
+  const items = Array.from({ length: n }, () => {
+    const el = { getClientRects: () => [{}], focus: () => (foco = el) }
+    return el as unknown as HTMLElement
+  })
+  const root = { querySelectorAll: () => items, focus: () => (foco = root) } as unknown as HTMLElement
+  return { root, items, enfocado: () => foco }
+}
+
+const tecla = (key: string, shiftKey = false): { key: string; shiftKey: boolean; preventDefault(): void; frenada: boolean } => {
+  const e = { key, shiftKey, frenada: false, preventDefault: () => (e.frenada = true) }
+  return e
+}
+
+test('atraparTab: Tab en el último vuelve al primero y Shift+Tab en el primero va al último', () => {
+  const { root, items, enfocado } = caja(3)
+  const e = tecla('Tab')
+  atraparTab(e, root, items[2])
+  assert.equal(e.frenada, true)
+  assert.equal(enfocado(), items[0])
+  atraparTab(tecla('Tab', true), root, items[0])
+  assert.equal(enfocado(), items[2])
+})
+
+test('atraparTab: sin nada enfocable deja el foco en el diálogo; otras teclas no se tocan', () => {
+  const vacia = caja(0)
+  atraparTab(tecla('Tab'), vacia.root, null)
+  assert.equal(vacia.enfocado(), vacia.root)
+  const { root, items, enfocado } = caja(2)
+  const e = tecla('Enter')
+  atraparTab(e, root, items[0])
+  assert.equal(e.frenada, false)
+  assert.equal(enfocado(), null)
 })

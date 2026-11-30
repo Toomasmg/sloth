@@ -52,7 +52,7 @@ const suscribir = (l: () => void): (() => void) => {
 const leer = (): Estado => estado
 
 export function usePerfiles(ui: UiCtx): PerfilesPayload | null {
-  useEffect(() => conectar(ui), [ui])
+  useEffect(() => conectar(ui), [ui.invoke, ui.on])
   return useSyncExternalStore(suscribir, leer).payload
 }
 

@@ -432,7 +432,7 @@ function Global(): React.JSX.Element | null {
   const visible = useDocumentVisible()
   const repoKey = [...new Set(ctx.workspaces.map((w) => w.repoPath.toLowerCase()))].sort().join('|')
 
-  useEffect(() => ctx.on('feat:team-config:changed', (list: unknown) => setTeams(list)), [ctx])
+  useEffect(() => ctx.on('feat:team-config:changed', (list: unknown) => setTeams(list)), [ctx.on])
   // Nada de polling: se revisa al iniciar, al volver a ver la ventana y cuando cambian los repos de los espacios.
   useEffect(() => {
     if (!visible) return

@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEventHandler, type KeyboardEventHandler, type ReactNode } from 'react'
 import { CloseIcon } from './icons/SlothIcons'
 import { captureOpener } from './return-focus'
-import { FOCUSABLE, nextFocusIndex } from './focus-trap'
+import { focusables, nextFocusIndex } from './focus-trap'
 import { Button } from './ui/Button'
 import { IconButton } from './ui/IconButton'
 import { useExit } from './ui/useExit'
@@ -34,11 +34,6 @@ export interface ModalProps {
   onSubmit?: FormEventHandler<HTMLFormElement>
   onKeyDown?: KeyboardEventHandler<HTMLElement>
   children: ReactNode
-}
-
-function focusables(root: HTMLElement | null): HTMLElement[] {
-  if (!root) return []
-  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.getClientRects().length > 0)
 }
 
 export function Modal(p: ModalProps): React.JSX.Element {

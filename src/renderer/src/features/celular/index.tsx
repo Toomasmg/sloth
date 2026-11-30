@@ -17,14 +17,14 @@ function Global(): React.JSX.Element | null {
       ui.on('feat:celular:ip-cambio', () => {
         toast({ tone: 'warning', message: 'Cambió la IP de la PC: el celu necesita el QR nuevo.', actionLabel: 'Ver QR', onAction: openCelular, duration: 0 })
       }),
-    [ui]
+    [ui.on]
   )
   useEffect(
     () =>
       ui.on('feat:celular:celu-nuevo', (c: { dispositivo: string; ip: string }) => {
         toast({ tone: 'info', message: `Se conectó un celu (${c.dispositivo}, ${c.ip}). Si no fuiste vos, sacalo en el panel.`, actionLabel: 'Ver', onAction: openCelular, duration: 10_000 })
       }),
-    [ui]
+    [ui.on]
   )
   return open ? (
     <Suspense fallback={null}>
