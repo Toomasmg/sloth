@@ -84,6 +84,16 @@ impl Nucleo for SinSupabase {
     }
 }
 
+struct ConSesion;
+impl Nucleo for ConSesion {
+    fn cliente(&self) -> Option<Arc<Supabase>> {
+        None
+    }
+    fn me(&self) -> Option<ChatProfile> {
+        Some(ChatProfile::simple("u1", "ana"))
+    }
+}
+
 struct EntornoDatosMudo;
 impl Entorno for EntornoDatosMudo {
     fn emitir(&self, _: &str, _: Value) {}
@@ -121,6 +131,10 @@ fn soporta(dir: &std::path::Path) -> ProveedorMcp {
 }
 
 fn mundo_con(n: &str, config: Option<Value>) -> Mundo {
+    mundo_con_nucleo(n, config, Arc::new(SinSupabase))
+}
+
+fn mundo_con_nucleo(n: &str, config: Option<Value>, nucleo: Arc<dyn Nucleo>) -> Mundo {
     let base = carpeta(n);
     let (datos_dir, features_dir) = (base.join("userData"), base.join("userData").join("features"));
     std::fs::create_dir_all(&features_dir).unwrap();
@@ -134,7 +148,7 @@ fn mundo_con(n: &str, config: Option<Value>) -> Mundo {
     *env.conocidas.lock().unwrap() = true;
     *env.libre.lock().unwrap() = true;
     let fabrica: Fabrica = Arc::new(|_| -> (Arc<dyn Canales>, std::sync::mpsc::Receiver<EventoRealtime>) { panic!("sin sesión no se abre realtime") });
-    let datos = Arc::new(ChatDatos::nuevo(Arc::new(SinSupabase), Arc::new(EntornoDatosMudo), fabrica));
+    let datos = Arc::new(ChatDatos::nuevo(nucleo, Arc::new(EntornoDatosMudo), fabrica));
     let mcp = McpMain::nuevo(env.clone(), datos, datos_dir.clone(), features_dir.clone());
     Mundo { mcp, env, datos_dir, features_dir }
 }
@@ -332,7 +346,7 @@ fn el_interruptor_valida_el_tipo_y_se_guarda() {
     let v = m.mcp.poner_activado(&json!(true)).unwrap();
     assert_eq!(v["enabled"], true);
     assert_eq!(guardado(&m)["enabled"], true);
-    assert_eq!(v["limits"], json!({"enviarPorMinuto": 6, "leerPorMinuto": 20, "maxTexto": 4000, "maxLeer": 50}));
+    assert_eq!(v["limits"], json!({"enviarPorMinuto": 6, "enviarAutoPorMinuto": 3, "leerPorMinuto": 20, "maxTexto": 4000, "maxLeer": 50}));
     assert_eq!(v["accounts"][0]["accountId"], "a1");
     m.mcp.cerrar();
 }
@@ -366,6 +380,48 @@ fn responder_valida_el_pedido_y_la_eleccion() {
     assert_eq!(m.mcp.responder(&json!(5), &json!("once")), Err("Pedido inválido.".to_string()));
     assert_eq!(m.mcp.responder(&json!("x"), &json!("tal vez")), Err("Respuesta inválida.".to_string()));
     assert_eq!(m.mcp.pendientes(), json!([]));
+}
+
+fn mundo_con_siempre(n: &str, nucleo: Arc<dyn Nucleo>) -> Mundo {
+    mundo_con_nucleo(n, Some(json!({"v": 2, "enabled": true, "cuentas": ["a1"], "grants": [], "tokens": {}, "enviarSiempre": "u1"})), nucleo)
+}
+
+#[test]
+fn el_siempre_de_enviar_solo_se_ve_activo_con_el_mismo_usuario_y_se_apaga_a_mano() {
+    let m = mundo_con_siempre("mm-sa-1", Arc::new(ConSesion));
+    assert_eq!(m.mcp.config()["sendAlways"], true);
+    assert_eq!(guardado(&m)["enviarSiempre"], "u1");
+    let v = m.mcp.apagar_enviar_siempre().unwrap();
+    assert_eq!(v["sendAlways"], false);
+    assert!(guardado(&m).get("enviarSiempre").is_none());
+    assert!(m.mcp.apagar_enviar_siempre().is_ok());
+    assert!(m.env.emitidos.lock().unwrap().iter().any(|(c, v)| c == "mcpConfig" && v["sendAlways"] == false));
+
+    let otro = mundo_con_siempre("mm-sa-2", Arc::new(SinSupabase));
+    assert_eq!(otro.mcp.config()["sendAlways"], false);
+}
+
+#[test]
+fn cerrar_sesion_borra_el_siempre_de_enviar() {
+    let m = mundo_con_siempre("mm-sa-3", Arc::new(ConSesion));
+    m.mcp.sesion_cerrada();
+    assert_eq!(m.mcp.config()["sendAlways"], false);
+    assert!(guardado(&m).get("enviarSiempre").is_none());
+    assert_eq!(guardado(&m)["enabled"], true);
+}
+
+#[test]
+fn apagar_el_interruptor_borra_el_siempre_de_enviar() {
+    let m = mundo_con_siempre("mm-sa-4", Arc::new(ConSesion));
+    m.mcp.poner_activado(&json!(false)).unwrap();
+    assert_eq!(m.mcp.config()["sendAlways"], false);
+    assert!(guardado(&m).get("enviarSiempre").is_none());
+}
+
+#[test]
+fn responder_siempre_es_una_eleccion_valida() {
+    let m = mundo("mm-sa-5");
+    assert_eq!(m.mcp.responder(&json!("id-que-no-existe"), &json!("always")), Ok(()));
 }
 
 #[test]
