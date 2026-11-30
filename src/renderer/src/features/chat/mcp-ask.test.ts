@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { alternarCuenta, ordenarGrants, segundosRestantes, vigentes } from './mcp-ask'
+import { alternarCuenta, claveSesion, ordenarGrants, segundosRestantes, vigentes } from './mcp-ask'
+import type { ChatAuth } from '../../../../shared/chat'
 import type { ChatMcpAsk, ChatMcpGrant } from '../../../../shared/chat-mcp'
 
 test('segundosRestantes no baja de 0 y redondea hacia arriba', () => {
@@ -29,4 +30,12 @@ test('alternarCuenta suma sin repetir y saca', () => {
   assert.deepEqual(alternarCuenta(['a'], 'a', true), ['a'])
   assert.deepEqual(alternarCuenta(['a', 'b'], 'a', false), ['b'])
   assert.deepEqual(alternarCuenta([], 'a', false), [])
+})
+
+test('claveSesion cambia con la persona y con el estado de la sesión, no con otros datos del perfil', () => {
+  const dentro = (id: string, login: string): ChatAuth => ({ status: 'signedIn', me: { id, login } })
+  assert.equal(claveSesion(dentro('u1', 'ana')), claveSesion(dentro('u1', 'ana2')))
+  assert.notEqual(claveSesion(dentro('u1', 'ana')), claveSesion(dentro('u2', 'ana')))
+  assert.notEqual(claveSesion(dentro('u1', 'ana')), claveSesion({ status: 'signedOut' }))
+  assert.notEqual(claveSesion({ status: 'signedOut' }), claveSesion({ status: 'error', message: 'x' }))
 })

@@ -51,7 +51,8 @@ export interface ChatMcpView {
   /** El servidor tiene la 0005: la marca va en columna; si no, como prefijo en el texto. */
   viaColumn: boolean
   /**
-   * Claude manda sin preguntar, hasta `limits.enviarAutoPorMinuto` por minuto y por cuenta (pasado el tope pregunta).
+   * Claude manda sin preguntar desde cualquiera de las cuentas habilitadas, hasta `limits.enviarAutoPorMinuto` por minuto en
+   * total (pasado el tope pregunta). Cada envío automático queda en el log de Sloth, sin el texto.
    * Lo activó el usuario actual del chat: si cierra sesión o entra otro, vuelve a false.
    */
   sendAlways: boolean

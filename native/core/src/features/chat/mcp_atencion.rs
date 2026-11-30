@@ -42,6 +42,8 @@ pub trait AtencionDeps: Send + Sync {
     fn usuario_id(&self) -> Option<String>;
     /// «Siempre» en un pedido de enviar: el main lo guarda en la config a nombre de ese usuario.
     fn guardar_enviar_siempre(&self, usuario: &str);
+    /// Una línea en el log de Sloth. Nunca lleva el texto de un mensaje.
+    fn registrar(&self, msg: &str);
     fn modo_riesgoso(&self, cuenta: &str, ws: &str) -> Option<ModoRiesgoso>;
     fn pedidos_cambiaron(&self, asks: Vec<ChatMcpAsk>);
     fn avisar(&self, ask: &ChatMcpAsk, donde: &str);
@@ -69,13 +71,14 @@ struct Pendiente {
 struct Topes {
     leer: Tope,
     enviar: Tope,
-    auto: Tope,
 }
 
 #[derive(Default)]
 struct Interno {
     pendientes: Vec<Pendiente>,
     topes: HashMap<String, Topes>,
+    /// Envíos sin preguntar, en total: tener varias cuentas de Claude no multiplica lo que sale a nombre de la persona.
+    auto: Option<Tope>,
 }
 
 pub struct Atencion<D: AtencionDeps> {
@@ -187,7 +190,7 @@ impl<D: AtencionDeps> Atencion<D> {
     fn exigir_permiso(&self, cuenta: &str, hash: &str, ws: &str, cand: &ConvCandidata, op: ChatMcpOp, preview: Option<&str>) -> Res<()> {
         let guardado = match op {
             ChatMcpOp::Leer => self.d.modo_riesgoso(cuenta, ws).is_none() && permitido(&self.d.config().grants, cuenta, &cand.conv, op),
-            ChatMcpOp::Enviar => self.auto_enviar(cuenta, ws),
+            ChatMcpOp::Enviar => self.auto_enviar(cuenta, ws, &cand.conv),
         };
         if !guardado && !self.preguntar(cuenta, ws, cand, op, preview) {
             return Err(NO_PERMITIDO.into());
@@ -200,16 +203,25 @@ impl<D: AtencionDeps> Atencion<D> {
     }
 
     /// Enviar sin preguntar: solo si el «siempre» lo dejó el usuario que está ahora, la cuenta no corre en un modo que
-    /// saltea permisos y no pasó el tope de envíos automáticos (pasado el tope se vuelve a preguntar). El tope va al
-    /// final para no gastarlo cuando alguna de las otras condiciones ya dice que no.
-    fn auto_enviar(&self, cuenta: &str, ws: &str) -> bool {
+    /// saltea permisos y no pasó el tope de envíos automáticos, que es uno solo para todas las cuentas (pasado el tope se
+    /// vuelve a preguntar). El tope va al final para no gastarlo cuando alguna de las otras condiciones ya dice que no.
+    fn auto_enviar(&self, cuenta: &str, ws: &str, conv: &ChatConvRef) -> bool {
         let activo = self.d.config().enviar_siempre;
         if activo.is_none() || activo != self.d.usuario_id() || self.d.modo_riesgoso(cuenta, ws).is_some() {
             return false;
         }
         let ahora = self.d.ahora();
-        let mut i = bloquear(&self.interno);
-        i.topes.get_mut(cuenta).is_some_and(|t| t.auto.tomar(ahora))
+        let tomado = {
+            let mut i = bloquear(&self.interno);
+            i.auto.get_or_insert_with(|| Tope::nuevo(MCP_LIMITS.enviar_auto_por_minuto as usize, 60_000)).tomar(ahora)
+        };
+        // Es la señal de que algo se descontroló (p. ej. un mensaje del chat con instrucciones para Claude): que quede rastro.
+        if tomado {
+            self.d.registrar(&format!("chat-mcp: Claude mandó sin preguntar a {} (cuenta {cuenta})", conv_key(conv)));
+        } else {
+            self.d.registrar(&format!("chat-mcp: tope de envíos sin preguntar lleno ({} por minuto): se vuelve a preguntar", MCP_LIMITS.enviar_auto_por_minuto));
+        }
+        tomado
     }
 
     fn tomar(&self, cuenta: &str, leer: bool) -> bool {
@@ -218,7 +230,6 @@ impl<D: AtencionDeps> Atencion<D> {
         let t = i.topes.entry(cuenta.to_string()).or_insert_with(|| Topes {
             leer: Tope::nuevo(MCP_LIMITS.leer_por_minuto as usize, 60_000),
             enviar: Tope::nuevo(MCP_LIMITS.enviar_por_minuto as usize, 60_000),
-            auto: Tope::nuevo(MCP_LIMITS.enviar_auto_por_minuto as usize, 60_000),
         });
         if leer {
             t.leer.tomar(ahora)
@@ -369,6 +380,7 @@ mod tests {
         enviados: Mutex<Vec<String>>,
         grants: Mutex<Vec<String>>,
         usuario: Mutex<Option<String>>,
+        logs: Mutex<Vec<String>>,
         modo: Mutex<Option<ModoRiesgoso>>,
         via: Mutex<bool>,
         n: AtomicUsize,
@@ -416,6 +428,9 @@ mod tests {
         fn guardar_enviar_siempre(&self, usuario: &str) {
             bloquear(&self.cfg).enviar_siempre = Some(usuario.into());
         }
+        fn registrar(&self, msg: &str) {
+            bloquear(&self.logs).push(msg.into());
+        }
         fn modo_riesgoso(&self, _: &str, _: &str) -> Option<ModoRiesgoso> {
             *bloquear(&self.modo)
         }
@@ -441,6 +456,7 @@ mod tests {
             enviados: Mutex::default(),
             grants: Mutex::default(),
             usuario: Mutex::new(Some("u1".into())),
+            logs: Mutex::default(),
             modo: Mutex::new(None),
             via: Mutex::new(true),
             n: AtomicUsize::new(0),
@@ -664,13 +680,46 @@ mod tests {
     }
 
     #[test]
-    fn el_tope_automatico_es_por_cuenta() {
+    fn el_tope_automatico_es_uno_solo_para_todas_las_cuentas() {
         let s = armar_con(con_siempre(), 5000);
-        for i in 0..MCP_LIMITS.enviar_auto_por_minuto {
+        for i in 0..MCP_LIMITS.enviar_auto_por_minuto - 1 {
             s.atender_linea(&linea(&tok_a(), enviar(&format!("t{i}")), "")).unwrap();
         }
         assert!(s.atender_linea(&linea(&tok_b(), enviar("de b"), "")).is_ok());
         assert!(bloquear(&s.d.asks).is_empty());
+        let h = lanzar(&s, linea(&tok_a(), enviar("de a, ya no entra"), ""), 1);
+        assert_eq!(ultimo(&s)[0].account, "Cuenta A");
+        s.responder(&ultimo(&s)[0].id, ChatMcpChoice::Deny).unwrap();
+        assert!(h.join().unwrap().is_err());
+        let h = lanzar(&s, linea(&tok_b(), enviar("de b tampoco"), ""), 1);
+        s.responder(&ultimo(&s)[0].id, ChatMcpChoice::Deny).unwrap();
+        assert!(h.join().unwrap().is_err());
+    }
+
+    #[test]
+    fn cada_envio_automatico_deja_una_linea_en_el_log_sin_el_texto() {
+        let s = armar_con(con_siempre(), 5000);
+        for i in 0..MCP_LIMITS.enviar_auto_por_minuto {
+            s.atender_linea(&linea(&tok_a(), enviar(&format!("secreto{i}")), "")).unwrap();
+        }
+        let h = lanzar(&s, linea(&tok_a(), enviar("secreto-final"), ""), 1);
+        s.responder(&ultimo(&s)[0].id, ChatMcpChoice::Deny).unwrap();
+        assert!(h.join().unwrap().is_err());
+        let logs = bloquear(&s.d.logs).clone();
+        let n = MCP_LIMITS.enviar_auto_por_minuto as usize;
+        assert_eq!(logs.len(), n + 1, "{logs:?}");
+        assert!(logs[..n].iter().all(|l| l.contains(&format!("team:{T1}")) && l.contains("cuenta A")));
+        assert!(logs[n].contains("tope"));
+        assert!(logs.iter().all(|l| !l.contains("secreto")));
+    }
+
+    #[test]
+    fn sin_siempre_activo_una_aprobacion_a_mano_no_deja_linea_de_envio_automatico() {
+        let s = armar();
+        let h = lanzar(&s, linea(&tok_a(), enviar("hola"), ""), 1);
+        s.responder(&ultimo(&s)[0].id, ChatMcpChoice::Once).unwrap();
+        h.join().unwrap().unwrap();
+        assert!(bloquear(&s.d.logs).is_empty());
     }
 
     #[test]

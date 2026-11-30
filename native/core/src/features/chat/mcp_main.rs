@@ -358,10 +358,24 @@ impl AtencionDeps for Interno {
         self.datos.usuario_id()
     }
 
+    /// Entre el clic en «siempre» y acá, la persona pudo apagar el chat o cerrar sesión: en ese caso no se guarda.
     fn guardar_enviar_siempre(&self, usuario: &str) {
-        bloquear(&self.cfg).enviar_siempre = Some(usuario.into());
+        if self.datos.usuario_id().as_deref() != Some(usuario) {
+            return;
+        }
+        {
+            let mut c = bloquear(&self.cfg);
+            if !c.enabled {
+                return;
+            }
+            c.enviar_siempre = Some(usuario.into());
+        }
         self.guardar_o_loguear();
         self.emitir_config();
+    }
+
+    fn registrar(&self, msg: &str) {
+        self.env.log(msg);
     }
 
     fn modo_riesgoso(&self, cuenta: &str, ws: &str) -> Option<ModoRiesgoso> {

@@ -419,9 +419,25 @@ fn apagar_el_interruptor_borra_el_siempre_de_enviar() {
 }
 
 #[test]
-fn responder_siempre_es_una_eleccion_valida() {
-    let m = mundo("mm-sa-5");
-    assert_eq!(m.mcp.responder(&json!("id-que-no-existe"), &json!("always")), Ok(()));
+fn guardar_el_siempre_de_enviar_lo_persiste_a_nombre_del_usuario_y_avisa_a_la_ui() {
+    let m = mundo_con_nucleo("mm-sa-5", Some(json!({"v": 2, "enabled": true, "cuentas": ["a1"], "grants": [], "tokens": {}})), Arc::new(ConSesion));
+    assert_eq!(m.mcp.config()["sendAlways"], false);
+    m.mcp.interno().guardar_enviar_siempre("u1");
+    assert_eq!(guardado(&m)["enviarSiempre"], "u1");
+    assert_eq!(m.mcp.config()["sendAlways"], true);
+    assert!(m.env.emitidos.lock().unwrap().iter().any(|(c, v)| c == "mcpConfig" && v["sendAlways"] == true));
+}
+
+#[test]
+fn el_siempre_no_se_guarda_si_ya_se_apago_el_chat_o_cambio_el_usuario() {
+    let apagado = mundo_con_nucleo("mm-sa-6", Some(json!({"v": 2, "enabled": false, "cuentas": ["a1"], "grants": [], "tokens": {}})), Arc::new(ConSesion));
+    apagado.mcp.interno().guardar_enviar_siempre("u1");
+    assert!(guardado(&apagado).get("enviarSiempre").is_none());
+    assert_eq!(bloquear(&apagado.mcp.interno().cfg).enviar_siempre, None);
+
+    let otro = mundo_con_nucleo("mm-sa-7", Some(json!({"v": 2, "enabled": true, "cuentas": ["a1"], "grants": [], "tokens": {}})), Arc::new(ConSesion));
+    otro.mcp.interno().guardar_enviar_siempre("u2");
+    assert_eq!(bloquear(&otro.mcp.interno().cfg).enviar_siempre, None);
 }
 
 #[test]
