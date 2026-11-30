@@ -169,20 +169,32 @@
   var deLaCuenta = function (e) { return cuentaElegida === TODAS || e.cuentas.length < 2 ? e.sesiones : e.sesiones.filter(function (s) { return s.cuentaId === cuentaElegida; }); };
   var pctDe = function (v) { return v ? v.pct : -1; };
 
+  var cuentasClave = '';
+  function elegirCuenta(id) {
+    cuentaElegida = id;
+    guardar('sloth-cuenta', id);
+    pintar();
+  }
+  $('cuentas').addEventListener('change', function () { elegirCuenta(this.value); });
+
   function pintarCuentas(e) {
     var cont = $('cuentas');
     var varias = e.cuentas.length > 1;
     var existe = e.cuentas.some(function (c) { return c.id === cuentaElegida; });
     if (cuentaElegida === TODAS ? !varias : !existe) cuentaElegida = varias ? TODAS : (e.cuentas[0] || { id: null }).id;
-    cont.textContent = '';
     cont.hidden = !varias;
-    [{ id: TODAS, nombre: 'Todas' }].concat(e.cuentas).forEach(function (c) {
-      var b = el('button', '', c.nombre);
-      b.type = 'button';
-      b.setAttribute('aria-pressed', c.id === cuentaElegida ? 'true' : 'false');
-      b.addEventListener('click', function () { cuentaElegida = c.id; guardar('sloth-cuenta', c.id); pintar(); });
-      cont.appendChild(b);
-    });
+    // Reescribir las opciones con el selector abierto lo cierra en el celu: solo se rearma si cambiaron las cuentas.
+    var clave = JSON.stringify(e.cuentas.map(function (c) { return [c.id, c.nombre]; }));
+    if (clave !== cuentasClave) {
+      cuentasClave = clave;
+      cont.textContent = '';
+      [{ id: TODAS, nombre: 'Todas las cuentas' }].concat(e.cuentas).forEach(function (c) {
+        var o = el('option', '', c.nombre);
+        o.value = c.id;
+        cont.appendChild(o);
+      });
+    }
+    if (cont.value !== cuentaElegida) cont.value = cuentaElegida;
     var enVista = cuentasEnVista(e);
     // Acostado entran dos relojes: con «Todas», los de la cuenta más cerca del límite de 5 h.
     var actual = enVista.slice().sort(function (a, b) { return pctDe(b.cincoHoras) - pctDe(a.cincoHoras); })[0];
@@ -193,15 +205,27 @@
     var tk = 0, msj = 0;
     hoy.forEach(function (c) { tk += c.hoy.tokens; msj += c.hoy.mensajes; });
     $('hoy').textContent = !hoy.length ? 'Hoy: sin datos' : !tk && !msj ? 'Hoy: sin uso todavía' : 'Hoy: ' + tokens(tk) + ' tokens · ' + msj + (msj === 1 ? ' mensaje' : ' mensajes');
-    deslizar();
   }
 
-  // Si las cuentas no entran, el borde derecho se desvanece: hay más deslizando.
-  function deslizar() {
-    var c = $('cuentas');
-    c.classList.toggle('desliza', c.scrollWidth > c.clientWidth + 1 && c.scrollLeft + c.clientWidth < c.scrollWidth - 1);
-  }
-  $('cuentas').addEventListener('scroll', deslizar);
+  // Un dedo de costado pasa a la cuenta de al lado (Todas, cuenta 1, cuenta 2... y vuelve a Todas). Con la terminal abierta
+  // no corre: ahí un dedo es para desplazar el texto.
+  var gestoCuenta = null;
+  var raiz = $('app');
+  raiz.addEventListener('touchstart', function (ev) {
+    var uno = ev.touches.length === 1 && $('term').hidden && !(ev.target.closest && ev.target.closest('select, input, textarea'));
+    gestoCuenta = uno ? { x: ev.touches[0].clientX, y: ev.touches[0].clientY } : null;
+  }, { passive: true });
+  raiz.addEventListener('touchcancel', function () { gestoCuenta = null; }, { passive: true });
+  raiz.addEventListener('touchend', function (ev) {
+    var g = gestoCuenta;
+    gestoCuenta = null;
+    if (!g || !ultimo || ultimo.cuentas.length < 2 || !ev.changedTouches.length) return;
+    var dx = ev.changedTouches[0].clientX - g.x, dy = ev.changedTouches[0].clientY - g.y;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+    var ids = [TODAS].concat(ultimo.cuentas.map(function (c) { return c.id; }));
+    var i = Math.max(0, ids.indexOf(cuentaElegida));
+    elegirCuenta(ids[(i + (dx < 0 ? 1 : -1) + ids.length) % ids.length]);
+  }, { passive: true });
 
   function ventanaCompacta(nombre, v) {
     var cel = el('div', 'lim-v');
@@ -466,7 +490,7 @@
     var n = filas.filter(function (li) { return li.classList.contains('fuera'); }).length;
     mas.textContent = '+' + n + ' más · parado se ven todas';
   }
-  window.addEventListener('resize', function () { recortarLista(); deslizar(); });
+  window.addEventListener('resize', function () { recortarLista(); });
 
   Object.keys(FILTROS).forEach(function (k) {
     $('f-' + k).addEventListener('click', function () { filtroEstado = filtroEstado === k ? null : k; pintar(); });
@@ -641,6 +665,9 @@
   var termVista = 'pc', termHoriz = false, termAlto = 0, botonesTecla = [];
   var TERM_SEGUIR_INMEDIATO = 8000;
   var TERM_FUENTE_MIN = 8, TERM_FUENTE_MAX = 15, TERM_FUENTE_CELU = 13.5;
+  // Con dos dedos la letra se agranda o achica a mano (más allá del ajuste automático); «Vista PC/celu» vuelve al automático.
+  var TERM_ZOOM_MIN = 6, TERM_ZOOM_MAX = 28, claveZoom = 'sloth-term-zoom';
+  var termZoom = (function () { var z = parseFloat(leer(claveZoom)); return z >= TERM_ZOOM_MIN && z <= TERM_ZOOM_MAX ? z : null; })();
   var termMas = false, termParada = false, termTipo = '', termIguales = 0;
   var termGen = 0, termCtl = null, termMirando = false, termFallas = 0, termPausa = 0, termMirarTimer = null, termWatchdog = null;
   var termEscribiendo = false, termEscFallas = 0, termEscTok = 0, termEscTimer = null, termEscCtl = null, termEscWatchdog = null, termN = 0;
@@ -690,18 +717,18 @@
   // La terminal de la PC nunca cambia de tamaño: el celu solo elige cómo mirarla. «PC» muestra todas las columnas con la
   // letra que entre (con un piso legible; si ni así entran, se desliza de costado). «Celu» usa una letra cómoda y la
   // ventana recorre la pantalla de la PC. El texto no se reacomoda al ancho del celu: eso exigiría achicar la terminal de la PC.
-  function encajar() {
+  function encajar(quieto) {
     if (!term || !termTam) return;
     if (term.cols !== termTam.cols || term.rows !== termTam.rows) term.resize(termTam.cols, termTam.rows);
     var px = term.options.fontSize;
     for (var i = 0; i < 3; i++) {
       var c = celda();
       if (!c || !c.w) break;
-      var nuevo = termVista === 'celu' ? TERM_FUENTE_CELU : Math.max(TERM_FUENTE_MIN, Math.min(TERM_FUENTE_MAX, Math.floor(px * anchoUtil() / (c.w * termTam.cols) * 10) / 10));
+      var nuevo = termZoom ? termZoom : termVista === 'celu' ? TERM_FUENTE_CELU : Math.max(TERM_FUENTE_MIN, Math.min(TERM_FUENTE_MAX, Math.floor(px * anchoUtil() / (c.w * termTam.cols) * 10) / 10));
       if (Math.abs(nuevo - px) < 0.1) break;
       term.options.fontSize = px = nuevo;
     }
-    seguirCursor();
+    if (!quieto) seguirCursor();
   }
 
   // El cursor tiene que verse sin que la pantalla salte: solo se mueve lo que falta para que entre en la ventana.
@@ -1168,9 +1195,35 @@
   $('term-vista').addEventListener('click', function () {
     termVista = termVista === 'celu' ? 'pc' : 'celu';
     guardar(claveVista(), termVista);
+    termZoom = null;
+    guardar(claveZoom, '');
     pintarVista();
     encajar();
   });
+  var pinza = null;
+  var entreDedos = function (t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); };
+  $('term-pantalla').addEventListener('touchstart', function (ev) {
+    pinza = term && ev.touches.length === 2 ? { d: entreDedos(ev.touches) || 1, f: term.options.fontSize } : null;
+  }, { passive: true });
+  $('term-pantalla').addEventListener('touchmove', function (ev) {
+    if (!pinza || !term || ev.touches.length !== 2) return;
+    var f = Math.max(TERM_ZOOM_MIN, Math.min(TERM_ZOOM_MAX, Math.round(pinza.f * entreDedos(ev.touches) / pinza.d * 10) / 10));
+    var antes = term.options.fontSize;
+    if (f === antes) return;
+    termZoom = f;
+    encajar(true);
+    // La pantalla de la PC no cambia: al crecer la letra, lo que se miraba se queda en su lugar.
+    var p = $('term-pantalla'), r = term.options.fontSize / antes;
+    p.scrollLeft *= r;
+    p.scrollTop *= r;
+  }, { passive: true });
+  var soltarPinza = function (ev) {
+    if (ev.touches.length >= 2) return;
+    if (pinza && termZoom) guardar(claveZoom, String(termZoom));
+    pinza = null;
+  };
+  $('term-pantalla').addEventListener('touchend', soltarPinza, { passive: true });
+  $('term-pantalla').addEventListener('touchcancel', soltarPinza, { passive: true });
   // El foco tiene que salir de un toque del usuario (iOS no abre el teclado si no): xterm enfoca su textarea oculto y de ahí sale lo tipeado.
   $('term-pantalla').addEventListener('click', function () { if (term && !termCerrada) term.focus(); });
   $('term-pantalla').addEventListener('focusin', function () { setTimeout(alFondo, 350); });
