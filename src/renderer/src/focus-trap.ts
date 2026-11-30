@@ -10,9 +10,16 @@ export function nextFocusIndex(count: number, current: number, shift: boolean): 
 }
 
 /**
- * Si algo que aparece solo (una terminal que terminó de conectar) puede llevarse el foco: solo cuando nadie lo
- * tiene (`activo` es el body o nada) o cuando ya está adentro de su propio panel. Si no, pisa lo que eligió el usuario.
+ * Si algo que aparece solo (una terminal que terminó de conectar) puede llevarse el foco: cuando ya está adentro de
+ * su propio panel, o cuando nadie lo tiene (`activo` es el body o nada) y su panel es el `primero` (el enfocado o,
+ * si no hay, el primero visible). Así al abrir Sloth el foco va siempre al mismo panel, no al que conecta antes.
  */
-export function focoLibrePara(activo: Element | null, body: Element | null, panel: Pick<Element, 'contains'> | null): boolean {
-  return !activo || activo === body || Boolean(panel?.contains(activo))
+export function focoLibrePara(
+  activo: Element | null,
+  body: Element | null,
+  panel: Pick<Element, 'contains'> | null,
+  primero: unknown,
+): boolean {
+  if (activo && panel?.contains(activo)) return true
+  return (!activo || activo === body) && Boolean(panel) && panel === primero
 }
