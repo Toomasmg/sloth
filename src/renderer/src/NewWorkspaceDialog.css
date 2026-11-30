@@ -73,9 +73,6 @@
 .nw-hint.ok {
   color: var(--done);
 }
-.nw-hint--alone {
-  align-self: end;
-}
 .nw-err {
   font-size: var(--fs-12);
   color: var(--danger);

@@ -60,7 +60,7 @@ export function TerminalSection(): React.JSX.Element {
           </Select>
         </Row>
         <Row title={<label htmlFor="f-set-tsize">Tamaño de letra</label>}>
-          <Slider id="f-set-tsize" label="Tamaño de letra de la terminal" value={t.fontSize} min={TERM_FONT.min} max={TERM_FONT.max} format={(v) => `${v} px`} onChange={(fontSize) => save({ terminal: { fontSize } })} />
+          <Slider id="f-set-tsize" label="Tamaño de letra de la terminal" value={t.fontSize} min={TERM_FONT.min} max={TERM_FONT.max} format={(v) => `${String(v).replace('.', ',')} px`} onChange={(fontSize) => save({ terminal: { fontSize } })} />
         </Row>
         <Row title={<label htmlFor="f-set-tline">Altura de línea</label>} hint="Con más de 1, los recuadros de Claude se ven con cortes.">
           <Slider
