@@ -114,6 +114,23 @@ export function groupRows(rows: SessionRow[], pinned: Set<string>, now = Date.no
   return { pins, days }
 }
 
+/** Una fila de la lista del historial; la primera de cada grupo lleva su título. */
+export interface FilaLista {
+  row: SessionRow
+  cabecera?: { label: string; n: number }
+}
+
+/** Los grupos de `groupRows` en una sola lista plana (para dibujarla con ventana virtual): fijadas primero, después los días. */
+export function filasDeGrupos(g: ReturnType<typeof groupRows>): FilaLista[] {
+  const out: FilaLista[] = []
+  const grupo = (label: string, items: SessionRow[]): void => {
+    items.forEach((row, i) => out.push(i === 0 ? { row, cabecera: { label, n: items.length } } : { row }))
+  }
+  grupo('Fijadas', g.pins)
+  for (const d of g.days) grupo(d.label, d.items)
+  return out
+}
+
 export function statusOf(r: SessionRow, livePermissionSpaces: Set<string>): 'perm' | 'ok' | 'int' {
   if (r.spaceId && livePermissionSpaces.has(r.spaceId)) return 'perm'
   return r.status
