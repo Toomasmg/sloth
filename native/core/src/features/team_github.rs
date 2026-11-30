@@ -1,5 +1,5 @@
 //! GitHub para la vista «Equipo», solo lectura: `git remote get-url origin` de cada repo y `gh pr list` por repo. Sin
-//! shell (lista de argumentos), oculto y con timeout. Equivale a src/main/features/team-github.ts.
+//! shell (lista de argumentos), oculto y con timeout.
 use super::proceso::{Ejecutor, Salida};
 use super::team::{parsear_lista_de_prs, remoto_de_github, repo_valido, TeamPr};
 use regex::Regex;

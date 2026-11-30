@@ -1,5 +1,5 @@
-//! Hooks y statusline que Sloth instala en el settings.json de cada cuenta. Equivale a src/main/hooks.ts y a
-//! `envolverStatusline` de src/main/statusline-core.ts. El servidor que recibe los hooks vive en el daemon.
+//! Hooks y statusline que Sloth instala en el settings.json de cada cuenta. El servidor que recibe los hooks
+//! vive en el daemon.
 use crate::respaldo::{respaldar_antes_de_reemplazar, respaldar_una_vez};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;

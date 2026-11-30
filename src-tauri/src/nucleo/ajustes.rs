@@ -1,5 +1,5 @@
-//! `features/settings.json`: la Configuración. Equivale a la parte de disco de src/main/features/settings.ts y a
-//! src/main/features/settings-archivo.ts. Lo que una versión más nueva agregó al archivo y esta no conoce se conserva.
+//! `features/settings.json`: la Configuración. Lo que una versión más nueva agregó al archivo y esta no conoce se
+//! conserva.
 use serde_json::{Map, Value};
 use sloth_core::avisos::Avisos;
 use sloth_core::persistencia::{escribir_json_atomico, leer_json, respaldar, OpcionesLectura};

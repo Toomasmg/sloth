@@ -1,5 +1,4 @@
 //! Cuánto se usó de cada ventana de límite de una cuenta de Codex (`accounts:limitesCodex`), preguntado a `codex app-server`.
-//! Equivale a src/main/codex-limites-core.ts y codex-limites.ts.
 //!
 //! Confirmado con `codex app-server --help` y `generate-json-schema` (codex-cli 0.164), sin arrancar el servidor: habla por
 //! stdio; el pedido es `initialize` (params.clientInfo con name y version), la notificación `initialized` y

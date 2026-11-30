@@ -1,8 +1,8 @@
-//! Cliente del daemon de terminales. Equivale a la parte `DaemonBackend` de src/main/daemon-client.ts: saludo mutuo con
-//! prueba de clave, estado de las sesiones, pedidos con respuesta, reconexión y retiro del daemon del protocolo 1.
-//! Todo es sin I/O propia: `Handshake` y `Estado` son máquinas de estado puras, y lo que toca el pipe va genérico sobre
-//! `Read + Write` o sobre el trait `Conector`, así se prueba con un daemon simulado. Lanzar el proceso del daemon y los
-//! archivos de userData (clave, copia de binarios) quedan para la cáscara.
+//! Cliente del daemon de terminales. Saludo mutuo con prueba de clave, estado de las sesiones, pedidos con respuesta,
+//! reconexión y retiro del daemon del protocolo 1. Todo es sin I/O propia: `Handshake` y `Estado` son máquinas de
+//! estado puras, y lo que toca el pipe va genérico sobre `Read + Write` o sobre el trait `Conector`, así se prueba con
+//! un daemon simulado. Lanzar el proceso del daemon y los archivos de userData (clave, copia de binarios) quedan para
+//! la cáscara.
 use crate::daemon_protocolo::{
     codificar, codificar_hello_legado, es_clave, es_nonce, legacy_pipe_name_for, misma_prueba, nuevo_nonce, prueba_cliente, prueba_daemon, ClientMessage, DaemonMessage, HelloOk, HookEventPayload,
     LectorLineas, PendingPermission, PtyStartResult, SessionInfo, SpawnSpec,

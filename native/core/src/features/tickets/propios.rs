@@ -1,6 +1,6 @@
 //! Conectores que no vienen con Sloth: los que arma la persona y los que trae el .sloth/conectores.json de un repo. Pasan por
 //! el mismo validador que los incluidos y además nunca son «verificados» ni pueden leer con una herramienta que no parezca de
-//! lectura. El hash se inyecta. Equivale a src/main/features/tickets/propios.ts.
+//! lectura. El hash se inyecta.
 use super::conector::{validar_conector, ConectorDef, ConectorMcp};
 use super::errores::ConectorInvalido;
 use super::modelo::{HerramientasVista, OrigenConector, Ordenado, PistasVista, ACCIONES};

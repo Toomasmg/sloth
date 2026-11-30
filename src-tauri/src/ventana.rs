@@ -1,5 +1,5 @@
 //! La ventana principal como la dejaba el main de Electron: tamaño, posición y maximizado entre sesiones
-//! (`window-state.json`, como src/main/window-state.ts) y los enlaces que la interfaz manda al navegador.
+//! (`window-state.json`) y los enlaces que la interfaz manda al navegador.
 use crate::entorno::Entorno;
 use crate::router::Router;
 use serde_json::Value;

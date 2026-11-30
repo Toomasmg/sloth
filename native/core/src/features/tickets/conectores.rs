@@ -1,5 +1,5 @@
 //! Los conectores que vienen con Sloth. Los datos están en `conectores_incluidos.json`, generado con el validador de
-//! TypeScript a partir de src/main/features/tickets/conectores/*.ts, y acá pasan por el mismo validador que los propios.
+//! TypeScript a partir de los conectores de TypeScript, y acá pasan por el mismo validador que los propios.
 use super::conector::{validar_conector, ConectorDef};
 use serde_json::Value;
 use std::sync::LazyLock;

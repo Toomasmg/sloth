@@ -1,6 +1,5 @@
 //! «Reportar un problema»: filtro de datos personales, cuerpo del issue, URL con host fijo y lectura del final del
-//! registro. Equivale a src/main/features/report-core.ts y a la validación de `submit` en report.ts. La captura de
-//! pantalla y el navegador quedan del lado del SO.
+//! registro. La captura de pantalla y el navegador quedan del lado del SO.
 use crate::perfiles_core::es_blanco_js;
 use fancy_regex::{Captures, Regex, RegexBuilder};
 use serde_json::Value;

@@ -1,4 +1,4 @@
-//! Copiar una conversación de una cuenta a otra. Equivale a src/main/features/move-account-core.ts.
+//! Copiar una conversación de una cuenta a otra.
 //!
 //! Claude guarda cada conversación en `<CLAUDE_CONFIG_DIR>/projects/<slug del cwd>/<uuid>.jsonl`, y sus subagentes y
 //! resultados de herramientas en la carpeta homónima `<uuid>/`.

@@ -1,4 +1,4 @@
-//! Entorno de la terminal de un espacio. Equivale a src/main/hook-env-core.ts.
+//! Entorno de la terminal de un espacio.
 use std::collections::BTreeMap;
 
 pub struct DatosHook {

@@ -1,6 +1,6 @@
-//! Cifrado del archivo .sloth con contraseña (equivale a src/main/features/export-crypto.ts): AES-256-GCM con la clave
-//! derivada con scrypt y una sal aleatoria por archivo. El formato es el mismo byte a byte: un export de la versión
-//! Electron se abre acá y al revés (ver los fixtures de `native/core/fixtures/export`, generados con Node).
+//! Cifrado del archivo .sloth con contraseña: AES-256-GCM con la clave derivada con scrypt y una sal aleatoria por
+//! archivo. El formato es el mismo byte a byte: un export de la versión Electron se abre acá y al revés (ver los
+//! fixtures de `native/core/fixtures/export`, generados con Node).
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};
 use base64::alphabet;

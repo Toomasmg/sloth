@@ -1,6 +1,6 @@
-//! Lógica de git/gh de la función «git», sin shell ni Electron. Equivale a src/main/features/git-ops.ts.
-//! Los parseos y validaciones son funciones puras; las operaciones reciben un `Git<E>` (ver git_run) para poder probarlas
-//! con un ejecutor simulado o contra repos temporales reales.
+//! Lógica de git/gh de la función «git», sin shell ni Electron. Los parseos y validaciones son funciones puras; las
+//! operaciones reciben un `Git<E>` (ver git_run) para poder probarlas con un ejecutor simulado o contra repos temporales
+//! reales.
 use crate::git_run::{is_dir, rama_segura, readable, Ejecutor, Git, GitError, Motivo, OpcionesRun, Programa, PROTECTED};
 use serde::Serialize;
 use serde_json::Value;

@@ -1,6 +1,5 @@
 //! La actividad de cada perfil (`<perfil>/actividad/actividad*.jsonl`): una línea por espacio abierto, ticket empezado o PR
-//! creado. Equivale a src/main/perfiles-actividad.ts: mismo formato, misma rotación (tres archivos de 256 KB) y lo que se lee
-//! del disco no se confía.
+//! creado. Mismo formato, misma rotación (tres archivos de 256 KB) y lo que se lee del disco no se confía.
 use serde_json::{Map, Value};
 use std::fs::{self, OpenOptions};
 use std::io::{ErrorKind, Write};

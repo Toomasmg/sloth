@@ -1,7 +1,7 @@
 //! Qué servidores MCP tiene cada cuenta y cuál le sirve a cada conector. Un preset espera un prefijo (p. ej. el conector de
 //! claude.ai `mcp__claude_ai_Gruv__`), pero la cuenta puede tener el mismo sistema como MCP propio con otro nombre
 //! (`gruv-tomy`): se adapta solo el prefijo, nunca las herramientas. Lo que viene de `system/init` o de Claude es dato no
-//! confiable: se valida todo. Equivale a src/main/features/tickets/cuentas.ts.
+//! confiable: se valida todo.
 use super::conector::{ConectorMcp, CORTO_RE, PREFIJO_RE};
 use super::errores::{ErrorTickets, Res};
 use super::modelo::{CuentaRevisada, Disponibilidad, EstadoMcp, OpcionServidor, Ordenado, ServidorMcp};

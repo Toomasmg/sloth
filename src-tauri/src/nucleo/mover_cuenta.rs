@@ -1,8 +1,7 @@
-//! «Mover espacio a otra cuenta», como src/main/features/move-account.ts. Es siempre manual: Sloth no cambia de cuenta
-//! solo. La conversación de Claude se copia a la carpeta de la cuenta destino y la terminal arranca una vez con
-//! `claude --resume <id>`; los archivos del proyecto no se tocan. Es del núcleo porque cambia la cuenta del espacio,
-//! cierra y reabre su terminal y escribe el resumen en el primer `SessionStart`. Lo puro está en
-//! `sloth_core::features::move_account`.
+//! «Mover espacio a otra cuenta». Es siempre manual: Sloth no cambia de cuenta solo. La conversación de Claude se
+//! copia a la carpeta de la cuenta destino y la terminal arranca una vez con `claude --resume <id>`; los archivos del
+//! proyecto no se tocan. Es del núcleo porque cambia la cuenta del espacio, cierra y reabre su terminal y escribe el
+//! resumen en el primer `SessionStart`. Lo puro está en `sloth_core::features::move_account`.
 use super::arranque::ahora_ms;
 use super::Nucleo;
 use serde_json::{json, Map, Value};

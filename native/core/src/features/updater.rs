@@ -1,5 +1,5 @@
 //! Actualizaciones: el estado que ve la UI (`feat:updater:status`) y cómo cambia en cada paso, el canal, «Más tarde» y
-//! los textos de error. Equivale a src/main/features/updater-core.ts y a las transiciones de updater.ts; la búsqueda y
+//! los textos de error. La búsqueda y
 //! la descarga (el updater firmado de Tauri) y el reloj entran desde afuera.
 use super::updater_notas::GrupoNotas;
 use serde::Serialize;

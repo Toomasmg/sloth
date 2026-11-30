@@ -1,5 +1,5 @@
 //! Función «celular»: un visor en el celu con las sesiones, el uso de cada cuenta y, si se deja, aprobar permisos y abrir
-//! las terminales. Equivale a `src/main/features/celular*.ts`. Lo puro (sellos, validación, estado, acceso, esperas) vive
+//! las terminales. Lo puro (sellos, validación, estado, acceso, esperas) vive
 //! en módulos que se prueban solos; `principal` los junta, y lo que toca la app o el SO entra por
 //! `contexto::ContextoCelular`, que implementa la cáscara.
 pub mod acceso;

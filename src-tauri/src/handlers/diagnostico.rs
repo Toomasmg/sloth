@@ -1,5 +1,5 @@
-//! Diagnóstico (`feat:diagnostico:*`), como src/main/features/diagnostico.ts. Lo atiende el núcleo porque vive de lo
-//! que tiene él: el log en memoria, la marca de cierre inesperado y los ajustes.
+//! Diagnóstico (`feat:diagnostico:*`). Lo atiende el núcleo porque vive de lo que tiene él: el log en memoria, la
+//! marca de cierre inesperado y los ajustes.
 use super::arg;
 use super::report::{arquitectura, producto_y_release};
 use crate::nucleo::arranque::ahora_ms;

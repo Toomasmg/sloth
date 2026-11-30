@@ -1,5 +1,5 @@
-//! Los canales de «rendimiento» (`feat:rendimiento:*`), como src/main/features/rendimiento.ts. El Job lo arma el núcleo
-//! (`nucleo/rendimiento.rs`), que tiene los ajustes, el daemon y la energía.
+//! Los canales de «rendimiento» (`feat:rendimiento:*`). El Job lo arma el núcleo (`nucleo/rendimiento.rs`), que tiene
+//! los ajustes, el daemon y la energía.
 use super::a_json;
 use crate::nucleo::Nucleo;
 use crate::router::Router;

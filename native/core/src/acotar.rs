@@ -1,5 +1,5 @@
 //! Recortes de texto medidos en unidades UTF-16, como `String.length` de JavaScript, para que los límites del log
-//! den lo mismo que en src/main/diag/redactar.ts (`acotar`).
+//! den lo mismo que con la interfaz.
 
 fn utf16(c: char) -> usize {
     c.len_utf16()

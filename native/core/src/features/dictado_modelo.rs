@@ -1,7 +1,7 @@
-//! Bajada verificada del modelo de Whisper (equivale a src/main/dictado-modelo.ts). Es un dato, nunca se ejecuta: se escribe
-//! en un .part, se compara el SHA-256 y recién entonces se renombra, así el nombre final solo existe con el contenido
-//! correcto. La red y el disco se inyectan (`ModeloDeps`) para poder probarlo; quien baja de verdad implementa la
-//! inactividad (sin recibir un solo byte durante `inactividad_ms` el intento se da por caído) en `fetch` y en el cuerpo.
+//! Bajada verificada del modelo de Whisper. Es un dato, nunca se ejecuta: se escribe en un .part, se compara el SHA-256 y
+//! recién entonces se renombra, así el nombre final solo existe con el contenido correcto. La red y el disco se inyectan
+//! (`ModeloDeps`) para poder probarlo; quien baja de verdad implementa la inactividad (sin recibir un solo byte durante
+//! `inactividad_ms` el intento se da por caído) en `fetch` y en el cuerpo.
 use super::url_lite;
 use sha2::{Digest, Sha256};
 use std::path::Path;

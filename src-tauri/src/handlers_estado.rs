@@ -1,6 +1,5 @@
 //! Canales del núcleo que atiende Rust: estado, cuentas, espacios, terminales, portapapeles, diálogos y la función
-//! `settings`. Mismos nombres y mismas validaciones que src/main/index.ts y src/main/features/settings.ts (los
-//! argumentos llegan sin validar).
+//! `settings`. Los argumentos llegan sin validar.
 use crate::handlers::arg;
 use crate::nucleo::arranque::ahora_ms;
 use crate::nucleo::Nucleo;

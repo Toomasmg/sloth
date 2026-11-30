@@ -1,6 +1,6 @@
 //! Bandeja del sistema: quién trabaja y quién te necesita, el tooltip y el menú, qué pasa al tocar la X (bandeja, aviso o
 //! cerrar) con los textos de sus diálogos, el punto ámbar de la barra de tareas y `features/tray.json` (versionado).
-//! Equivale a la lógica de src/main/features/tray.ts, tray-dot.ts y tray-settings.ts; la ventana y los diálogos son de afuera.
+//! La ventana y los diálogos son de afuera.
 use crate::avisos::Avisos;
 use crate::persistencia::{escribir_json_atomico, leer_json, respaldar, OpcionesLectura};
 use crate::versionado::{migrar, EstadoVersion, Migraciones};

@@ -1,4 +1,4 @@
-//! Perfiles: validación del índice, nombres e ids, y qué terminales son de cada perfil. Equivale a src/main/perfiles-core.ts.
+//! Perfiles: validación del índice, nombres e ids, y qué terminales son de cada perfil.
 use crate::versionado::{migrar, EstadoVersion, Migraciones};
 use serde_json::Value;
 use std::path::{Component, Path, PathBuf};

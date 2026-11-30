@@ -1,6 +1,5 @@
-//! Lo que cada agente (Claude Code, Codex, Copilot) pide al sistema de archivos y al entorno: login, carpeta de la cuenta,
-//! variables a quitar y argv. Equivale a src/main/proveedor-claude.ts, proveedor-codex.ts, proveedor-copilot.ts y proveedor-tipos.ts.
-//! Los avisos del logger global del original se devuelven como valores: quien llama decide cómo mostrarlos.
+//! Lo que cada agente (Claude Code, Codex, Copilot) pide al sistema de archivos y al entorno: login, carpeta de la cuenta, variables
+//! a quitar y argv. Los avisos del logger global del original se devuelven como valores: quien llama decide cómo mostrarlos.
 use crate::proveedores::ProveedorId;
 use crate::shell_args::{claude_with_prompt, prompt_line};
 use std::fs::{self, OpenOptions};

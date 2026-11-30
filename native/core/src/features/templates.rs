@@ -1,5 +1,5 @@
 //! Plantillas de espacio: variables, validación de lo que llega por IPC y el archivo `templates.json` (versionado).
-//! Equivale a src/shared/templates-shared.ts y src/main/features/templates-core.ts. La carpeta, las cuentas, el reloj y
+//! Equivale a src/shared/templates-shared.ts. La carpeta, las cuentas, el reloj y
 //! el generador de ids entran como datos o closures.
 use super::cortar_utf16;
 use crate::avisos::Avisos;

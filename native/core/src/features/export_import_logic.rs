@@ -1,4 +1,4 @@
-//! Lógica pura de exportar/importar la configuración (equivale a src/main/features/export-import-logic.ts).
+//! Lógica pura de exportar/importar la configuración.
 //!
 //! Formato 2 (`.sloth`, o `.json` sin cifrar): {formato, formatoVersion: 2, versión, exportado, ...grupos}. Con contraseña,
 //! el archivo es {formato, formatoVersion, versión, exportado, cifrado, datos} (ver export_crypto.rs). Todos los campos

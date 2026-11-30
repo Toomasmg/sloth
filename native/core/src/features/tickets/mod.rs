@@ -1,5 +1,5 @@
 //! La feature «tickets»: consultar y escribir tickets de un sistema externo (Jira, Gruv, GitHub…) con `claude -p`,
-//! `codex exec` o `gh`. Equivale a src/main/features/tickets/. Lo puro (prompts, lectura de lo que devuelve el agente,
+//! `codex exec` o `gh`. Lo puro (prompts, lectura de lo que devuelve el agente,
 //! validaciones, formatos de userData) está en módulos que se prueban solos; correr el agente es el trait `Ejecutor`.
 pub mod conector;
 pub mod conectores;

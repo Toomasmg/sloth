@@ -1,6 +1,6 @@
-//! Correr git / gh sin shell (lista de argumentos), oculto en Windows y con timeout. Equivale a src/main/features/git-run.ts.
-//! Lo puro (argv, entorno seguro, filtros, textos de error, validaciones) va aparte de lo que lanza procesos: `Ejecutor`
-//! es el único que toca `std::process`, y los tests de las demás piezas usan uno simulado.
+//! Correr git / gh sin shell (lista de argumentos), oculto en Windows y con timeout. Lo puro (argv, entorno seguro, filtros,
+//! textos de error, validaciones) va aparte de lo que lanza procesos: `Ejecutor` es el único que toca `std::process`, y los
+//! tests de las demás piezas usan uno simulado.
 use std::collections::HashMap;
 use std::fmt;
 use std::io::{Read, Write};

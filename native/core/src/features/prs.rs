@@ -1,6 +1,5 @@
-//! Función «prs»: los PR abiertos de los repos de GitHub que usan los espacios. Equivale a src/main/features/prs-core.ts
-//! (consultas a gh y validación de lo que devuelve GitHub), a la parte decidible de prs.ts y a `rebaseBlocker` de
-//! src/shared/prs.ts. Lo que corre procesos pasa por el `Ejecutor` y el `EntornoPrs` que se inyectan.
+//! Función «prs»: los PR abiertos de los repos de GitHub que usan los espacios.
+//! Incluye las consultas a gh, la validación de lo que devuelve GitHub y `rebaseBlocker` (src/shared/prs.ts). Lo que corre procesos pasa por el `Ejecutor` y el `EntornoPrs` que se inyectan.
 use super::proceso::{legible, nombre_de_rama_valido, normalizar_ruta, Ejecutor, Salida};
 use crate::avisos::Avisos;
 use crate::persistencia::{escribir_json_atomico, leer_json, OpcionesLectura};

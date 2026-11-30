@@ -1,6 +1,6 @@
-//! Canales `feat:broadcast:*` en Rust, como src/main/features/broadcast.ts. El envío lo hace la interfaz (`pty:write` y
-//! la cola de los espacios que trabajan); acá solo se guardan los «Últimos envíos» en `features/broadcast.json` para
-//! repetirlos después de reiniciar Sloth. La validación está en `sloth_core::features::broadcast`.
+//! Canales `feat:broadcast:*` en Rust. El envío lo hace la interfaz (`pty:write` y la cola de los espacios que
+//! trabajan); acá solo se guardan los «Últimos envíos» en `features/broadcast.json` para repetirlos después de
+//! reiniciar Sloth. La validación está en `sloth_core::features::broadcast`.
 use super::arg;
 use crate::entorno::Entorno;
 use crate::router::Router;

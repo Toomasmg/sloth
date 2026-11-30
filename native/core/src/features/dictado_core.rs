@@ -1,5 +1,4 @@
-//! Dictado con Whisper (equivale a src/main/dictado-core.ts, src/shared/dictado.ts, src/shared/wav.ts y lo puro de
-//! features/dictado.ts): la UI graba un WAV de 16 kHz, main lo pasa por whisper-cli y devuelve el texto. Acá va lo que no
+//! Dictado con Whisper: la UI graba un WAV de 16 kHz, main lo pasa por whisper-cli y devuelve el texto. Acá va lo que no
 //! toca el micrófono ni la inferencia: elegir el modelo, armar los argumentos, limpiar la salida y los errores.
 use super::dictado_modelo::{ErrorModelo, ModeloError};
 use super::export_import_logic::cortar16;

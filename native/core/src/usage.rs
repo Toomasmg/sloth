@@ -1,6 +1,6 @@
-//! Escáner de uso de tokens de cada cuenta, a partir de los transcripts `.jsonl` del agente. Equivale a src/main/usage.ts.
-//! Lo puro (`parse_line`, `acumular`, `medianoche_local`) no toca disco; `EscanerUso` lee de a bloques y solo lo que se agregó.
-//! Los escaneos son síncronos: no hace falta el «ya hay uno en curso» del original, quien llame serializa.
+//! Escáner de uso de tokens de cada cuenta, a partir de los transcripts `.jsonl` del agente. Lo puro (`parse_line`, `acumular`,
+//! `medianoche_local`) no toca disco; `EscanerUso` lee de a bloques y solo lo que se agregó. Los escaneos son síncronos: no
+//! hace falta el «ya hay uno en curso» del original, quien llame serializa.
 use crate::cupo::{tokens_cupo, ventana_activa, EventoUso, VentanaUso};
 use crate::features::celular::tipos::numero_js;
 use crate::proveedores::{proveedor_id_de, ProveedorId};

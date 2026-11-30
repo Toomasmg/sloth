@@ -1,5 +1,5 @@
-//! Alta, baja y ajustes de cuentas: las decisiones puras de los canales `accounts:*` de src/main/index.ts y
-//! src/main/accounts.ts. Lo que toca el daemon, los hooks o el login queda a cargo de quien llama.
+//! Alta, baja y ajustes de cuentas: las decisiones puras de los canales `accounts:*`. Lo que toca el daemon, los hooks
+//! o el login queda a cargo de quien llama.
 use crate::ipc_guard::id_valido;
 use crate::perfiles_core::es_blanco_js;
 use crate::proveedores::{capacidades_de, motivo_no_agregar, motivo_sin_capacidad, proveedor_id_de, ProveedorId};

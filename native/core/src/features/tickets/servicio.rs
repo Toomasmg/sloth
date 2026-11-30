@@ -1,4 +1,4 @@
-//! Las decisiones puras de src/main/features/tickets/index.ts: validar los argumentos que llegan por IPC (no vienen validados),
+//! Las decisiones puras de la feature «tickets»: validar los argumentos que llegan por IPC (no vienen validados),
 //! las reglas de cambio de conector, servidor, filtro y configuración, qué se puede hacer con un ticket, y armar lo que ve la
 //! interfaz. Lo que depende de Electron, de las cuentas, de las carpetas o de correr un agente queda detrás de `Entorno`, que
 //! implementa quien use esto; acá no se corre nada.

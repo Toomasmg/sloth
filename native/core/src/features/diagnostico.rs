@@ -1,5 +1,4 @@
-//! Diagnóstico para pegar en un reporte. Equivale a src/main/diag/{diagnostico-texto,limite,error-renderer,estado,sesion}.ts
-//! y a las partes puras de features/diagnostico.ts. El logger, las versiones y el SO los aporta quien llama.
+//! Diagnóstico para pegar en un reporte. El logger, las versiones y el SO los aporta quien llama.
 use super::redactar::acotar;
 pub use crate::logger::{EntradaLog, Nivel};
 use serde_json::Value;

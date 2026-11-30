@@ -1,5 +1,5 @@
-//! Lectura y escritura de los JSON del usuario. Equivale a src/main/json-file.ts: tmp + fsync + rename, archivos
-//! dañados que se apartan en vez de pisarse, solo lectura cuando no se puede leer ni apartar, respaldos podados.
+//! Lectura y escritura de los JSON del usuario. Tmp + fsync + rename, archivos dañados que se apartan en vez de
+//! pisarse, solo lectura cuando no se puede leer ni apartar, respaldos podados.
 use crate::avisos::Avisos;
 use serde_json::Value;
 use std::collections::HashSet;

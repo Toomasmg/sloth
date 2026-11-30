@@ -1,5 +1,5 @@
-//! El estado que ve la interfaz y las reglas de la ventana y del arranque de src/main/index.ts. Lo que es Electron
-//! (BrowserWindow, bandeja, menús, `app.*`, protocolos, permisos de Chromium) queda detrás del trait `Plataforma`.
+//! El estado que ve la interfaz y las reglas de la ventana y del arranque. Lo que es de la plataforma
+//! (ventana, bandeja, menús, `app.*`, protocolos, permisos de Chromium) queda detrás del trait `Plataforma`.
 use crate::agent_machine::{siguiente_estado, EntradaAgente, EstadoAgente};
 use crate::store::{CausaSoloLectura, SoloLecturaStore};
 use crate::window_state_core::Rect;

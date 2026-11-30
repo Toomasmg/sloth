@@ -1,6 +1,6 @@
 //! El dueño del estado de Sloth en la cáscara de Tauri: cuentas, espacios y paneles (`sloth-state.json`), la
-//! Configuración (`features/settings.json`), las terminales (el daemon) y el estado de cada agente. Equivale al cuerpo
-//! de src/main/index.ts; ver docs/migracion-rust.md.
+//! Configuración (`features/settings.json`), las terminales (el daemon) y el estado de cada agente.
+//! Ver docs/migracion-rust.md.
 pub mod ajustes;
 pub mod arranque;
 pub mod celular;

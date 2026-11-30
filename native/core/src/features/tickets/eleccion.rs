@@ -1,4 +1,4 @@
-//! Qué cuenta consulta los tickets. Equivale a src/main/features/tickets/eleccion.ts.
+//! Qué cuenta consulta los tickets.
 use super::motor_tickets::motor_de;
 use crate::proveedores::capacidades_de;
 use serde_json::Value;

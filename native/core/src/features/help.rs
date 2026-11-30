@@ -1,5 +1,4 @@
-//! Lógica pura de «help» (Novedades): comparación de versiones x.y.z y filtro del changelog. Equivale a
-//! src/main/features/help-core.ts y a la decisión de `feat:help:whatsnew` de help.ts.
+//! Lógica pura de «help» (Novedades): comparación de versiones x.y.z y filtro del changelog.
 use serde_json::{json, Value};
 use std::cmp::Ordering;
 
