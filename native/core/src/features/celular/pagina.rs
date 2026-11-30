@@ -1,6 +1,5 @@
-//! La página del celu: HTML, CSS y JS sin dependencias, servidos por la PC. Son archivos estáticos en `pagina/`,
-//! idénticos byte a byte a lo que armaba `celular-pagina.ts` (`generar-fixtures.mjs --assets` los extrae y los tests
-//! comparan la huella con la del TypeScript). Acostado es el visor; parado, la lista completa. Todo lo que viene de la PC
+//! La página del celu: HTML, CSS y JS sin dependencias, servidos por la PC. Son archivos estáticos en `pagina/`, que
+//! también publica `scripts/build-celu-web.mjs` en GitHub Pages. Acostado es el visor; parado, la lista completa. Todo lo que viene de la PC
 //! se pone con `textContent`: los nombres de los espacios son datos del usuario.
 use serde_json::json;
 use std::sync::LazyLock;
@@ -39,28 +38,13 @@ pub fn manifiesto() -> String {
 mod tests {
     use super::*;
     use serde_json::Value;
-    use sha2::{Digest, Sha256};
 
     fn fixtures() -> Value {
         serde_json::from_str(include_str!("fixtures/ts.json")).unwrap()
     }
 
-    fn comparar(nombre: &str, contenido: &str) {
-        let h = &fixtures()["pagina"][nombre];
-        assert_eq!(hex::encode(Sha256::digest(contenido.as_bytes())), h["sha256"].as_str().unwrap(), "{nombre}: la huella no es la del TypeScript");
-        assert_eq!(contenido.len() as u64, h["utf8"].as_u64().unwrap(), "{nombre}: el largo");
-    }
-
     #[test]
-    fn el_html_el_css_y_el_js_son_identicos_byte_a_byte_a_los_del_typescript() {
-        comparar("html", PAGINA_HTML);
-        comparar("css", PAGINA_CSS);
-        comparar("sello_js", SELLO_JS);
-        comparar("js", &PAGINA_JS);
-    }
-
-    #[test]
-    fn el_manifiesto_es_el_mismo_json_que_el_del_typescript() {
+    fn el_manifiesto_es_el_mismo_json_que_el_de_la_version_typescript() {
         assert_eq!(manifiesto(), fixtures()["pagina"]["manifiesto"].as_str().unwrap());
     }
 

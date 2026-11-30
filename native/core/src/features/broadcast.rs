@@ -1,7 +1,32 @@
-//! «Últimos envíos» de Enviar a varios: validación de cada entrada y la lista guardada en `broadcast.json`. Equivale a
-//! src/main/features/broadcast.ts; el envío en sí lo hace la interfaz.
+//! «Últimos envíos» de Enviar a varios: validación de cada entrada y la lista guardada en `broadcast.json`. El envío en sí lo hace la interfaz.
 use crate::perfiles_core::es_blanco_js;
+use crate::persistencia::con_version;
+use crate::versionado::Migraciones;
 use serde_json::{json, Map, Number, Value};
+
+/// `broadcast.json`: la v1 era la lista pelada; desde la v2 es `{ version, entries }`.
+pub const VERSION_ARCHIVO: u32 = 2;
+/// Dónde queda la lista: también la clave con la que la lectura envuelve la lista pelada de la v1.
+pub const CLAVE_LISTA: &str = "entries";
+
+/// La lectura ya envuelve la lista de la v1 en `entries` (`con_lista_v1`): de la 1 a la 2 no queda nada por cambiar.
+pub fn migraciones_archivo() -> Migraciones {
+    let mut m = Migraciones::new();
+    m.insert(1, Box::new(Ok));
+    m
+}
+
+/// Valida el archivo ya migrado. Un objeto sin lista no tiene envíos.
+pub fn leer_archivo(raw: &Value) -> Option<Vec<Envio>> {
+    match raw.as_object()?.get(CLAVE_LISTA) {
+        None => Some(Vec::new()),
+        Some(l) => leer_lista(l),
+    }
+}
+
+pub fn archivo_a_json(l: &[Envio]) -> Value {
+    con_version(VERSION_ARCHIVO, json!({ CLAVE_LISTA: lista_a_json(l) }))
+}
 
 pub const MAX_ENTRIES: usize = 6;
 const MAX_TEXT: usize = 2000;
@@ -122,5 +147,41 @@ mod tests {
         let n = sumar(&actual, &e("9")).unwrap();
         assert_eq!(n.iter().map(|x| x.id.as_str()).collect::<Vec<_>>(), ["9", "1", "2", "3", "4", "5"]);
         assert_eq!(sumar(&actual, &json!({})), Err("Envío inválido.".to_string()));
+    }
+
+    fn leer_de(texto: &str) -> (crate::persistencia::LecturaJson<Vec<Envio>>, std::path::PathBuf) {
+        static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let d = std::env::temp_dir().join(format!("sloth-broadcast-rs-{}-{}", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("broadcast.json");
+        std::fs::write(&f, texto).unwrap();
+        let m = migraciones_archivo();
+        let por_defecto = Vec::new;
+        let o = crate::persistencia::OpcionesLectura::nuevas(&leer_archivo, &por_defecto).con_version(VERSION_ARCHIVO, &m).con_lista_v1(CLAVE_LISTA);
+        (crate::persistencia::leer_json(&f, &o, &crate::avisos::Avisos::nuevo()), f)
+    }
+
+    #[test]
+    fn el_archivo_viejo_de_la_lista_pelada_se_sigue_leyendo_y_se_guarda_con_version() {
+        let (r, f) = leer_de(&json!([e("1"), e("2")]).to_string());
+        assert_eq!(r.valor.iter().map(|x| x.id.as_str()).collect::<Vec<_>>(), ["1", "2"]);
+        assert!(r.apartado.is_none() && !r.solo_lectura);
+        crate::persistencia::escribir_json_atomico(&f, &archivo_a_json(&r.valor)).unwrap();
+        let escrito: Value = serde_json::from_str(&std::fs::read_to_string(&f).unwrap()).unwrap();
+        assert_eq!(escrito["version"], 2);
+        assert_eq!(escrito["entries"][1]["id"], "2");
+        let (r2, _) = leer_de(&escrito.to_string());
+        assert_eq!(r2.valor, r.valor);
+    }
+
+    #[test]
+    fn un_archivo_de_una_version_mas_nueva_no_se_reescribe() {
+        let futuro = json!({ "version": 3, "entries": [e("1")], "otra": true }).to_string();
+        let (r, f) = leer_de(&futuro);
+        assert_eq!(r.valor.len(), 1);
+        assert!(r.solo_lectura);
+        assert!(!crate::persistencia::escribir_json_atomico(&f, &archivo_a_json(&[])).unwrap());
+        assert_eq!(std::fs::read_to_string(&f).unwrap(), futuro);
     }
 }

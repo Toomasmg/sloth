@@ -1,5 +1,4 @@
-//! Corre una función sobre cada elemento con hasta `n` a la vez, en el orden de la lista. Equivale a
-//! src/main/features/tickets/concurrencia.ts.
+//! Corre una función sobre cada elemento con hasta `n` a la vez, en el orden de la lista.
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 

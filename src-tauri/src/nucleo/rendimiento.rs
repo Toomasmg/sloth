@@ -1,8 +1,7 @@
-//! «Rendimiento», como src/main/features/rendimiento.ts: pone un tope de RAM y de núcleos a las terminales (y a todo lo
-//! que corre en ellas) con un Job Object de Windows, y cambia de perfil al enchufar o desenchufar la notebook. Es del
-//! núcleo porque vive de sus ajustes, del daemon y de la energía; las decisiones y el script están en
-//! `sloth_core::features::rendimiento`. En Tauri siempre hay daemon: entra al Job y sus terminales nuevas lo heredan,
-//! así que no hace falta sumarlas al abrir cada una (lo que Electron hace sin daemon).
+//! «Rendimiento»: pone un tope de RAM y de núcleos a las terminales (y a todo lo que corre en ellas) con un Job Object
+//! de Windows, y cambia de perfil al enchufar o desenchufar la notebook. Es del núcleo porque vive de sus ajustes, del
+//! daemon y de la energía; las decisiones y el script están en `sloth_core::features::rendimiento`. En Tauri siempre
+//! hay daemon: entra al Job y sus terminales nuevas lo heredan, así que no hace falta sumarlas al abrir cada una.
 use super::arranque::ahora_ms;
 use serde_json::Value;
 use sloth_core::features::proceso::Ejecutor;

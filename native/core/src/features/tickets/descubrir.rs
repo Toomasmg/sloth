@@ -1,6 +1,6 @@
 //! «Descubrir herramientas» al armar un conector propio: qué herramientas de un prefijo MCP tiene la cuenta en claude.ai.
 //! Se lee del mensaje `system/init` de `--verbose`, que las lista aunque no se pueda llamar a ninguna; si no vinieran ahí,
-//! se le pide la lista a Claude como respaldo. Equivale a src/main/features/tickets/descubrir.ts.
+//! se le pide la lista a Claude como respaldo.
 use super::conector::{CORTO_RE, PREFIJO_RE};
 use super::cuentas::servidores_de_salida;
 use super::errores::{ErrorTickets, Res};

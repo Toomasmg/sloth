@@ -4,7 +4,7 @@ import { openDrawer } from '../git/store'
 import { BranchIcon, DoneIcon, PlusIcon, SearchIcon } from '../../icons/SlothIcons'
 import { Modal } from '../../Modal'
 import { View } from '../../ui/View'
-import { EmptyState, PageHead } from '../../ui'
+import { EmptyState, PageHead, Select } from '../../ui'
 import { closeRamas, setRamasCandidates, setRamasDialog, useRamas } from './store'
 
 // ---------- Tipos (los mismos que devuelve main) ----------
@@ -406,14 +406,14 @@ export function RamasPage(): React.JSX.Element | null {
               <SearchIcon size={14} />
               <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar rama, carpeta o espacio" aria-label="Buscar rama, carpeta o espacio" />
             </label>
-            <select className="f-wt-select" value={repoF} onChange={(e) => setRepoF(e.target.value)} aria-label="Filtrar por repositorio">
+            <Select className="f-wt-select" value={repoF} onChange={(e) => setRepoF(e.target.value)} aria-label="Filtrar por repositorio">
               <option value="todos">Todos los repos</option>
               {(repos ?? []).map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.id}
                 </option>
               ))}
-            </select>
+            </Select>
             <button type="button" className={`f-wt-pill ${soloCambios ? 'on' : ''}`} aria-pressed={soloCambios} onClick={() => setSoloCambios((v) => !v)}>
               Solo con cambios
             </button>
@@ -710,13 +710,13 @@ function NuevaDialog({ repos, onDone, onClose }: { repos: RepoView[]; onDone: (m
         <div className="f-wt-form">
           <label className="f-wt-field">
             <span>Repositorio</span>
-            <select className="f-wt-select" value={repo?.mainPath ?? ''} onChange={(e) => { setRepoPath(e.target.value); setBase(null) }}>
+            <Select value={repo?.mainPath ?? ''} onChange={(e) => { setRepoPath(e.target.value); setBase(null) }}>
               {repos.map((r) => (
                 <option key={r.mainPath} value={r.mainPath}>
                   {r.id}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
 
           <label className="f-wt-field">
@@ -752,13 +752,13 @@ function NuevaDialog({ repos, onDone, onClose }: { repos: RepoView[]; onDone: (m
 
           <label className="f-wt-field">
             <span>Rama base (de donde sale)</span>
-            <select className="f-wt-select" value={effBase} onChange={(e) => setBase(e.target.value)}>
+            <Select value={effBase} onChange={(e) => setBase(e.target.value)}>
               {(repo?.bases ?? []).map((b) => (
                 <option key={b} value={b}>
                   {b}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
 
           <div className="f-wt-field">
@@ -774,13 +774,13 @@ function NuevaDialog({ repos, onDone, onClose }: { repos: RepoView[]; onDone: (m
           {openSpace && (
             <label className="f-wt-field">
               <span>Cuenta de Claude para ese espacio</span>
-              <select className="f-wt-select" value={accId} onChange={(e) => setAccId(e.target.value)}>
+              <Select value={accId} onChange={(e) => setAccId(e.target.value)}>
                 {accounts.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           )}
 

@@ -1,5 +1,5 @@
-//! El estado que ve la interfaz y las reglas de la ventana y del arranque de src/main/index.ts. Lo que es Electron
-//! (BrowserWindow, bandeja, menús, `app.*`, protocolos, permisos de Chromium) queda detrás del trait `Plataforma`.
+//! El estado que ve la interfaz y las reglas de la ventana y del arranque. Lo que es de la plataforma
+//! (ventana, bandeja, menús, `app.*`, protocolos, permisos de Chromium) queda detrás del trait `Plataforma`.
 use crate::agent_machine::{siguiente_estado, EntradaAgente, EstadoAgente};
 use crate::store::{CausaSoloLectura, SoloLecturaStore};
 use crate::window_state_core::Rect;
@@ -238,7 +238,7 @@ pub fn linea_de_arranque(version: &str, crash_previo: bool) -> String {
 /// Espera máxima del cierre ordenado de terminales antes de salir igual.
 pub const ESPERA_CIERRE_MS: u64 = 5000;
 
-/// Lo que solo puede hacer el sistema o Electron. El núcleo decide; quien implemente esto ejecuta.
+/// Lo que solo puede hacer el sistema. El núcleo decide; quien implemente esto ejecuta.
 pub trait Plataforma {
     fn nombre_app(&self) -> String;
     fn version(&self) -> String;

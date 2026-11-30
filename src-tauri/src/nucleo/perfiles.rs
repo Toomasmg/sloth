@@ -1,7 +1,7 @@
-//! «perfiles» en Rust, como src/main/features/perfiles.ts: crear, renombrar, borrar y cambiar de perfil, traer usuario y
-//! foto de GitHub y la actividad. Es del núcleo porque vive de sus terminales (las vivas, las de otros perfiles) y de su
-//! cierre: cambiar de perfil reinicia la app conservando las terminales. `perfiles.json` lo escribe solo Rust
-//! (`sloth_core::perfiles_fs`, tmp + rename); el arranque lo migra (`arranque.rs`).
+//! «perfiles» en Rust: crear, renombrar, borrar y cambiar de perfil, traer usuario y foto de GitHub y la actividad. Es
+//! del núcleo porque vive de sus terminales (las vivas, las de otros perfiles) y de su cierre: cambiar de perfil
+//! reinicia la app conservando las terminales. `perfiles.json` lo escribe solo Rust (`sloth_core::perfiles_fs`, tmp +
+//! rename); el arranque lo migra (`arranque.rs`).
 use super::Nucleo;
 use serde_json::{json, Value};
 use sloth_core::git_run::{Ejecutor, OpcionesRun, ProcesoEjecutor, Programa};

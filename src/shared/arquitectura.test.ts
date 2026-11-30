@@ -9,19 +9,6 @@ const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // Imports y reexports estáticos relativos. Los import() dinámicos no cuentan: cortan el ciclo en tiempo de carga.
 const IMPORT_RE = /(?:import|export)\s[^'"]*?from\s+['"](\.[^'"]+)['"]|import\s+['"](\.[^'"]+)['"]/g
 
-// Sacar de a poco: son los imports que el renderer todavía le hace a main. Un archivo que deja de
-// importar de main tiene que salir de la lista (el test falla si no).
-const PENDIENTES = new Set([
-  // App.tsx es de otro dueño; hoy importa un tipo de main/features/settings-model, que es un stub hacia shared.
-  'renderer/src/App.tsx',
-  'renderer/src/NewWorkspaceDialog.tsx',
-  // Los conectores de tickets arrastran varios módulos de main: se resuelven aparte.
-  'renderer/src/features/tickets/Asistente.tsx',
-  'renderer/src/features/tickets/AsistentePasos.tsx',
-  'renderer/src/features/tickets/borrador.ts',
-  'renderer/src/features/tickets/Propios.tsx'
-])
-
 function listar(dir: string): string[] {
   const salida: string[] = []
   for (const nombre of readdirSync(dir)) {
@@ -117,23 +104,13 @@ test('no hay ciclos de imports entre los módulos de src', () => {
   assert.deepEqual(ciclos, [], `Hay ciclos de imports:\n${ciclos.join('\n')}`)
 })
 
-test('el renderer no importa de src/main salvo lo que está en PENDIENTES', () => {
-  const dirMain = join(SRC, 'main') + sep
-  const importanDeMain = (archivo: string): boolean => (IMPORTA.get(archivo) ?? []).some((d) => d.startsWith(dirMain))
-  const delRenderer = ARCHIVOS.filter((a) => rel(a).startsWith('renderer/'))
-  const nuevos = delRenderer.filter((a) => importanDeMain(a) && !PENDIENTES.has(rel(a))).map(rel)
-  assert.deepEqual(nuevos, [], `El renderer no importa de src/main (movelo a src/shared):\n${nuevos.join('\n')}`)
-  const resueltos = [...PENDIENTES].filter((p) => !importanDeMain(join(SRC, p)))
-  assert.deepEqual(resueltos, [], `Ya no importan de src/main, sacalos de PENDIENTES:\n${resueltos.join('\n')}`)
-})
-
-test('shared no importa de main ni del renderer', () => {
-  const prohibidos = [join(SRC, 'main') + sep, join(SRC, 'renderer') + sep]
+test('shared no importa del renderer', () => {
+  const prohibidos = [join(SRC, 'renderer') + sep]
   const malos: string[] = []
   for (const archivo of ARCHIVOS.filter((a) => rel(a).startsWith('shared/'))) {
     for (const d of IMPORTA.get(archivo) ?? []) if (prohibidos.some((p) => d.startsWith(p))) malos.push(`${rel(archivo)} -> ${rel(d)}`)
   }
-  assert.deepEqual(malos, [], `shared lo usan main y renderer, no puede depender de ellos:\n${malos.join('\n')}`)
+  assert.deepEqual(malos, [], `shared lo usan el renderer y la página del celu, no puede depender del renderer:\n${malos.join('\n')}`)
 })
 
 // Cortar un ciclo con inyección cambia quién arma la lista: sin esta llamada la lista queda vacía en silencio.
@@ -143,6 +120,5 @@ test('las listas que se inyectan para cortar ciclos siguen conectadas', () => {
     const a = texto.indexOf(ancla)
     return a >= 0 && texto.indexOf(llamada, a) > a
   }
-  assert.ok(despues(leer('main/features/index.ts'), 'export const FEATURES', 'fijarNombresFeatures(FEATURES.map((f) => f.name))'), 'features/index.ts tiene que llamar fijarNombresFeatures tras armar FEATURES')
   assert.ok(despues(leer('renderer/src/features/registry.ts'), 'export const FEATURE_UIS', 'usarFeatureUis(FEATURE_UIS)'), 'registry.ts tiene que llamar usarFeatureUis tras armar FEATURE_UIS')
 })

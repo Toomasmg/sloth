@@ -11,6 +11,7 @@ pub mod broadcast;
 pub mod celular;
 pub mod chat;
 pub mod comun;
+pub mod costo;
 pub mod diagnostico;
 pub mod dictado;
 pub mod export_import;
@@ -44,12 +45,12 @@ pub fn a_json<T: Serialize>(r: Result<T, String>) -> Respuesta {
     r.and_then(|v| serde_json::to_value(v).map_err(|e| e.to_string()))
 }
 
-/// Las funciones del lado main (`src/main/features`) que atienden los handlers.
+/// Las funciones que atienden los handlers.
 pub const FUNCIONES_EN_RUST: &[&str] = &[git::NOMBRE, help::NOMBRE, report::NOMBRE, team_config::NOMBRE, prs::NOMBRE, chat::NOMBRE, history::NOMBRE, templates::NOMBRE, worktrees::NOMBRE, dictado::NOMBRE, export_import::NOMBRE, onboarding::NOMBRE, tickets::NOMBRE, team::NOMBRE, tray::NOMBRE, updater::NOMBRE, broadcast::NOMBRE, avisos::NOMBRE];
 
 /// Las que atiende el núcleo porque viven de su estado (`handlers_estado.rs`, `diagnostico.rs`, `sleep.rs`,
-/// `permissions.rs`, `move_account.rs`, `rendimiento.rs`, `perfiles.rs` y `celular.rs`).
-pub const FUNCIONES_DEL_NUCLEO: &[&str] = &[crate::handlers_estado::NOMBRE_SETTINGS, diagnostico::NOMBRE, sleep::NOMBRE, permissions::NOMBRE, move_account::NOMBRE, rendimiento::NOMBRE, perfiles::NOMBRE, celular::NOMBRE];
+/// `permissions.rs`, `move_account.rs`, `costo.rs`, `rendimiento.rs`, `perfiles.rs` y `celular.rs`).
+pub const FUNCIONES_DEL_NUCLEO: &[&str] = &[crate::handlers_estado::NOMBRE_SETTINGS, diagnostico::NOMBRE, sleep::NOMBRE, permissions::NOMBRE, move_account::NOMBRE, rendimiento::NOMBRE, perfiles::NOMBRE, celular::NOMBRE, costo::NOMBRE];
 
 /// Todas las funciones que atiende Rust: las de los handlers y las del núcleo.
 pub fn nombres_en_rust() -> impl Iterator<Item = &'static str> {

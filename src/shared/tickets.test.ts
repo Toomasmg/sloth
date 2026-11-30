@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import gruv from '../main/features/tickets/conectores/gruv'
 import { categoriaDe, type Categoria, type Estado } from './tickets'
+
+// Gruv tal como lo trae Sloth: los mismos datos que embebe el núcleo en Rust.
+const gruv = (JSON.parse(readFileSync(new URL('../../native/core/src/features/tickets/conectores_incluidos.json', import.meta.url), 'utf8')) as { id: string; estados: Estado[] }[]).find((c) => c.id === 'gruv') as { estados: Estado[] }
 
 /** estadoKind de renderer/src/features/tickets/parts.tsx en 0.6.4 (antes de las categorías), tal cual. */
 function estadoKindViejo(k?: string): 'todo' | 'doing' | 'review' | 'error' {

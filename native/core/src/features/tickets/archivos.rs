@@ -1,7 +1,6 @@
 //! Los otros dos archivos de tickets en userData: tickets-conectores.json (los conectores propios y los aceptados del equipo)
 //! y tickets-cuentas.json (qué servidores MCP tiene cada cuenta), más la lectura de `<repo>/.sloth/conectores.json`. Con el fs
-//! inyectado, como el almacén; los avisos y los logs vuelven como texto. Equivale a las funciones de archivo de
-//! src/main/features/tickets/index.ts.
+//! inyectado, como el almacén; los avisos y los logs vuelven como texto.
 use super::almacen::FsTickets;
 use super::cuentas::{cache_a_valor, sanear_cache};
 use super::modelo::{CuentaRevisada, Ordenado};

@@ -3,7 +3,7 @@ import { chromium, devices, webkit, type BrowserContext, type Page } from '@play
 import { test, expect } from './sloth'
 import { shellReady } from './terminal'
 import { claveQr, emparejar } from './celular-celu'
-import { elegirIp } from '../src/main/features/celular-core'
+import { elegirIp } from './celu/red'
 
 /**
  * La terminal desde el celu, de punta a punta con celus simulados (sin capturas). El Galaxy va en Chromium y el

@@ -1,5 +1,5 @@
 //! Lo que se le manda al daemon para abrir una terminal, sin tocar el sistema: qué shell corre, con qué argumentos y qué
-//! entorno. Equivale a src/main/ptys.ts y src/main/env-limpio.ts; las sesiones en sí viven en el daemon.
+//! entorno. Las sesiones en sí viven en el daemon.
 use crate::daemon_protocolo::SpawnSpec;
 use crate::shell_args::{shell_launch, FamiliaShell};
 use std::collections::BTreeMap;

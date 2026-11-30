@@ -1,6 +1,6 @@
 //! `dentro_del_repo` con el disco a la vista: además de la ruta escrita, la ruta real tiene que caer dentro del repo
 //! real, sin pasar por un enlace o junction (un symlink colgante que apunta a Inicio se aprobaba como «notas.md»).
-//! Equivale a src/main/features/permissions-paths.ts. El disco y la API de rutas entran por traits.
+//! El disco y la API de rutas entran por traits.
 use super::permissions::dentro_del_repo;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

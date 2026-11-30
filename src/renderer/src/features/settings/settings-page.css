@@ -38,6 +38,8 @@
   min-width: 0;
   height: 100%;
   overflow-y: auto;
+  /* El ancho no salta entre secciones con y sin barra de desplazamiento. */
+  scrollbar-gutter: stable;
 }
 
 .f-set-col {
@@ -325,7 +327,8 @@ button.f-set-toggle:disabled {
 }
 .f-set-note.warn {
   margin: 0;
-  padding: 0 16px 4px;
+  /* Va dentro de una tarjeta que ya tiene su relleno: sin sangría extra a los lados. */
+  padding: 0 0 4px;
   color: var(--text-3);
 }
 .f-set-preview {
@@ -547,6 +550,8 @@ button.f-set-toggle:disabled {
 }
 .f-set-slider output {
   width: 44px;
+  min-width: max-content;
+  white-space: nowrap;
   flex: none;
   text-align: right;
   font-family: var(--font-mono);
@@ -771,9 +776,6 @@ button.f-set-toggle:disabled {
   color: var(--text);
   font-family: inherit;
   box-shadow: inset 0 0 0 1px var(--accent);
-}
-.f-set-key kbd {
-  font-size: var(--fs-11);
 }
 
 /* ---------- Equipo y chat / Actualizaciones ---------- */

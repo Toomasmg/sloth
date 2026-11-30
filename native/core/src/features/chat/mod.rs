@@ -1,5 +1,5 @@
-//! Función «chat» (equipo, mensajes directos y MCP para Claude). Equivale a src/main/features/chat*.ts y a
-//! src/shared/chat*.ts. Acá va todo lo puro y lo testeable; Supabase, Electron y el SO entran por traits o closures.
+//! Función «chat» (equipo, mensajes directos y MCP para Claude). Acá va todo lo puro y lo testeable; Supabase
+//! y el SO entran por traits o closures.
 pub mod auth;
 pub mod callback;
 pub mod config;

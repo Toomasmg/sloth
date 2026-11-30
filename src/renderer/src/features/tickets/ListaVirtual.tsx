@@ -40,6 +40,8 @@ interface Props {
   fila: (i: number) => React.ReactNode
   /** Tarjeta que tenía el foco en la lista que esta reemplaza: se dibuja y se enfoca al montar. */
   enfocarAlMontar?: string | null
+  /** Clases del `<ul>`; sus `li` no deben tener margen ni la lista `gap` (los espaciadores también son `li`). */
+  className?: string
 }
 
 /**
@@ -47,7 +49,7 @@ interface Props {
  * las tarjetas que dibuja y deja espaciadores del alto del resto. La tarjeta con foco, la que se está
  * navegando y la abierta se dibujan siempre.
  */
-export function ListaVirtual({ ids, abiertoId, fila, enfocarAlMontar }: Props): React.JSX.Element {
+export function ListaVirtual({ ids, abiertoId, fila, enfocarAlMontar, className = 'f-tickets-rows f-tickets-rows--virtual' }: Props): React.JSX.Element {
   const ulRef = useRef<HTMLUListElement>(null)
   const scrollerRef = useRef<HTMLElement | null>(null)
   const medidas = useRef(new Map<string, number>())
@@ -238,7 +240,7 @@ export function ListaVirtual({ ids, abiertoId, fila, enfocarAlMontar }: Props): 
   return (
     <ul
       ref={ulRef}
-      className="f-tickets-rows f-tickets-rows--virtual"
+      className={className}
       onKeyDown={alTecla}
       onFocus={(e) => setFoco(e.target.closest<HTMLElement>('li[data-tid]')?.dataset.tid ?? null)}
       onBlur={(e) => {

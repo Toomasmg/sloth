@@ -1,6 +1,6 @@
 /**
- * Dentro de Tauri no hay preload: `window.sloth` se arma acá sobre los comandos `ipc_invoke` / `ipc_send`
- * y el evento `sloth://event` de la cáscara de Rust. Sin Tauri no hace nada (Electron lo trae del preload).
+ * `window.sloth` se arma acá sobre los comandos `ipc_invoke` / `ipc_send` y el evento `sloth://event` de la
+ * cáscara de Rust. Fuera de Tauri (la interfaz abierta en un navegador) no hace nada.
  */
 import { crearApi } from '../../shared/api-bridge'
 import { zoomFor } from '../../shared/zoom-keys'
@@ -9,7 +9,7 @@ import { activarArchivos, rutaDe } from './tauri-archivos'
 type Oyente = (...args: unknown[]) => void
 
 /**
- * La barra superior se arrastra con `-webkit-app-region: drag` (CSS de Electron). Tauri no lo interpreta:
+ * La barra superior se arrastra con `-webkit-app-region: drag` (el CSS de siempre). Tauri no lo interpreta:
  * se lee el mismo estilo al apretar el mouse y se pide el arrastre a la ventana. Doble clic maximiza.
  */
 function activarArrastre(): void {
@@ -29,7 +29,7 @@ function activarArrastre(): void {
   })
 }
 
-/** Ctrl + / Ctrl - / Ctrl 0: el mismo atajo y los mismos niveles que tenía la ventana de Electron. */
+/** Ctrl + / Ctrl - / Ctrl 0: niveles de 1,2^n, los mismos de las versiones anteriores. */
 function activarZoom(): void {
   let nivel = 0
   document.addEventListener('keydown', (e) => {
@@ -42,8 +42,7 @@ function activarZoom(): void {
 }
 
 /**
- * En Electron, setWindowOpenHandler mandaba los enlaces al navegador del sistema. WebView2 abriría una ventana
- * propia: window.open y los enlaces con target=_blank se redirigen al main, que valida http(s) y los abre afuera.
+ * Los enlaces van al navegador del sistema. WebView2 abriría una ventana propia: window.open y los enlaces con target=_blank se redirigen al main, que valida http(s) y los abre afuera.
  */
 function activarEnlaces(enviar: (canal: string, url: string) => void): void {
   window.open = (url) => {
@@ -61,6 +60,14 @@ function activarEnlaces(enviar: (canal: string, url: string) => void): void {
   })
 }
 
+async function opcional(nombre: string, activar: () => void | Promise<void>): Promise<void> {
+  try {
+    await activar()
+  } catch (e) {
+    console.error(`[puente] no se pudo activar ${nombre}`, e)
+  }
+}
+
 export async function iniciarPuenteTauri(): Promise<void> {
   if (!('__TAURI_INTERNALS__' in window) || window.sloth) return
   const { invoke } = await import('@tauri-apps/api/core')
@@ -70,10 +77,11 @@ export async function iniciarPuenteTauri(): Promise<void> {
   await listen<{ channel: string; args: unknown[] }>('sloth://event', (e) => {
     for (const fn of oyentes.get(e.payload.channel) ?? []) fn(...e.payload.args)
   })
-  activarArrastre()
   activarEnlaces((canal, url) => void invoke('ipc_send', { channel: canal, args: [url] }))
-  activarZoom()
-  await activarArchivos()
+  // Arrastrar la ventana, el zoom y soltar archivos son extras: si alguno falla, la app arranca igual.
+  await opcional('arrastre de la ventana', activarArrastre)
+  await opcional('zoom', activarZoom)
+  await opcional('soltar archivos', activarArchivos)
   window.sloth = crearApi({
     invoke: (canal, ...args) => invoke('ipc_invoke', { channel: canal, args }),
     send: (canal, ...args) => void invoke('ipc_send', { channel: canal, args }),

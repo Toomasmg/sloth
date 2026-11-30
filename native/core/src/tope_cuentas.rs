@@ -1,4 +1,4 @@
-//! Cuentas de un agente en los otros perfiles, para que el tope valga entre todos. Equivale a src/main/tope-cuentas.ts.
+//! Cuentas de un agente en los otros perfiles, para que el tope valga entre todos.
 use crate::proveedores::{proveedor_id_de, ProveedorId};
 use serde_json::Value;
 use std::fs;

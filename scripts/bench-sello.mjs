@@ -3,9 +3,12 @@
 //   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/test-hooks.mjs scripts/bench-sello.mjs
 import assert from 'node:assert/strict'
 import { randomBytes, webcrypto } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
-import { SELLO_JS } from '../src/main/features/celular-sello-web.ts'
-import { derivarClaves, sellarRespuesta } from '../src/main/features/celular-sello.ts'
+// El sello de Node de las pruebas e2e: el mismo formato que el de la app (native/core/src/features/celular/sello.rs).
+import { derivarClaves, sellarRespuesta } from '../e2e/celu/sello.ts'
+
+const SELLO_JS = readFileSync(new URL('../native/core/src/features/celular/pagina/sello.js', import.meta.url), 'utf8')
 
 const CALENTAMIENTO = 20
 const MEDIDAS = 200

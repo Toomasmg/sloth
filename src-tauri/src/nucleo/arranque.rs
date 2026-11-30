@@ -1,5 +1,5 @@
-//! El arranque: carpeta de datos, logger, perfil activo (con sus migraciones) y la
-//! ruta del perfil con la que corre toda la sesión. Equivale a src/main/perfil.ts y al principio de src/main/index.ts.
+//! El arranque: carpeta de datos, logger, perfil activo (con sus migraciones) y la ruta del perfil con la que corre
+//! toda la sesión.
 use serde_json::json;
 use sloth_core::avisos::Avisos;
 use sloth_core::features::diagnostico::{hubo_cierre_inesperado, leer_sesion};
@@ -28,8 +28,8 @@ pub struct Arranque {
     pub indice: IndicePerfiles,
 }
 
-/// `logs/sesion.json`, como src/main/sesion-marcador.ts: al arrancar se lee cómo terminó la sesión anterior y la actual
-/// queda en curso hasta que la app cierra bien.
+/// `logs/sesion.json`: al arrancar se lee cómo terminó la sesión anterior y la actual queda en curso hasta que la app
+/// cierra bien.
 pub struct MarcaDeSesion {
     archivo: PathBuf,
     inicio: u64,

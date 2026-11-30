@@ -1,6 +1,6 @@
 /**
  * Plantillas de espacio: lo que comparten main y la interfaz (variables, ramas, catálogos).
- * Sin Node ni Electron: lo usan templates-core (main) y el diálogo de Nuevo espacio (renderer).
+ * Sin Node: lo usa el diálogo de Nuevo espacio (renderer); en Rust está en native/core/src/features/templates.rs.
  */
 
 /** Variables del primer mensaje, del nombre y de la rama. */

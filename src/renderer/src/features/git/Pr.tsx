@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { PullRequestIcon, DoneIcon, CloseIcon, ExportIcon } from '../../icons/SlothIcons'
 import { WarnGlyph, SpinGlyph } from './glyphs'
 import { useUi } from '../host'
 import { errText, type PrPrep, type SessionPr } from './util'
 import { Button } from '../../ui'
+import { atraparTab } from '../../focus-trap'
+import { captureOpener } from '../../return-focus'
 
 interface GhRes {
   installed: boolean
@@ -253,12 +255,14 @@ export function SubDialog({
   wide?: boolean
 }): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null)
+  // Al cerrar, el foco vuelve a quien abrió (o a la terminal). Esc lo atiende el cajón de Git (Drawer.tsx).
+  useLayoutEffect(() => captureOpener(), [])
   useEffect(() => {
     ref.current?.querySelector<HTMLElement>('input:not([readonly]),textarea,button.primary')?.focus()
   }, [])
   return (
     <div className="f-git-sub-backdrop">
-      <div ref={ref} className={`f-git-sub ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+      <div ref={ref} className={`f-git-sub ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} onKeyDown={(e) => atraparTab(e, e.currentTarget)}>
         <header className="f-git-sub-head">
           {icon}
           <h3>{title}</h3>

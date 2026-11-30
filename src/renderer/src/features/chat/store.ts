@@ -23,7 +23,7 @@ import { getSettings } from '../settings/store'
 import { playChatChime } from '../sound/audio'
 import { planIncoming, planSent, RecentIds, sameConv, toastText } from './alerts'
 import { applyReaction, clearBefore, mergeUpdate } from './message-ops'
-import { loadLastConv, navReduce, restoreTarget, saveLastConv, type KeyValueStore, type NavAction, type NavState } from './nav'
+import { loadLastConv, navReduce, otroUsuario, restoreTarget, saveLastConv, type KeyValueStore, type NavAction, type NavState } from './nav'
 
 /**
  * Estado del chat en la interfaz: espejo del snapshot de main, caché de mensajes por conversación,
@@ -54,6 +54,8 @@ let snap: ChatSnapshot | null = null
 let nav: NavState = { open: false }
 /** Usuario de la sesión: la última conversación se guarda por usuario. */
 let navUser: string | undefined
+/** Último usuario que tuvo sesión: dueño de la caché de mensajes y borradores. */
+let cacheUser: string | undefined
 /** El usuario ya eligió dónde estar en esta sesión: no se le pisa con lo guardado. */
 let navTouched = false
 /** Falta volver a la conversación guardada: se espera a que lleguen las listas. */
@@ -81,9 +83,9 @@ const subscribe = (cb: () => void): (() => void) => {
   }
 }
 
-/** Mensaje de error sin el prefijo que agrega Electron al invocar. */
+/** El mensaje de un error de Rust (llega como texto) o de JS. */
 export function errText(e: unknown): string {
-  return String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
+  return String((e as Error)?.message ?? e)
 }
 
 /** Invoca `feat:chat:<op>` en main. */
@@ -163,6 +165,13 @@ function syncNavUser(next: ChatSnapshot): void {
     nav = { open: nav.open }
     membersCache.clear()
     clearAllTyping()
+    if (otroUsuario(cacheUser, id)) {
+      msgs.clear()
+      meta.clear()
+      drafts.clear()
+      alerted.clear()
+    }
+    if (id) cacheUser = id
   }
   if (!id || !restorePending || navTouched) return
   const store = storage()

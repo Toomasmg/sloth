@@ -93,7 +93,7 @@ export async function initSettings(): Promise<void> {
   try {
     api.feat.on('feat:settings:changed', (p: SettingsPayload) => set(p))
   } catch {
-    /* sin preload de funciones */
+    /* sin el puente de Tauri (la interfaz abierta en un navegador) */
   }
   const fresh = api.feat.invoke<SettingsPayload>('feat:settings:get').then(
     (p) => p && set(p),

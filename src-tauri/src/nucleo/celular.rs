@@ -1,6 +1,6 @@
-//! «celular» (`feat:celular:*`), como src/main/features/celular.ts. Es del núcleo porque vive de sus terminales, agentes,
-//! permisos y ajustes; la función entera está en `sloth_core::features::celular::principal`. Acá va lo que toca la app y
-//! el SO: el contexto sobre el núcleo, las interfaces de red de Windows, los íconos y xterm.js de la página del celu.
+//! «celular» (`feat:celular:*`). Es del núcleo porque vive de sus terminales, agentes, permisos y ajustes; la función
+//! entera está en `sloth_core::features::celular::principal`. Acá va lo que toca la app y el SO: el contexto sobre el
+//! núcleo, las interfaces de red de Windows, los íconos y xterm.js de la página del celu.
 use super::Nucleo;
 use serde_json::Value;
 use sloth_core::codex_limites::{limites_de_cuenta, LecturaLimitesCodex};

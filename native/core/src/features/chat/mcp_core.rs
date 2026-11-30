@@ -1,5 +1,5 @@
 //! Chat por Claude (lado main): validación PURA de lo que llega del MCP, tokens por cuenta, permisos, topes y el
-//! envoltorio de lo que se le devuelve a Claude. Equivale a chat-mcp-core.ts. Sin Electron ni red.
+//! envoltorio de lo que se le devuelve a Claude. Sin red.
 use super::mapa::{codepoints, es_uuid};
 use super::tipos::{conv_key, ChatConvRef, ChatMcpGrant, ChatMcpOp, ModoRiesgoso, TipoConv};
 use super::{cortar_utf16, trim_js, Res};

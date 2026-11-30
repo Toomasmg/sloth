@@ -6,8 +6,7 @@ on:
     branches: [main]
     paths:
       - 'src/celu-web/**'
-      - 'src/main/features/celular-pagina.ts'
-      - 'src/main/features/celular-sello-web.ts'
+      - 'native/core/src/features/celular/pagina/**'
       - 'src/shared/celu-remoto.ts'
       - 'scripts/build-celu-web.mjs'
       - 'package-lock.json'

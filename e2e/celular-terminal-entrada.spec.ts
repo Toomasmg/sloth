@@ -1,10 +1,10 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { networkInterfaces, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { chromium, devices, webkit, type ElectronApplication, type Page } from '@playwright/test'
-import { test, expect } from './sloth'
+import { chromium, devices, webkit, type Page } from '@playwright/test'
+import { test, expect, type SlothApp } from './sloth'
 import { shellReady } from './terminal'
-import { elegirIp } from '../src/main/features/celular-core'
+import { elegirIp } from './celu/red'
 import { prenderCelular } from './celular-celu'
 
 /**
@@ -52,7 +52,7 @@ function leerLog(ruta: string): { entra?: string; tam?: number[] }[] {
 }
 
 /** Prende el celu y corre la sonda en la terminal de la PC. `limpiar` borra lo que dejó en el disco. */
-async function iniciarSonda(app: ElectronApplication, page: Page, puerto: number): Promise<{ url: string; log: string; limpiar: () => void }> {
+async function iniciarSonda(app: SlothApp, page: Page, puerto: number): Promise<{ url: string; log: string; limpiar: () => void }> {
   await shellReady(page)
   const url = await prenderCelular(app, page, ip as string, puerto)
   const carpeta = mkdtempSync(join(tmpdir(), 'sloth-sonda-'))

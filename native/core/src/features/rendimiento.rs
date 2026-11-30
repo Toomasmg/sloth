@@ -1,5 +1,5 @@
 //! Equivale a src/shared/rendimiento-core.ts: de los perfiles de la Configuración a los límites del Job Object de
-//! las terminales, y el script de PowerShell (src/main/rendimiento-script.ts) que arma el Job. Correrlo queda del lado de
+//! las terminales, y el script de PowerShell que arma el Job. Correrlo queda del lado de
 //! la cáscara; acá solo van las decisiones y el formato de lo que se intercambia.
 use crate::features::proceso::Salida;
 use crate::perfiles_core::es_blanco_js;
@@ -190,7 +190,7 @@ pub struct PedidoJob {
     pub raiz: f64,
     /// El daemon entra al Job con sus terminales; Sloth (sin daemon) no, solo sus terminales.
     pub incluir_raiz: bool,
-    /// Ejecutable que nunca entra (Electron, en modo sin daemon). Vacío = ninguno.
+    /// Ejecutable que nunca entra (en modo sin daemon). Vacío = ninguno.
     pub excluir: String,
     pub limites: Limites,
     /// Proceso que se queda con un handle del Job: mientras viva, el nombre sigue y los límites se pueden cambiar.
@@ -360,19 +360,8 @@ mod tests {
         assert_eq!(vacio, RendimientoSettings { enchufada: perfil(0, 0), bateria: perfil(0, 0), bateria_distinta: false });
     }
 
-    /// El texto del script de Node (src/main/rendimiento-script.ts) tal como lo evalúa el template de JS.
-    fn script_de_node() -> String {
-        let ruta = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/main/rendimiento-script.ts");
-        let ts = std::fs::read_to_string(&ruta).unwrap().replace("\r\n", "\n");
-        let inicio = "export const SCRIPT_JOB = `";
-        let desde = ts.find(inicio).unwrap() + inicio.len();
-        let hasta = desde + ts[desde..].find("\n`\n").unwrap() + 1;
-        ts[desde..hasta].replace("\\`", "`")
-    }
-
     #[test]
-    fn el_script_es_el_de_node_y_lee_del_entorno_cada_variable_de_entorno_job() {
-        assert_eq!(SCRIPT_JOB, script_de_node());
+    fn el_script_lee_del_entorno_cada_variable_de_entorno_job() {
         let p = PedidoJob { nombre: "x".into(), raiz: 1.0, incluir_raiz: true, excluir: String::new(), limites: limites_de(perfil(0, 0), 1000, 4), dueno: 1.0 };
         for v in entorno_job(&p).unwrap().keys() {
             assert!(SCRIPT_JOB.contains(&format!("$env:{v}")), "{v}");

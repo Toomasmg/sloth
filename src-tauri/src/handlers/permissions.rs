@@ -1,5 +1,5 @@
-//! Los canales de «permissions» (`feat:permissions:*`), como src/main/features/permissions.ts. El estado y los pedidos
-//! los lleva el núcleo (`nucleo/permisos.rs`), que es el dueño de las terminales.
+//! Los canales de «permissions» (`feat:permissions:*`). El estado y los pedidos los lleva el núcleo
+//! (`nucleo/permisos.rs`), que es el dueño de las terminales.
 use super::arg;
 use crate::nucleo::Nucleo;
 use crate::router::Router;

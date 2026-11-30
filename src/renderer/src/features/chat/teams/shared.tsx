@@ -3,6 +3,7 @@ import { useSettings } from '../../settings/store'
 import { X } from '@phosphor-icons/react'
 import type { ChatProfile, ChatRole } from '../../../../../shared/chat'
 import { Button } from '../../../ui'
+import { atraparTab } from '../../../focus-trap'
 
 /** Solo avatares de GitHub (la CSP también lo fuerza). */
 const AVATAR_HOST = /^https:\/\/avatars\.githubusercontent\.com\//
@@ -52,7 +53,7 @@ export function TeamModal({
         aria-modal="true"
         aria-labelledby={titleId}
         onKeyDown={(e) => {
-          if (e.key !== 'Escape') return
+          if (e.key !== 'Escape') return atraparTab(e, e.currentTarget)
           e.preventDefault()
           e.stopPropagation()
           if (!busy) onClose()

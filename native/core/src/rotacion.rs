@@ -1,4 +1,4 @@
-//! Qué archivos borrar y mover para rotar un log por tamaño. Equivale a src/main/diag/rotacion.ts.
+//! Qué archivos borrar y mover para rotar un log por tamaño.
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Movimiento {

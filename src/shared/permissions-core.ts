@@ -1,5 +1,5 @@
 /**
- * Pedidos de permiso (lógica pura, sin Electron ni Node): tipos de pedido, reglas «Permitir siempre»,
+ * Pedidos de permiso (lógica pura, sin Node): tipos de pedido, reglas «Permitir siempre»,
  * decisión que se le manda al daemon y cuándo avisar. Lo usan main (permissions.ts) y la interfaz.
  */
 

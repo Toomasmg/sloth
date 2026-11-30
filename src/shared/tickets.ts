@@ -358,3 +358,10 @@ export function esMio(me: Yo | undefined, t: Pick<Ticket, 'responsable' | 'respo
   if (me.id && t.responsableId) return t.responsableId === me.id
   return nombrePersona(t.responsable) === nombrePersona(me.nombre)
 }
+
+/** Las herramientas que encontró el asistente de conectores propios (`feat:tickets:descubrir`). */
+export interface Descubiertas {
+  herramientas: string[]
+  fuente: 'sesion' | 'claude'
+  bloqueadas: number
+}

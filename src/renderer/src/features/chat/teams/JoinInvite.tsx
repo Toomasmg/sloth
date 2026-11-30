@@ -38,7 +38,7 @@ export function JoinInvite(): React.JSX.Element {
     return () => {
       alive = false
     }
-  }, [ui])
+  }, [ui.invoke])
 
   useEffect(() => {
     if (!pendingErr) return

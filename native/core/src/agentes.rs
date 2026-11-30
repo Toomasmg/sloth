@@ -1,5 +1,5 @@
-//! Qué agentes hay para elegir al crear una cuenta (`accounts:agentes`) y si hay PowerShell 7 para Copilot. Equivale a
-//! src/main/agentes.ts. Los procesos corren con el `ProcesoRun` común: sin shell, ocultos y con plazo.
+//! Qué agentes hay para elegir al crear una cuenta (`accounts:agentes`) y si hay PowerShell 7 para Copilot. Los
+//! procesos corren con el `ProcesoRun` común: sin shell, ocultos y con plazo.
 use crate::agente_exe::{candidatos_pwsh, hay_powershell_7, version_ok, AVISO_POWERSHELL_7, VERSION_MINIMA_CODEX, VERSION_MINIMA_COPILOT};
 use crate::features::tickets::claude_run::{Mirada, Peticion, ProcesoRun, SalidaRun};
 use crate::features::tickets::lanzamiento::lanzamiento_de;

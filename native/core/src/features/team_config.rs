@@ -1,6 +1,6 @@
 //! Función «team-config»: configuración compartida en `<repo>/.sloth/team.json` (solo lectura, validación estricta,
-//! 256 KB como mucho, nunca se ejecuta nada). Equivale a src/main/features/team-config-core.ts y a las decisiones de
-//! team-config.ts (estado por repo, estado de cada equipo, validación de lo que llega por IPC).
+//! 256 KB como mucho, nunca se ejecuta nada). Incluye el estado por repo, el estado de cada equipo
+//! y la validación de lo que llega por IPC.
 use super::team::{largo_utf16, recortar_utf16, Mapeo};
 use crate::avisos::Avisos;
 use crate::initial_prompt::problema_del_primer_mensaje;
@@ -271,7 +271,7 @@ pub fn url_https_segura(u: &Value) -> Option<String> {
     (url.scheme() == "https" && url.host_str().is_some_and(|h| !h.is_empty()) && sin_credenciales).then(|| url.to_string())
 }
 
-// ---------- el chat del equipo (src/main/features/chat-config.ts) ----------
+// ---------- el chat del equipo ----------
 
 const SECRET_MSG: &str = "Esa es una service_role / secret key. Nunca va en Sloth ni en .sloth/team.json: da acceso total a la base. Usá la anon / publishable key (Project Settings → API).";
 

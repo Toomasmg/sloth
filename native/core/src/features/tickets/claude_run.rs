@@ -1,6 +1,6 @@
-//! Corre Claude Code headless (`claude -p`) con el prompt por stdin. Equivale a src/main/features/tickets/claude-run.ts.
-//! `ProcesoRun` es lo que cambia entre la app y los tests: `Real` lanza el proceso (oculto en Windows, con timeout,
-//! cancelación y corte del árbol); `run_claude` decide qué hacer con lo que pasó, sin tocar el sistema.
+//! Corre Claude Code headless (`claude -p`) con el prompt por stdin. `ProcesoRun` es lo que cambia entre la app y los
+//! tests: `Real` lanza el proceso (oculto en Windows, con timeout, cancelación y corte del árbol); `run_claude` decide
+//! qué hacer con lo que pasó, sin tocar el sistema.
 use super::errores::{ErrorTickets, Res};
 use std::cell::RefCell;
 use std::collections::BTreeMap;

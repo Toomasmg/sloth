@@ -1,5 +1,5 @@
-//! Cuentas, espacios y paneles abiertos (sloth-state.json). Equivale a src/main/store.ts.
-//! Cuentas y espacios son objetos JSON tal cual: se conservan sus campos desconocidos y su orden.
+//! Cuentas, espacios y paneles abiertos (sloth-state.json). Cuentas y espacios son objetos JSON
+//! tal cual: se conservan sus campos desconocidos y su orden.
 use crate::avisos::Avisos;
 use crate::persistencia::{escribir_json_atomico, leer_json, respaldar, OpcionesLectura};
 use crate::store_core::{corregir_rutas_viejas, decidir_carga, estado_vacio, validar_estado, EstadoValidado, LecturaEstado};

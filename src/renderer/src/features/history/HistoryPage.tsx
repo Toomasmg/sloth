@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useUi } from '../host'
 import { cleanError } from '../../format'
 import { getSettings } from '../settings/store'
@@ -9,7 +9,9 @@ import { HistoryIcon } from '../../icons/SlothIcons'
 import { marks, wordsOf } from '../help/text'
 import { capacidadesDe, motivoSinCapacidad } from '../../../../shared/proveedores'
 import { SessionDetail } from './SessionDetail'
+import { ListaVirtual } from '../tickets/ListaVirtual'
 import {
+  filasDeGrupos,
   filterRows,
   fmtTime,
   groupRows,
@@ -137,7 +139,8 @@ export function HistoryPage({ onClose, initialSpace }: { onClose: () => void; in
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [rows, q, space, acc, range, showHidden, hidden, textKeys]
   )
-  const groups = useMemo(() => groupRows(visible, pinned), [visible, pinned])
+  const filas = useMemo(() => filasDeGrupos(groupRows(visible, pinned)), [visible, pinned])
+  const ids = useMemo(() => filas.map((f) => rowKey(f.row)), [filas])
   const spaces = useMemo(() => spaceOptions(all, { acc, range, showHidden }, hidden), [all, acc, range, showHidden, hidden])
 
   const filtersOn = q.trim() !== '' || space !== 'todos' || acc !== 'todas' || range !== defaultRange()
@@ -148,10 +151,13 @@ export function HistoryPage({ onClose, initialSpace }: { onClose: () => void; in
       : plural(total, 'sesión', 'sesiones')
 
   // La sesión elegida; si ya no está en la lista (filtros, ocultar), la primera visible.
-  const flat = [...groups.pins, ...groups.days.flatMap((d) => d.items)]
-  const effSel = flat.some((r) => rowKey(r) === sel) ? sel : flat[0] ? rowKey(flat[0]) : null
-  const selRow = flat.find((r) => rowKey(r) === effSel) ?? null
-  const words = wordsOf(q)
+  const effSel = sel !== null && ids.includes(sel) ? sel : (ids[0] ?? null)
+  const selRow = filas.find((f) => rowKey(f.row) === effSel)?.row ?? null
+  const words = useMemo(() => wordsOf(q), [q])
+  const elegir = useCallback((key: string) => {
+    setSel(key)
+    setNotice(null)
+  }, [])
 
   const clearFilters = (): void => {
     setQ('')
@@ -173,62 +179,6 @@ export function HistoryPage({ onClose, initialSpace }: { onClose: () => void; in
     setSel(null)
     setNotice(null)
     say('Conversación enviada a la Papelera')
-  }
-
-  const card = (r: SessionRow): React.ReactNode => {
-    const key = rowKey(r)
-    const on = key === effSel
-    const hit = textHits[key]
-    const st = statusOf(r, livePerm)
-    const isHidden = hidden.has(key)
-    return (
-      <button
-        key={key}
-        type="button"
-        className={`hist-card ${on ? 'on' : ''} ${isHidden ? 'is-hidden' : ''}`}
-        aria-current={on ? 'true' : undefined}
-        onClick={() => {
-          setSel(key)
-          setNotice(null)
-        }}
-      >
-        <span className="hist-title">
-          {marks(r.title, words).map((p, i) =>
-            p.hit ? (
-              <mark key={i} className="hist-mark">
-                {p.t}
-              </mark>
-            ) : (
-              <Fragment key={i}>{p.t}</Fragment>
-            )
-          )}
-        </span>
-        {hit && (
-          <span className="hist-snip">
-            {hit.before}
-            <mark className="hist-mark">{hit.match}</mark>
-            {hit.after}
-          </span>
-        )}
-        <span className="hist-line">
-          <span className="hist-space">
-            <span className="hist-dot" style={{ background: spaceColor(r.spaceKey) }} aria-hidden="true" />
-            {r.spaceName}
-          </span>
-          <span className="hist-sep" aria-hidden="true">·</span>
-          <span>{r.accountLabel}</span>
-          <span className="hist-sep" aria-hidden="true">·</span>
-          <span>{fmtTime(r.start)}</span>
-        </span>
-        <span className="hist-line hist-line-2">
-          <span>{plural(r.messages, 'mensaje', 'mensajes')}</span>
-          <span>{plural(r.files.length, 'archivo', 'archivos')}</span>
-          <span className="hist-grow" />
-          {isHidden && <span className="chip chip-idle">Oculta</span>}
-          <StatusChip s={st} />
-        </span>
-      </button>
-    )
   }
 
   const renderList = (): React.ReactNode => {
@@ -266,24 +216,31 @@ export function HistoryPage({ onClose, initialSpace }: { onClose: () => void; in
       )
     }
     return (
-      <div className="hist-groups">
-        {groups.pins.length > 0 && (
-          <section className="hist-group" aria-label="Fijadas">
-            <h3 className="hist-ghead">
-              Fijadas <span>{groups.pins.length}</span>
-            </h3>
-            {groups.pins.map(card)}
-          </section>
-        )}
-        {groups.days.map((d) => (
-          <section key={d.label} className="hist-group" aria-label={d.label}>
-            <h3 className="hist-ghead">
-              {d.label} <span>{d.n}</span>
-            </h3>
-            {d.items.map(card)}
-          </section>
-        ))}
-      </div>
+      <ListaVirtual
+        className="hist-rows"
+        ids={ids}
+        abiertoId={effSel ?? undefined}
+        fila={(i) => {
+          const { row, cabecera } = filas[i]
+          const key = ids[i]
+          return (
+            <FilaHistorial
+              key={key}
+              row={row}
+              cabecera={cabecera?.label}
+              cabeceraN={cabecera?.n}
+              on={key === effSel}
+              hit={textHits[key]}
+              status={statusOf(row, livePerm)}
+              isHidden={hidden.has(key)}
+              words={words}
+              pos={i + 1}
+              total={ids.length}
+              onSelect={elegir}
+            />
+          )
+        }}
+      />
     )
   }
 
@@ -427,6 +384,72 @@ export function HistoryPage({ onClose, initialSpace }: { onClose: () => void; in
     </View>
   )
 }
+
+interface FilaProps {
+  row: SessionRow
+  /** Título del grupo (día o «Fijadas»): solo en la primera fila de cada uno. */
+  cabecera?: string
+  cabeceraN?: number
+  on: boolean
+  hit: TextHit | undefined
+  status: 'perm' | 'ok' | 'int'
+  isHidden: boolean
+  words: string[]
+  pos: number
+  total: number
+  onSelect: (key: string) => void
+}
+
+/** Memo: cada lote de resultados de la búsqueda solo vuelve a dibujar las filas cuyo resultado cambió. */
+const FilaHistorial = memo(function FilaHistorial({ row: r, cabecera, cabeceraN, on, hit, status, isHidden, words, pos, total, onSelect }: FilaProps): React.JSX.Element {
+  const key = rowKey(r)
+  return (
+    <li data-tid={key} aria-setsize={total} aria-posinset={pos}>
+      {cabecera !== undefined && (
+        <h3 className="hist-ghead">
+          {cabecera} <span>{cabeceraN}</span>
+        </h3>
+      )}
+      <button type="button" className={`hist-card ${on ? 'on' : ''} ${isHidden ? 'is-hidden' : ''}`} aria-current={on ? 'true' : undefined} onClick={() => onSelect(key)}>
+        <span className="hist-title">
+          {marks(r.title, words).map((p, i) =>
+            p.hit ? (
+              <mark key={i} className="hist-mark">
+                {p.t}
+              </mark>
+            ) : (
+              <Fragment key={i}>{p.t}</Fragment>
+            )
+          )}
+        </span>
+        {hit && (
+          <span className="hist-snip">
+            {hit.before}
+            <mark className="hist-mark">{hit.match}</mark>
+            {hit.after}
+          </span>
+        )}
+        <span className="hist-line">
+          <span className="hist-space">
+            <span className="hist-dot" style={{ background: spaceColor(r.spaceKey) }} aria-hidden="true" />
+            {r.spaceName}
+          </span>
+          <span className="hist-sep" aria-hidden="true">·</span>
+          <span>{r.accountLabel}</span>
+          <span className="hist-sep" aria-hidden="true">·</span>
+          <span>{fmtTime(r.start)}</span>
+        </span>
+        <span className="hist-line hist-line-2">
+          <span>{plural(r.messages, 'mensaje', 'mensajes')}</span>
+          <span>{plural(r.files.length, 'archivo', 'archivos')}</span>
+          <span className="hist-grow" />
+          {isHidden && <span className="chip chip-idle">Oculta</span>}
+          <StatusChip s={status} />
+        </span>
+      </button>
+    </li>
+  )
+})
 
 function StatusChip({ s }: { s: 'perm' | 'ok' | 'int' }): React.JSX.Element {
   if (s === 'perm')

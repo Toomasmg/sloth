@@ -107,6 +107,21 @@
 .f-cel-limites summary {
   cursor: pointer;
   color: var(--text-2);
+  list-style: none;
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+}
+.f-cel-limites summary::-webkit-details-marker {
+  display: none;
+}
+.f-cel-limites summary::before {
+  content: '›';
+  color: var(--text-3);
+  transition: transform var(--t-fast) var(--ease);
+}
+.f-cel-limites[open] summary::before {
+  transform: rotate(90deg);
 }
 .f-cel-limites ul {
   margin: var(--s-2) 0 0;

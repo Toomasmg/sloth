@@ -59,6 +59,19 @@ struct Session {
     exited: watch::Receiver<bool>,
 }
 
+type Hilo = Box<dyn FnOnce() + Send>;
+
+/// Una terminal recién abierta, todavía sin guardar.
+struct Abierta {
+    writer: std_mpsc::Sender<Vec<u8>>,
+    master: Master,
+    killer: Box<dyn ChildKiller + Send + Sync>,
+    exited: watch::Receiver<bool>,
+    pid: u32,
+    leer: Hilo,
+    esperar: Hilo,
+}
+
 struct Waiting {
     req: Value,
     tx: oneshot::Sender<Option<Value>>,
@@ -67,6 +80,9 @@ struct Waiting {
 #[derive(Default)]
 struct Inner {
     sessions: HashMap<String, Session>,
+    /// Terminales que se están abriendo (id -> gen reservada). `kill` borra la reserva: al terminar de abrir, la
+    /// terminal no se guarda y se mata.
+    starting: HashMap<String, u64>,
     waiting: HashMap<String, Waiting>,
     last_hooks: HashMap<String, Value>,
     closing: bool,
@@ -83,6 +99,9 @@ pub struct Core {
     hook_url: Mutex<String>,
     log: Arc<Log>,
     handle: tokio::runtime::Handle,
+    /// Pruebas: `start` espera acá después de reservar, sin el candado tomado.
+    #[cfg(test)]
+    pausa_start: Mutex<Option<std_mpsc::Receiver<()>>>,
 }
 
 fn ahora_ms() -> u64 {
@@ -152,6 +171,8 @@ impl Core {
             hook_url: Mutex::new(String::new()),
             log,
             handle,
+            #[cfg(test)]
+            pausa_start: Mutex::new(None),
         })
     }
 
@@ -200,16 +221,73 @@ impl Core {
     }
 
     /// Si la sesión corre devuelve su buffer sin respawnear; si terminó o no existe, la arranca.
+    /// Abrir la consola pseudo y lanzar el proceso va sin el candado: si no, la salida de las demás terminales se
+    /// frena (y llega en ráfagas) mientras se restauran varios espacios.
     pub fn start(self: &Arc<Self>, id: &str, spec: &Value) -> Result<Value, String> {
+        let gen = {
+            let mut g = self.lock();
+            if g.closing {
+                return Err("Sloth se está cerrando.".into());
+            }
+            if let Some(prev) = g.sessions.get(id) {
+                if prev.running {
+                    return Ok(Self::snapshot(prev));
+                }
+            }
+            if g.starting.contains_key(id) {
+                return Err("La terminal ya se está abriendo.".into());
+            }
+            let gen = g.next_gen;
+            g.next_gen += 1;
+            g.starting.insert(id.to_string(), gen);
+            gen
+        };
+        #[cfg(test)]
+        if let Some(rx) = self.pausa_start.lock().unwrap().take() {
+            let _ = rx.recv();
+        }
+        let r = self.abrir(id, spec, gen);
         let mut g = self.lock();
+        // Si la borró un kill, la terminal se mata apenas abre (como si el kill hubiera llegado después).
+        let sigue = g.starting.remove(id) == Some(gen);
+        let a = r?;
         if g.closing {
+            drop(g);
+            let mut killer = a.killer;
+            let _ = killer.kill();
+            std::thread::spawn(a.esperar);
             return Err("Sloth se está cerrando.".into());
         }
-        if let Some(prev) = g.sessions.get(id) {
-            if prev.running {
-                return Ok(Self::snapshot(prev));
-            }
+        let seq = g.sessions.get(id).map(|p| p.buf.seq).unwrap_or(0);
+        let mut s = Session {
+            gen,
+            writer: Some(a.writer),
+            master: a.master,
+            killer: a.killer,
+            buf: Buffer::new(seq),
+            running: true,
+            exit_code: None,
+            out: Vec::new(),
+            exited: a.exited,
+        };
+        let snap = Self::snapshot(&s);
+        if sigue {
+            g.sessions.insert(id.to_string(), s);
+        } else {
+            let _ = s.killer.kill();
         }
+        drop(g);
+        // La lectura y la espera de la salida arrancan con la sesión ya guardada: lo que llegue antes queda en la
+        // consola pseudo y nada se pierde.
+        std::thread::spawn(a.leer);
+        std::thread::spawn(a.esperar);
+        self.log.write(&format!("start {id} pid={}", a.pid));
+        self.emit(Event::SessionsChanged);
+        Ok(snap)
+    }
+
+    /// Abre la consola pseudo y lanza el proceso. Los hilos de lectura y de espera quedan armados para lanzarlos después.
+    fn abrir(self: &Arc<Self>, id: &str, spec: &Value, gen: u64) -> Result<Abierta, String> {
         let file = spec.get("file").and_then(Value::as_str).filter(|f| !f.is_empty()).ok_or("spawn.file inválido")?;
         let cols = spec.get("cols").and_then(Value::as_f64).unwrap_or(0.0).max(20.0) as u16;
         let rows = spec.get("rows").and_then(Value::as_f64).unwrap_or(0.0).max(5.0) as u16;
@@ -250,8 +328,6 @@ impl Core {
         let killer = child.clone_killer();
         let pid = child.process_id().unwrap_or(0);
         let master: Master = Arc::new(Mutex::new(Some(pair.master)));
-        let gen = g.next_gen;
-        g.next_gen += 1;
         let (wtx, wrx) = std_mpsc::channel::<Vec<u8>>();
         let (exit_tx, exit_rx) = watch::channel(false);
         let (done_tx, done_rx) = std_mpsc::channel::<()>();
@@ -265,7 +341,7 @@ impl Core {
         });
 
         let (core, sid, wtx_lector) = (self.clone(), id.to_string(), wtx.clone());
-        std::thread::spawn(move || {
+        let leer = Box::new(move || {
             // ConPTY (de portable-pty) arranca pidiendo la posición del cursor y no sigue hasta recibirla.
             // La contestamos acá, una vez, y la consulta no entra al buffer: si no, cada vez que un cliente
             // reponga el buffer, xterm la contestaría de nuevo dentro del programa que corre.
@@ -298,7 +374,7 @@ impl Core {
         });
 
         let (core, sid, m) = (self.clone(), id.to_string(), master.clone());
-        std::thread::spawn(move || {
+        let esperar = Box::new(move || {
             let code = child.wait().map(|s| i64::from(s.exit_code())).unwrap_or(-1);
             // Cerrar la consola pseudo hace que la lectura vea el final y mata lo que haya quedado adentro.
             // En dos pasos: el candado no puede seguir tomado mientras se cierra la consola pseudo.
@@ -308,25 +384,7 @@ impl Core {
             let _ = exit_tx.send(true);
             core.on_exit(&sid, gen, code);
         });
-
-        let seq = g.sessions.get(id).map(|p| p.buf.seq).unwrap_or(0);
-        let s = Session {
-            gen,
-            writer: Some(wtx),
-            master,
-            killer,
-            buf: Buffer::new(seq),
-            running: true,
-            exit_code: None,
-            out: Vec::new(),
-            exited: exit_rx,
-        };
-        let snap = Self::snapshot(&s);
-        g.sessions.insert(id.to_string(), s);
-        drop(g);
-        self.log.write(&format!("start {id} pid={pid}"));
-        self.emit(Event::SessionsChanged);
-        Ok(snap)
+        Ok(Abierta { writer: wtx, master, killer, exited: exit_rx, pid, leer, esperar })
     }
 
     fn on_data(self: &Arc<Self>, id: &str, gen: u64, data: String) {
@@ -413,6 +471,7 @@ impl Core {
     pub fn kill(&self, id: &str) {
         {
             let mut g = self.lock();
+            g.starting.remove(id);
             if let Some(mut s) = g.sessions.remove(id) {
                 if s.running {
                     let _ = s.killer.kill();
@@ -584,6 +643,52 @@ mod tests {
         });
         core.kill("t");
         assert!(salio.is_ok(), "el Ctrl C no cortó el ping");
+    }
+
+    #[cfg(windows)]
+    fn ping(segundos: u32) -> Value {
+        let raiz = std::env::var("SystemRoot").unwrap();
+        json!({ "file": format!(r"{raiz}\System32\PING.EXE"), "args": ["-n", segundos.to_string(), "127.0.0.1"], "env": { "SystemRoot": raiz }, "cols": 80, "rows": 24 })
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn abrir_una_terminal_no_traba_a_las_demas_y_un_kill_en_el_medio_la_mata() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let core = Core::new(tx, Arc::new(Log::new(None)), rt.handle().clone());
+        let (seguir, pausa) = std_mpsc::channel();
+        *core.pausa_start.lock().unwrap() = Some(pausa);
+        let c = core.clone();
+        let abriendo = std::thread::spawn(move || c.start("t", &ping(30)));
+        while core.lock().starting.is_empty() {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        // Con la terminal a medio abrir el candado está libre: la salida y los pedidos de las demás siguen.
+        let (listo_tx, listo_rx) = std_mpsc::channel();
+        let c = core.clone();
+        std::thread::spawn(move || listo_tx.send(c.list()).unwrap());
+        assert_eq!(listo_rx.recv_timeout(Duration::from_secs(2)).expect("el candado quedó tomado mientras se abría la terminal"), json!([]));
+        assert_eq!(core.start("t", &ping(1)).err().as_deref(), Some("La terminal ya se está abriendo."));
+        core.kill("t");
+        seguir.send(()).unwrap();
+        assert!(abriendo.join().unwrap().is_ok());
+        assert_eq!(core.list(), json!([]), "el kill del medio no se respetó");
+        let salio = rt.block_on(async {
+            tokio::time::timeout(Duration::from_secs(5), async {
+                while let Some(e) = rx.recv().await {
+                    if matches!(e, Event::Exit { ref id, .. } if id == "t") {
+                        return;
+                    }
+                }
+            })
+            .await
+        });
+        assert!(salio.is_ok(), "la terminal abierta después del kill siguió viva");
+        // Y una que abre sin interrupciones queda guardada y corriendo.
+        assert_eq!(core.start("t", &ping(30)).unwrap()["running"], json!(true));
+        assert_eq!(core.running_count(), 1);
+        core.kill("t");
     }
 
     #[test]

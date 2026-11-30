@@ -1,7 +1,7 @@
 import { chromium, devices, expect, test, webkit, type Browser, type BrowserContextOptions, type Page } from '@playwright/test'
 import type { EstadoCelular, SesionCelular } from '../src/shared/celular'
-import { crearFuenteWifi } from '../src/main/features/celular-servidor'
-import { pedidoParaCelu } from '../src/main/features/celular-core'
+import { crearServidorDePrueba } from './celu/servidor'
+import { pedidoParaCelu } from './celu/red'
 
 /**
  * La página del celu sola, sin Sloth: el servidor del Wi-Fi con un estado armado a mano, abierto en un celu
@@ -14,21 +14,15 @@ const MIN = 60_000
 let estado: EstadoCelular
 let claveActual = CLAVE
 const decisiones: string[] = []
-const fuente = crearFuenteWifi({
-  host: '127.0.0.1',
-  puerto: 0,
-  proveedor: {
-    estado: async () => ({ ...estado, ahora: Date.now() }),
-    decidir: (id, d) => {
-      decisiones.push(`${id}:${d}`)
-      estado = { ...estado, pedidos: estado.pedidos.filter((p) => p.id !== id) }
-    },
-    puedeAprobar: () => estado.aprobar,
-    clave: () => claveActual,
-    icono: () => null,
-    terminal: async () => ({ status: 403, error: 'apagada' }),
-    xterm: () => null
-  }
+const fuente = crearServidorDePrueba({
+  estado: async () => ({ ...estado, ahora: Date.now() }),
+  decidir: (id, d) => {
+    decisiones.push(`${id}:${d}`)
+    estado = { ...estado, pedidos: estado.pedidos.filter((p) => p.id !== id) }
+  },
+  puedeAprobar: () => estado.aprobar,
+  clave: () => claveActual,
+  terminal: async () => ({ status: 403, error: 'apagada' })
 })
 
 test.beforeAll(() => fuente.iniciar())
@@ -154,15 +148,15 @@ test('Celu: con varias cuentas los límites de todas se ven juntos y la cuenta y
   const navegador = await chromium.launch()
   try {
     const { page } = await abrir(navegador, MOTORES[0].ficha)
-    const cuentas = page.getByRole('group', { name: 'Cuenta' })
-    await expect(cuentas.getByRole('button', { name: 'Todas' })).toHaveAttribute('aria-pressed', 'true')
+    const cuentas = page.getByRole('combobox', { name: 'Cuenta' })
+    await expect(cuentas).toHaveValue('todas')
     await expect(page.locator('#limites .lim')).toHaveCount(3)
     await expect(page.getByRole('img', { name: /^Trabajo\. Límite de 5 horas: 94 % usado/ })).toBeVisible()
     await expect(page.locator('#lista li')).toHaveCount(4)
     await expect(page.locator('#lista li').filter({ hasText: 'web' })).toContainText('Personal')
     await page.screenshot({ path: test.info().outputPath('todas.png'), fullPage: true })
 
-    await cuentas.getByRole('button', { name: 'Personal', exact: true }).click()
+    await cuentas.selectOption({ label: 'Personal' })
     await expect(page.locator('#lista li')).toHaveCount(2)
     await expect(page.locator('#lista li').filter({ hasText: 'web' })).not.toContainText('Personal')
     await expect(page.locator('#limites .lim')).toHaveCount(1)
@@ -172,7 +166,7 @@ test('Celu: con varias cuentas los límites de todas se ven juntos y la cuenta y
     // Lo urgente no se filtra: la pregunta de la otra cuenta sigue arriba, con el nombre de su cuenta.
     await expect(page.locator('#esperan li')).toContainText('Trabajo')
 
-    await cuentas.getByRole('button', { name: 'Todas' }).click()
+    await cuentas.selectOption({ label: 'Todas las cuentas' })
     const trabajando = page.getByRole('button', { name: /Trabajando/ })
     await trabajando.click()
     await expect(trabajando).toHaveAttribute('aria-pressed', 'true')
@@ -182,7 +176,7 @@ test('Celu: con varias cuentas los límites de todas se ven juntos y la cuenta y
     await expect(trabajando).toHaveAttribute('aria-pressed', 'false')
     await expect(page.locator('#lista li')).toHaveCount(4)
 
-    await cuentas.getByRole('button', { name: 'Personal', exact: true }).click()
+    await cuentas.selectOption({ label: 'Personal' })
     await page.getByRole('button', { name: /Te necesita/ }).click()
     await expect(page.locator('#lista li')).toHaveText(['Ninguna sesión en «Te necesita» en esta cuenta.'])
   } finally {
@@ -367,15 +361,34 @@ test('Celu: sin conectar dice qué hacer; con el código regenerado, por qué qu
   }
 })
 
-test('Celu: si las cuentas no entran, el borde se desvanece y deja de hacerlo al llegar al final', async () => {
-  estado = { ...BASE, cuentas: ['Personal', 'Trabajo', 'Proyectos-Personales', 'Cliente-Grande', 'Otra'].map((n, i) => cuenta(String(i), n, 10, 10)) }
+test('Celu: un dedo de costado pasa a la cuenta de al lado y da la vuelta; uno corto o vertical no hace nada', async () => {
+  estado = { ...BASE, cuentas: [cuenta('a', 'Personal', 10, 10), cuenta('b', 'Trabajo', 10, 10)] }
   const navegador = await chromium.launch()
   try {
     const { page } = await abrir(navegador, MOTORES[0].ficha)
-    const cuentas = page.getByRole('group', { name: 'Cuenta' })
-    await expect(cuentas).toHaveClass(/desliza/)
-    await cuentas.evaluate((c) => c.scrollTo({ left: c.scrollWidth }))
-    await expect(cuentas).not.toHaveClass(/desliza/)
+    const cuentas = page.getByRole('combobox', { name: 'Cuenta' })
+    await expect(cuentas).toHaveValue('todas')
+    const deslizar = (dx: number, dy = 0): Promise<void> =>
+      page.evaluate(
+        ([x, y]) => {
+          const toque = (cx: number, cy: number): Touch => new Touch({ identifier: 1, target: document.body, clientX: cx, clientY: cy })
+          const app = document.getElementById('app') as HTMLElement
+          app.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [toque(200, 300)], changedTouches: [toque(200, 300)] }))
+          app.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [toque(200 + x, 300 + y)] }))
+        },
+        [dx, dy]
+      )
+    await deslizar(-120)
+    await expect(cuentas).toHaveValue('a')
+    await deslizar(-120)
+    await expect(cuentas).toHaveValue('b')
+    await deslizar(-120)
+    await expect(cuentas).toHaveValue('todas')
+    await deslizar(120)
+    await expect(cuentas).toHaveValue('b')
+    await deslizar(-30)
+    await deslizar(-120, 150)
+    await expect(cuentas).toHaveValue('b')
   } finally {
     await navegador.close()
   }

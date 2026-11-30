@@ -19,12 +19,12 @@ import { FEATURE_UIS } from './features/registry'
 import { resolveAccountColor, useSettings } from './features/settings/store'
 import { openChat, useChatAttach, useChatSnapshot, useDrawer } from './features/chat/store'
 import { chatButtonLabel } from './features/chat/alerts'
-import { Badge } from './ui'
+import { Badge, Button, EmptyState as EmptyStateBase } from './ui'
 import { openSettings } from './features/settings/bus'
 import { openHelp } from './features/help/bus'
 import { seAtiende } from './atajos-terminal'
 import { comboLabel, isCapturingShortcut, keyTokenOf, matchShortcut } from './shortcuts'
-import type { ShortcutId } from '../../main/features/settings-model'
+import type { ShortcutId } from '../../shared/settings-model'
 import { GlobalSlot, PaneBannerSlot, PaneHeaderSlot, TitlebarOnly } from './features/slots'
 import { openPermissionReview } from './features/permissions/store'
 import { PaletteBar, runFeatureCommand } from './features/palette'
@@ -102,6 +102,7 @@ import {
   SidebarIcon,
   TrashIcon,
   UpdateIcon,
+  WarningIcon,
   WorktreeIcon
 } from './icons/SlothIcons'
 
@@ -176,20 +177,28 @@ export function App(): React.JSX.Element {
   // Un solo lugar para los avisos de error: la cola de ui/Toast (se quedan hasta que se cierran).
   const notifyError = useCallback((m: string): void => void toast({ tone: 'danger', message: m, duration: 0 }), [])
 
-  const refreshStatuses = useCallback(() => void api.accountStatuses().then(setStatuses), [])
+  // Si falla, el próximo sondeo vuelve a probar: un aviso cada 15 s solo taparía la pantalla.
+  const refreshStatuses = useCallback(() => void api.accountStatuses().then(setStatuses).catch(() => undefined), [])
 
-  useEffect(() => {
-    void api.getState().then((s) => {
-      setAccounts(s.accounts)
-      setWorkspaces(s.workspaces)
-      const valid = new Set([...s.workspaces.map((w) => w.id), ...s.accounts.map((a) => loginPaneId(a.id))])
-      setOpenPanesState(s.openPanes.filter((p) => valid.has(p)))
-      setAgents(s.agents)
-      setLoaded(true)
-    })
-    const off = api.onAgentStatus((id, st) => setAgents((a) => ({ ...a, [id]: st })))
-    return off
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const loadState = useCallback(() => {
+    setLoadError(null)
+    api
+      .getState()
+      .then((s) => {
+        setAccounts(s.accounts)
+        setWorkspaces(s.workspaces)
+        const valid = new Set([...s.workspaces.map((w) => w.id), ...s.accounts.map((a) => loginPaneId(a.id))])
+        setOpenPanesState(s.openPanes.filter((p) => valid.has(p)))
+        setAgents(s.agents)
+        setLoaded(true)
+      })
+      .catch((e: unknown) => setLoadError(cleanError(e)))
   }, [])
+  useEffect(() => {
+    loadState()
+    return api.onAgentStatus((id, st) => setAgents((a) => ({ ...a, [id]: st })))
+  }, [loadState])
 
   // Polling liviano y solo con la ventana visible (al volver se refresca una vez).
   useVisiblePolling(refreshStatuses, 15_000)
@@ -224,26 +233,31 @@ export function App(): React.JSX.Element {
     }
   }, [])
 
-  // Un solo reloj de 1 s para todas las cuentas regresivas, solo mientras haya permisos.
-  const hasPerms = perms.length > 0
+  // La cuenta regresiva la lleva cada PermissionCard; acá solo se despierta cuando vence el próximo
+  // permiso, así App no se vuelve a pintar entera cada segundo.
   useEffect(() => {
-    if (!hasPerms) return
-    setNow(Date.now())
-    const t = setInterval(() => {
+    if (perms.length === 0) return
+    const next = Math.min(...perms.map((p) => p.expiresAt))
+    const t = setTimeout(() => {
       const n = Date.now()
       setNow(n)
       setPerms((prev) => (prev.some((p) => p.expiresAt <= n) ? prev.filter((p) => p.expiresAt > n) : prev))
-    }, 1000)
-    return () => clearInterval(t)
-  }, [hasPerms])
+    }, Math.max(0, next - Date.now()) + 50)
+    return () => clearTimeout(t)
+  }, [perms, now])
 
+  // Se guarda después de pintar (no dentro del updater, que React puede correr dos veces) y solo
+  // cuando el usuario cambió los paneles: lo que llega de main no se le devuelve.
+  const panesDirty = useRef(false)
   const setOpenPanes = useCallback((updater: (prev: string[]) => string[]) => {
-    setOpenPanesState((prev) => {
-      const next = updater(prev)
-      void api.setOpenPanes(next)
-      return next
-    })
+    panesDirty.current = true
+    setOpenPanesState(updater)
   }, [])
+  useEffect(() => {
+    if (!panesDirty.current) return
+    panesDirty.current = false
+    api.setOpenPanes(openPanes).catch((e: unknown) => notifyError(`No pude guardar los paneles abiertos: ${cleanError(e)}`))
+  }, [openPanes, notifyError])
 
   const openPane = (id: string): void => {
     setOpenPanes((p) => (p.includes(id) ? p : [...p, id]))
@@ -275,11 +289,14 @@ export function App(): React.JSX.Element {
   useEffect(
     () =>
       api.onUi((cmd) => {
-        if (cmd.type === 'reload') void reload()
-        else if (cmd.type === 'open-pane') void reload().then(() => openPaneRef.current(cmd.id))
+        if (cmd.type === 'reload') reload().catch((e: unknown) => notifyError(cleanError(e)))
+        else if (cmd.type === 'open-pane')
+          reload()
+            .then(() => openPaneRef.current(cmd.id))
+            .catch((e: unknown) => notifyError(cleanError(e)))
         else if (cmd.type === 'restart-pane') setGenerations((g) => ({ ...g, [cmd.id]: (g[cmd.id] ?? 0) + 1 }))
       }),
-    [reload]
+    [reload, notifyError]
   )
 
   const accountIndex = useMemo(() => new Map(accounts.map((a, i) => [a.id, i])), [accounts])
@@ -818,32 +835,45 @@ export function App(): React.JSX.Element {
     return list
   }
 
-  const uiCtx: UiCtx = {
-    accounts,
-    workspaces,
-    statuses,
-    usage,
-    agents,
-    permissions: perms,
-    openPanes,
-    focused,
-    maximized,
-    openPane,
-    closePane,
-    setMaximized,
-    restartPane,
-    reload,
-    openNewWorkspace: (mode, preset) => {
-      setNewWsPreset(preset)
-      setNewWsMode(mode)
-    },
-    onBeforeClosePane,
-    askConfirm,
-    notifyError,
-    paneActions: (paneId) => actionsFor(paneId, 'pane'),
-    invoke: (channel, ...args) => api.feat.invoke(channel, ...args),
-    on: (channel, cb) => api.feat.on(channel, cb)
-  }
+  // Las funciones del contexto son siempre las mismas (llaman a la versión de este render): así los
+  // efectos de las funciones que dependen de `ui.invoke`/`ui.on` no repiten su IPC en cada render.
+  const latest = useRef({ openPane, closePane, restartPane, askConfirm, actionsFor })
+  latest.current = { openPane, closePane, restartPane, askConfirm, actionsFor }
+  const stableCtx = useMemo(
+    () => ({
+      openPane: (id: string) => latest.current.openPane(id),
+      closePane: (id: string) => latest.current.closePane(id),
+      restartPane: (id: string) => latest.current.restartPane(id),
+      askConfirm: (o: Omit<ConfirmRequest, 'resolve'>) => latest.current.askConfirm(o),
+      paneActions: (paneId: string) => latest.current.actionsFor(paneId, 'pane'),
+      openNewWorkspace: (mode: 'normal' | 'ticket', preset?: NewWorkspacePreset) => {
+        setNewWsPreset(preset)
+        setNewWsMode(mode)
+      },
+      invoke: <T,>(channel: string, ...args: unknown[]) => api.feat.invoke<T>(channel, ...args),
+      on: (channel: string, cb: Parameters<UiCtx['on']>[1]) => api.feat.on(channel, cb)
+    }),
+    []
+  )
+  const uiCtx: UiCtx = useMemo(
+    () => ({
+      ...stableCtx,
+      accounts,
+      workspaces,
+      statuses,
+      usage,
+      agents,
+      permissions: perms,
+      openPanes,
+      focused,
+      maximized,
+      setMaximized,
+      reload,
+      onBeforeClosePane,
+      notifyError
+    }),
+    [stableCtx, accounts, workspaces, statuses, usage, agents, perms, openPanes, focused, maximized, reload, onBeforeClosePane, notifyError]
+  )
   /** Lo que muestra el menú del espacio: lo del núcleo más lo que suma cada función, en un solo orden. */
   function actionsFor(paneId: string, from: 'side' | 'pane'): PaneAction[] {
     const extra: PaneAction[] = []
@@ -993,6 +1023,20 @@ export function App(): React.JSX.Element {
           />
 
           <main className={`panes sl-main view-${viewMode} ${openPanes.length === 0 ? 'is-empty' : ''}`} aria-label="Paneles">
+            {loadError && (
+              <div className="sl-empty">
+                <EmptyStateBase
+                  size="lg"
+                  title="No pude leer tus cuentas y espacios"
+                  description={loadError}
+                  action={
+                    <Button variant="primary" onClick={loadState}>
+                      Reintentar
+                    </Button>
+                  }
+                />
+              </div>
+            )}
             {loaded && openPanes.length === 0 && (workspaces.length === 0 ? <FirstRun /> : <EmptyState onCreate={() => (accounts.length ? setNewWsMode('normal') : openSettings('cuentas'))} />)}
             {openPanes.length > 0 && (
               <div className="sl-tabbar">
@@ -1022,11 +1066,12 @@ export function App(): React.JSX.Element {
                   )}
                   <button type="button" className="sl-bcast" onClick={openBroadcast} aria-label="Enviar a varios espacios" title={`Mandar un mensaje a varios espacios (${comboLabel('broadcast')})`}>
                     <BroadcastIcon size={14} aria-hidden="true" />
-                    Enviar a varios
+                    <span className="sl-tabbar-texto">Enviar a varios</span>
                   </button>
                   {anchoAviso && (
                     <span className="sl-layout-aviso" role="status" title={anchoAviso}>
-                      {anchoAviso.split(':')[0]}
+                      <WarningIcon size={14} />
+                      <span className="sl-tabbar-texto">{anchoAviso.split(':')[0]}</span>
                     </span>
                   )}
                   <div className="sl-layout" role="group" aria-label="Distribución de paneles">
@@ -1136,7 +1181,6 @@ export function App(): React.JSX.Element {
                         key={perm.id}
                         prompt={perm}
                         queued={(paneQueue?.length ?? 1) - 1}
-                        now={now}
                         spaceName={wsById.get(paneId)?.name}
                         accountLabel={accountById.get(wsById.get(paneId)?.accountId ?? '')?.label}
                         onAnswer={(answer, message) => answerPermission(perm, answer, message)}

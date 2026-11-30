@@ -3,6 +3,13 @@ import type { ChangelogEntry } from '../../../../shared/changelog'
 import { Dialog } from './Dialog'
 import { Button } from '../../ui'
 
+/** «2026-11-30» → «30 de noviembre de 2026». Se arma en hora local: parseada como UTC se correría un día al oeste de Greenwich. */
+function fechaLarga(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
+  if (!m) return iso
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' })
+}
+
 /** Novedades: entradas de la versión (o versiones) que el usuario todavía no vio. */
 export function WhatsNewModal({
   entries,
@@ -30,7 +37,7 @@ export function WhatsNewModal({
             <header>
               <h3>{e.title}</h3>
               <span className="mono hint">
-                v{e.version} · {e.date}
+                v{e.version} · {fechaLarga(e.date)}
               </span>
             </header>
             <ul>

@@ -18,6 +18,6 @@ export function useVistaCelular(): CelularVista | null {
       vivo = false
       off()
     }
-  }, [ui])
+  }, [ui.invoke, ui.on])
   return v
 }

@@ -4,8 +4,8 @@ import './window-controls.css'
 const enTauri = (): boolean => '__TAURI_INTERNALS__' in window
 
 /**
- * Minimizar, maximizar y cerrar de la ventana sin marco de Tauri. En Electron Windows los dibuja
- * (titleBarOverlay) y esto no pinta nada.
+ * Minimizar, maximizar y cerrar de la ventana sin marco de Tauri. Fuera de Tauri (la interfaz abierta en un
+ * navegador) no pinta nada.
  */
 export function WindowControls(): React.JSX.Element | null {
   const [maximizada, setMaximizada] = useState(false)

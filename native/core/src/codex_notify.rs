@@ -1,6 +1,6 @@
 //! La línea `notify` que Sloth pone en el config.toml de una cuenta de Codex para el aviso de «terminó»
-//! (`accounts:setAvisoDeTurno`). Equivale a src/main/codex-notify-core.ts y codex-notify.ts.
-//! Nunca pisa un `notify` del usuario, respalda antes de escribir y ante la duda no escribe.
+//! (`accounts:setAvisoDeTurno`). Nunca pisa un `notify` del usuario, respalda antes de escribir y ante
+//! la duda no escribe.
 use crate::cuentas::motivo_carpeta_de_codex;
 use crate::logger_global;
 use crate::proveedores::ProveedorId;

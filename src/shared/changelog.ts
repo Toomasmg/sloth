@@ -9,6 +9,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.9.1',
+    date: '2026-11-30',
+    title: 'Más firme y más prolijo',
+    items: [
+      'Si el daemon de las terminales se cae, Sloth reconecta sin trabar la ventana, y lo que escribís mientras tanto se manda cuando vuelve.',
+      'Abrir muchos espacios a la vez ya no frena la salida de las otras terminales.',
+      'Con varios espacios de la misma cuenta, el settings.json de Claude ya no puede quedar vacío ni perder un «Always allow». El CLAUDE.md y la statusline de la cuenta se respaldan antes de actualizarse.',
+      'Si algo falla al abrir Sloth, ves el error con un botón para reintentar en vez de una ventana vacía. Las terminales que no arrancan y el copiar y pegar avisan cuando fallan.',
+      'Al abrir Sloth, el foco va siempre a la primera terminal. El historial se mueve fluido aunque tenga cientos de sesiones, y se recorre con las flechas.',
+      'Pulido visual: pestañas y barra superior que no se cortan, selects y desplegables propios, ajustes alineados y un solo estilo para los atajos.'
+    ]
+  },
+  {
     version: '0.9.0',
     date: '2026-11-29',
     title: 'Sloth, hecho de nuevo en Rust: más liviano y sin Node',
@@ -121,7 +134,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: 'La terminal en el celu',
     items: [
       'Desde el celu ya podés abrir la terminal de cada espacio: ves lo que pasa en vivo y le escribís como si estuvieras en la PC. Prendelo en Celular › «Abrir las terminales desde el celu» (viene apagado) y tocá el botón >_ de la sesión.',
-      'Tiene teclas rápidas (Esc, Tab, flechas, Ctrl C y Enter) y un campo para escribir cómodo con el teclado del celu.',
+      'Tiene teclas rápidas (Esc, Tab, flechas, Ctrl+C y Enter) y un campo para escribir cómodo con el teclado del celu.',
       'Se ve con el tamaño de la PC; con «Ajustar al celu» la terminal se acomoda a la pantalla del teléfono y, al volver, recupera el tamaño de la PC.',
       'Anda solo en el Wi-Fi de casa y va cifrado con la clave del QR. Quien tenga el QR puede correr comandos en tu PC: prendelo solo en una red de confianza.'
     ]

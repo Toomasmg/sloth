@@ -1,5 +1,5 @@
-//! Avisos a la persona sobre archivos dañados o en solo lectura. Equivale a src/main/avisos.ts: cada aviso se muestra
-//! una sola vez (los repetidos se descartan) y la UI los retira con `tomar`.
+//! Avisos a la persona sobre archivos dañados o en solo lectura. Cada aviso se muestra una sola vez (los repetidos se
+//! descartan) y la UI los retira con `tomar`.
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
 

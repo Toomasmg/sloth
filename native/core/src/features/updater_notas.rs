@@ -1,6 +1,6 @@
 //! Notas del release (markdown de GitHub) agrupadas en Nuevo / Mejoras / Arreglos, para que la interfaz no parsee
-//! markdown. Equivale a src/main/features/updater-notes.ts: reconoce «## Nuevo», «### Mejoras», «## Arreglos» (con o sin
-//! acentos ni dos puntos); otro encabezado queda como grupo propio y las viñetas sin encabezado van a «Novedades».
+//! markdown. Reconoce «## Nuevo», «### Mejoras», «## Arreglos» (con o sin acentos ni dos puntos); otro encabezado queda
+//! como grupo propio y las viñetas sin encabezado van a «Novedades».
 use super::cortar_utf16;
 use regex::Regex;
 use serde::Serialize;

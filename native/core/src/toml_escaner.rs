@@ -1,6 +1,6 @@
 //! Recorre un TOML sin evaluarlo: cadenas básicas y literales (de una línea y multilínea, con sus escapes), arrays,
 //! tablas en línea, cabeceras y comentarios. Ante cualquier cosa que no cierra devuelve `Err`: quien lo usa para editar
-//! un archivo del usuario tiene que tratar la duda como «no escribir». Equivale a src/main/toml-escaner.ts.
+//! un archivo del usuario tiene que tratar la duda como «no escribir».
 //!
 //! Los offsets son de bytes (en el TS eran unidades UTF-16): sirven igual para cortar el texto original.
 use std::collections::HashSet;

@@ -12,8 +12,8 @@ export const ZOOM_LIMIT = 3
 
 /**
  * Nivel de zoom que corresponde a una tecla, o null si no es un atajo de zoom.
- * El menú por defecto de Electron solo toma Ctrl+Shift+= (teclado en inglés): con el «+» propio del
- * teclado en español, o el del numérico, no agrandaba.
+ * No alcanza con Ctrl+Shift+= (teclado en inglés): también vale el «+» propio del teclado en español y el del
+ * numérico.
  */
 export function zoomFor(input: ZoomKey, current: number): number | null {
   if (input.type !== 'keyDown' || !input.control || input.alt || input.meta) return null

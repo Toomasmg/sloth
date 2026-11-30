@@ -254,6 +254,30 @@ fn restos_que_no_se_pueden_borrar_no_frenan_el_arranque() {
     assert!(!d.join("perfiles/.viejo.tmp").exists(), "se barrió");
 }
 
+/// Un archivo de solo lectura no se puede reemplazar con rename (en Windows); se le saca el atributo al soltarlo para
+/// poder borrar la carpeta de prueba.
+struct SoloLectura(PathBuf);
+
+impl SoloLectura {
+    fn poner(f: &Path) -> Self {
+        let mut p = fs::metadata(f).unwrap().permissions();
+        p.set_readonly(true);
+        fs::set_permissions(f, p).unwrap();
+        SoloLectura(f.to_path_buf())
+    }
+}
+
+impl Drop for SoloLectura {
+    fn drop(&mut self) {
+        if let Ok(m) = fs::metadata(&self.0) {
+            let mut p = m.permissions();
+            #[allow(clippy::permissions_set_readonly_false)]
+            p.set_readonly(false);
+            let _ = fs::set_permissions(&self.0, p);
+        }
+    }
+}
+
 fn perfiles_listos() -> PathBuf {
     let d = raiz();
     sembrar(&d);
@@ -304,8 +328,8 @@ fn crear_si_el_id_al_azar_ya_existe_como_carpeta_usa_otro() {
 #[test]
 fn crear_si_no_se_puede_escribir_el_indice_la_carpeta_nueva_se_saca() {
     let d = perfiles_listos();
-    // El .tmp del índice ocupado por una carpeta: el guardado falla pero el índice sigue legible.
-    fs::create_dir(format!("{}.{}.tmp", rutas_perfiles(&d).indice.display(), std::process::id())).unwrap();
+    // El índice de solo lectura: el guardado falla pero el índice sigue legible.
+    let _sl = SoloLectura::poner(&rutas_perfiles(&d).indice);
     let antes = leer_indice_vigente(&d);
     assert!(crear_perfil_fs(&d, "Nuevo", AHORA, azar_fijo(&["fallo"])).is_err());
     assert!(!d.join("perfiles/p-fallo").exists());
@@ -381,7 +405,7 @@ fn borrar_si_el_indice_no_se_puede_escribir_el_perfil_vuelve_a_su_lugar() {
     let d = perfiles_listos();
     let p = crear_perfil_fs(&d, "Casa", AHORA, azar_fijo(&["casa"])).unwrap();
     escribir(&d, "perfiles/p-casa/features/x.json", b"{}");
-    fs::create_dir(format!("{}.{}.tmp", rutas_perfiles(&d).indice.display(), std::process::id())).unwrap();
+    let _sl = SoloLectura::poner(&rutas_perfiles(&d).indice);
     assert!(borrar_perfil_fs(&d, &p.id, AHORA + 1).is_err());
     assert!(d.join("perfiles/p-casa/features/x.json").exists());
     assert!(leer_indice_vigente(&d).unwrap().perfiles.iter().any(|x| x.id == "p-casa"));

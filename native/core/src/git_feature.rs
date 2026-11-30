@@ -1,15 +1,19 @@
-//! La función «git» sin Electron: valida lo que llega de la UI y arma las respuestas. Equivale a src/main/features/git.ts.
-//! Lo que toca la app (espacios, avisos a la UI, abrir el navegador) entra por `ContextoGit`; todo lo demás es de git_ops.
+//! La función «git»: valida lo que llega de la UI y arma las respuestas. Lo que toca la app (espacios, avisos
+//! a la UI, abrir el navegador) entra por `ContextoGit`; todo lo demás es de git_ops.
 use crate::avisos::Avisos;
 use crate::git_ops::*;
 use crate::git_run::{is_dir, norm_path, rama_segura, Ejecutor, Git, GitError};
-use crate::persistencia::{escribir_json_atomico, es_objeto, leer_json, OpcionesLectura};
+use crate::persistencia::{con_version, es_objeto, guardar_json_con, leer_json, OpcionesLectura};
+use crate::versionado::Migraciones;
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Mutex;
 
 type R<T> = Result<T, GitError>;
+
+/// `git.json`: sin `version` es la v1, el mismo formato.
+const VERSION_GIT: u32 = 1;
 
 pub trait ContextoGit: Send + Sync {
     /// La carpeta de trabajo de un espacio, si el espacio existe.
@@ -64,7 +68,8 @@ impl<E: Ejecutor, C: ContextoGit> GitFeature<E, C> {
     pub fn new(git: Git<E>, ctx: C, archivo: PathBuf) -> Self {
         let validar = |v: &Value| es_objeto(v).then(|| v.clone());
         let defecto = || Value::Object(Map::new());
-        let leido = leer_json(&archivo, &OpcionesLectura::nuevas(&validar, &defecto), Avisos::global());
+        let migraciones = Migraciones::new();
+        let leido = leer_json(&archivo, &OpcionesLectura::nuevas(&validar, &defecto).con_version(VERSION_GIT, &migraciones), Avisos::global());
         let bases = leido
             .valor
             .get("bases")
@@ -74,9 +79,11 @@ impl<E: Ejecutor, C: ContextoGit> GitFeature<E, C> {
         GitFeature { git, ctx, archivo, bases: Mutex::new(bases), ocupados: Mutex::new(HashSet::new()) }
     }
 
+    /// La foto de las bases se toma bajo el cerrojo del archivo: con dos `git:setBase` a la vez, la última escritura
+    /// lleva las dos.
     fn persistir(&self) {
-        let bases = self.bases.lock().unwrap_or_else(|e| e.into_inner()).clone();
-        if let Err(e) = escribir_json_atomico(&self.archivo, &json!({ "bases": bases })) {
+        let armar = || con_version(VERSION_GIT, json!({ "bases": *self.bases.lock().unwrap_or_else(|e| e.into_inner()) }));
+        if let Err(e) = guardar_json_con(&self.archivo, armar) {
             self.ctx.registrar_error(&format!("no se pudo guardar git.json: {e}"));
         }
     }

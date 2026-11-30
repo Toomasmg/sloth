@@ -1,6 +1,6 @@
-//! Validación y decisiones de carga de sloth-state.json. Equivale a src/main/store-core.ts.
-//! Cuentas y espacios son objetos JSON tal cual (con sus campos desconocidos y su orden): si el archivo viene de una
-//! versión más nueva de Sloth, nada de lo que esta no conoce se pierde al guardar.
+//! Validación y decisiones de carga de sloth-state.json. Cuentas y espacios son objetos JSON tal cual (con sus
+//! campos desconocidos y su orden): si el archivo viene de una versión más nueva de Sloth, nada de lo que esta no
+//! conoce se pierde al guardar.
 use crate::versionado::{migrar, EstadoVersion, Migraciones, Objeto};
 use serde_json::Value;
 use std::collections::HashSet;
@@ -445,7 +445,7 @@ mod tests {
     }
 
     // El mismo archivo que usa el test del TypeScript: las dos implementaciones tienen que leerlo igual.
-    const FIXTURE_V1: &str = include_str!("../../../src/main/fixtures/sloth-state-v1.json");
+    const FIXTURE_V1: &str = include_str!("../fixtures/sloth-state-v1.json");
 
     #[test]
     fn fixture_v1_con_version_explicita_se_lee_idéntico_al_archivo() {

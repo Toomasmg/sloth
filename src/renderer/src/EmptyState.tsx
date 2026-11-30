@@ -7,7 +7,7 @@ export function EmptyState({ onCreate }: { onCreate: () => void }): React.JSX.El
       <EmptyStateBase
         size="lg"
         title="No hay espacios abiertos"
-        description="O elegí uno de la barra lateral."
+        description="Creá uno o elegí uno de la barra lateral."
         action={
           <Button variant="primary" onClick={onCreate}>
             Nuevo espacio

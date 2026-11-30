@@ -1,6 +1,5 @@
 //! Canales del núcleo que atiende Rust: estado, cuentas, espacios, terminales, portapapeles, diálogos y la función
-//! `settings`. Mismos nombres y mismas validaciones que src/main/index.ts y src/main/features/settings.ts (los
-//! argumentos llegan sin validar).
+//! `settings`. Los argumentos llegan sin validar.
 use crate::handlers::arg;
 use crate::nucleo::arranque::ahora_ms;
 use crate::nucleo::Nucleo;
@@ -494,6 +493,32 @@ mod tests {
     }
 
     #[test]
+    fn el_canal_de_costo_por_espacio_lee_los_transcripts_filtra_lo_invalido_y_reusa_el_memo() {
+        let config = std::env::temp_dir().join(format!("sloth-costo-canal-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&config);
+        let cwd = r"C:\Tomás\😀";
+        let carpeta = config.join("projects").join(sloth_core::proveedores_fs::nombre_carpeta_proyecto(cwd));
+        std::fs::create_dir_all(&carpeta).unwrap();
+        let archivo = carpeta.join("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.jsonl");
+        let ahora = ahora_ms() as i64;
+        let linea = json!({ "type": "assistant", "timestamp": sloth_core::features::chat::fecha::iso_de_ms(ahora - 1000), "message": { "id": "m1", "usage": { "input_tokens": 10, "output_tokens": 5 } } });
+        std::fs::write(&archivo, format!("{linea}\n")).unwrap();
+        let espacio = |id: &str, cuenta: &str, cwd: &str| json!({ "id": id, "name": id, "repoPath": cwd, "cwd": cwd, "accountId": cuenta, "autoStartClaude": false, "createdAt": 2 });
+        let estado = json!({ "version": 1, "accounts": [{ "id": "a1", "label": "Prueba", "configDir": config.to_string_lossy(), "createdAt": 1 }],
+            "workspaces": [espacio("w1", "a1", cwd), espacio("w2", "a1", cwd), espacio("sin-cuenta", "nadie", cwd), espacio("sin-cwd", "a1", "")], "openPanes": [] });
+        let mut a = armar("costo", Some(estado), None);
+        crate::handlers::costo::registrar(&mut a.router, &a.nucleo);
+        let r = invocar(&a, "feat:costo:por-espacio", vec![]).unwrap();
+        assert_eq!(r.as_object().unwrap().len(), 2, "solo w1 y w2: {r}");
+        assert_eq!(r["w1"]["today"]["input"], 10);
+        assert_eq!(r["w1"]["compartido"], 2);
+        assert_eq!(r["w1"]["conversacion"]["output"], 5);
+        std::fs::remove_file(&archivo).unwrap();
+        assert_eq!(invocar(&a, "feat:costo:por-espacio", vec![]).unwrap(), r, "dentro de los 20 s sale del memo");
+        let _ = std::fs::remove_dir_all(&config);
+    }
+
+    #[test]
     fn cambiar_un_espacio_valida_saca_el_icono_y_guarda() {
         let repo = std::env::temp_dir().to_string_lossy().into_owned();
         let a = armar("cambiar", Some(estado_con_espacio(&repo)), None);
@@ -609,7 +634,7 @@ mod tests {
         let texto = invocar(&a, "feat:diagnostico:texto", vec![]).unwrap();
         let texto = texto.as_str().unwrap();
         assert!(texto.contains("WebView2 142.0.3595.53") && !texto.contains("Electron"), "{texto}");
-        assert!(texto.contains("settings, diagnostico, sleep, permissions, move-account, rendimiento, perfiles, celular
+        assert!(texto.contains("settings, diagnostico, sleep, permissions, move-account, rendimiento, perfiles, celular, costo
 "), "{texto}");
         assert!(texto.contains("Funciones activas: git, "), "{texto}");
         assert!(texto.contains("La sesión anterior terminó de forma inesperada."));
@@ -789,6 +814,55 @@ mod tests {
         assert_eq!(r, json!({ "ok": true, "resumed": false, "summary": false }));
         assert_eq!(n.cuentas.tomar_retomar("w1", "a1"), None, "un retomar viejo no queda colgado");
         assert_eq!(n.mover_cuenta.tomar_resumen("w1", ahora_ms()), None);
+        drop(n);
+        drop(a);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn el_relevo_ofrece_la_cuenta_con_aire_solo_si_el_agente_esta_libre() {
+        let base = std::env::temp_dir().join(format!("sloth-relevo-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let carpeta = |n: &str| {
+            let d = base.join(n);
+            std::fs::create_dir_all(&d).unwrap();
+            std::fs::write(d.join(".claude.json"), r#"{"oauthAccount":{"emailAddress":"x@y.z"}}"#).unwrap();
+            d
+        };
+        let (c1, c2, c3) = (carpeta("c1"), carpeta("c2"), carpeta("c3"));
+        let ahora = ahora_ms();
+        let limites = |dir: &Path, pct: u64| {
+            let texto = format!(r#"{{"fiveHour":{{"pct":{pct},"resetsAt":{}}},"at":{}}}"#, ahora + 3_600_000, ahora - 1000);
+            std::fs::write(dir.join("sloth-limites.json"), texto).unwrap();
+        };
+        limites(&c1, 100);
+        limites(&c2, 20);
+        limites(&c3, 5);
+        let cuenta = |id: &str, label: &str, dir: &Path| json!({ "id": id, "label": label, "configDir": dir.to_string_lossy(), "createdAt": 1, "shareSetup": false });
+        let mut estado = estado_con_espacio(&base.to_string_lossy());
+        estado["accounts"] = json!([
+            cuenta("a1", "Uno", &c1), cuenta("a2", "Dos", &c2), cuenta("a3", "Sin sesión", &c3),
+            { "id": "cx", "label": "Codex", "configDir": c3.to_string_lossy(), "createdAt": 1, "proveedor": "codex" }
+        ]);
+        std::fs::remove_file(c3.join(".claude.json")).unwrap();
+        estado["workspaces"][0]["autoStartClaude"] = json!(true);
+        let mut a = armar("relevo", Some(estado), None);
+        crate::handlers::move_account::registrar(&mut a.router, &a.nucleo);
+        let n = a.nucleo.clone();
+        let relevo = |ws: Value| invocar(&a, "feat:move-account:relevo", vec![ws]);
+
+        assert_eq!(relevo(json!(5)).unwrap_err(), "Datos inválidos.");
+        assert_eq!(relevo(json!("nada")).unwrap(), json!({ "offer": null }));
+        let oferta = json!({ "offer": { "from": "Uno", "toId": "a2", "toLabel": "Dos", "usedPct": 20.0, "resetsAt": ahora + 3_600_000, "autoStart": true, "text": "Continuá donde quedaste." } });
+        assert_eq!(relevo(json!("w1")).unwrap(), oferta, "la cuenta sin sesión y la de Codex no se ofrecen");
+        for ocupado in [EstadoAgente::Working, EstadoAgente::Waiting, EstadoAgente::Exited] {
+            n.fijar_agente("w1", EstadoDeAgente { estado: ocupado, detalle: None, at: 1 });
+            assert_eq!(relevo(json!("w1")).unwrap(), json!({ "offer": null }), "{ocupado:?}");
+        }
+        n.fijar_agente("w1", EstadoDeAgente { estado: EstadoAgente::Idle, detalle: None, at: 1 });
+        assert_eq!(relevo(json!("w1")).unwrap(), oferta);
+        limites(&c1, 50);
+        assert_eq!(relevo(json!("w1")).unwrap(), json!({ "offer": null }), "la actual todavía tiene cupo");
         drop(n);
         drop(a);
         let _ = std::fs::remove_dir_all(&base);

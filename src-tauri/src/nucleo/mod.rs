@@ -1,6 +1,6 @@
 //! El dueño del estado de Sloth en la cáscara de Tauri: cuentas, espacios y paneles (`sloth-state.json`), la
-//! Configuración (`features/settings.json`), las terminales (el daemon) y el estado de cada agente. Equivale al cuerpo
-//! de src/main/index.ts; ver docs/migracion-rust.md.
+//! Configuración (`features/settings.json`), las terminales (el daemon) y el estado de cada agente.
+//! Ver docs/migracion-rust.md.
 pub mod ajustes;
 pub mod arranque;
 pub mod celular;
@@ -60,10 +60,13 @@ pub struct Nucleo {
     sistema_oscuro: AtomicBool,
     oscuro_previo: Mutex<Option<bool>>,
     pub cuentas: cuentas::Cuentas,
-    /// Pruebas (`SLOTH_INPROCESS=1`): las terminales no sobreviven a la app, como las de proceso de Electron.
+    /// Pruebas (`SLOTH_INPROCESS=1`): las terminales no sobreviven a la app.
     pub terminales_efimeras: bool,
     /// Consumo de las cuentas (`accounts:usage`).
     pub uso: Mutex<sloth_core::usage::EscanerUso>,
+    /// Costo por espacio (`feat:costo:por-espacio`): escáner propio para que el primer escaneo no frene a `accounts:usage` (a cambio los jsonl se leen dos veces), y el último resultado con su hora y la huella de espacios y cuentas con que se calculó.
+    pub costo_escaner: Mutex<sloth_core::usage::EscanerUso>,
+    pub costo_memo: Mutex<Option<(i64, String, Value)>>,
     /// Límites de Codex (experimental): nunca se leen con una terminal abierta de la misma cuenta.
     pub limites: Arc<sloth_core::codex_limites::LectorLimites>,
     marca_de_sesion: OnceLock<arranque::MarcaDeSesion>,
@@ -146,6 +149,8 @@ impl Nucleo {
                 oscuro_previo: Mutex::new(None),
                 terminales_efimeras: std::env::var("SLOTH_INPROCESS").as_deref() == Ok("1"),
                 uso: Mutex::default(),
+                costo_escaner: Mutex::default(),
+                costo_memo: Mutex::new(None),
                 limites,
                 marca_de_sesion: OnceLock::new(),
                 crash: Default::default(),

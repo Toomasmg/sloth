@@ -1,5 +1,5 @@
-//! Los canales de «move-account» (`feat:move-account:*`), como src/main/features/move-account.ts. Mover cambia la
-//! cuenta del espacio y reinicia su terminal: lo hace el núcleo (`nucleo/mover_cuenta.rs`), dueño de las dos cosas.
+//! Los canales de «move-account» (`feat:move-account:*`). Mover cambia la cuenta del espacio y reinicia su
+//! terminal: lo hace el núcleo (`nucleo/mover_cuenta.rs`), dueño de las dos cosas.
 use super::arg;
 use crate::nucleo::Nucleo;
 use crate::router::Router;
@@ -20,5 +20,6 @@ pub fn registrar(router: &mut Router, nucleo: &Arc<Nucleo>) {
     }
     canal!("summary", |n, a| n.mover_cuenta.resumen(n, arg(&a, 0)));
     canal!("peek", |n, a| n.mover_cuenta.mirar(n, arg(&a, 0)));
+    canal!("relevo", |n, a| n.mover_cuenta.relevo(n, arg(&a, 0)));
     canal!("move", |n, a| n.mover_cuenta.mover(n, arg(&a, 0), arg(&a, 1), arg(&a, 2), arg(&a, 3)));
 }

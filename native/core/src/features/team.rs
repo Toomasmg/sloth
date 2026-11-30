@@ -1,5 +1,5 @@
 //! Lógica pura de la vista «Equipo»: parseo de `gh pr list`, resumen de CI y review, y cruce de identidades entre GitHub
-//! y el conector de tickets. Equivale a src/main/features/team-core.ts.
+//! y el conector de tickets.
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};

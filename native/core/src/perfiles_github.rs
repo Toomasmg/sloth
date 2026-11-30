@@ -1,5 +1,5 @@
-//! «Traer de GitHub» de un perfil: lo que contesta `gh api user` y la foto. Equivale a src/main/perfiles-github.ts más
-//! el tope de bytes de `bajarAvatar` (src/main/features/perfiles.ts).
+//! «Traer de GitHub» de un perfil: lo que contesta `gh api user` y la foto. Incluye
+//! el tope de bytes de la foto.
 use crate::perfiles_core::{login_gh_valido, nombre_perfil_valido};
 use crate::perfiles_fs::MAX_BYTES_FOTO;
 use serde_json::Value;

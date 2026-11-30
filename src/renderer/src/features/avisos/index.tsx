@@ -3,6 +3,7 @@ import { api } from '../../api'
 import type { AppState } from '../../../../shared/types'
 import { InlineAlert, toast } from '../../ui'
 import { useUi, type FeatureUi } from '../host'
+import { cleanError } from '../../format'
 import './avisos.css'
 
 type SoloLectura = NonNullable<AppState['soloLectura']>
@@ -18,14 +19,14 @@ function Global(): React.JSX.Element | null {
           if (!Array.isArray(lista)) return
           for (const m of lista) if (typeof m === 'string') toast({ tone: 'warning', message: m, duration: 0 })
         })
-        .catch((e: unknown) => toast({ tone: 'danger', message: `No pude leer los avisos del arranque: ${(e as Error).message}`, duration: 0 }))
+        .catch((e: unknown) => toast({ tone: 'danger', message: `No pude leer los avisos del arranque: ${cleanError(e)}`, duration: 0 }))
       // Viene en el estado del núcleo (no en un aviso de una sola vez): sigue después de recargar la ventana.
       api
         .getState()
         .then((s) => {
           if (vivo) setSoloLectura(s.soloLectura)
         })
-        .catch((e: unknown) => toast({ tone: 'danger', message: `No pude leer el estado de Sloth: ${(e as Error).message}`, duration: 0 }))
+        .catch((e: unknown) => toast({ tone: 'danger', message: `No pude leer el estado de Sloth: ${cleanError(e)}`, duration: 0 }))
     }
     mostrar()
     const soltar = ui.on('feat:avisos:nuevos', mostrar)
@@ -33,7 +34,7 @@ function Global(): React.JSX.Element | null {
       vivo = false
       soltar()
     }
-  }, [ui])
+  }, [ui.invoke, ui.on])
   if (!soloLectura) return null
   return (
     <div className="f-avisos-solo-lectura">

@@ -1,5 +1,5 @@
-//! Migración de archivos versionados. Equivale a src/main/versionado.ts: sin `version` el archivo es de la v1;
-//! una versión más nueva que la de la app vuelve intacta (quien llama no la reescribe); nunca tira ni muta la entrada.
+//! Migración de archivos versionados. Sin `version` el archivo es de la v1; una versión más nueva que la de la app
+//! vuelve intacta (quien llama no la reescribe); nunca tira ni muta la entrada.
 use serde_json::{Map, Value};
 use std::collections::HashMap;
 

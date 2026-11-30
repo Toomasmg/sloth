@@ -1,4 +1,4 @@
-//! Dónde está el ejecutable de Codex o de Copilot y si su versión alcanza. Equivale a src/main/codex-exe.ts y copilot-exe.ts.
+//! Dónde está el ejecutable de Codex o de Copilot y si su versión alcanza.
 
 pub const VERSION_MINIMA_CODEX: (u64, u64, u64) = (0, 164, 0);
 pub const VERSION_MINIMA_COPILOT: (u64, u64, u64) = (1, 0, 100);

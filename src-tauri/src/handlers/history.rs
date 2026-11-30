@@ -8,7 +8,7 @@ use super::comun::{self, ahora_ms, nombre_base, texto};
 use super::{a_json, arg};
 use crate::entorno::{DialogoArchivo, Entorno};
 use crate::router::Router;
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use sloth_core::avisos::Avisos;
 use sloth_core::features::proceso::normalizar_ruta;
 use sloth_core::history_core::{
@@ -16,7 +16,8 @@ use sloth_core::history_core::{
     sesion_markdown, ArchivoSesion, CuentaBusqueda, FilaSesion, InfoSesion, ItemHistorial, Lista, OpcionesBusqueda, PrefsHistorial, SesionParseada, DIAS_RANGO_SESIONES,
     MAX_LINEA_TRANSCRIPT, MAX_RESULTADOS,
 };
-use sloth_core::persistencia::{escribir_json_atomico, es_objeto, leer_json, OpcionesLectura};
+use sloth_core::persistencia::{actualizar_json, con_version, es_objeto, leer_json, OpcionesLectura};
+use sloth_core::versionado::Migraciones;
 use sloth_core::proveedores::{capacidades_de, motivo_sin_capacidad};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -27,6 +28,9 @@ use std::time::{Duration, Instant};
 pub const NOMBRE: &str = "history";
 
 const ALTA_DE_ESPACIO: Duration = Duration::from_secs(180);
+
+/// `history.json`: sin `version` es la v1, el mismo formato.
+const VERSION_PREFS: u32 = 1;
 
 fn misma_ruta(a: &str, b: &str) -> bool {
     normalizar_ruta(a) == normalizar_ruta(b)
@@ -65,13 +69,25 @@ impl Historial {
     fn leer_prefs(&self) -> Result<PrefsHistorial, String> {
         let validar = |v: &Value| es_objeto(v).then(|| parsear_prefs(v));
         let por_defecto = PrefsHistorial::default;
-        let r = leer_json(&self.archivo_prefs()?, &OpcionesLectura::nuevas(&validar, &por_defecto), Avisos::global());
+        let migraciones = Migraciones::new();
+        let r = leer_json(&self.archivo_prefs()?, &OpcionesLectura::nuevas(&validar, &por_defecto).con_version(VERSION_PREFS, &migraciones), Avisos::global());
         Ok(r.valor)
     }
 
-    fn escribir_prefs(&self, p: &PrefsHistorial) -> Result<(), String> {
-        let v = serde_json::to_value(p).map_err(|e| e.to_string())?;
-        escribir_json_atomico(&self.archivo_prefs()?, &v).map(|_| ()).map_err(|e| e.to_string())
+    /// Leer, cambiar y guardar las fijadas y ocultas bajo el cerrojo de history.json: dos cambios a la vez no se pisan, y
+    /// lo que el archivo tenga además (de otra versión de Sloth) se conserva. `None` de `f`: no se guarda nada.
+    fn actualizar_prefs(&self, f: impl FnOnce(&PrefsHistorial) -> Option<PrefsHistorial>) -> Result<Option<PrefsHistorial>, String> {
+        let validar = |v: &Value| v.as_object().cloned();
+        let migraciones = Migraciones::new();
+        let o = OpcionesLectura::nuevas(&validar, &Map::new).con_version(VERSION_PREFS, &migraciones);
+        let cambiar = |mut crudo: Map<String, Value>| {
+            let Some(siguiente) = f(&parsear_prefs(&Value::Object(crudo.clone()))) else { return (None, None) };
+            crudo.insert("pinned".into(), json!(siguiente.pinned));
+            crudo.insert("hidden".into(), json!(siguiente.hidden));
+            (Some(con_version(VERSION_PREFS, Value::Object(crudo))), Some(siguiente))
+        };
+        let (r, _) = actualizar_json(&self.archivo_prefs()?, &o, Avisos::global(), cambiar).map_err(|e| e.to_string())?;
+        Ok(r)
     }
 
     fn espacios_de(&self, cuenta: &str, cwd: &str) -> Vec<Value> {
@@ -197,16 +213,14 @@ impl Historial {
             return Err("La conversación fue a la Papelera, pero no pude mover su carpeta asociada. Revisala a mano.".into());
         }
         let clave = format!("{c}:{s}");
-        let actual = self.leer_prefs()?;
-        let siguiente = PrefsHistorial { pinned: actual.pinned.into_iter().filter(|k| *k != clave).collect(), hidden: actual.hidden.into_iter().filter(|k| *k != clave).collect() };
-        self.escribir_prefs(&siguiente)?;
+        let sin_la_clave = |actual: &PrefsHistorial| Some(PrefsHistorial { pinned: actual.pinned.iter().filter(|k| **k != clave).cloned().collect(), hidden: actual.hidden.iter().filter(|k| **k != clave).cloned().collect() });
+        let siguiente = self.actualizar_prefs(sin_la_clave)?.unwrap_or_default();
         a_json(Ok(siguiente))
     }
 
     fn marcar(&self, cual: Lista, clave: &Value, on: &Value) -> Result<Value, String> {
         let (Some(k), Some(on)) = (clave.as_str().filter(|k| es_clave_sesion(k)), on.as_bool()) else { return Err("Datos inválidos.".into()) };
-        let siguiente = fijar_pref(&self.leer_prefs()?, cual, k, on).ok_or("Datos inválidos.")?;
-        self.escribir_prefs(&siguiente)?;
+        let siguiente = self.actualizar_prefs(|actual| fijar_pref(actual, cual, k, on))?.ok_or("Datos inválidos.")?;
         a_json(Ok(siguiente))
     }
 
@@ -478,9 +492,37 @@ mod tests {
         assert_eq!(p.pedir("pin", vec![json!(k), json!(true)]).await.unwrap(), json!({ "pinned": [k], "hidden": [] }));
         p.pedir("hide", vec![json!(k), json!(true)]).await.unwrap();
         let guardado: Value = serde_json::from_str(&fs::read_to_string(p.t.carpeta.join("perfil/features/history.json")).unwrap()).unwrap();
-        assert_eq!(guardado, json!({ "pinned": [k], "hidden": [k] }));
+        assert_eq!(guardado, json!({ "version": 1, "pinned": [k], "hidden": [k] }));
         assert_eq!(p.pedir("pin", vec![json!("mal"), json!(true)]).await.unwrap_err(), "Datos inválidos.");
         assert_eq!(p.pedir("pin", vec![json!(k), json!("si")]).await.unwrap_err(), "Datos inválidos.");
+    }
+
+    #[tokio::test]
+    async fn el_history_json_sin_version_se_lee_y_conserva_lo_que_no_conoce() {
+        let p = armar_prueba("hist-viejo", false, false);
+        let k = format!("acc:{SID}");
+        let f = p.t.carpeta.join("perfil/features/history.json");
+        fs::create_dir_all(f.parent().unwrap()).unwrap();
+        fs::write(&f, json!({ "pinned": [k], "hidden": [], "notas": { "x": 1 } }).to_string()).unwrap();
+        assert_eq!(p.pedir("hide", vec![json!(k), json!(true)]).await.unwrap(), json!({ "pinned": [k], "hidden": [k] }));
+        let guardado: Value = serde_json::from_str(&fs::read_to_string(&f).unwrap()).unwrap();
+        assert_eq!(guardado, json!({ "version": 1, "pinned": [k], "hidden": [k], "notas": { "x": 1 } }));
+    }
+
+    #[tokio::test]
+    async fn pin_y_hide_a_la_vez_no_se_pierden() {
+        let p = armar_prueba("hist-carrera", false, false);
+        let claves: Vec<String> = (0..12).map(|i| format!("acc{i}:{SID}")).collect();
+        std::thread::scope(|s| {
+            for (i, k) in claves.iter().enumerate() {
+                let op = if i % 2 == 0 { "pin" } else { "hide" };
+                let p = &p;
+                s.spawn(move || tauri::async_runtime::block_on(p.pedir(op, vec![json!(k), json!(true)])).unwrap());
+            }
+        });
+        let guardado: Value = serde_json::from_str(&fs::read_to_string(p.t.carpeta.join("perfil/features/history.json")).unwrap()).unwrap();
+        let total = guardado["pinned"].as_array().unwrap().len() + guardado["hidden"].as_array().unwrap().len();
+        assert_eq!(total, 12, "{guardado}");
     }
 
     #[tokio::test]

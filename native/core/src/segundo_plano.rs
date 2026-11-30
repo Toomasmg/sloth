@@ -1,6 +1,6 @@
-//! Lleva la cuenta de los shells que Claude dejó corriendo en segundo plano (run_in_background). Equivale a
-//! src/main/segundo-plano-core.ts. Claude Code no avisa por hook cuando uno termina: vuelve a despertar a Claude con un
-//! turno nuevo que no escribió el usuario. Cada turno así descuenta un shell.
+//! Lleva la cuenta de los shells que Claude dejó corriendo en segundo plano (run_in_background). Claude Code no avisa
+//! por hook cuando uno termina: vuelve a despertar a Claude con un turno nuevo que no escribió el usuario. Cada turno
+//! así descuenta un shell.
 use std::collections::HashMap;
 
 /// Si un shell no avisó en este tiempo, se da por perdido para no quedar «trabajando» para siempre.

@@ -1,18 +1,22 @@
 //! Preparar una cuenta antes de abrir su agente (carpeta, hooks y setup compartido) y armar lo que corre cada
-//! terminal. Equivale a `prepareAccount`, `specFor` y `claudeCommand` de src/main/index.ts.
+//! terminal.
 use super::Nucleo;
 use serde_json::{json, Value};
 use sloth_core::cuentas::{aviso_de_setup, exigir_cuenta, exigir_proveedor};
 use sloth_core::hook_env::{entorno_de_terminal, Capacidades as CapHook, DatosHook};
-use sloth_core::hooks::{instalar_en, Lanzador};
+use sloth_core::hooks::{instalar_en_sobre, Lanzador};
 use sloth_core::initial_prompt::problema_del_primer_mensaje;
 use sloth_core::proveedores::{proveedor_id_de, ProveedorId};
 use sloth_core::proveedores_fs::{argv_interactivo, argv_login, como_instalar, env_cuenta, estado_login, hay_conversacion_previa, preparar_carpeta, quitar_del_entorno, resolver_exe_claude};
 use sloth_core::ptys_core::{entorno_limpio, PtySpec};
-use sloth_core::setup::{base_settings_para, dejar_de_compartir, sincronizar_setup_compartido, CuentaSetup, SetupSyncReport};
+use sloth_core::persistencia::cerrojo_de;
+use sloth_core::setup::{aviso_de_base, base_de_cuenta, base_settings_para, dejar_de_compartir, interpretar_settings_cuenta, sincronizar_setup_compartido, CuentaSetup, SetupSyncReport};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
+
+/// Reintentos si Claude guarda su settings.json justo mientras se instalan los hooks.
+const INTENTOS_DE_HOOKS: usize = 3;
 
 pub struct Cuentas {
     raiz: PathBuf,
@@ -98,26 +102,67 @@ impl Cuentas {
         *self.hay_node.get_or_init(|| sin_ventana(std::process::Command::new("where.exe").arg("node")).output().map(|o| o.status.success()).unwrap_or(false))
     }
 
-    fn instalar_hooks(&self, config_dir: &Path, base: Option<&Value>) {
+    /// `aviso` es lo que se le dice a la persona si el settings.json se reescribió y la versión anterior quedó respaldada.
+    /// Devuelve true si el settings.json cambió desde `leido` y no se tocó.
+    fn instalar_hooks(&self, config_dir: &Path, base: Option<&Value>, leido: Option<Option<&[u8]>>, aviso: Option<String>) -> bool {
         let helper = self.helper().map(|h| h.1);
         let barras = |n: &str| self.raiz.join(n).to_string_lossy().replace('\\', "/");
         let (hook, statusline) = (barras("sloth-hook.cjs"), barras("sloth-statusline.cjs"));
         let l = Lanzador { helper: helper.as_deref(), script_hook: &hook, script_statusline: &statusline, hay_node: self.hay_node() };
-        match instalar_en(config_dir, base, &l) {
-            Ok(r) => r.avisos.iter().for_each(|a| sloth_core::logger_global::aviso("hooks", a)),
-            Err(e) => sloth_core::logger_global::error("hooks", e),
+        match instalar_en_sobre(config_dir, base, leido, &l) {
+            Ok(r) if r.cambio => true,
+            Ok(r) => {
+                r.avisos.iter().for_each(|a| sloth_core::logger_global::aviso("hooks", a));
+                if let Some(a) = aviso.filter(|_| r.instalado && r.respaldado_en_prev) {
+                    sloth_core::avisos::Avisos::global().avisar(a);
+                }
+                false
+            }
+            Err(e) => {
+                sloth_core::logger_global::error("hooks", e);
+                false
+            }
         }
     }
 
-    fn base_de(acc: &Value) -> Option<Value> {
+    /// Hooks sobre la base de la cuenta. Si Claude guardó algo en su settings.json entre que se leyó y el reemplazo (un
+    /// «Always allow»), se vuelve a armar la base con eso.
+    fn instalar_con_base(&self, acc: &Value, dir: &Path) {
+        for _ in 0..INTENTOS_DE_HOOKS {
+            let (base, aviso, leido) = Cuentas::base_de(acc);
+            let leido = leido.as_ref().map(|l| l.as_deref());
+            if !self.instalar_hooks(dir, base.as_ref(), leido, aviso) {
+                return;
+            }
+        }
+        sloth_core::logger_global::aviso("hooks", "el settings.json de la cuenta cambia sin parar; se instalan los hooks en el próximo arranque");
+    }
+
+    /// Tu settings.json más las reglas de permisos que la cuenta acumuló, el aviso que corresponde si algo de la cuenta
+    /// no se conserva y lo que había en el settings.json de la cuenta al leerlo (`None` si no comparte o no se pudo
+    /// leer). Si no se pudo leer por un error de disco no hay base: `instalar_en_sobre` no lo reemplaza.
+    fn base_de(acc: &Value) -> (Option<Value>, Option<String>, Option<Option<Vec<u8>>>) {
         let dir = PathBuf::from(acc["configDir"].as_str().unwrap_or_default());
-        base_settings_para(&CuentaSetup { config_dir: &dir, share_setup: acc["shareSetup"].as_bool() }, &home()).map(Value::Object)
+        let Some(base) = base_settings_para(&CuentaSetup { config_dir: &dir, share_setup: acc["shareSetup"].as_bool() }, &home()) else { return (None, None, None) };
+        let nombre = acc["label"].as_str().filter(|n| !n.is_empty()).unwrap_or("sin nombre");
+        let lectura = std::fs::read(dir.join("settings.json"));
+        let leido = match &lectura {
+            Ok(b) => Some(Some(b.clone())),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(None),
+            Err(_) => None,
+        };
+        let b = base_de_cuenta(base, interpretar_settings_cuenta(lectura));
+        let aviso = aviso_de_base(nombre, &b);
+        (b.base.map(Value::Object), aviso, leido)
     }
 
     /// Deja la cuenta lista antes de abrir su agente. Una cuenta de un agente que esta versión no conoce no se toca.
     pub fn preparar(&self, n: &Nucleo, acc: &Value) {
         let Some(id) = proveedor_id_de(acc) else { return };
         let dir = PathBuf::from(acc["configDir"].as_str().unwrap_or_default());
+        // Corre al arrancar y en cada pty:start: con varios espacios de la misma cuenta, de a uno.
+        let cerrojo = cerrojo_de(&dir);
+        let g = cerrojo.lock().unwrap_or_else(|e| e.into_inner());
         match preparar_carpeta(id, &dir) {
             Ok(avisos) => avisos.iter().for_each(|a| sloth_core::logger_global::aviso(a.origen, &a.texto)),
             Err(e) => sloth_core::logger_global::error("cuentas", e),
@@ -127,7 +172,7 @@ impl Cuentas {
         }
         // Hooks y setup compartido son de Claude Code.
         if id.capacidades().hooks {
-            self.instalar_hooks(&dir, Cuentas::base_de(acc).as_ref());
+            self.instalar_con_base(acc, &dir);
             let reporte = sincronizar_setup_compartido(&CuentaSetup { config_dir: &dir, share_setup: acc["shareSetup"].as_bool() }, &home(), !n.cuenta_ocupada(acc["id"].as_str().unwrap_or_default()));
             let posicion = n.store().accounts().iter().position(|a| a["id"] == acc["id"]).unwrap_or(0);
             let mut avisados = self.avisados.lock().unwrap_or_else(|e| e.into_inner());
@@ -135,20 +180,23 @@ impl Cuentas {
                 sloth_core::logger_global::aviso("setup", &t);
             }
         }
+        drop(g);
         n.avisar_funciones("cuentaPreparada", acc);
     }
 
     /// `accounts:setShareSetup` ya guardado: aplica el cambio en la carpeta de la cuenta.
     pub fn aplicar_compartir(&self, n: &Nucleo, acc: &Value) -> Value {
         let dir = PathBuf::from(acc["configDir"].as_str().unwrap_or_default());
+        let cerrojo = cerrojo_de(&dir);
+        let _g = cerrojo.lock().unwrap_or_else(|e| e.into_inner());
         if acc["shareSetup"] != Value::Bool(true) {
             if let Err(e) = dejar_de_compartir(&CuentaSetup { config_dir: &dir, share_setup: Some(false) }, &home()) {
                 sloth_core::logger_global::error("setup", e);
             }
-            self.instalar_hooks(&dir, Some(&json!({})));
+            self.instalar_hooks(&dir, Some(&json!({})), None, None);
             return Value::Null;
         }
-        self.instalar_hooks(&dir, Cuentas::base_de(acc).as_ref());
+        self.instalar_con_base(acc, &dir);
         texto_de_reporte(&sincronizar_setup_compartido(&CuentaSetup { config_dir: &dir, share_setup: Some(true) }, &home(), !n.cuenta_ocupada(acc["id"].as_str().unwrap_or_default())))
     }
 

@@ -1,6 +1,6 @@
-//! Pedidos de permiso de Claude (`feat:permissions:*`), como src/main/features/permissions.ts: reglas «Permitir siempre»
-//! por espacio, historial de decisiones y avisos de Windows. Es del núcleo porque vive de sus pedidos, hooks y
-//! terminales; las reglas y decisiones están en `sloth_core::features::permissions`. Todo es por eventos: sin timers.
+//! Pedidos de permiso de Claude (`feat:permissions:*`): reglas «Permitir siempre» por espacio, historial de decisiones y
+//! avisos de Windows. Es del núcleo porque vive de sus pedidos, hooks y terminales; las reglas y decisiones están en
+//! `sloth_core::features::permissions`. Todo es por eventos: sin timers.
 use super::Nucleo;
 use serde_json::{json, Map, Value};
 use sloth_core::avisos::Avisos;
@@ -10,7 +10,8 @@ use sloth_core::features::permissions::{
 };
 use sloth_core::features::permissions_paths::dentro_del_repo_en_disco;
 use sloth_core::features::poda::podar_segun_store;
-use sloth_core::persistencia::{escribir_json_atomico, leer_json, OpcionesLectura};
+use sloth_core::persistencia::{con_version, escribir_json_atomico, leer_json, OpcionesLectura};
+use sloth_core::versionado::Migraciones;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
@@ -21,6 +22,9 @@ const MAX_RULES: usize = 200;
 const MAX_MESSAGE: usize = 1000;
 /// Tope de reglas que acepta una importación de una vez (el archivo ya viene acotado).
 const MAX_IMPORT: usize = 500;
+
+/// `permissions.json`: sin `version` es la v1, el mismo formato.
+const VERSION_PERMISOS: u32 = 1;
 
 const NO_PENDIENTE: &str = "Ese permiso ya no está pendiente (venció o se respondió en la terminal).";
 
@@ -50,7 +54,8 @@ fn texto(v: &Value, k: &str) -> Option<String> {
 fn leer(archivo: &Path, avisos: &Avisos) -> Estado {
     let validar = |v: &Value| v.as_object().map(|_| v.clone());
     let por_defecto = || json!({});
-    let raw = leer_json(archivo, &OpcionesLectura::nuevas(&validar, &por_defecto), avisos).valor;
+    let migraciones = Migraciones::new();
+    let raw = leer_json(archivo, &OpcionesLectura::nuevas(&validar, &por_defecto).con_version(VERSION_PERMISOS, &migraciones), avisos).valor;
     let lista = |k: &str, ok: &dyn Fn(&Value) -> bool, max: usize| -> Vec<Value> {
         raw.get(k).and_then(Value::as_array).map(|a| a.iter().filter(|x| ok(x)).take(max).cloned().collect()).unwrap_or_default()
     };
@@ -70,7 +75,7 @@ impl Permisos {
     }
 
     fn guardar(&self, n: &Nucleo, e: &Estado) {
-        if let Err(err) = escribir_json_atomico(&self.archivo, &json!({ "rules": e.rules, "history": e.history })) {
+        if let Err(err) = escribir_json_atomico(&self.archivo, &con_version(VERSION_PERMISOS, json!({ "rules": e.rules, "history": e.history }))) {
             sloth_core::logger_global::aviso(NOMBRE, &format!("no se pudo guardar: {err}"));
         }
         n.ui(&format!("feat:{NOMBRE}:changed"), &[]);
@@ -104,6 +109,8 @@ impl Permisos {
         let t = n.terminales_si_hay().ok_or("Las terminales todavía no están listas. Probá de nuevo.")?;
         let req = t.permisos().iter().find(|r| r.id == id).map(pedido_de).ok_or(NO_PENDIENTE)?;
         let eleccion = respuesta_efectiva(pedida, &req);
+        // La respuesta al daemon va sin el estado tomado: si el daemon tarda, no se traba a quien atiende los pedidos.
+        n.responder_permiso(id, decision_para(eleccion, mensaje).unwrap_or(Value::Null));
         let mut e = self.estado();
         match eleccion {
             Eleccion::AllowAlways => {
@@ -123,7 +130,6 @@ impl Permisos {
             Eleccion::Deny => Self::recordar(&mut e, n, &req, "deny", None),
             Eleccion::Terminal => Self::recordar(&mut e, n, &req, "terminal", None),
         }
-        n.responder_permiso(id, decision_para(eleccion, mensaje).unwrap_or(Value::Null));
         self.guardar(n, &e);
         Ok(())
     }
@@ -132,14 +138,14 @@ impl Permisos {
     pub fn al_pedido(&self, n: &Nucleo, r: &PendingPermission) -> bool {
         let Some(ws) = n.espacio(&r.ws) else { return false };
         let req = pedido_de(r);
-        let mut e = self.estado();
-        let regla = buscar_regla(&Self::reglas(&e), &req, ws["cwd"].as_str(), &dentro_del_repo_en_disco).map(|x| x.id.clone());
+        let reglas = Self::reglas(&self.estado());
+        let regla = buscar_regla(&reglas, &req, ws["cwd"].as_str(), &dentro_del_repo_en_disco).map(|x| x.id.clone());
         let Some(id_regla) = regla else {
-            drop(e);
             self.avisar_pedido(n, &ws, &req);
             return false;
         };
         n.responder_permiso(&req.id, decision_para(Eleccion::Allow, None).unwrap_or(Value::Null));
+        let mut e = self.estado();
         Self::recordar(&mut e, n, &req, "rule", Some(&id_regla));
         self.guardar(n, &e);
         true

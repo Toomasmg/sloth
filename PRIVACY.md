@@ -12,7 +12,7 @@ Una descripción técnica y honesta de lo que Sloth hace con tus datos. No es un
 
 ## Qué guarda Sloth y dónde
 
-Los datos viven en la carpeta que Electron llama `userData` de la app «Sloth». En Windows es `%APPDATA%\Sloth`; si arrancás con la variable `SLOTH_USER_DATA`, se usa la carpeta que indiques.
+Los datos viven en la carpeta de datos de la app «Sloth». En Windows es `%APPDATA%\Sloth`; si arrancás con la variable `SLOTH_USER_DATA`, se usa la carpeta que indiques.
 
 - **Perfiles**: `perfiles.json` y `perfiles\<perfil>\`. Cada perfil tiene su propio `sloth-state.json` (cuentas y espacios) y su carpeta `features\`, con un JSON por función: ajustes, plantillas, permisos, celu, chat, historial y demás.
 - **Cuentas de los agentes**: `accounts\<id>\`. Cada cuenta es la carpeta de configuración de su agente (`CLAUDE_CONFIG_DIR` o `CODEX_HOME`): ahí guarda sus cosas el propio agente, su inicio de sesión incluido.

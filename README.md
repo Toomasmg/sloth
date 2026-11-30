@@ -189,13 +189,12 @@ Necesitás **Windows x64** y [Claude Code](https://docs.claude.com/en/docs/claud
 
 **Con el instalador.** Bajá `Sloth-Setup-<versión>.exe` desde [Releases](https://github.com/Toomasmg/sloth/releases/latest). Después se actualiza desde la propia app.
 
-**Desde el código.** Con Node 22.18 o más nuevo:
+**Desde el código.** Con Node 22.18 o más nuevo y Rust (`cargo`, con las herramientas de compilación de Visual Studio):
 
 ```powershell
 npm install
-npm run dev               # desarrollo con recarga
-npm run build; npm start  # versión compilada
-npm run dist              # instalador .exe en dist/
+npm run dev           # la app con recarga de la interfaz (tauri dev)
+npm run build:tauri   # el ejecutable en src-tauri/target/release/sloth.exe
 ```
 
 <a id="primeros-pasos"></a>
@@ -222,7 +221,7 @@ npm run dist              # instalador .exe en dist/
 
 ```mermaid
 flowchart LR
-  V["🪟 Ventana de Sloth"] <-->|"IPC"| D["🧵 Daemon de terminales<br/>(sigue vivo al cerrar)"]
+  V["🪟 Ventana de Sloth<br/>(Tauri: Rust + WebView2)"] <-->|"IPC"| D["🧵 Daemon de terminales<br/>(sigue vivo al cerrar)"]
   D --> T1["PowerShell · cuenta Personal<br/>CLAUDE_CONFIG_DIR propio"]
   D --> T2["PowerShell · cuenta Trabajo<br/>CLAUDE_CONFIG_DIR propio"]
   T1 -. "hooks: estado y permisos<br/>127.0.0.1 + token" .-> D
@@ -233,8 +232,8 @@ flowchart LR
 <summary><b>Cuentas</b>: una carpeta por cuenta</summary>
 
 - Cada cuenta es una carpeta propia usada como `CLAUDE_CONFIG_DIR` (`%APPDATA%\Sloth\accounts\<id>\claude`). El login y el historial quedan separados.
-- **Tu setup compartido** (un switch por cuenta, activado por defecto): `skills`, `agents`, `commands`, `hooks`, `plugins` y `output-styles` de `~/.claude` se enlazan con junctions, así lo que cambies se ve al instante en todas las cuentas. `settings.json`, `CLAUDE.md` y la statusline se copian en cada arranque, y los MCP de `~/.claude.json` se agregan a la cuenta.
-- Ojo: en una cuenta con setup compartido, los cambios de settings hechos desde esa cuenta se pisan al reabrir. Editá `~/.claude`.
+- **Tu setup compartido** (un switch por cuenta, activado por defecto): `skills`, `agents`, `commands`, `hooks`, `plugins` y `output-styles` de `~/.claude` se enlazan con junctions, así lo que cambies se ve al instante en todas las cuentas. `CLAUDE.md` y la statusline se copian en cada arranque, el `settings.json` se arma a partir del tuyo, y los MCP de `~/.claude.json` se agregan a la cuenta.
+- Ojo: en una cuenta con setup compartido solo se conservan las reglas de permisos que ella acumula (`allow`, `deny`, `ask` y `additionalDirectories`, por ejemplo un «Always allow»): se suman a las de `~/.claude`. Todo lo demás (modelo, modo de permisos, `env`, hooks propios, etc.) sale de tu `~/.claude/settings.json`; si había ajustes que ahí no están, te aviso. Una regla que borres de `~/.claude` puede seguir viva en las cuentas. La versión anterior queda en `settings.json.sloth-prev`, y el siguiente cambio la pisa.
 - **Entorno limpio**: cada terminal arranca sin `ANTHROPIC_API_KEY` ni variables de otra sesión de Claude. Si la cuenta falta, la terminal no arranca.
 
 </details>
@@ -282,17 +281,18 @@ Sloth acompaña a agentes que ya consumen lo suyo. No tiene que competir con ell
 
 ## 🛠️ Desarrollo
 
-Electron, React y TypeScript.
+Tauri: el núcleo en Rust y la interfaz en React y TypeScript, sobre WebView2. Node solo hace falta para compilar.
 
 | Comando | Qué hace |
 |---|---|
-| `npm run dev` | Desarrollo con recarga |
+| `npm run dev` | La app con `tauri dev`: la interfaz se recarga sola, Rust se recompila al guardar |
 | `npm run typecheck` | `tsc` sin emitir |
-| `npm test` | Tests unitarios de los módulos puros con `node --test` (Node ≥ 22.18) |
-| `npm run build` | electron-vite más el daemon |
-| `npm run test:e2e` | Build más las pruebas visuales con Playwright |
-| `npm run fetch-whisper` | Baja a `vendor/whisper` el modelo de dictado (190 MB, verificado por hash) para dev y e2e; el build no lo baja y el instalador no lo lleva |
-| `npm run dist` | Instalador `.exe` en `dist/` |
+| `npm test` | Tests unitarios de la interfaz y de `src/shared` con `node --test` (Node ≥ 22.18) |
+| `cargo test` | Tests de Rust, en `native/core`, `native/daemon`, `native/helper` y `src-tauri` |
+| `npm run build` | La interfaz (`vite build`, en `out/renderer`) y los ejecutables de `native/` (`out/daemon`) |
+| `npm run build:tauri` | Lo anterior más el ejecutable de Tauri, sin instalador |
+| `npm run test:e2e` | `build:tauri` más las pruebas visuales con Playwright sobre ese ejecutable |
+| `npm run release:tauri` | Instalador firmado y publicación en GitHub Releases (`--sin-subir` lo deja en `dist-tauri/`) |
 | `npm run readme:demo` | Vuelve a grabar `docs/img/demo.gif` con la app real y datos de ejemplo (necesita `ffmpeg` en el PATH o en `FFMPEG`) |
 
 Para una instancia de prueba al lado de la instalada, sin tocar tus datos: `SLOTH_USER_DATA=<carpeta> npm run dev`.
@@ -302,13 +302,16 @@ Para una instancia de prueba al lado de la instalada, sin tocar tus datos: `SLOT
 
 | Carpeta | Qué hay |
 |---|---|
-| `src/main/` | Proceso main: ventana, cuentas y espacios (`store.ts`), terminales (`ptys.ts`, `daemon-client.ts`) |
-| `src/main/features/` | El lado main de cada función. Se suman en `features/index.ts` |
+| `src-tauri/` | La app: ventana, bandeja, actualizaciones y los canales que usa la interfaz (`src/canales.rs`) |
+| `src-tauri/src/nucleo/` | Cuentas, espacios, terminales y el arranque |
+| `src-tauri/src/handlers/` | Una función por archivo: el lado Rust de cada `feat:<función>:<op>` |
+| `native/core/` | La lógica pura de todo lo anterior, con sus tests: persistencia y versionado, tickets, chat, celu… |
+| `native/daemon/` | El daemon de terminales |
+| `native/helper/` | `sloth-hook.exe`: los hooks de Claude Code y Codex |
 | `src/renderer/src/features/` | La parte visual de cada función. Se suman en `features/registry.ts` |
-| `src/shared/` | Tipos y lógica que usan main y renderer |
-| `src/daemon/` | El daemon de terminales |
-| `src/preload/` | El puente entre main y la interfaz |
-| `e2e/` | Pruebas visuales con Playwright sobre el build |
+| `src/shared/` | Tipos y lógica de la interfaz que también usa la página del celu |
+| `src/celu-web/` | La página del celu para GitHub Pages |
+| `e2e/` | Pruebas visuales con Playwright sobre el ejecutable |
 | `scripts/readme/` | La demo y los SVG animados de este README |
 
 </details>

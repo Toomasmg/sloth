@@ -1,5 +1,5 @@
-//! Despertar un espacio dormido (`feat:sleep:wake`), como src/main/features/sleep.ts. Dormir lo decide el núcleo
-//! (`nucleo/dormir.rs`), que tiene los hooks, las escrituras y las terminales.
+//! Despertar un espacio dormido (`feat:sleep:wake`). Dormir lo decide el núcleo (`nucleo/dormir.rs`), que tiene
+//! los hooks, las escrituras y las terminales.
 use super::arg;
 use crate::nucleo::arranque::ahora_ms;
 use crate::nucleo::Nucleo;
