@@ -35,10 +35,11 @@ pub fn ruta_del_canal(user_data: &Path) -> String {
     }
 }
 
-/// `chat-mcp.json` con tmp más rename y modo 0600.
+/// `chat-mcp.json` con tmp más rename y modo 0600. Se rearma en cada arranque y el helper solo lee `pipe`: la versión
+/// está para que un cambio de formato futuro se pueda distinguir.
 pub fn escribir_info(info: &Path, canal: &str) -> Res<()> {
     let tmp = PathBuf::from(format!("{}.{}.tmp", info.display(), std::process::id()));
-    std::fs::write(&tmp, serde_json::json!({"pipe": canal}).to_string()).map_err(|e| e.to_string())?;
+    std::fs::write(&tmp, serde_json::json!({"version": 1, "pipe": canal}).to_string()).map_err(|e| e.to_string())?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -332,6 +333,7 @@ mod tests {
         escribir_info(&f, "\\\\.\\pipe\\x").unwrap();
         let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&f).unwrap()).unwrap();
         assert_eq!(v["pipe"], "\\\\.\\pipe\\x");
+        assert_eq!(v["version"], 1);
         borrar_info(&f).unwrap();
         borrar_info(&f).unwrap();
         assert!(!f.exists());

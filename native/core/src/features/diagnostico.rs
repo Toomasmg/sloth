@@ -1,7 +1,8 @@
 //! Diagnóstico para pegar en un reporte. El logger, las versiones y el SO los aporta quien llama.
 use super::redactar::acotar;
 pub use crate::logger::{EntradaLog, Nivel};
-use serde_json::Value;
+use crate::versionado::{migrar, EstadoVersion, Migraciones};
+use serde_json::{json, Value};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -167,9 +168,29 @@ pub struct Sesion {
     pub limpia: bool,
 }
 
-/// Lo que no tiene la forma esperada cuenta como que no había sesión anterior (no es un cierre inesperado).
+pub const VERSION_SESION: u32 = 1;
+
+pub fn sesion_a_json(inicio: u64, limpia: bool) -> Value {
+    json!({ "version": VERSION_SESION, "inicio": inicio, "limpia": limpia })
+}
+
+fn estado_sesion(raw: &str) -> Option<(Value, EstadoVersion)> {
+    let r = migrar(&serde_json::from_str(raw).ok()?, &Migraciones::new(), VERSION_SESION);
+    Some((r.datos, r.estado))
+}
+
+/// La dejó una app más nueva: no se entiende ni se pisa (sin marca no hay aviso de cierre inesperado).
+pub fn sesion_futura(raw: Option<&str>) -> bool {
+    raw.and_then(estado_sesion).is_some_and(|(_, e)| e == EstadoVersion::Futura)
+}
+
+/// Lo que no tiene la forma esperada, o es de una versión más nueva, cuenta como que no había sesión anterior (no es un
+/// cierre inesperado).
 pub fn leer_sesion(raw: Option<&str>) -> Option<Sesion> {
-    let v: Value = serde_json::from_str(raw?).ok()?;
+    let (v, estado) = estado_sesion(raw?)?;
+    if matches!(estado, EstadoVersion::Futura | EstadoVersion::Invalida) {
+        return None;
+    }
     let inicio = v.get("inicio")?.as_f64().filter(|n| n.is_finite())?;
     let limpia = v.get("limpia")?.as_bool()?;
     Some(Sesion { inicio, limpia })
@@ -268,6 +289,18 @@ Sloth 0.6.28 · WebView2 142.0.3595.53
             assert_eq!(leer_sesion(raw), None, "{raw:?}");
             assert!(!hubo_cierre_inesperado(leer_sesion(raw)));
         }
+    }
+
+    #[test]
+    fn la_marca_lleva_version_y_una_mas_nueva_no_se_toca() {
+        let actual = sesion_a_json(5, false).to_string();
+        assert_eq!(leer_sesion(Some(&actual)), Some(Sesion { inicio: 5.0, limpia: false }));
+        assert!(!sesion_futura(Some(&actual)));
+        assert!(!sesion_futura(Some(r#"{"inicio":1,"limpia":false}"#)), "la vieja sin version es la 1");
+        let futura = r#"{"version":2,"inicio":1,"limpia":false}"#;
+        assert!(sesion_futura(Some(futura)));
+        assert_eq!(leer_sesion(Some(futura)), None);
+        assert!(!sesion_futura(None) && !sesion_futura(Some("{")));
     }
 
     #[test]

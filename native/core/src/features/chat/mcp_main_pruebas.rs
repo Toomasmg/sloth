@@ -454,13 +454,25 @@ fn una_config_ilegible_deja_el_mcp_apagado_y_se_loguea() {
 }
 
 #[test]
-fn la_config_guardada_se_lee_al_arrancar_y_vive_con_el_formato_v2() {
+fn la_config_vieja_con_v2_se_lee_se_respalda_y_se_guarda_con_version() {
     let m = mundo("mm-18");
     sincronizar(&m);
     let g = guardado(&m);
-    assert_eq!(g["v"], 2);
+    assert_eq!(g["version"], 1);
+    assert!(g.get("v").is_none());
     assert_eq!(g["cuentas"], json!(["a1"]));
     assert!(g["tokens"]["a1"].as_str().is_some_and(|h| h.len() == 64));
+    let respaldos = std::fs::read_dir(&m.features_dir).unwrap().filter_map(Result::ok).filter(|e| e.file_name().to_string_lossy().starts_with("chat-mcp.json.bak-")).count();
+    assert_eq!(respaldos, 1, "antes de migrar se respalda");
+}
+
+#[test]
+fn una_config_de_una_version_mas_nueva_se_usa_y_no_se_pisa() {
+    let futura = json!({"version": 9, "enabled": true, "cuentas": ["a1"], "grants": [], "tokens": {}, "nuevo": 1});
+    let m = mundo_con("mm-18b", Some(futura.clone()));
+    assert_eq!(m.mcp.config()["enabled"], true);
+    sincronizar(&m);
+    assert_eq!(guardado(&m), futura);
 }
 
 // ----- el canal local de verdad -----
