@@ -48,7 +48,7 @@ export function ChatClaudeGroup(): React.JSX.Element {
       alive = false
       off()
     }
-  }, [ui])
+  }, [ui.invoke, ui.on])
 
   const run = async (channel: string, ...args: unknown[]): Promise<void> => {
     setBusy(true)

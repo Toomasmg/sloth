@@ -27,7 +27,7 @@ export function McpAsk(): React.JSX.Element | null {
       alive = false
       off()
     }
-  }, [ui])
+  }, [ui.invoke, ui.on])
 
   const now = useAhora(asks.length > 0 ? 500 : null)
   const lista = vigentes(asks, now)
