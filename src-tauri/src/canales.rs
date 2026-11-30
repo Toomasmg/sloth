@@ -30,6 +30,7 @@ pub fn registrar(router: &mut Router, entorno: &Arc<Entorno>, nucleo: &Arc<Nucle
     handlers::rendimiento::registrar(router, nucleo);
     handlers::perfiles::registrar(router, nucleo);
     handlers::celular::registrar(router, nucleo);
+    handlers::costo::registrar(router, nucleo);
     crate::ventana::registrar(router, entorno.clone());
     r
 }

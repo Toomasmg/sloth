@@ -493,6 +493,14 @@ mod tests {
     }
 
     #[test]
+    fn el_canal_de_costo_por_espacio_responde_un_objeto() {
+        let repo = std::env::temp_dir().to_string_lossy().into_owned();
+        let mut a = armar("costo", Some(estado_con_espacio(&repo)), None);
+        crate::handlers::costo::registrar(&mut a.router, &a.nucleo);
+        assert!(invocar(&a, "feat:costo:por-espacio", vec![]).unwrap().is_object());
+    }
+
+    #[test]
     fn cambiar_un_espacio_valida_saca_el_icono_y_guarda() {
         let repo = std::env::temp_dir().to_string_lossy().into_owned();
         let a = armar("cambiar", Some(estado_con_espacio(&repo)), None);
