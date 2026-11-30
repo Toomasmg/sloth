@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { availableConv, loadLastConv, navReduce, parseConv, restoreTarget, saveLastConv, type KeyValueStore } from './nav'
+import { availableConv, loadLastConv, navReduce, otroUsuario, parseConv, restoreTarget, saveLastConv, type KeyValueStore } from './nav'
 
 const team = { kind: 'team', id: 't1' } as const
 const dm = { kind: 'dm', id: 'd1' } as const
@@ -64,4 +64,11 @@ test('restoreTarget espera las listas antes de decidir que la conversación ya n
   assert.deepEqual(restoreTarget(saved, { loaded: false, teamIds: [], threadIds: [] }), { ready: false })
   assert.deepEqual(restoreTarget(saved, { loaded: true, teamIds: ['t1'], threadIds: [] }), { ready: true, conv: saved })
   assert.deepEqual(restoreTarget(saved, { loaded: true, teamIds: [], threadIds: [] }), { ready: true, conv: undefined })
+})
+
+test('otroUsuario: solo cuando entra alguien distinto del último que tuvo sesión', () => {
+  assert.equal(otroUsuario('a', 'b'), true)
+  assert.equal(otroUsuario('a', 'a'), false)
+  assert.equal(otroUsuario(undefined, 'a'), false)
+  assert.equal(otroUsuario('a', undefined), false)
 })

@@ -67,3 +67,11 @@ export function saveLastConv(store: KeyValueStore, userId: string, conv: ChatCon
   if (conv) store.setItem(keyFor(userId), JSON.stringify({ kind: conv.kind, id: conv.id }))
   else store.removeItem(keyFor(userId))
 }
+
+/**
+ * Si entró otra persona (no la misma que vuelve después de un error o de cerrar sesión): ahí se tira la
+ * caché de la anterior (mensajes, borradores, avisos), que no tiene por qué verla quien entra.
+ */
+export function otroUsuario(ultimo: string | undefined, entra: string | undefined): boolean {
+  return ultimo !== undefined && entra !== undefined && entra !== ultimo
+}
