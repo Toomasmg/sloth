@@ -192,8 +192,8 @@ mod tests {
         let sys: Vec<&str> = v["sys"].as_array().unwrap().iter().map(|l| l.as_str().unwrap()).collect();
         assert_eq!(sys[0], "Sloth 1.2.3");
         assert!(sys[1].starts_with("Windows ") && sys[1].ends_with(&format!(" · {}", arquitectura())), "{}", sys[1]);
-        assert_eq!(sys[3], "Daemon: daemon 9");
-        assert_eq!(sys[4], "Cuentas: 1 · Espacios: 2");
+        assert_eq!(sys[2], "Daemon: daemon 9");
+        assert_eq!(sys[3], "Cuentas: 1 · Espacios: 2");
         let logs = v["logs"].as_array().unwrap();
         assert_eq!(logs.len(), 1, "{logs:?}");
         assert!(!logs[0].as_str().unwrap().contains("acc-secreta"), "{logs:?}");
@@ -223,7 +223,7 @@ mod tests {
     async fn sin_respuesta_del_nucleo_el_daemon_figura_sin_iniciar() {
         let t = EntornoDePrueba::nuevo("report-sindaemon");
         let v = router(&t).invocar("feat:report:preview".into(), vec![]).await.unwrap();
-        assert_eq!(v["sys"][3], json!("Daemon: sin iniciar"));
+        assert_eq!(v["sys"][2], json!("Daemon: sin iniciar"));
         assert_eq!(v["logs"], json!([]));
     }
 
