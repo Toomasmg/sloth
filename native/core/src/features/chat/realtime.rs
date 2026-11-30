@@ -167,11 +167,13 @@ pub struct ConfigRealtime {
     pub reintentos_ms: Vec<u64>,
     /// Cada cuánto el hilo mira los comandos mientras espera datos.
     pub vuelta_ms: u64,
+    /// Plazo para conectar (TCP), para el handshake (TLS y WebSocket) y para cada escritura.
+    pub conexion_ms: u64,
 }
 
 impl ConfigRealtime {
     pub fn nueva(url: String) -> Self {
-        ConfigRealtime { url, heartbeat_ms: 25_000, join_timeout_ms: 10_000, rejoin_ms: 2_000, reintentos_ms: vec![1_000, 2_000, 5_000, 10_000], vuelta_ms: 200 }
+        ConfigRealtime { url, heartbeat_ms: 25_000, join_timeout_ms: 10_000, rejoin_ms: 2_000, reintentos_ms: vec![1_000, 2_000, 5_000, 10_000], vuelta_ms: 200, conexion_ms: 10_000 }
     }
 }
 
@@ -332,8 +334,25 @@ impl Bucle {
         self.mandar(ws, &t)
     }
 
+    /// Abre el socket con plazo. `tungstenite::connect` no tiene: un servidor que acepta la conexión TCP y no contesta el
+    /// handshake (o una red que se traga los paquetes) dejaba al hilo trabado, sin atender `cerrar` ni `mandar`.
+    fn abrir(&self) -> Option<Ws> {
+        use std::net::ToSocketAddrs;
+        use tungstenite::client::IntoClientRequest;
+        let plazo = Duration::from_millis(self.cfg.conexion_ms.max(1));
+        let pedido = self.cfg.url.as_str().into_client_request().ok()?;
+        let uri = pedido.uri();
+        let host = uri.host()?.trim_start_matches('[').trim_end_matches(']').to_string();
+        let puerto = uri.port_u16().unwrap_or(if uri.scheme_str() == Some("wss") { 443 } else { 80 });
+        let tcp = (host.as_str(), puerto).to_socket_addrs().ok()?.find_map(|a| TcpStream::connect_timeout(&a, plazo).ok())?;
+        tcp.set_nodelay(true).ok()?;
+        tcp.set_read_timeout(Some(plazo)).ok()?;
+        tcp.set_write_timeout(Some(plazo)).ok()?;
+        tungstenite::client_tls(pedido, tcp).ok().map(|(ws, _)| ws)
+    }
+
     fn sesion(&mut self) -> Salida {
-        let Ok((mut ws, _)) = tungstenite::connect(self.cfg.url.as_str()) else { return Salida::Caido };
+        let Some(mut ws) = self.abrir() else { return Salida::Caido };
         let vuelta = Duration::from_millis(self.cfg.vuelta_ms.max(1));
         match ws.get_mut() {
             MaybeTlsStream::Plain(s) => s.set_read_timeout(Some(vuelta)).ok(),
@@ -548,7 +567,7 @@ mod tests {
     }
 
     fn cfg(url: String) -> ConfigRealtime {
-        ConfigRealtime { url, heartbeat_ms: 600_000, join_timeout_ms: 600_000, rejoin_ms: 600_000, reintentos_ms: Vec::new(), vuelta_ms: 20 }
+        ConfigRealtime { url, heartbeat_ms: 600_000, join_timeout_ms: 600_000, rejoin_ms: 600_000, reintentos_ms: Vec::new(), vuelta_ms: 20, conexion_ms: 600_000 }
     }
 
     fn leer(ws: &mut tungstenite::WebSocket<TcpStream>) -> Value {
@@ -645,6 +664,20 @@ mod tests {
         let _ = ws.flush();
         assert_eq!(rx.recv().unwrap(), EventoRealtime::Estado { canal: "sloth-inbox".into(), estado: EstadoCanal::Closed });
         drop(rt);
+    }
+
+    #[test]
+    fn si_el_servidor_no_contesta_el_handshake_no_se_queda_esperando() {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("ws://127.0.0.1:{}/realtime/v1/websocket", l.local_addr().unwrap().port());
+        // Acepta la conexión TCP y nunca contesta el handshake.
+        let mudo = std::thread::spawn(move || l.accept().unwrap().0);
+        let mut c = cfg(url);
+        c.conexion_ms = 300;
+        let (_rt, rx) = Realtime::conectar(c, Arc::new(|| None));
+        let _socket = mudo.join().unwrap();
+        // Se rinde (sin reintentos el hilo termina y suelta los eventos). Sin plazo quedaba trabado en el handshake.
+        assert_eq!(rx.recv_timeout(Duration::from_secs(5)), Err(RecvTimeoutError::Disconnected));
     }
 
     #[test]

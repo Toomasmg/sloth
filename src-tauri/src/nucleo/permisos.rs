@@ -104,6 +104,8 @@ impl Permisos {
         let t = n.terminales_si_hay().ok_or("Las terminales todavía no están listas. Probá de nuevo.")?;
         let req = t.permisos().iter().find(|r| r.id == id).map(pedido_de).ok_or(NO_PENDIENTE)?;
         let eleccion = respuesta_efectiva(pedida, &req);
+        // La respuesta al daemon va sin el estado tomado: si el daemon tarda, no se traba a quien atiende los pedidos.
+        n.responder_permiso(id, decision_para(eleccion, mensaje).unwrap_or(Value::Null));
         let mut e = self.estado();
         match eleccion {
             Eleccion::AllowAlways => {
@@ -123,7 +125,6 @@ impl Permisos {
             Eleccion::Deny => Self::recordar(&mut e, n, &req, "deny", None),
             Eleccion::Terminal => Self::recordar(&mut e, n, &req, "terminal", None),
         }
-        n.responder_permiso(id, decision_para(eleccion, mensaje).unwrap_or(Value::Null));
         self.guardar(n, &e);
         Ok(())
     }
@@ -132,14 +133,14 @@ impl Permisos {
     pub fn al_pedido(&self, n: &Nucleo, r: &PendingPermission) -> bool {
         let Some(ws) = n.espacio(&r.ws) else { return false };
         let req = pedido_de(r);
-        let mut e = self.estado();
-        let regla = buscar_regla(&Self::reglas(&e), &req, ws["cwd"].as_str(), &dentro_del_repo_en_disco).map(|x| x.id.clone());
+        let reglas = Self::reglas(&self.estado());
+        let regla = buscar_regla(&reglas, &req, ws["cwd"].as_str(), &dentro_del_repo_en_disco).map(|x| x.id.clone());
         let Some(id_regla) = regla else {
-            drop(e);
             self.avisar_pedido(n, &ws, &req);
             return false;
         };
         n.responder_permiso(&req.id, decision_para(Eleccion::Allow, None).unwrap_or(Value::Null));
+        let mut e = self.estado();
         Self::recordar(&mut e, n, &req, "rule", Some(&id_regla));
         self.guardar(n, &e);
         true
