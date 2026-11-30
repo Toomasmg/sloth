@@ -9,6 +9,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.9.1',
+    date: '2026-11-30',
+    title: 'Más firme y más prolijo',
+    items: [
+      'Si el daemon de las terminales se cae, Sloth reconecta sin trabar la ventana, y lo que escribís mientras tanto se manda cuando vuelve.',
+      'Abrir muchos espacios a la vez ya no frena la salida de las otras terminales.',
+      'Con varios espacios de la misma cuenta, el settings.json de Claude ya no puede quedar vacío ni perder un «Always allow». El CLAUDE.md y la statusline de la cuenta se respaldan antes de actualizarse.',
+      'Si algo falla al abrir Sloth, ves el error con un botón para reintentar en vez de una ventana vacía. Las terminales que no arrancan y el copiar y pegar avisan cuando fallan.',
+      'Al abrir Sloth, el foco va siempre a la primera terminal. El historial se mueve fluido aunque tenga cientos de sesiones, y se recorre con las flechas.',
+      'Pulido visual: pestañas y barra superior que no se cortan, selects y desplegables propios, ajustes alineados y un solo estilo para los atajos.'
+    ]
+  },
+  {
     version: '0.9.0',
     date: '2026-11-29',
     title: 'Sloth, hecho de nuevo en Rust: más liviano y sin Node',

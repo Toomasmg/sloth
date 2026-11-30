@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs'
 
-// Arma los SVG animados del README (docs/img/hero*.svg y divisor.svg). Se corre a mano al cambiar un texto:
+// Arma los SVG animados del README (docs/img/hero*.svg). Se corre a mano al cambiar un texto:
 // `node scripts/readme/hero.mjs`. GitHub muestra los SVG como imagen: anima el CSS, pero no corre JS.
 const TEXTOS = {
   es: {
@@ -110,14 +110,5 @@ ${t.paneles.map((p, i) => panel(i, p, t.estados)).join('\n')}
 `
 }
 
-const DIVISOR = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="24" viewBox="0 0 1200 24">
-<defs><linearGradient id="d" x1="0" x2="1"><stop offset="0" stop-color="#47848F" stop-opacity="0"/><stop offset=".5" stop-color="#9FEAF9"/><stop offset="1" stop-color="#47848F" stop-opacity="0"/></linearGradient></defs>
-<style>.p{animation:va 5s ease-in-out infinite alternate}@keyframes va{from{transform:translateX(-380px)}to{transform:translateX(380px)}}@media (prefers-reduced-motion: reduce){.p{animation:none}}</style>
-<rect x="100" y="11.5" width="1000" height="1" fill="#2A3040"/>
-<rect x="420" y="11" width="360" height="2" rx="1" fill="url(#d)" class="p"/>
-</svg>
-`
-
 for (const t of Object.values(TEXTOS)) writeFileSync(t.archivo, hero(t))
-writeFileSync('docs/img/divisor.svg', DIVISOR)
-process.stdout.write('docs/img/hero.svg, hero-en.svg y divisor.svg listos\n')
+process.stdout.write('docs/img/hero.svg y hero-en.svg listos\n')
