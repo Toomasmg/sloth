@@ -113,8 +113,6 @@ fn sistema_y_registro(entorno: &Entorno, m: &Maquina) -> Previa {
         sloth: &version,
         windows: &windows,
         arch: arquitectura(),
-        // En la versión Tauri no hay Electron: la línea queda vacía.
-        electron: "",
         daemon: &daemon,
         accounts: m.cuentas.len(),
         workspaces: entorno.lista_del_estado("workspaces").len(),

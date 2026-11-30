@@ -13,10 +13,9 @@ const MAX_CRUDO: usize = 20_000;
 #[derive(Debug, Clone, Default)]
 pub struct DatosDiagnostico {
     pub sloth: String,
-    pub electron: String,
     pub node: String,
     pub chrome: String,
-    /// En la versión Tauri: la de WebView2 (Electron, Node y Chrome quedan vacíos y no se muestran).
+    /// En la versión Tauri: la de WebView2 (Node y Chrome quedan vacíos y no se muestran).
     pub webview: String,
     pub so: String,
     pub features: Vec<String>,
@@ -51,7 +50,7 @@ pub fn texto_diagnostico(d: &DatosDiagnostico, ahora: f64) -> String {
         "Diagnóstico de Sloth".into(),
         iso(ahora),
         String::new(),
-        [("Sloth", &d.sloth), ("Electron", &d.electron), ("Node", &d.node), ("Chrome", &d.chrome), ("WebView2", &d.webview)]
+        [("Sloth", &d.sloth), ("Node", &d.node), ("Chrome", &d.chrome), ("WebView2", &d.webview)]
             .iter()
             .filter(|(_, v)| !v.is_empty())
             .map(|(k, v)| format!("{k} {v}"))
@@ -214,7 +213,6 @@ mod tests {
     fn base() -> DatosDiagnostico {
         DatosDiagnostico {
             sloth: "0.6.28".into(),
-            electron: "33.0.0".into(),
             node: "20.18.0".into(),
             chrome: "130.0.0".into(),
             so: "win32 10.0.26300 x64".into(),
@@ -240,7 +238,7 @@ mod tests {
         let t = texto_diagnostico(&d, AHORA);
         assert!(t.starts_with("Diagnóstico de Sloth\n2026-11-17T12:00:00.000Z\n"), "{t}");
         for s in [
-            "Sloth 0.6.28 · Electron 33.0.0 · Node 20.18.0 · Chrome 130.0.0",
+            "Sloth 0.6.28 · Node 20.18.0 · Chrome 130.0.0",
             "Sistema: win32 10.0.26300 x64",
             "Funciones activas: git, chat, celular",
             "Cuentas: 2 · Espacios: 5",
@@ -256,7 +254,7 @@ mod tests {
 
     #[test]
     fn en_tauri_muestra_webview2_y_no_las_versiones_vacias() {
-        let d = DatosDiagnostico { electron: String::new(), node: String::new(), chrome: String::new(), webview: "142.0.3595.53".into(), ..base() };
+        let d = DatosDiagnostico { node: String::new(), chrome: String::new(), webview: "142.0.3595.53".into(), ..base() };
         assert!(texto_diagnostico(&d, AHORA).contains("
 Sloth 0.6.28 · WebView2 142.0.3595.53
 "));

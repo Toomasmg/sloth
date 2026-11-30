@@ -184,7 +184,6 @@ pub struct DatosSistema<'a> {
     pub sloth: &'a str,
     pub windows: &'a str,
     pub arch: &'a str,
-    pub electron: &'a str,
     pub daemon: &'a str,
     pub accounts: usize,
     pub workspaces: usize,
@@ -195,7 +194,6 @@ pub fn lineas_de_sistema(f: &DatosSistema) -> Vec<String> {
     vec![
         format!("Sloth {}", f.sloth),
         format!("Windows {} · {}", f.windows, f.arch),
-        format!("Electron {}", f.electron),
         format!("Daemon: {}", f.daemon),
         format!("Cuentas: {} · Espacios: {}", f.accounts, f.workspaces),
     ]
@@ -488,12 +486,12 @@ mod tests {
 
     #[test]
     fn el_cuerpo_lleva_las_secciones() {
-        let sys = lineas_de_sistema(&DatosSistema { sloth: "0.8.1", windows: "10", arch: "x64", electron: "33", daemon: "daemon 1", accounts: 2, workspaces: 3 });
+        let sys = lineas_de_sistema(&DatosSistema { sloth: "0.8.1", windows: "10", arch: "x64", daemon: "daemon 1", accounts: 2, workspaces: 3 });
         assert_eq!(sys[1], "Windows 10 · x64");
         let cuerpo = armar_cuerpo(&form(), Some(&sys), Some(&["a".into(), "b".into()]));
         assert_eq!(
             cuerpo,
-            "**Tipo:** Error\n\n## Qué pasó\npasó algo\n\n## Qué esperaba\n(sin completar)\n\n## Pasos para reproducirlo\n1. abrir\n2. cerrar\n\n## Sistema\n- Sloth 0.8.1\n- Windows 10 · x64\n- Electron 33\n- Daemon: daemon 1\n- Cuentas: 2 · Espacios: 3\n\n## Registro (últimos 30 minutos)\n```\na\nb\n```\n"
+            "**Tipo:** Error\n\n## Qué pasó\npasó algo\n\n## Qué esperaba\n(sin completar)\n\n## Pasos para reproducirlo\n1. abrir\n2. cerrar\n\n## Sistema\n- Sloth 0.8.1\n- Windows 10 · x64\n- Daemon: daemon 1\n- Cuentas: 2 · Espacios: 3\n\n## Registro (últimos 30 minutos)\n```\na\nb\n```\n"
         );
         let vacio = armar_cuerpo(&Formulario { steps: vec![], ..form() }, None, Some(&[]));
         assert!(vacio.contains("(sin pasos)") && vacio.ends_with("(sin registros recientes)\n") && !vacio.contains("## Sistema"));
