@@ -232,8 +232,8 @@ flowchart LR
 <summary><b>Accounts</b>: one folder per account</summary>
 
 - Each account is its own folder used as `CLAUDE_CONFIG_DIR` (`%APPDATA%\Sloth\accounts\<id>\claude`). Login and history stay separate.
-- **Shared setup** (one switch per account, on by default): `skills`, `agents`, `commands`, `hooks`, `plugins` and `output-styles` from `~/.claude` are linked with junctions, so whatever you change shows up instantly in every account. `settings.json`, `CLAUDE.md` and the statusline are copied on every start, and the MCPs from `~/.claude.json` are added to the account.
-- Heads up: in an account with shared setup, settings changed from that account are overwritten on reopen. Edit `~/.claude` instead.
+- **Shared setup** (one switch per account, on by default): `skills`, `agents`, `commands`, `hooks`, `plugins` and `output-styles` from `~/.claude` are linked with junctions, so whatever you change shows up instantly in every account. `CLAUDE.md` and the statusline are copied on every start, the `settings.json` is built from yours, and the MCPs from `~/.claude.json` are added to the account.
+- Heads up: in an account with shared setup only the permission rules it accumulates are kept (`allow`, `deny`, `ask` and `additionalDirectories`, for example an "Always allow"): they are added to the ones in `~/.claude`. Everything else (model, permission mode, `env`, own hooks, etc.) comes from your `~/.claude/settings.json`; if there were settings that are not there, you get a notice. A rule you delete from `~/.claude` may live on in the accounts. The previous version is kept in `settings.json.sloth-prev`, and the next change overwrites it.
 - **Clean environment**: every terminal starts without `ANTHROPIC_API_KEY` or variables from another Claude session. If the account is missing, the terminal doesn't start.
 
 </details>
