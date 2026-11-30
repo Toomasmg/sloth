@@ -64,9 +64,9 @@ pub struct Nucleo {
     pub terminales_efimeras: bool,
     /// Consumo de las cuentas (`accounts:usage`).
     pub uso: Mutex<sloth_core::usage::EscanerUso>,
-    /// Costo por espacio (`feat:costo:por-espacio`): escáner propio para que el primer escaneo no frene a `accounts:usage`, y el último resultado con su hora.
+    /// Costo por espacio (`feat:costo:por-espacio`): escáner propio para que el primer escaneo no frene a `accounts:usage` (a cambio los jsonl se leen dos veces), y el último resultado con su hora y la huella de espacios y cuentas con que se calculó.
     pub costo_escaner: Mutex<sloth_core::usage::EscanerUso>,
-    pub costo_memo: Mutex<Option<(i64, Value)>>,
+    pub costo_memo: Mutex<Option<(i64, String, Value)>>,
     /// Límites de Codex (experimental): nunca se leen con una terminal abierta de la misma cuenta.
     pub limites: Arc<sloth_core::codex_limites::LectorLimites>,
     marca_de_sesion: OnceLock<arranque::MarcaDeSesion>,

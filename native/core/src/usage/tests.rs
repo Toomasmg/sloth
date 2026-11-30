@@ -402,8 +402,7 @@ const UUID_B: &str = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 
 // Sin salto de línea final el escáner deja la última línea para la próxima lectura.
 fn lin(ts: i64, id: &str, input: u32, output: u32, cw: u32, cr: u32) -> String {
-    format!("{}
-", linea(ts, id, input, output, cw, cr))
+    format!("{}\n", linea(ts, id, input, output, cw, cr))
 }
 
 fn espacio(id: &str, cuenta_id: &str, cwd: &str) -> EspacioUso {
@@ -451,10 +450,8 @@ fn conversacion_es_la_sesion_mas_reciente_con_subagentes() {
     t.escribir(&en_proyecto("C:\\r", &format!("{UUID_B}/subagents/x.jsonl")), &lin(AHORA - HORA, "s1", 1, 0, 0, 0));
     fs::File::options().write(true).open(&vieja).unwrap().set_modified(SystemTime::now() - Duration::from_secs(3600)).unwrap();
     let r = EscanerUso::nuevo().escanear_espacios(&[cuenta(&t, "a")], &[espacio("e", "a", "C:\\r")], AHORA, BA);
-    assert_eq!(r["e"].session_id.as_deref(), Some(UUID_B));
     assert_eq!(r["e"].conversacion.unwrap().input, 11.0);
     assert_eq!(r["e"].last7d.input, 111.0);
-    assert_eq!(r["e"].ultima_actividad, Some(AHORA - HORA));
 }
 
 #[test]
@@ -476,4 +473,50 @@ fn dedup_por_id_y_corte_de_hoy() {
     let r = EscanerUso::nuevo().escanear_espacios(&[cuenta(&t, "a")], &[espacio("e", "a", "C:\\r")], AHORA, BA);
     assert_eq!((r["e"].today.input, r["e"].today.messages), (10.0, 1));
     assert_eq!((r["e"].last7d.input, r["e"].last7d.messages), (17.0, 2));
+}
+
+#[test]
+fn cwd_con_tildes_y_emojis_encuentra_su_carpeta() {
+    let t = Temporal::nuevo();
+    let cwd = "C:\\Tomás\\😀";
+    t.escribir(&en_proyecto(cwd, &format!("{UUID_A}.jsonl")), &lin(AHORA - HORA, "m1", 4, 0, 0, 0));
+    let r = EscanerUso::nuevo().escanear_espacios(&[cuenta(&t, "a")], &[espacio("e", "a", cwd)], AHORA, BA);
+    assert_eq!(r["e"].today.input, 4.0);
+}
+
+#[test]
+fn la_segunda_pasada_lee_solo_lo_agregado() {
+    let t = Temporal::nuevo();
+    let f = t.escribir(&en_proyecto("C:\\r", &format!("{UUID_A}.jsonl")), &lin(AHORA - 2 * HORA, "m1", 1, 0, 0, 0));
+    let mut esc = EscanerUso::nuevo();
+    let cuentas = [cuenta(&t, "a")];
+    let espacios = [espacio("e", "a", "C:\\r")];
+    esc.escanear_espacios(&cuentas, &espacios, AHORA, BA);
+    let offset_antes = esc.cache[&f].offset;
+    assert_eq!(offset_antes, fs::metadata(&f).unwrap().len());
+    fs::write(&f, format!("{}{}", fs::read_to_string(&f).unwrap(), lin(AHORA - HORA, "m2", 2, 0, 0, 0))).unwrap();
+    let r = esc.escanear_espacios(&cuentas, &espacios, AHORA, BA);
+    assert_eq!(r["e"].today.input, 3.0);
+    assert_eq!(esc.cache[&f].offset, fs::metadata(&f).unwrap().len());
+    assert!(esc.cache[&f].offset > offset_antes);
+}
+
+#[test]
+fn un_espacio_movido_de_cuenta_lee_los_transcripts_de_la_nueva() {
+    let t = Temporal::nuevo();
+    t.escribir(&en_proyecto("C:\\r", &format!("{UUID_A}.jsonl")), &lin(AHORA - HORA, "m1", 5, 0, 0, 0));
+    t.escribir(&format!("b/projects/{}/{UUID_B}.jsonl", nombre_carpeta_proyecto("C:\\r")), &lin(AHORA - HORA, "m2", 9, 0, 0, 0));
+    let cuentas = [cuenta(&t, "a"), cuenta(&t, "b")];
+    let mut esc = EscanerUso::nuevo();
+    assert_eq!(esc.escanear_espacios(&cuentas, &[espacio("e", "a", "C:\\r")], AHORA, BA)["e"].today.input, 5.0);
+    assert_eq!(esc.escanear_espacios(&cuentas, &[espacio("e", "b", "C:\\r")], AHORA, BA)["e"].today.input, 9.0);
+}
+
+#[cfg(windows)]
+#[test]
+fn compartido_no_distingue_mayusculas_en_windows() {
+    let t = Temporal::nuevo();
+    t.escribir(&en_proyecto("C:\\Repo", &format!("{UUID_A}.jsonl")), &lin(AHORA - HORA, "m1", 5, 0, 0, 0));
+    let r = EscanerUso::nuevo().escanear_espacios(&[cuenta(&t, "a")], &[espacio("e1", "a", "C:\\Repo"), espacio("e2", "a", "c:\\repo")], AHORA, BA);
+    assert_eq!((r["e1"].compartido, r["e2"].compartido), (2, 2));
 }

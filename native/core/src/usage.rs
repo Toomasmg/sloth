@@ -249,10 +249,13 @@ pub struct CostoEspacio {
     pub last7d: Totales,
     /// La última sesión (su transcript y los de sus subagentes), si tuvo mensajes en los últimos 7 días.
     pub conversacion: Option<Totales>,
-    pub session_id: Option<String>,
-    pub ultima_actividad: Option<i64>,
     /// Cuántos espacios de la misma cuenta apuntan a esta carpeta de conversaciones: el costo es de todos juntos.
     pub compartido: u32,
+}
+
+/// En Windows `C:\Repo` y `c:\repo` son la misma carpeta: para contar quién la comparte no se distingue mayúsculas.
+fn clave_de_carpeta(slug: &str) -> String {
+    if cfg!(windows) { slug.to_ascii_lowercase() } else { slug.to_owned() }
 }
 
 fn listar_jsonl(dir: &Path, profundidad: usize, salida: &mut Vec<PathBuf>) {
@@ -339,7 +342,7 @@ impl EscanerUso {
         let desde_7d = ahora - 7 * DIA_MS;
         let mut comparten: HashMap<(&str, String), u32> = HashMap::new();
         for e in espacios {
-            *comparten.entry((e.cuenta_id.as_str(), nombre_carpeta_proyecto(&e.cwd))).or_default() += 1;
+            *comparten.entry((e.cuenta_id.as_str(), clave_de_carpeta(&nombre_carpeta_proyecto(&e.cwd)))).or_default() += 1;
         }
         let mut resultado = HashMap::new();
         for e in espacios {
@@ -371,10 +374,8 @@ impl EscanerUso {
                 CostoEspacio {
                     today: uso.today,
                     last7d: uso.last7d,
-                    session_id: sesion.map(|(id, _)| id).filter(|_| conversacion.is_some()),
                     conversacion,
-                    ultima_actividad: vistas.values().map(|v| v.ts).filter(|&t| t >= desde_7d).max(),
-                    compartido: comparten.get(&(e.cuenta_id.as_str(), slug)).copied().unwrap_or(1),
+                    compartido: comparten.get(&(e.cuenta_id.as_str(), clave_de_carpeta(&slug))).copied().unwrap_or(1),
                 },
             );
         }
