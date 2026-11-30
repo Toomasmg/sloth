@@ -9,6 +9,26 @@ export function nextFocusIndex(count: number, current: number, shift: boolean): 
   return current === count - 1 ? 0 : current + 1
 }
 
+/** Lo enfocable y visible dentro de `root`, en orden de Tab. */
+export function focusables(root: HTMLElement | null): HTMLElement[] {
+  if (!root) return []
+  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.getClientRects().length > 0)
+}
+
+/** Tab y Shift+Tab dan la vuelta dentro de `root` (diálogos con aria-modal). Las demás teclas no se tocan. */
+export function atraparTab(
+  e: { key: string; shiftKey: boolean; preventDefault(): void },
+  root: HTMLElement | null,
+  activo: Element | null = document.activeElement
+): void {
+  if (e.key !== 'Tab' || !root) return
+  e.preventDefault()
+  const list = focusables(root)
+  const i = nextFocusIndex(list.length, list.indexOf(activo as HTMLElement), e.shiftKey)
+  if (i >= 0) list[i].focus()
+  else root.focus()
+}
+
 /**
  * Si algo que aparece solo (una terminal que terminó de conectar) puede llevarse el foco: cuando ya está adentro de
  * su propio panel, o cuando nadie lo tiene (`activo` es el body o nada) y su panel es el `primero` (el enfocado o,
