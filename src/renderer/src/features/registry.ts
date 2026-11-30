@@ -26,7 +26,8 @@ import celular from './celular'
 import avisos from './avisos'
 import regiones from './regiones'
 import diagnostico from './diagnostico'
+import costo from './costo'
 
 /** Todas las funciones de la interfaz, en el orden en que aparecen en cada lugar. */
-export const FEATURE_UIS: FeatureUi[] = [history, git, worktrees, prs, palette, broadcast, templates, updater, exportImport, tickets, settings, onboarding, teamConfig, team, layout, chat, perfiles, help, report, sound, moveAccount, permissions, dictado, celular, avisos, regiones, diagnostico]
+export const FEATURE_UIS: FeatureUi[] = [history, git, worktrees, prs, palette, broadcast, templates, updater, exportImport, tickets, settings, onboarding, teamConfig, team, layout, chat, perfiles, help, report, sound, moveAccount, permissions, dictado, celular, avisos, regiones, diagnostico, costo]
 usarFeatureUis(FEATURE_UIS)

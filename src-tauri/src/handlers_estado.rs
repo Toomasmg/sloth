@@ -493,6 +493,32 @@ mod tests {
     }
 
     #[test]
+    fn el_canal_de_costo_por_espacio_lee_los_transcripts_filtra_lo_invalido_y_reusa_el_memo() {
+        let config = std::env::temp_dir().join(format!("sloth-costo-canal-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&config);
+        let cwd = r"C:\Tomás\😀";
+        let carpeta = config.join("projects").join(sloth_core::proveedores_fs::nombre_carpeta_proyecto(cwd));
+        std::fs::create_dir_all(&carpeta).unwrap();
+        let archivo = carpeta.join("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.jsonl");
+        let ahora = ahora_ms() as i64;
+        let linea = json!({ "type": "assistant", "timestamp": sloth_core::features::chat::fecha::iso_de_ms(ahora - 1000), "message": { "id": "m1", "usage": { "input_tokens": 10, "output_tokens": 5 } } });
+        std::fs::write(&archivo, format!("{linea}\n")).unwrap();
+        let espacio = |id: &str, cuenta: &str, cwd: &str| json!({ "id": id, "name": id, "repoPath": cwd, "cwd": cwd, "accountId": cuenta, "autoStartClaude": false, "createdAt": 2 });
+        let estado = json!({ "version": 1, "accounts": [{ "id": "a1", "label": "Prueba", "configDir": config.to_string_lossy(), "createdAt": 1 }],
+            "workspaces": [espacio("w1", "a1", cwd), espacio("w2", "a1", cwd), espacio("sin-cuenta", "nadie", cwd), espacio("sin-cwd", "a1", "")], "openPanes": [] });
+        let mut a = armar("costo", Some(estado), None);
+        crate::handlers::costo::registrar(&mut a.router, &a.nucleo);
+        let r = invocar(&a, "feat:costo:por-espacio", vec![]).unwrap();
+        assert_eq!(r.as_object().unwrap().len(), 2, "solo w1 y w2: {r}");
+        assert_eq!(r["w1"]["today"]["input"], 10);
+        assert_eq!(r["w1"]["compartido"], 2);
+        assert_eq!(r["w1"]["conversacion"]["output"], 5);
+        std::fs::remove_file(&archivo).unwrap();
+        assert_eq!(invocar(&a, "feat:costo:por-espacio", vec![]).unwrap(), r, "dentro de los 20 s sale del memo");
+        let _ = std::fs::remove_dir_all(&config);
+    }
+
+    #[test]
     fn cambiar_un_espacio_valida_saca_el_icono_y_guarda() {
         let repo = std::env::temp_dir().to_string_lossy().into_owned();
         let a = armar("cambiar", Some(estado_con_espacio(&repo)), None);
@@ -608,7 +634,7 @@ mod tests {
         let texto = invocar(&a, "feat:diagnostico:texto", vec![]).unwrap();
         let texto = texto.as_str().unwrap();
         assert!(texto.contains("WebView2 142.0.3595.53") && !texto.contains("Electron"), "{texto}");
-        assert!(texto.contains("settings, diagnostico, sleep, permissions, move-account, rendimiento, perfiles, celular
+        assert!(texto.contains("settings, diagnostico, sleep, permissions, move-account, rendimiento, perfiles, celular, costo
 "), "{texto}");
         assert!(texto.contains("Funciones activas: git, "), "{texto}");
         assert!(texto.contains("La sesión anterior terminó de forma inesperada."));

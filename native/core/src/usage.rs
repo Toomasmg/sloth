@@ -4,7 +4,8 @@
 use crate::cupo::{tokens_cupo, ventana_activa, EventoUso, VentanaUso};
 use crate::features::celular::tipos::numero_js;
 use crate::proveedores::{proveedor_id_de, ProveedorId};
-use crate::proveedores_fs::carpeta_historial;
+use crate::features::move_account::ultima_sesion;
+use crate::proveedores_fs::{carpeta_historial, nombre_carpeta_proyecto};
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -234,6 +235,29 @@ impl CuentaUso {
     }
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct EspacioUso {
+    pub id: String,
+    pub cuenta_id: String,
+    pub cwd: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CostoEspacio {
+    pub today: Totales,
+    pub last7d: Totales,
+    /// La última sesión (su transcript y los de sus subagentes), si tuvo mensajes en los últimos 7 días.
+    pub conversacion: Option<Totales>,
+    /// Cuántos espacios de la misma cuenta apuntan a esta carpeta de conversaciones: el costo es de todos juntos.
+    pub compartido: u32,
+}
+
+/// En Windows `C:\Repo` y `c:\repo` son la misma carpeta: para contar quién la comparte no se distingue mayúsculas.
+fn clave_de_carpeta(slug: &str) -> String {
+    if cfg!(windows) { slug.to_ascii_lowercase() } else { slug.to_owned() }
+}
+
 fn listar_jsonl(dir: &Path, profundidad: usize, salida: &mut Vec<PathBuf>) {
     let Ok(items) = fs::read_dir(dir) else { return };
     let mut items: Vec<_> = items.flatten().collect();
@@ -311,6 +335,51 @@ impl EscanerUso {
             resultado.insert(c.id.clone(), acumular(vistas.values(), ahora, desfase_min));
         }
         self.ultimo = resultado;
+    }
+
+    /// Costo por espacio: lee solo la carpeta de conversaciones de cada cwd (los worktrees tienen la suya).
+    pub fn escanear_espacios(&mut self, cuentas: &[CuentaUso], espacios: &[EspacioUso], ahora: i64, desfase_min: i32) -> HashMap<String, CostoEspacio> {
+        let desde_7d = ahora - 7 * DIA_MS;
+        let mut comparten: HashMap<(&str, String), u32> = HashMap::new();
+        for e in espacios {
+            *comparten.entry((e.cuenta_id.as_str(), clave_de_carpeta(&nombre_carpeta_proyecto(&e.cwd)))).or_default() += 1;
+        }
+        let mut resultado = HashMap::new();
+        for e in espacios {
+            let Some(cuenta) = cuentas.iter().find(|c| c.id == e.cuenta_id) else { continue };
+            let Some(carpeta) = cuenta.carpeta_historial else { continue };
+            let slug = nombre_carpeta_proyecto(&e.cwd);
+            let dir = cuenta.config_dir.join(carpeta).join(&slug);
+            let archivos = buscar_jsonl(&dir);
+            if archivos.is_empty() {
+                continue;
+            }
+            let sesion = ultima_sesion(&dir).map(|s| (s.session_id, s.file));
+            let mut vistas: HashMap<String, Entrada> = HashMap::new();
+            let mut de_sesion: HashMap<String, Entrada> = HashMap::new();
+            for f in &archivos {
+                let en_sesion = sesion.as_ref().is_some_and(|(id, propio)| f == propio || f.starts_with(dir.join(id)));
+                let Some(cache) = self.leer_nuevo(f, desde_7d as f64) else { continue };
+                for (k, v) in &cache.entradas {
+                    vistas.insert(k.clone(), v.clone());
+                    if en_sesion {
+                        de_sesion.insert(k.clone(), v.clone());
+                    }
+                }
+            }
+            let uso = acumular(vistas.values(), ahora, desfase_min);
+            let conversacion = Some(acumular(de_sesion.values(), ahora, desfase_min).last7d).filter(|t| t.messages > 0);
+            resultado.insert(
+                e.id.clone(),
+                CostoEspacio {
+                    today: uso.today,
+                    last7d: uso.last7d,
+                    conversacion,
+                    compartido: comparten.get(&(e.cuenta_id.as_str(), clave_de_carpeta(&slug))).copied().unwrap_or(1),
+                },
+            );
+        }
+        resultado
     }
 
     fn leer_nuevo(&mut self, archivo: &Path, desde: f64) -> Option<&CacheArchivo> {

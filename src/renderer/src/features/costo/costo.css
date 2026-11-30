@@ -1,0 +1,46 @@
+.costo-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: var(--r-sm);
+  background: var(--raised);
+  color: var(--text-3);
+  font-size: var(--fs-11);
+  white-space: nowrap;
+}
+
+.costo-sidebar-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.costo-sidebar-fila {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  width: 100%;
+  gap: 0 8px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-12);
+  text-align: left;
+  cursor: pointer;
+}
+.costo-sidebar-fila:hover {
+  background: var(--raised);
+}
+.costo-sidebar-nombre {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.costo-sidebar-hoy {
+  font-variant-numeric: tabular-nums;
+}
+.costo-sidebar-semana {
+  grid-column: 1 / -1;
+  color: var(--text-3);
+  font-size: var(--fs-11);
+}
