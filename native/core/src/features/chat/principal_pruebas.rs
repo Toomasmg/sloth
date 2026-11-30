@@ -537,5 +537,5 @@ fn el_portapapeles_solo_devuelve_lo_que_parece_una_invitacion() {
 #[test]
 fn el_guardado_se_escribe_con_los_nombres_del_formato_de_siempre() {
     let g = Guardado { config: Some(ChatServerConfig { supabase_url: URL.into(), anon_key: KEY.into() }), aceptada: Some(Aceptada { repo: "r".into(), supabase_url: URL.into(), key_hash: "h".into() }), avisado_host: Some("x.com".into()) };
-    assert_eq!(g.a_json(), json!({"config": {"supabaseUrl": URL, "anonKey": KEY}, "accepted": {"repo": "r", "supabaseUrl": URL, "keyHash": "h"}, "avisadoHost": "x.com"}));
+    assert_eq!(g.a_json(), json!({"version": 1, "config": {"supabaseUrl": URL, "anonKey": KEY}, "accepted": {"repo": "r", "supabaseUrl": URL, "keyHash": "h"}, "avisadoHost": "x.com"}));
 }
