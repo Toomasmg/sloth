@@ -9,7 +9,7 @@ use sloth_core::initial_prompt::problema_del_primer_mensaje;
 use sloth_core::proveedores::{proveedor_id_de, ProveedorId};
 use sloth_core::proveedores_fs::{argv_interactivo, argv_login, como_instalar, env_cuenta, estado_login, hay_conversacion_previa, preparar_carpeta, quitar_del_entorno, resolver_exe_claude};
 use sloth_core::ptys_core::{entorno_limpio, PtySpec};
-use sloth_core::setup::{base_settings_para, dejar_de_compartir, sincronizar_setup_compartido, CuentaSetup, SetupSyncReport};
+use sloth_core::setup::{base_settings_para, dejar_de_compartir, leer_settings_cuenta, mezclar_base_con_cuenta, sincronizar_setup_compartido, CuentaSetup, SetupSyncReport};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
@@ -109,9 +109,29 @@ impl Cuentas {
         }
     }
 
+    /// Tu settings.json con lo que la cuenta agregó por su lado (reglas de permisos, claves nuevas). Lo que pisa la
+    /// base se avisa; el respaldo de la versión anterior lo hace `instalar_en` al reescribir.
     fn base_de(acc: &Value) -> Option<Value> {
         let dir = PathBuf::from(acc["configDir"].as_str().unwrap_or_default());
-        base_settings_para(&CuentaSetup { config_dir: &dir, share_setup: acc["shareSetup"].as_bool() }, &home()).map(Value::Object)
+        let base = base_settings_para(&CuentaSetup { config_dir: &dir, share_setup: acc["shareSetup"].as_bool() }, &home())?;
+        let nombre = acc["label"].as_str().filter(|n| !n.is_empty()).unwrap_or("sin nombre");
+        match leer_settings_cuenta(&dir) {
+            Ok(Some(cuenta)) => {
+                let mezcla = mezclar_base_con_cuenta(&base, &cuenta);
+                if !mezcla.perdidas.is_empty() {
+                    sloth_core::avisos::Avisos::global().avisar(format!(
+                        "En la cuenta «{nombre}» cambiaste en settings.json: {}. Como comparte tu setup, volvió a lo de ~/.claude/settings.json. La versión anterior quedó en settings.json.sloth-prev.",
+                        mezcla.perdidas.join(", ")
+                    ));
+                }
+                Some(Value::Object(mezcla.base))
+            }
+            Ok(None) => Some(Value::Object(base)),
+            Err(_) => {
+                sloth_core::avisos::Avisos::global().avisar(format!("El settings.json de la cuenta «{nombre}» no se entendía y lo reemplacé por el de ~/.claude. El anterior quedó en settings.json.sloth-prev."));
+                Some(Value::Object(base))
+            }
+        }
     }
 
     /// Deja la cuenta lista antes de abrir su agente. Una cuenta de un agente que esta versión no conoce no se toca.
