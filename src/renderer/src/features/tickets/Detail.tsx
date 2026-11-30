@@ -209,8 +209,7 @@ export function Detail(props: DetailProps): React.JSX.Element {
               </Button>
             </>
           ) : (
-            <Button variant="primary" onClick={props.onStart} disabled={props.startBusy || props.disabledAll}>
-              <SpaceIcon size={14} strokeWidth={2} />
+            <Button variant="primary" onClick={props.onStart} disabled={props.startBusy || props.disabledAll} icon={<SpaceIcon size={14} strokeWidth={2} />}>
               {props.startBusy ? 'Creando…' : 'Empezar en Sloth'}
             </Button>
           )}
@@ -220,8 +219,7 @@ export function Detail(props: DetailProps): React.JSX.Element {
               Abrir en {n}
             </a>
           ) : (
-            <Button disabled title={`${n} no dio el link de este ticket`}>
-              <ExternalGlyph />
+            <Button disabled title={`${n} no dio el link de este ticket`} icon={<ExternalGlyph />}>
               Abrir en {n}
             </Button>
           )}

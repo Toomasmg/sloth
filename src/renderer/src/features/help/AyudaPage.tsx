@@ -28,7 +28,7 @@ const CARDS: { id: string; title: string; sum: string; icon: string; steps: stri
     sum: 'Un espacio junta una carpeta del proyecto, una cuenta de Claude y una terminal.',
     icon: 'M4 7a1.5 1.5 0 0 1 1.5-1.5h13A1.5 1.5 0 0 1 20 7v10a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17zM7.5 10l2.5 2.5-2.5 2.5M12.5 15h4',
     steps: [
-      'Tocá «Nuevo espacio» en la barra lateral o apretá Ctrl N.',
+      'Tocá «Nuevo espacio» en la barra lateral o apretá Ctrl+N.',
       'Elegí la carpeta del proyecto, por ejemplo la carpeta front de tu app.',
       'Elegí la cuenta de Claude con la que va a trabajar.',
       'Ponele un nombre corto y confirmá. La terminal abre ya en esa carpeta.'
@@ -77,9 +77,9 @@ const CARDS: { id: string; title: string; sum: string; icon: string; steps: stri
     sum: 'Hablá con tu equipo sin salir de Sloth.',
     icon: 'M4 7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v6.5a3 3 0 0 1-3 3h-6l-4.5 3.5v-3.5A3 3 0 0 1 4 13.5z',
     steps: [
-      'Abrilo con Ctrl Shift M o con el ícono de Equipo arriba a la derecha.',
+      'Abrilo con Ctrl+Shift+M o con el ícono de Equipo arriba a la derecha.',
       'En #general y #deploys ves lo que se habla. Para hablar con alguien, usá mensajes directos.',
-      'Para escribirle rápido a una persona, apretá Ctrl K, escribí @ y el nombre.',
+      'Para escribirle rápido a una persona, apretá Ctrl+K, escribí @ y el nombre.',
       'Si tenés «No molestar» activo, no te avisa, pero los mensajes quedan esperando.'
     ]
   }
@@ -105,7 +105,7 @@ const FAQS: { id: string; q: string; a: string }[] = [
   {
     id: 'mover',
     q: '¿Cómo muevo un espacio a otra cuenta?',
-    a: 'Abrí el menú del espacio (los tres puntos) y tocá «Mover a…» con la otra cuenta. También lo encontrás en la paleta (Ctrl K). La terminal se reinicia con la cuenta nueva, así que guardá antes lo que estés haciendo.'
+    a: 'Abrí el menú del espacio (los tres puntos) y tocá «Mover a…» con la otra cuenta. También lo encontrás en la paleta (Ctrl+K). La terminal se reinicia con la cuenta nueva, así que guardá antes lo que estés haciendo.'
   },
   {
     id: 'actualizar',
@@ -270,7 +270,7 @@ export function AyudaPage({ onClose }: { onClose: () => void }): React.JSX.Eleme
         {noResults && (
           <div className="ay-empty">
             <span className="ay-empty-title">Nada coincide con «{q.trim()}»</span>
-            <span className="ay-empty-text">Probá con otra palabra, por ejemplo «permiso», «cuenta» o «Ctrl K». Si el tema no aparece acá, contanos.</span>
+            <span className="ay-empty-text">Probá con otra palabra, por ejemplo «permiso», «cuenta» o «Ctrl+K». Si el tema no aparece acá, contanos.</span>
             <div className="ay-empty-actions">
               <button type="button" className="ay-btn ay-btn-secondary" onClick={() => setQ('')}>
                 Limpiar búsqueda
@@ -381,12 +381,7 @@ export function AyudaPage({ onClose }: { onClose: () => void }): React.JSX.Eleme
                             {shortcutKeys(r).map((combo, i) => (
                               <Fragment key={i}>
                                 {i > 0 && <span className="ay-or">o</span>}
-                                {combo.map((k, j) => (
-                                  <Fragment key={j}>
-                                    {j > 0 && <span className="ay-plus" aria-hidden="true">+</span>}
-                                    <kbd>{k}</kbd>
-                                  </Fragment>
-                                ))}
+                                <kbd>{combo.join('+')}</kbd>
                               </Fragment>
                             ))}
                           </span>

@@ -55,6 +55,7 @@
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
+  text-decoration: none; /* también sirve para un <a> con aspecto de botón */
   cursor: pointer;
   user-select: none;
   transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
@@ -164,6 +165,26 @@
   font-family: var(--font-mono);
   font-size: var(--fs-11);
   font-weight: 500;
+}
+
+/* ---------- Tecla (atajos) ---------- */
+/* El único estilo de tecla de la app (barra lateral, paleta, ayuda…): una tecla por combinación,
+   con el texto «Ctrl+K». Los de adentro de un botón, un tooltip o un menú se adaptan a su fondo (más abajo y arriba). */
+kbd,
+.kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: var(--r-sm);
+  background: var(--btn-2);
+  box-shadow: inset 0 -1px 0 var(--divider-strong), inset 0 0 0 1px var(--divider-strong);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-11);
+  line-height: 1;
+  white-space: nowrap;
 }
 
 /* ---------- IconButton ---------- */
@@ -306,7 +327,9 @@
 .ui-textarea {
   height: auto;
   padding: var(--s-2);
-  resize: vertical;
+  resize: none;
+  field-sizing: content; /* crece con el texto hasta el máximo: no hace falta el tirador */
+  max-height: 320px;
   min-height: calc(var(--h-lg) * 2);
   line-height: var(--lh-body);
 }

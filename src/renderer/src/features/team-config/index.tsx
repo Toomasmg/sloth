@@ -96,8 +96,7 @@ function ImportDialog({ repoPath, onClose }: { repoPath: string; onClose: () => 
           {done ? 'Cerrar' : 'Cancelar'}
         </Button>
         {!done && (
-          <Button variant="primary" disabled={!plan || busy || todo === 0} onClick={() => void run()}>
-            <DownloadSimple size={14} aria-hidden="true" />
+          <Button variant="primary" disabled={!plan || busy || todo === 0} onClick={() => void run()} icon={<DownloadSimple size={14} aria-hidden="true" />}>
             {busy ? 'Importando…' : todo ? `Importar ${todo} plantilla${todo > 1 ? 's' : ''}` : 'Todo al día'}
           </Button>
         )}
@@ -305,8 +304,8 @@ function ExportDialog({ initialRepo, onClose }: { initialRepo?: string; onClose:
               </div>
             ))}
             {links.length < 12 && (
-              <Button variant="ghost" size="sm" className="f-team-config-add" onClick={() => setLinks((ls) => [...ls, { nombre: '', url: '' }])}>
-                <Plus size={12} weight="bold" aria-hidden="true" /> Link
+              <Button variant="ghost" size="sm" className="f-team-config-add" onClick={() => setLinks((ls) => [...ls, { nombre: '', url: '' }])} icon={<Plus size={12} weight="bold" aria-hidden="true" />}>
+                Link
               </Button>
             )}
             <p className="field-help">Solo https. Los vacíos no se guardan.</p>

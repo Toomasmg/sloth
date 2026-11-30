@@ -102,6 +102,7 @@ import {
   SidebarIcon,
   TrashIcon,
   UpdateIcon,
+  WarningIcon,
   WorktreeIcon
 } from './icons/SlothIcons'
 
@@ -1065,11 +1066,12 @@ export function App(): React.JSX.Element {
                   )}
                   <button type="button" className="sl-bcast" onClick={openBroadcast} aria-label="Enviar a varios espacios" title={`Mandar un mensaje a varios espacios (${comboLabel('broadcast')})`}>
                     <BroadcastIcon size={14} aria-hidden="true" />
-                    Enviar a varios
+                    <span className="sl-tabbar-texto">Enviar a varios</span>
                   </button>
                   {anchoAviso && (
                     <span className="sl-layout-aviso" role="status" title={anchoAviso}>
-                      {anchoAviso.split(':')[0]}
+                      <WarningIcon size={14} />
+                      <span className="sl-tabbar-texto">{anchoAviso.split(':')[0]}</span>
                     </span>
                   )}
                   <div className="sl-layout" role="group" aria-label="Distribución de paneles">

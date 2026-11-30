@@ -566,7 +566,10 @@
 .g-textarea {
   width: 100%;
   min-height: 52px;
-  resize: vertical;
+  max-height: 240px;
+  height: auto;
+  resize: none;
+  field-sizing: content; /* crece con el texto hasta el máximo: no hace falta el tirador */
   padding: 8px 10px;
   border: 0;
   border-radius: var(--r-md);
@@ -972,7 +975,8 @@
   font-size: var(--fs-12);
 }
 .g-field input,
-.g-field select {
+/* El Select de ui trae su propio aspecto. */
+.g-field select:not(.ui-input) {
   height: 32px;
   padding: 0 10px;
   border: 0;
@@ -1175,7 +1179,10 @@
 }
 .f-git-ta {
   min-height: 160px;
-  resize: vertical;
+  max-height: 50vh;
+  height: auto;
+  resize: none;
+  field-sizing: content; /* crece con el texto hasta el máximo: no hace falta el tirador */
   font-size: var(--fs-12);
 }
 .f-git-existing {

@@ -30,7 +30,7 @@
 .f-help-invite-text {
   width: 100%;
   min-height: 150px;
-  resize: vertical;
+  resize: none; /* el texto es fijo y entra entero */
   padding: var(--s-3);
   background: var(--raised);
   border: 1px solid var(--divider-strong);
