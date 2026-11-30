@@ -1,5 +1,4 @@
-//! El motor de Codex: arma `codex exec` acotado a un solo servidor MCP y lee su salida. Equivale a
-//! src/main/features/tickets/motor-codex.ts.
+//! El motor de Codex: arma `codex exec` acotado a un solo servidor MCP y lee su salida.
 use super::codex_config::{nombre_servidor_valido, servidores_ignorados};
 use super::codex_salida::{a_sobre_comun, error_fuera, es_comando, es_llamada_mcp, evento_de, leer_salida_codex, uso_fuera_del_conector, ReglaConector, ERROR_COMANDOS};
 use super::conector::ConectorMcp;

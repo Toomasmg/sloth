@@ -1,4 +1,4 @@
-//! Setup compartido: enlaza o copia tu `~/.claude` dentro de la carpeta de cada cuenta. Equivale a src/main/setup.ts.
+//! Setup compartido: enlaza o copia tu `~/.claude` dentro de la carpeta de cada cuenta.
 use crate::enlace::{crear_enlace_carpeta, es_enlace_a, es_enlace_roto, quitar_enlace};
 use crate::persistencia::escribir_json_atomico;
 use serde_json::{Map, Value};

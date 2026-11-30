@@ -1,4 +1,4 @@
-//! Envoltorio de la statusline de cada cuenta. Equivale a STATUSLINE_SCRIPT (src/main/statusline-core.ts): Claude Code le
+//! Envoltorio de la statusline de cada cuenta. Claude Code le
 //! pasa un JSON con `rate_limits` (el % real de los límites de 5 h y semanal); se guarda en la carpeta de la cuenta y
 //! después se corre la statusline de siempre con la misma entrada, así lo que se ve abajo de Claude no cambia.
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;

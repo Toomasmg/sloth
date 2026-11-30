@@ -1,5 +1,5 @@
-//! Candado de archivo entre procesos. Equivale a src/main/candado-archivo.ts: crea `ruta` con «crear nuevo» y la deja
-//! hasta liberar. Si ya existe y su dueño sigue vivo y reciente, no se toma; si quedó de un proceso que murió, sí.
+//! Candado de archivo entre procesos. Crea `ruta` con «crear nuevo» y la deja hasta liberar. Si ya existe y su dueño
+//! sigue vivo y reciente, no se toma; si quedó de un proceso que murió, sí.
 use serde_json::{json, Value};
 use std::fs::{self, OpenOptions};
 use std::io::{ErrorKind, Write};

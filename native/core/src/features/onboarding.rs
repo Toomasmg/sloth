@@ -1,6 +1,5 @@
 //! Asistente de bienvenida: el estado de `onboarding.json`, los argumentos que llegan por IPC y el chequeo del entorno
-//! (Claude Code, Node, git y gh). Equivale a src/main/features/onboarding.ts y onboarding-env.ts. Los procesos y el
-//! sistema de archivos entran como closures: acá no se lanza nada.
+//! (Claude Code, Node, git y gh). Los procesos y el sistema de archivos entran como closures: acá no se lanza nada.
 use super::sleep::numero_js;
 use crate::perfiles_core::es_blanco_js;
 use serde::Serialize;

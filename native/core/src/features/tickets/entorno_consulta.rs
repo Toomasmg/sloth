@@ -1,5 +1,4 @@
-//! Variables de entorno de cada consulta de tickets con Claude que no dependen de la cuenta. Equivale a
-//! src/main/features/tickets/entorno-consulta.ts.
+//! Variables de entorno de cada consulta de tickets con Claude que no dependen de la cuenta.
 use std::collections::BTreeMap;
 
 /// Los conectores de claude.ai llevan este prefijo; los demás servidores MCP son de la cuenta (`claude mcp add`).

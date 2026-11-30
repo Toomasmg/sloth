@@ -26,7 +26,7 @@ pub trait PlataformaCompartida: Plataforma + Send + Sync {
     /// Abre el Explorador con el archivo seleccionado (`showItemInFolder`).
     fn mostrar_en_carpeta(&self, ruta: &Path) -> Result<(), String>;
     fn carpeta_documentos(&self) -> PathBuf;
-    /// Donde está whisper-cli: los recursos instalados o `vendor/whisper` del proyecto, como en Electron.
+    /// Donde está whisper-cli: los recursos instalados o `vendor/whisper` del proyecto.
     fn carpeta_whisper(&self) -> PathBuf;
     /// Abre una URI de una lista cerrada que no es http(s) (las pantallas `ms-settings:` de Windows).
     fn abrir_uri(&self, uri: &str) -> Result<(), String>;

@@ -1,7 +1,7 @@
-//! Perfiles en disco: migración desde la raíz de userData, índice, carpetas de cada perfil y su ciclo de vida.
-//! Equivale a src/main/perfiles-fs.ts. La raíz nunca se modifica: se copia, así una versión anterior de Sloth sigue
-//! abriendo sus datos. Una vez que hay perfiles la raíz queda congelada, así que desde ahí un fallo nunca vuelve a ella
-//! ni migra de nuevo: se rearma el índice con los perfil.json válidos o se devuelve `bloqueado` sin tocar nada.
+//! Perfiles en disco: migración desde la raíz de userData, índice, carpetas de cada perfil y su ciclo de vida. La raíz
+//! nunca se modifica: se copia, así una versión anterior de Sloth sigue abriendo sus datos. Una vez que hay perfiles la
+//! raíz queda congelada, así que desde ahí un fallo nunca vuelve a ella ni migra de nuevo: se rearma el índice con los
+//! perfil.json válidos o se devuelve `bloqueado` sin tocar nada.
 use crate::avisos::Avisos;
 use crate::candado::{tomar_candado, Candado, ResultadoCandado};
 use crate::perfiles_core::*;

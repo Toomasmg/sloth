@@ -1,5 +1,5 @@
 //! Preparar una cuenta antes de abrir su agente (carpeta, hooks y setup compartido) y armar lo que corre cada
-//! terminal. Equivale a `prepareAccount`, `specFor` y `claudeCommand` de src/main/index.ts.
+//! terminal.
 use super::Nucleo;
 use serde_json::{json, Value};
 use sloth_core::cuentas::{aviso_de_setup, exigir_cuenta, exigir_proveedor};

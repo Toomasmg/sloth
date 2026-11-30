@@ -1,4 +1,4 @@
-//! Atajos de zoom de la ventana. Equivale a src/main/zoom-keys.ts.
+//! Atajos de zoom de la ventana.
 
 pub struct TeclaZoom<'a> {
     pub tipo: &'a str,

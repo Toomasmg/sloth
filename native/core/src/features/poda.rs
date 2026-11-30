@@ -1,5 +1,5 @@
-//! Equivale a src/main/poda.ts. La vista muestra solo lo que sigue existiendo; el archivo se poda solo si el store
-//! cargó entero, porque con el store vacío por un fallo de lectura se borrarían datos sanos.
+//! La vista muestra solo lo que sigue existiendo; el archivo se poda solo si el store cargó entero, porque con el
+//! store vacío por un fallo de lectura se borrarían datos sanos.
 
 pub struct Podado<T> {
     pub vista: Vec<T>,

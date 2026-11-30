@@ -1,5 +1,4 @@
-//! Leer y guardar el estado de la ventana en `window-state.json`. Equivale a lo que no es de Electron en
-//! src/main/window-state.ts; los monitores, los eventos de la ventana y el debounce los pone quien lo llama.
+//! Leer y guardar el estado de la ventana en `window-state.json`. Los monitores, los eventos de la ventana y el debounce los pone quien lo llama.
 use crate::window_state_core::{elegir_bounds, leer_estado, Rect};
 use serde_json::{json, Value};
 use std::fs;

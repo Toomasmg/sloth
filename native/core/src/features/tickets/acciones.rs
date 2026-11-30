@@ -1,5 +1,5 @@
 //! Lo que llega por IPC para un ticket (id, acción y sus datos) se valida acá, y el resultado de una escritura se aplica acá
-//! al estado local. Sin fs ni Claude. Equivale a src/main/features/tickets/acciones.ts.
+//! al estado local. Sin fs ni Claude.
 use super::conector::ConectorDef;
 use super::errores::{ErrorTickets, Res};
 use super::modelo::{Accion, Criterio, Comentario, Detalle, EstadoBase, Ticket, Via, Yo};

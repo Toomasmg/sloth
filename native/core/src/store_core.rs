@@ -1,6 +1,6 @@
-//! Validación y decisiones de carga de sloth-state.json. Equivale a src/main/store-core.ts.
-//! Cuentas y espacios son objetos JSON tal cual (con sus campos desconocidos y su orden): si el archivo viene de una
-//! versión más nueva de Sloth, nada de lo que esta no conoce se pierde al guardar.
+//! Validación y decisiones de carga de sloth-state.json. Cuentas y espacios son objetos JSON tal cual (con sus
+//! campos desconocidos y su orden): si el archivo viene de una versión más nueva de Sloth, nada de lo que esta no
+//! conoce se pierde al guardar.
 use crate::versionado::{migrar, EstadoVersion, Migraciones, Objeto};
 use serde_json::Value;
 use std::collections::HashSet;

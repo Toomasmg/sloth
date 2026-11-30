@@ -1,6 +1,5 @@
 //! «Probar» un conector en una cuenta: qué se encontró, por qué y qué hacer. Une lo que dijo el system/init de una sesión,
-//! lo que cuenta `claude mcp get <servidor>` (el motivo de un fallo) y una consulta mínima de lectura. Equivale a
-//! src/main/features/tickets/probar.ts.
+//! lo que cuenta `claude mcp get <servidor>` (el motivo de un fallo) y una consulta mínima de lectura.
 use super::conector::ConectorMcp;
 use super::errores::Res;
 use super::modelo::{Disponibilidad, EstadoMcp, EstadoPrueba, ResultadoPrueba};

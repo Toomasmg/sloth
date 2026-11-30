@@ -1,5 +1,5 @@
-//! Los canales de «celular» (`feat:celular:*`), como src/main/features/celular.ts. La función la lleva el núcleo
-//! (`nucleo/celular.rs`), que es el dueño de las terminales, los agentes y los permisos que muestra el celu.
+//! Los canales de «celular» (`feat:celular:*`). La función la lleva el núcleo (`nucleo/celular.rs`), que es el
+//! dueño de las terminales, los agentes y los permisos que muestra el celu.
 use super::{a_json, arg};
 use crate::nucleo::Nucleo;
 use crate::router::Router;

@@ -1,4 +1,4 @@
-//! Límites de una corrida de `claude -p` y lo que gastó. Equivale a src/main/features/tickets/uso.ts.
+//! Límites de una corrida de `claude -p` y lo que gastó.
 use super::errores::ErrorTickets;
 use super::modelo::{Corrida, Ordenado, Tope, UsoAcum, UsoPorDia, VUELTAS_DEFECTO, VUELTAS_MAX};
 use super::texto::{num_valor, re, Num};

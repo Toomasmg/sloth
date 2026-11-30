@@ -1,5 +1,4 @@
 //! Reintento con tope: un intento que falla por algo pasajero se repite, pero el total no pasa de un tiempo ni de un costo.
-//! Equivale a src/main/features/tickets/reintento.ts.
 use super::errores::ErrorTickets;
 
 #[derive(Debug, Clone, Copy, PartialEq)]

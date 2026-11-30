@@ -1,5 +1,5 @@
-//! Los canales de «perfiles» (`feat:perfiles:*`), como src/main/features/perfiles.ts. Los atiende el núcleo
-//! (`nucleo/perfiles.rs`): usan sus terminales y cambiar de perfil reinicia la app.
+//! Los canales de «perfiles» (`feat:perfiles:*`). Los atiende el núcleo (`nucleo/perfiles.rs`): usan sus
+//! terminales y cambiar de perfil reinicia la app.
 use super::arg;
 use crate::nucleo::Nucleo;
 use crate::router::Router;

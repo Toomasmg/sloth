@@ -1,5 +1,4 @@
-//! Los servidores MCP de la cuenta que no son del conector: se niegan en cada consulta. Equivale a
-//! src/main/features/tickets/mcp-ajenos.ts.
+//! Los servidores MCP de la cuenta que no son del conector: se niegan en cada consulta.
 use super::texto::re;
 use serde_json::Value;
 use std::collections::BTreeSet;

@@ -1,6 +1,6 @@
-//! Dormir espacios inactivos, como src/main/features/sleep.ts: cierra el agente de un espacio que lleva un rato sin uso
-//! y, al despertarlo, lo abre con `claude --continue`. Es del núcleo porque vive de sus hooks, escrituras y terminales;
-//! las decisiones están en `sloth_core::features::sleep`.
+//! Dormir espacios inactivos: cierra el agente de un espacio que lleva un rato sin uso y, al despertarlo, lo abre con
+//! `claude --continue`. Es del núcleo porque vive de sus hooks, escrituras y terminales; las decisiones están en
+//! `sloth_core::features::sleep`.
 use serde_json::Value;
 use sloth_core::avisos::Avisos;
 use sloth_core::daemon_protocolo::HookEventPayload;

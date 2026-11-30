@@ -1,5 +1,5 @@
 //! Alta y cambios de espacios y lo que decide el núcleo para abrirlos: las partes puras de los canales `workspaces:*`
-//! y `ui:openPanes` de src/main/index.ts. El worktree, el disco y el sistema operativo los pone quien llama.
+//! y `ui:openPanes`. El worktree, el disco y el sistema operativo los pone quien llama.
 use crate::features::templates::{normalizar_id_ticket, rama_valida, TEMPLATE_COLOR_KEYS};
 use crate::git_run::valid_branch_name;
 use crate::initial_prompt::problema_del_primer_mensaje;

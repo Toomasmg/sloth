@@ -1,5 +1,5 @@
 //! Qué es un conector de tickets y cómo se valida. Un conector es SOLO datos: nombres de herramientas, pistas para el
-//! prompt y estados; el motor arma todo lo demás. Equivale a src/main/features/tickets/conector.ts.
+//! prompt y estados; el motor arma todo lo demás.
 //!
 //! Todo conector llega de afuera (un archivo, el repo de un equipo): `validar_conector` es lo único que lo convierte en
 //! un `ConectorDef`, y rechaza cualquier clave, forma o carácter que no esté previsto.

@@ -1,7 +1,7 @@
 //! Cómo lanzar `exe args` sin shell. Un `.cmd` o `.bat` de npm en Windows solo corre por cmd.exe: la línea se arma acá, con
 //! argumentos fijos y la ruta entre comillas (las de afuera las quita `/s`). Las comillas de un argumento se escapan con `\"`
 //! para que el programa las reciba tal cual (el JSON de `enabled_tools`). Con una ruta o un argumento que cmd podría leer como
-//! sintaxis, no se lanza. Equivale a src/main/features/tickets/lanzamiento.ts.
+//! sintaxis, no se lanza.
 use super::errores::{ErrorTickets, Res};
 use super::texto::re;
 

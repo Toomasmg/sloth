@@ -122,7 +122,7 @@ impl EntornoPrincipal for EntornoChat {
         let s = Value::Object(sloth_core::settings_model::normalizar(&crudo));
         AjustesAviso { notificar_equipo: s.pointer("/notify/team").and_then(Value::as_bool).unwrap_or(true), no_molestar: s["noMolestar"].as_bool().unwrap_or(false) }
     }
-    // Sin acción al hacer clic: el aviso de Tauri en Windows no avisa el clic (en Electron abría la conversación).
+    // Sin acción al hacer clic: el aviso de Tauri en Windows no avisa el clic.
     fn notificar(&self, titulo: &str, cuerpo: &str, _conv: &ChatConvRef) {
         if self.entorno.plataforma.ventana_existe() {
             self.entorno.notificar(titulo, cuerpo);

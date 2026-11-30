@@ -1,6 +1,6 @@
 //! El dueño del estado de Sloth en la cáscara de Tauri: cuentas, espacios y paneles (`sloth-state.json`), la
-//! Configuración (`features/settings.json`), las terminales (el daemon) y el estado de cada agente. Equivale al cuerpo
-//! de src/main/index.ts; ver docs/migracion-rust.md.
+//! Configuración (`features/settings.json`), las terminales (el daemon) y el estado de cada agente.
+//! Ver docs/migracion-rust.md.
 pub mod ajustes;
 pub mod arranque;
 pub mod celular;
@@ -60,7 +60,7 @@ pub struct Nucleo {
     sistema_oscuro: AtomicBool,
     oscuro_previo: Mutex<Option<bool>>,
     pub cuentas: cuentas::Cuentas,
-    /// Pruebas (`SLOTH_INPROCESS=1`): las terminales no sobreviven a la app, como las de proceso de Electron.
+    /// Pruebas (`SLOTH_INPROCESS=1`): las terminales no sobreviven a la app.
     pub terminales_efimeras: bool,
     /// Consumo de las cuentas (`accounts:usage`).
     pub uso: Mutex<sloth_core::usage::EscanerUso>,

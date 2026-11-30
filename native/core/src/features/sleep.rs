@@ -1,5 +1,5 @@
-//! Dormir espacios inactivos: las decisiones y el archivo `sleep.json`, sin hooks ni terminales. Equivale a las partes
-//! puras de src/main/features/sleep.ts; quien lo use aporta el estado de la terminal y los permisos pendientes.
+//! Dormir espacios inactivos: las decisiones y el archivo `sleep.json`, sin hooks ni terminales.
+//! Quien lo use aporta el estado de la terminal y los permisos pendientes.
 use super::poda::podar_segun_store;
 use serde_json::{json, Value};
 

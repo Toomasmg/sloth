@@ -1,4 +1,4 @@
-//! Respaldos de los archivos de configuración de cada cuenta. Equivale a src/main/respaldo.ts.
+//! Respaldos de los archivos de configuración de cada cuenta.
 use std::fs::{self, OpenOptions};
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
