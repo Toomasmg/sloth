@@ -9,6 +9,7 @@
  *   mcpSetAccounts(ids: string[])            → ChatMcpView   (cuentas donde se registra el MCP)
  *   mcpRevoke(accountId: string, convKey: string) → ChatMcpView
  *   mcpRevokeAll()                           → ChatMcpView
+ *   mcpSendAlwaysOff()                       → ChatMcpView   (Claude vuelve a preguntar antes de cada envío)
  *   mcpPending()                             → ChatMcpAsk[]
  *   mcpAnswer(id: string, choice: ChatMcpChoice) → void
  * Eventos: «mcpAsks» (ChatMcpAsk[]) cuando cambian los pedidos pendientes; «mcpConfig» (ChatMcpView)
@@ -17,7 +18,10 @@
 import type { ChatConvRef } from './chat'
 
 export type ChatMcpOp = 'leer' | 'enviar'
-/** «always» solo vale para leer: enviar se confirma siempre viendo el texto. */
+/**
+ * «always» vale para leer (esa conversación desde esa cuenta) y para enviar (todas las conversaciones, mientras sea el
+ * mismo usuario del chat que lo activó). Sin «siempre» cuando la cuenta corre en un modo riesgoso (`sinSiempre`).
+ */
 export type ChatMcpChoice = 'once' | 'always' | 'deny'
 
 /** Permiso permanente de leer una conversación desde una cuenta. */
@@ -42,10 +46,15 @@ export interface ChatMcpView {
   /** Ids de las cuentas elegidas (solo las que existen). Con el interruptor prendido, el MCP va solo en estas. */
   cuentas: string[]
   grants: ChatMcpGrant[]
-  limits: { enviarPorMinuto: number; leerPorMinuto: number; maxTexto: number; maxLeer: number }
+  limits: { enviarPorMinuto: number; enviarAutoPorMinuto: number; leerPorMinuto: number; maxTexto: number; maxLeer: number }
   accounts: ChatMcpAccountReg[]
   /** El servidor tiene la 0005: la marca va en columna; si no, como prefijo en el texto. */
   viaColumn: boolean
+  /**
+   * Claude manda sin preguntar, hasta `limits.enviarAutoPorMinuto` por minuto y por cuenta (pasado el tope pregunta).
+   * Lo activó el usuario actual del chat: si cierra sesión o entra otro, vuelve a false.
+   */
+  sendAlways: boolean
 }
 
 export type ModoRiesgoso = 'bypassPermissions' | 'acceptEdits'
@@ -61,7 +70,7 @@ export interface ChatMcpAsk {
   workspace?: string
   /** Solo en 'enviar': el texto que escribió Claude y se mandaría (ya validado). */
   preview?: string
-  /** La cuenta corre sin pedir permisos: lo que lea Claude del chat podría llevarlo a actuar sin que lo veas, así que no hay «siempre». */
+  /** La cuenta corre sin pedir permisos: lo que lea Claude del chat podría llevarlo a actuar sin que lo veas, así que no hay «siempre» (ni para leer ni para enviar). */
   sinSiempre?: ModoRiesgoso
   expiresAt: number
 }
