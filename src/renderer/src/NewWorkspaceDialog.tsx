@@ -502,6 +502,9 @@ export function NewWorkspaceDialog(props: Props): React.JSX.Element {
               />
               <Button onClick={() => void pick()}>Elegir…</Button>
             </div>
+            <span id="nw-carpeta-hint" className={`nw-hint${cur?.isGit ? ' ok' : ''}`}>
+              {gitHint}
+            </span>
             {folderRows.length > 0 && (
               <div className="nw-recents" role="group" aria-label="Carpetas recientes">
                 <span className="nw-hint">Recientes:</span>
@@ -558,7 +561,7 @@ export function NewWorkspaceDialog(props: Props): React.JSX.Element {
               />
               <span className="nw-hint">{ticketMode ? 'Si lo dejás vacío, usa el id del ticket.' : 'Sale de la carpeta; lo podés cambiar.'}</span>
             </div>
-            {!ticketMode ? (
+            {!ticketMode && (
               <div className="nw-field">
                 <label htmlFor="nw-rama-modo">Rama</label>
                 <Select
@@ -570,14 +573,7 @@ export function NewWorkspaceDialog(props: Props): React.JSX.Element {
                     { value: 'nueva', label: 'Rama aparte nueva (worktree)' }
                   ]}
                 />
-                <span id="nw-carpeta-hint" className={`nw-hint${cur?.isGit ? ' ok' : ''}`}>
-                  {gitHint}
-                </span>
               </div>
-            ) : (
-              <span id="nw-carpeta-hint" className="nw-hint nw-hint--alone">
-                {gitHint}
-              </span>
             )}
           </div>
 

@@ -58,6 +58,9 @@ export class RecentIds {
     if (this.ids.size > this.max) this.ids.delete(this.ids.values().next().value as string)
     return false
   }
+  clear(): void {
+    this.ids.clear()
+  }
 }
 
 const TOAST_BODY_CHARS = 80

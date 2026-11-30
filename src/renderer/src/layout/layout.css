@@ -59,7 +59,8 @@ body.is-resizing-row * {
   align-items: center;
   gap: var(--s-2);
   flex: 0 1 auto;
-  min-width: 72px;
+  /* Con menos, el título queda en una letra: mejor que la tira se desplace. */
+  min-width: 96px;
   max-width: 220px;
   padding: 0 var(--s-3);
   border: none;

@@ -907,7 +907,8 @@
 .f-tickets-ajustes-fila {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  /* Arriba: si un campo lleva nota debajo, los controles igual quedan a la misma altura. */
+  align-items: flex-start;
   gap: 10px 14px;
 }
 .f-tickets-ajustes-campo {
@@ -940,6 +941,33 @@
   margin: 0;
   font-size: var(--fs-12);
   color: var(--text-3);
+}
+
+/* ---------- Desplegables: «›» que gira, en vez del triángulo nativo (como .nw-adv) ---------- */
+.f-tickets-propios > summary,
+.f-tickets-cuentas > summary,
+.f-tickets-aviso-h summary {
+  list-style: none;
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+}
+.f-tickets-propios > summary::-webkit-details-marker,
+.f-tickets-cuentas > summary::-webkit-details-marker,
+.f-tickets-aviso-h summary::-webkit-details-marker {
+  display: none;
+}
+.f-tickets-propios > summary::before,
+.f-tickets-cuentas > summary::before,
+.f-tickets-aviso-h summary::before {
+  content: '›';
+  color: var(--text-3);
+  transition: transform var(--t-fast) var(--ease);
+}
+.f-tickets-propios[open] > summary::before,
+.f-tickets-cuentas[open] > summary::before,
+.f-tickets-aviso-h details[open] > summary::before {
+  transform: rotate(90deg);
 }
 
 /* ---------- Conectores propios y asistente ---------- */

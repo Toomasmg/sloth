@@ -243,13 +243,11 @@ function Highlight({ text, pos }: { text: string; pos?: number[] }): React.JSX.E
   )
 }
 
-/** Atajo como teclas («Ctrl+K» → Ctrl K). */
+/** Atajo como una tecla con el texto de siempre («Ctrl+K»). */
 function Keys({ shortcut }: { shortcut: string }): React.JSX.Element {
   return (
     <span className="pal-keys" aria-label={`Atajo ${shortcut}`}>
-      {shortcut.split('+').map((k, i) => (
-        <kbd key={i}>{k.trim()}</kbd>
-      ))}
+      <kbd>{shortcut}</kbd>
     </span>
   )
 }

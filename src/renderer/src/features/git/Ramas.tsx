@@ -3,7 +3,7 @@ import { useUi } from '../host'
 import { BranchIcon } from '../../icons/SlothIcons'
 import { ArrowDownGlyph, ArrowUpGlyph, CheckGlyph, SpinGlyph } from './glyphs'
 import { errText, plural, type BranchesRes, type GitShared, type StashRes, type StatusRes, type SyncRes } from './util'
-import { Button } from '../../ui'
+import { Button, Select } from '../../ui'
 
 interface Props {
   g: GitShared
@@ -284,13 +284,13 @@ export function Ramas({ g, st, sync, stash, branches, onGoCambios }: Props): Rea
           </label>
           <label className="g-field">
             <span>Desde</span>
-            <select value={base} onChange={(e) => setBase(e.target.value)}>
+            <Select value={base} onChange={(e) => setBase(e.target.value)}>
               {locals.map((b) => (
                 <option key={b.name} value={b.name}>
                   {b.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         </div>
         {brErr && (

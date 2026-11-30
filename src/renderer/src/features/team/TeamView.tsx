@@ -17,7 +17,7 @@ import {
 import { useUi } from '../host'
 import { PrChips } from '../PrChips'
 import { View } from '../../ui/View'
-import { Button, EmptyState, Skeleton } from '../../ui'
+import { Button, EmptyState, Select, Skeleton } from '../../ui'
 import { TeamIcon } from '../../icons/SlothIcons'
 import { cleanError, fmtTok } from '../../format'
 import { pedirFiltroPersonas } from '../tickets/model'
@@ -406,7 +406,7 @@ export function TeamView(): React.JSX.Element {
 
           <div className="f-team-summary" role="list" aria-label="Resumen del equipo">
             <Stat n={snap.summary.ciFailing} label={snap.summary.ciFailing === 1 ? 'PR con CI fallando' : 'PRs con CI fallando'} Icon={XCircle} tone="bad" />
-            <Stat n={snap.summary.waitingReview} label={snap.summary.waitingReview === 1 ? 'PR esperando review' : 'PRs esperando review'} Icon={CircleDashed} tone="warn" />
+            <Stat n={snap.summary.waitingReview} label={snap.summary.waitingReview === 1 ? 'PR esperando revisión' : 'PRs esperando revisión'} Icon={CircleDashed} tone="warn" />
             {conector && <Stat n={snap.summary.blocked} label={snap.summary.blocked === 1 ? 'ticket bloqueado' : 'tickets bloqueados'} Icon={Prohibit} tone="bad" />}
             <p className="f-team-tot hint">
               {snap.summary.prs} PRs abiertos
@@ -508,7 +508,9 @@ function LinkPanel({ snap, n, apply, onError }: { snap: TeamSnapshot; n: string;
               <li key={a.login}>
                 <span className="mono">@{a.login}</span>
                 {a.name && <span className="f-team-sub">{a.name}</span>}
-                <select
+                <Select
+                  size="sm"
+                  className="f-team-select"
                   disabled={Boolean(snap.aviso)}
                   aria-label={`Persona de ${n} para @${a.login}`}
                   value={val}
@@ -522,7 +524,7 @@ function LinkPanel({ snap, n, apply, onError }: { snap: TeamSnapshot; n: string;
                     </option>
                   ))}
                   {val && val !== NADIE && !snap.personasConector.some((p) => p.key === val) && <option value={val}>(persona que {n} ya no trajo)</option>}
-                </select>
+                </Select>
               </li>
             )
           })}

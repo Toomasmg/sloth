@@ -63,9 +63,9 @@ export function TeamSection({ onClose }: { onClose(): void }): React.JSX.Element
         },
         (e) => setMsg({ ok: false, text: errText(e) })
       ),
-    [ui]
+    [ui.invoke]
   )
-  const reloadState = useCallback(() => ui.invoke<ChatSnapshot>('feat:chat:state').then(setSnap, () => undefined), [ui])
+  const reloadState = useCallback(() => ui.invoke<ChatSnapshot>('feat:chat:state').then(setSnap, () => undefined), [ui.invoke])
 
   useEffect(() => {
     void loadCfg()

@@ -55,7 +55,7 @@ export function CelularPanel({ onClose }: { onClose: () => void }): React.JSX.El
       vivo = false
       off()
     }
-  }, [ui])
+  }, [ui.invoke, ui.on])
 
   const temaVista = v?.ntfy.tema
   useEffect(() => {
