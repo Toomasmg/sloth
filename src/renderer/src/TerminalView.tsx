@@ -137,8 +137,10 @@ export const TerminalView = memo(function TerminalView({ id, label, generation, 
         queued.length = 0
         api.ptyResize(id, term.cols, term.rows)
         // Conectar tarda: al abrir Sloth (o al reiniciar varias) el usuario ya pudo moverse a otro lado (F6, la
-        // paleta, otro panel) y no hay que sacarle el foco.
-        if (focoLibrePara(document.activeElement, document.body, el.closest('.pane'))) term.focus()
+        // paleta, otro panel) y no hay que sacarle el foco. Si nadie lo tiene, va al panel enfocado o al primero,
+        // aunque otro conecte antes.
+        const primero = document.querySelector('.pane.focused') ?? document.querySelector('.pane:not(.hidden)')
+        if (focoLibrePara(document.activeElement, document.body, el.closest('.pane'), primero)) term.focus()
       })
       .catch((e: Error) => {
         upTo = Number.MAX_SAFE_INTEGER
