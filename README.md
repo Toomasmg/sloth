@@ -232,8 +232,8 @@ flowchart LR
 <summary><b>Cuentas</b>: una carpeta por cuenta</summary>
 
 - Cada cuenta es una carpeta propia usada como `CLAUDE_CONFIG_DIR` (`%APPDATA%\Sloth\accounts\<id>\claude`). El login y el historial quedan separados.
-- **Tu setup compartido** (un switch por cuenta, activado por defecto): `skills`, `agents`, `commands`, `hooks`, `plugins` y `output-styles` de `~/.claude` se enlazan con junctions, así lo que cambies se ve al instante en todas las cuentas. `settings.json`, `CLAUDE.md` y la statusline se copian en cada arranque, y los MCP de `~/.claude.json` se agregan a la cuenta.
-- Ojo: en una cuenta con setup compartido, los cambios de settings hechos desde esa cuenta se pisan al reabrir. Editá `~/.claude`.
+- **Tu setup compartido** (un switch por cuenta, activado por defecto): `skills`, `agents`, `commands`, `hooks`, `plugins` y `output-styles` de `~/.claude` se enlazan con junctions, así lo que cambies se ve al instante en todas las cuentas. `CLAUDE.md` y la statusline se copian en cada arranque, el `settings.json` se arma a partir del tuyo, y los MCP de `~/.claude.json` se agregan a la cuenta.
+- Ojo: en una cuenta con setup compartido, las reglas de permisos (allow, deny, ask) y las claves nuevas que agregues dentro de la cuenta se conservan. Si desde la cuenta cambiás algo que ya está en `~/.claude/settings.json`, gana el de `~/.claude` y te aviso. Lo que borres de `~/.claude` puede seguir vivo en las cuentas.
 - **Entorno limpio**: cada terminal arranca sin `ANTHROPIC_API_KEY` ni variables de otra sesión de Claude. Si la cuenta falta, la terminal no arranca.
 
 </details>

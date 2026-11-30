@@ -311,6 +311,18 @@ mod tests {
     }
 
     #[test]
+    fn base_ya_mezclada_conserva_permissions_y_aun_instala_hooks_y_statusline() {
+        let d = dir();
+        let base = json!({ "permissions": { "allow": ["Bash(ls)", "Bash(git status)"] } });
+        instalar_en(&d, Some(&base), &con_helper()).unwrap();
+        let s = leer(&d);
+        assert_eq!(s["permissions"]["allow"], json!(["Bash(ls)", "Bash(git status)"]));
+        assert_eq!(s["hooks"].as_object().unwrap().len(), HOOK_EVENTS.len() + 1);
+        assert!(s["hooks"]["PermissionRequest"].is_array());
+        assert_eq!(s["statusLine"]["command"], json!(format!("{HELPER} statusline")));
+    }
+
+    #[test]
     fn statusline_con_el_ejecutable_sin_statusline_solo_captura() {
         assert_eq!(envolver_statusline(None, SCRIPT, Some(HELPER)), json!({ "type": "command", "command": format!("{HELPER} statusline") }));
         assert_eq!(envolver_statusline(Some(&Value::Null), SCRIPT, Some(HELPER))["command"], json!(format!("{HELPER} statusline")));
