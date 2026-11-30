@@ -396,3 +396,84 @@ fn cuentas_de_uso_saltea_las_que_no_tienen_id_o_carpeta() {
     let c = cuentas_de_uso(&[json!({ "id": "a", "configDir": "X" }), json!({ "id": "b" }), json!({ "configDir": "Y" })]);
     assert_eq!(c.iter().map(|x| x.id.as_str()).collect::<Vec<_>>(), ["a"]);
 }
+
+const UUID_A: &str = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+const UUID_B: &str = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+
+// Sin salto de línea final el escáner deja la última línea para la próxima lectura.
+fn lin(ts: i64, id: &str, input: u32, output: u32, cw: u32, cr: u32) -> String {
+    format!("{}
+", linea(ts, id, input, output, cw, cr))
+}
+
+fn espacio(id: &str, cuenta_id: &str, cwd: &str) -> EspacioUso {
+    EspacioUso { id: id.into(), cuenta_id: cuenta_id.into(), cwd: cwd.into() }
+}
+
+fn en_proyecto(cwd: &str, archivo: &str) -> String {
+    format!("a/projects/{}/{archivo}", nombre_carpeta_proyecto(cwd))
+}
+
+#[test]
+fn espacio_suma_solo_su_carpeta() {
+    let t = Temporal::nuevo();
+    t.escribir(&en_proyecto("C:\\uno", &format!("{UUID_A}.jsonl")), &lin(AHORA - HORA, "m1", 10, 5, 2, 100));
+    t.escribir(&en_proyecto("C:\\dos", &format!("{UUID_B}.jsonl")), &lin(AHORA - HORA, "m2", 1, 1, 0, 0));
+    let r = EscanerUso::nuevo().escanear_espacios(&[cuenta(&t, "a")], &[espacio("e1", "a", "C:\\uno"), espacio("e2", "a", "C:\\dos")], AHORA, BA);
+    assert_eq!(r["e1"].today.input, 10.0);
+    assert_eq!(r["e2"].today.input, 1.0);
+    assert_eq!(r["e1"].compartido, 1);
+}
+
+#[test]
+fn espacios_con_mismo_cwd_marcan_compartido() {
+    let t = Temporal::nuevo();
+    t.escribir(&en_proyecto("C:\\uno", &format!("{UUID_A}.jsonl")), &lin(AHORA - HORA, "m1", 10, 5, 2, 100));
+    let r = EscanerUso::nuevo().escanear_espacios(&[cuenta(&t, "a")], &[espacio("e1", "a", "C:\\uno"), espacio("e2", "a", "C:\\uno")], AHORA, BA);
+    assert_eq!((r["e1"].compartido, r["e2"].compartido), (2, 2));
+    assert_eq!(r["e1"].today, r["e2"].today);
+}
+
+#[test]
+fn worktree_no_suma_al_repo_raiz() {
+    let t = Temporal::nuevo();
+    t.escribir(&en_proyecto("C:\\r", &format!("{UUID_A}.jsonl")), &lin(AHORA - HORA, "m1", 10, 0, 0, 0));
+    t.escribir(&en_proyecto("C:\\r\\wt", &format!("{UUID_B}.jsonl")), &lin(AHORA - HORA, "m2", 3, 0, 0, 0));
+    let r = EscanerUso::nuevo().escanear_espacios(&[cuenta(&t, "a")], &[espacio("raiz", "a", "C:\\r"), espacio("wt", "a", "C:\\r\\wt")], AHORA, BA);
+    assert_eq!((r["raiz"].today.input, r["wt"].today.input), (10.0, 3.0));
+}
+
+#[test]
+fn conversacion_es_la_sesion_mas_reciente_con_subagentes() {
+    let t = Temporal::nuevo();
+    let vieja = t.escribir(&en_proyecto("C:\\r", &format!("{UUID_A}.jsonl")), &lin(AHORA - 3 * HORA, "v1", 100, 0, 0, 0));
+    t.escribir(&en_proyecto("C:\\r", &format!("{UUID_B}.jsonl")), &lin(AHORA - HORA, "n1", 10, 0, 0, 0));
+    t.escribir(&en_proyecto("C:\\r", &format!("{UUID_B}/subagents/x.jsonl")), &lin(AHORA - HORA, "s1", 1, 0, 0, 0));
+    fs::File::options().write(true).open(&vieja).unwrap().set_modified(SystemTime::now() - Duration::from_secs(3600)).unwrap();
+    let r = EscanerUso::nuevo().escanear_espacios(&[cuenta(&t, "a")], &[espacio("e", "a", "C:\\r")], AHORA, BA);
+    assert_eq!(r["e"].session_id.as_deref(), Some(UUID_B));
+    assert_eq!(r["e"].conversacion.unwrap().input, 11.0);
+    assert_eq!(r["e"].last7d.input, 111.0);
+    assert_eq!(r["e"].ultima_actividad, Some(AHORA - HORA));
+}
+
+#[test]
+fn sin_carpeta_o_cuenta_no_aparece() {
+    let t = Temporal::nuevo();
+    t.escribir(&en_proyecto("C:\\uno", &format!("{UUID_A}.jsonl")), &lin(AHORA - HORA, "m1", 10, 0, 0, 0));
+    let sin_historial = CuentaUso { carpeta_historial: None, ..cuenta(&t, "a") };
+    let cuentas = [cuenta(&t, "a"), CuentaUso { id: "b".into(), ..sin_historial }];
+    let espacios = [espacio("sin-carpeta", "a", "C:\\nada"), espacio("sin-cuenta", "z", "C:\\uno"), espacio("sin-uso", "b", "C:\\uno")];
+    assert!(EscanerUso::nuevo().escanear_espacios(&cuentas, &espacios, AHORA, BA).is_empty());
+}
+
+#[test]
+fn dedup_por_id_y_corte_de_hoy() {
+    let t = Temporal::nuevo();
+    let ayer = AHORA - 20 * HORA;
+    t.escribir(&en_proyecto("C:\\r", &format!("{UUID_A}.jsonl")), &format!("{}\n{}\n", linea(AHORA - HORA, "dup", 10, 0, 0, 0), linea(ayer, "ayer", 7, 0, 0, 0)));
+    t.escribir(&en_proyecto("C:\\r", &format!("{UUID_B}.jsonl")), &lin(AHORA - HORA, "dup", 10, 0, 0, 0));
+    let r = EscanerUso::nuevo().escanear_espacios(&[cuenta(&t, "a")], &[espacio("e", "a", "C:\\r")], AHORA, BA);
+    assert_eq!((r["e"].today.input, r["e"].today.messages), (10.0, 1));
+    assert_eq!((r["e"].last7d.input, r["e"].last7d.messages), (17.0, 2));
+}
