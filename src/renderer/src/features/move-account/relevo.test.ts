@@ -4,16 +4,14 @@ import { parseRelevo, textoRelevo, type RelevoOffer } from './relevo'
 
 const base: RelevoOffer = { from: 'Ana', toId: 'b', toLabel: 'Beto', usedPct: 20, resetsAt: null, autoStart: true, text: 'seguí' }
 
-test('textoRelevo sin reinicio', () => {
-  assert.equal(textoRelevo(base, () => 'x'), 'Ana llegó al límite. Seguir en Beto (usó 20 %)')
-})
-
-test('textoRelevo con reinicio', () => {
-  assert.equal(textoRelevo({ ...base, resetsAt: 5 }, (ms) => `a las ${ms}`), 'Ana llegó al límite. Seguir en Beto (usó 20 %, reinicia a las 5)')
+test('textoRelevo no muestra el reinicio del destino', () => {
+  const esperado = 'Ana llegó al límite. Seguir en Beto (usó 20 %)'
+  assert.equal(textoRelevo(base), esperado)
+  assert.equal(textoRelevo({ ...base, resetsAt: 5 }), esperado)
 })
 
 test('textoRelevo redondea el porcentaje', () => {
-  assert.match(textoRelevo({ ...base, usedPct: 19.6 }, () => ''), /usó 20 %/)
+  assert.match(textoRelevo({ ...base, usedPct: 19.6 }), /usó 20 %/)
 })
 
 test('parseRelevo rechaza lo que no es una oferta', () => {

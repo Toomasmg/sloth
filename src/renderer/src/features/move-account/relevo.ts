@@ -23,7 +23,7 @@ export function parseRelevo(r: unknown): RelevoOffer | null {
   return { from: o.from, toId: o.toId, toLabel: o.toLabel, usedPct: o.usedPct, resetsAt, autoStart: o.autoStart, text: o.text }
 }
 
-export function textoRelevo(o: RelevoOffer, hora: (ms: number) => string): string {
-  const reinicio = o.resetsAt ? `, reinicia ${hora(o.resetsAt)}` : ''
-  return `${o.from} llegó al límite. Seguir en ${o.toLabel} (usó ${Math.round(o.usedPct)} %${reinicio})`
+// resetsAt es el reinicio de la cuenta destino, no el de la que llegó al límite: mostrarlo en la frase confunde.
+export function textoRelevo(o: RelevoOffer): string {
+  return `${o.from} llegó al límite. Seguir en ${o.toLabel} (usó ${Math.round(o.usedPct)} %)`
 }

@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { cleanError } from '../../format'
 import { Button } from '../../ui/Button'
 import { useUi } from '../host'
 import { parseRelevo, textoRelevo, type RelevoOffer } from './relevo'
 import type { MoveRes } from './state'
-
-const hora = (ms: number): string => new Date(ms).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })
 
 export function RelevoCard({ paneId }: { paneId: string }): React.JSX.Element | null {
   const ui = useUi()
@@ -16,8 +15,11 @@ export function RelevoCard({ paneId }: { paneId: string }): React.JSX.Element | 
   const [descartada, setDescartada] = useState<string | null>(null)
   const [moviendo, setMoviendo] = useState(false)
   const [err, setErr] = useState('')
-  const invoke = ui.invoke
   const statuses = ui.statuses
+  // ui.invoke es una flecha nueva en cada render de App: como dependencia pediría la oferta una vez por segundo.
+  const invokeRef = useRef(ui.invoke)
+  invokeRef.current = ui.invoke
+  const ocupado = useRef(false)
 
   useEffect(() => {
     if (!accountId || paneId.startsWith('login:') || !libre) {
@@ -25,9 +27,11 @@ export function RelevoCard({ paneId }: { paneId: string }): React.JSX.Element | 
       return
     }
     let vigente = true
-    invoke<{ offer?: unknown } | null>('feat:move-account:relevo', paneId)
+    invokeRef.current<{ offer?: unknown } | null>('feat:move-account:relevo', paneId)
       .then((r) => {
-        if (vigente) setOffer(parseRelevo(r?.offer))
+        if (!vigente) return
+        const nueva = parseRelevo(r?.offer)
+        setOffer((vieja) => (vieja && nueva && JSON.stringify(vieja) === JSON.stringify(nueva) ? vieja : nueva))
       })
       .catch(() => {
         if (vigente) setOffer(null)
@@ -35,26 +39,30 @@ export function RelevoCard({ paneId }: { paneId: string }): React.JSX.Element | 
     return () => {
       vigente = false
     }
-  }, [paneId, libre, state, accountId, statuses, invoke])
+  }, [paneId, libre, accountId, statuses])
 
   if (!ws || paneId.startsWith('login:') || !libre || !offer || descartada === accountId) return null
 
   const mover = async (): Promise<void> => {
+    if (ocupado.current) return
+    ocupado.current = true
     setMoviendo(true)
     setErr('')
     try {
-      const r = await invoke<MoveRes>('feat:move-account:move', paneId, offer.toId, offer.autoStart ? offer.text : null, true)
-      if (!r.ok) setErr(r.message)
+      const r = await invokeRef.current<MoveRes>('feat:move-account:move', paneId, offer.toId, offer.autoStart ? offer.text : null, true)
+      if (r.ok) setOffer(null)
+      else setErr(r.message)
     } catch (e) {
-      ui.notifyError(e instanceof Error ? e.message : 'No se pudo mover el espacio.')
+      setErr(cleanError(e))
     } finally {
+      ocupado.current = false
       setMoviendo(false)
     }
   }
 
   return (
     <div className="relevo-card" role="status">
-      <p className="relevo-title">{textoRelevo(offer, hora)}</p>
+      <p className="relevo-title">{textoRelevo(offer)}</p>
       {!offer.autoStart && (
         <p className="relevo-note">Este espacio no arranca Claude solo: se mueve la cuenta, pero tenés que retomar a mano.</p>
       )}
