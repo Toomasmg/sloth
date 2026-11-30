@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { listPermissions, type PermissionsList } from './api'
+import { cleanError } from '../../format'
 
 /** Qué se muestra encima de la app: la revisión de pedidos (con un id inicial) o el panel de decisiones. */
 export interface PermissionUiState {
@@ -43,7 +44,7 @@ export function usePermissionsList(): { data: PermissionsList | null; refresh: (
         setData(d)
         setError(null)
       })
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : 'No se pudo leer.'))
+      .catch((e: unknown) => setError(cleanError(e) || 'No se pudo leer.'))
   }, [])
   useEffect(() => {
     refresh()
