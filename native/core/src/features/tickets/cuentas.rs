@@ -112,7 +112,8 @@ fn repartir(servidores: &[ServidorMcp], nombres: &[String]) -> HashMap<String, V
 }
 
 /// Los servidores del `system/init` de `--verbose` (con `json` o `stream-json`). La respuesta de Claude solo completa
-/// herramientas de servidores que ya vinieron en init y no las listaron. None sin init.
+/// herramientas de servidores que ya vinieron en init y no las listaron. La lista de un servidor sin conectar o la que
+/// declaró el modelo queda `incompleta`: confirma herramientas, nunca afirma que falten. None sin init.
 pub fn servidores_de_salida(stdout: &str) -> Option<Vec<ServidorMcp>> {
     let msgs = mensajes(stdout)?;
     let init = msgs.iter().find(|m| m.get("type") == Some(&json!("system")) && m.get("subtype") == Some(&json!("init")))?;
@@ -125,7 +126,7 @@ pub fn servidores_de_salida(stdout: &str) -> Option<Vec<ServidorMcp>> {
         let Some(o) = c.as_object() else { continue };
         let Some(nombre) = nombre_valido(o.get("name")) else { continue };
         if let Some(prefijo) = prefijo_de_servidor(nombre) {
-            leidos.push(ServidorMcp { nombre: nombre.to_string(), prefijo, estado: estado_de(o.get("status")), herramientas: None });
+            leidos.push(ServidorMcp { nombre: nombre.to_string(), prefijo, estado: estado_de(o.get("status")), herramientas: None, incompleta: false });
         }
     }
     // Dos servidores con el mismo prefijo no se pueden distinguir: habilitar uno habilitaría el otro.
@@ -134,6 +135,7 @@ pub fn servidores_de_salida(stdout: &str) -> Option<Vec<ServidorMcp>> {
     for s in &mut servidores {
         if let Some(xs) = de_init.get(&s.prefijo) {
             s.herramientas = Some(xs.clone());
+            s.incompleta = s.estado != EstadoMcp::Conectado;
         } else if s.estado == EstadoMcp::Conectado {
             s.herramientas = Some(Vec::new());
         }
@@ -147,6 +149,7 @@ pub fn servidores_de_salida(stdout: &str) -> Option<Vec<ServidorMcp>> {
             for s in servidores.iter_mut().filter(|s| s.herramientas.is_none()) {
                 if let Some(xs) = de_claude.get(&s.prefijo).filter(|xs| !xs.is_empty()) {
                     s.herramientas = Some(xs.clone());
+                    s.incompleta = true;
                 }
             }
         }
@@ -194,8 +197,23 @@ pub fn palabras(def: &ConectorMcp) -> Vec<String> {
     out
 }
 
+/// La lista de herramientas solo si sirve para afirmar que falta algo.
+fn firme(s: &ServidorMcp) -> Option<&[String]> {
+    if s.incompleta { None } else { s.herramientas.as_deref() }
+}
+
+/// La lista cruda trae todas las herramientas del conector: confirma aunque sea incompleta.
+fn confirma(def: &ConectorMcp, s: &ServidorMcp) -> bool {
+    s.herramientas.as_ref().is_some_and(|hs| def.herramientas.lista.iter().all(|t| hs.contains(t)))
+}
+
+/// Se sabe algo de sus herramientas: una lista firme, o una incompleta que confirma todas.
+fn conocida(def: &ConectorMcp, s: &ServidorMcp) -> bool {
+    firme(s).is_some() || confirma(def, s)
+}
+
 fn tiene_lista(def: &ConectorMcp, s: &ServidorMcp) -> bool {
-    match &s.herramientas {
+    match firme(s) {
         None => true,
         Some(hs) => def.herramientas.lista.iter().all(|t| hs.contains(t)),
     }
@@ -236,7 +254,7 @@ pub fn elegibles<'a>(def: &ConectorMcp, servidores: &'a [ServidorMcp]) -> Vec<&'
 }
 
 fn faltantes(def: &ConectorMcp, s: &ServidorMcp) -> Vec<String> {
-    let mut f: Vec<String> = def.herramientas.lista.iter().filter(|t| !s.herramientas.as_ref().is_some_and(|hs| hs.contains(t))).cloned().collect();
+    let mut f: Vec<String> = def.herramientas.lista.iter().filter(|t| !firme(s).is_some_and(|hs| hs.contains(t))).cloned().collect();
     f.sort();
     f.truncate(FALTAN_MAX);
     f
@@ -246,7 +264,7 @@ fn parecido(def: &ConectorMcp, servidores: &[ServidorMcp]) -> Option<(String, Ve
     let ps = palabras(def);
     let mut mejor: Option<(String, Vec<String>, usize)> = None;
     for s in servidores {
-        let Some(hs) = &s.herramientas else { continue };
+        let Some(hs) = firme(s) else { continue };
         if !comparte_nombre(&ps, s) {
             continue;
         }
@@ -264,7 +282,7 @@ fn tiene(def: &ConectorMcp, s: &ServidorMcp) -> Disponibilidad {
         prefijo: s.prefijo.clone(),
         estado: s.estado,
         adaptado: s.prefijo != def.herramientas.prefijo,
-        verificado: s.herramientas.is_some() && tiene_lista(def, s),
+        verificado: confirma(def, s),
     }
 }
 
@@ -288,7 +306,7 @@ pub fn disponibilidad(def: &ConectorMcp, cuenta: Option<&CuentaRevisada>, elegid
         }
     }
     let otros: Vec<&ServidorMcp> = cs.iter().copied().filter(|s| exacto.map_or(true, |e| !std::ptr::eq(*s, e))).collect();
-    let anda = |s: &ServidorMcp| s.herramientas.is_some() && usable(&tiene(def, s));
+    let anda = |s: &ServidorMcp| conocida(def, s) && usable(&tiene(def, s));
     // El exacto pide autorización o falló pero hay otro con el mismo sistema andando: se usa ese.
     let andando: Vec<&ServidorMcp> = otros.iter().copied().filter(|s| anda(s)).collect();
     if andando.len() == 1 {
@@ -298,7 +316,7 @@ pub fn disponibilidad(def: &ConectorMcp, cuenta: Option<&CuentaRevisada>, elegid
         let alternativas: Vec<&ServidorMcp> = andando.iter().copied().chain(ph.iter().copied().filter(|s| anda(s))).collect();
         return if alternativas.is_empty() { tiene(def, e) } else { Disponibilidad::Elegir { opciones: std::iter::once(e).chain(alternativas).map(opcion).collect() } };
     }
-    let verificados: Vec<&ServidorMcp> = otros.iter().copied().filter(|s| s.herramientas.is_some()).collect();
+    let verificados: Vec<&ServidorMcp> = otros.iter().copied().filter(|s| conocida(def, s)).collect();
     if verificados.len() == 1 {
         return tiene(def, verificados[0]);
     }
@@ -367,7 +385,7 @@ pub fn conviene_revisar(d: &Disponibilidad, revisada_en: Option<f64>, ahora: f64
 pub fn problema_en_sesion(def: &ConectorMcp, prefijo_usado: &str, sesion: Option<&[ServidorMcp]>) -> Option<Disponibilidad> {
     let sesion = sesion?;
     let Some(s) = sesion.iter().find(|x| x.prefijo == prefijo_usado) else { return Some(Disponibilidad::Falta { parecido: None }) };
-    if s.herramientas.is_some() && !tiene_lista(def, s) {
+    if !tiene_lista(def, s) {
         return Some(Disponibilidad::Falta { parecido: Some((s.nombre.clone(), faltantes(def, s))) });
     }
     let d = tiene(def, s);
@@ -440,7 +458,9 @@ fn sanear_servidor(v: &Value) -> Option<ServidorMcp> {
         out.truncate(HERRAMIENTAS_MAX);
         out
     });
-    Some(ServidorMcp { nombre: nombre.to_string(), prefijo: prefijo.to_string(), estado, herramientas })
+    // Un caché sin el campo es anterior a `incompleta`: ahí la lista de un servidor sin conectar era siempre parcial.
+    let incompleta = herramientas.is_some() && (o.get("incompleta").and_then(Value::as_bool).unwrap_or(false) || estado != EstadoMcp::Conectado);
+    Some(ServidorMcp { nombre: nombre.to_string(), prefijo: prefijo.to_string(), estado, herramientas, incompleta })
 }
 
 /// tickets-cuentas.json `{ version: 1, cuentas }`. None si no tiene esa forma (se respalda y se empieza de cero).

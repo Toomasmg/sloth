@@ -265,7 +265,7 @@ mod tests {
     }
 
     fn cuenta(nombre: &str) -> CuentaRevisada {
-        CuentaRevisada { revisada_en: Num(5.0), servidores: vec![ServidorMcp { nombre: nombre.into(), prefijo: format!("mcp__{nombre}__"), estado: EstadoMcp::Conectado, herramientas: None }], error: None }
+        CuentaRevisada { revisada_en: Num(5.0), servidores: vec![ServidorMcp { nombre: nombre.into(), prefijo: format!("mcp__{nombre}__"), estado: EstadoMcp::Conectado, herramientas: None, incompleta: false }], error: None }
     }
 
     const C: &str = "C:/datos/tickets-cuentas.json";

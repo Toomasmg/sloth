@@ -156,6 +156,8 @@ export interface ServidorMcp {
   estado: EstadoMcp
   /** Nombres cortos. undefined = no se supo (servidor pending o sin listar). */
   herramientas?: string[]
+  /** La lista no sirve para decir que falta algo (la declaró el modelo o el servidor no estaba conectado): solo confirma. */
+  incompleta?: boolean
 }
 
 export interface CuentaRevisada {
