@@ -137,6 +137,29 @@ test('Celular: terminal de PC ancha en Galaxy e iPhone, vertical y horizontal; l
         }, pc0.cols)
       const vertical = await medidas()
       expect(vertical.colPx, 'ancho de una columna en vista PC').toBeGreaterThanOrEqual(4.2)
+      // Con dos dedos sobre la terminal: abrirlos agranda la letra y cerrarlos la achica; cambiar de vista vuelve al ajuste automático.
+      if (celu.motor === chromium) {
+        const pellizcar = (de: number, a: number): Promise<void> =>
+          cel.locator('#term-pantalla').evaluate(
+            (p, [d0, d1]) => {
+              const dedo = (id: number, x: number): Touch => new Touch({ identifier: id, target: p, clientX: x, clientY: 200 })
+              const par = (d: number): Touch[] => [dedo(1, 150 - d / 2), dedo(2, 150 + d / 2)]
+              p.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: par(d0), changedTouches: par(d0) }))
+              p.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, touches: par(d1), changedTouches: par(d1) }))
+              p.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: par(d1) }))
+            },
+            [de, a] as [number, number]
+          )
+        await pellizcar(60, 120)
+        const agrandada = await medidas()
+        expect(agrandada.colPx, 'abrir los dedos agranda la letra').toBeGreaterThan(vertical.colPx * 1.5)
+        await pellizcar(120, 60)
+        expect((await medidas()).colPx, 'cerrarlos la achica').toBeLessThan(agrandada.colPx)
+        const vista = cel.getByRole('button', { name: /^Vista (PC|celu)/ })
+        await vista.click()
+        await vista.click()
+        expect((await medidas()).colPx, 'cambiar de vista vuelve al ajuste automático').toBeCloseTo(vertical.colPx, 0)
+      }
       await foto('1-vista-pc')
       const vistaPc = await caja(cel, '.term')
       const alto = await cel.evaluate(() => window.innerHeight)
