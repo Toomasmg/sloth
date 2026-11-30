@@ -24,7 +24,11 @@ fn strs(xs: &[&str]) -> Vec<String> {
 }
 
 fn srv(nombre: &str, estado: EstadoMcp, herramientas: Option<Vec<String>>) -> ServidorMcp {
-    ServidorMcp { nombre: nombre.into(), prefijo: prefijo_de_servidor(nombre).unwrap(), estado, herramientas }
+    ServidorMcp { nombre: nombre.into(), prefijo: prefijo_de_servidor(nombre).unwrap(), estado, herramientas, incompleta: false }
+}
+
+fn srv_inc(nombre: &str, estado: EstadoMcp, herramientas: &[&str]) -> ServidorMcp {
+    ServidorMcp { incompleta: true, ..srv(nombre, estado, Some(strs(herramientas))) }
 }
 
 fn cuenta(servidores: Vec<ServidorMcp>) -> CuentaRevisada {
@@ -104,10 +108,10 @@ fn servidores_de_salida_lee_estados_y_herramientas_de_init_sin_inventar_servidor
     assert_eq!(
         sv,
         vec![
-            ServidorMcp { nombre: "gruv-tomy".into(), prefijo: "mcp__gruv-tomy__".into(), estado: Pendiente, herramientas: Some(strs(&["listar_tickets"])) },
-            ServidorMcp { nombre: "claude.ai Atlassian MCP".into(), prefijo: ATL.into(), estado: Conectado, herramientas: Some(strs(&["getJiraIssue", "searchJiraIssuesUsingJql"])) },
-            ServidorMcp { nombre: "claude.ai Notion".into(), prefijo: "mcp__claude_ai_Notion__".into(), estado: NecesitaAuth, herramientas: None },
-            ServidorMcp { nombre: "raro".into(), prefijo: "mcp__raro__".into(), estado: Otro, herramientas: None },
+            ServidorMcp { nombre: "gruv-tomy".into(), prefijo: "mcp__gruv-tomy__".into(), estado: Pendiente, herramientas: Some(strs(&["listar_tickets"])), incompleta: true },
+            ServidorMcp { nombre: "claude.ai Atlassian MCP".into(), prefijo: ATL.into(), estado: Conectado, herramientas: Some(strs(&["getJiraIssue", "searchJiraIssuesUsingJql"])), incompleta: false },
+            ServidorMcp { nombre: "claude.ai Notion".into(), prefijo: "mcp__claude_ai_Notion__".into(), estado: NecesitaAuth, herramientas: None, incompleta: false },
+            ServidorMcp { nombre: "raro".into(), prefijo: "mcp__raro__".into(), estado: Otro, herramientas: None, incompleta: false },
         ]
     );
     let sin = servidores_de_salida(&salida_cosmos(json!({}))).unwrap();
@@ -134,8 +138,8 @@ fn servidores_de_salida_sin_init_no_hay_nada_y_dos_con_el_mismo_prefijo_se_desca
     assert_eq!(
         sv,
         vec![
-            ServidorMcp { nombre: "gruv".into(), prefijo: "mcp__gruv__".into(), estado: Conectado, herramientas: Some(strs(&["listar_tickets"])) },
-            ServidorMcp { nombre: "gruv__x".into(), prefijo: "mcp__gruv__x__".into(), estado: Conectado, herramientas: Some(strs(&["otra"])) },
+            ServidorMcp { nombre: "gruv".into(), prefijo: "mcp__gruv__".into(), estado: Conectado, herramientas: Some(strs(&["listar_tickets"])), incompleta: false },
+            ServidorMcp { nombre: "gruv__x".into(), prefijo: "mcp__gruv__x__".into(), estado: Conectado, herramientas: Some(strs(&["otra"])), incompleta: false },
         ]
     );
 }
@@ -257,7 +261,7 @@ fn revisar_temprano_solo_con_un_init_sin_servidores_pending() {
     let init = |servers: Value| json!({ "type": "system", "subtype": "init", "mcp_servers": servers, "tools": ["mcp__gruv-tomy__listar_tickets"] }).to_string();
     assert_eq!(
         revisar_temprano(&init(json!([{ "name": "gruv-tomy", "status": "connected" }])), 7.0),
-        Some(CuentaRevisada { revisada_en: Num(7.0), servidores: vec![ServidorMcp { nombre: "gruv-tomy".into(), prefijo: "mcp__gruv-tomy__".into(), estado: Conectado, herramientas: Some(strs(&["listar_tickets"])) }], error: None })
+        Some(CuentaRevisada { revisada_en: Num(7.0), servidores: vec![ServidorMcp { nombre: "gruv-tomy".into(), prefijo: "mcp__gruv-tomy__".into(), estado: Conectado, herramientas: Some(strs(&["listar_tickets"])), incompleta: false }], error: None })
     );
     assert_eq!(revisar_temprano(&init(json!([{ "name": "gruv-tomy", "status": "connected" }, { "name": "otro", "status": "pending" }])), 7.0), None);
     assert_eq!(revisar_temprano("no es json", 7.0), None);
@@ -485,4 +489,114 @@ fn conviene_revisar_una_revision_reciente_se_cree_y_lo_que_anda_o_pide_elegir_no
     assert!(!conviene_revisar(&tiene_estado(Conectado), Some(ahora - 10.0 * REVISION_VIGENTE_MS), ahora));
     assert!(!conviene_revisar(&tiene_estado(Pendiente), None, ahora));
     assert!(!conviene_revisar(&Disponibilidad::Elegir { opciones: vec![] }, None, ahora));
+}
+
+fn init_gruv(estado: &str, tools: &[String], result: Option<Value>) -> String {
+    let mut msgs = vec![json!({
+        "type": "system", "subtype": "init",
+        "mcp_servers": [{ "name": "gruv-tomy", "status": estado }],
+        "tools": tools.iter().map(|t| format!("mcp__gruv-tomy__{t}")).collect::<Vec<_>>()
+    })];
+    if let Some(r) = result {
+        msgs.push(json!({ "type": "result", "subtype": "success", "is_error": false, "structured_output": r }));
+    }
+    Value::Array(msgs).to_string()
+}
+
+#[test]
+fn una_lista_parcial_del_modelo_con_el_servidor_pending_no_afirma_que_falten_herramientas() {
+    let gruv = mcp("gruv");
+    let salida = init_gruv("pending", &[], Some(json!({ "herramientas": ["mcp__gruv-tomy__listar_tickets"] })));
+    let sv = servidores_de_salida(&salida).unwrap();
+    assert_eq!(sv, vec![srv_inc("gruv-tomy", Pendiente, &["listar_tickets"])]);
+    let c = cuenta(sv);
+    let d = disponibilidad(gruv, Some(&c), None);
+    assert_eq!(d, tiene_d("gruv-tomy", "mcp__gruv-tomy__", Pendiente, true, false));
+    let m = mensaje_cuenta(gruv, &d, "Cosmos", &[]).unwrap();
+    assert!(m.contains("no respondió a tiempo"), "{m}");
+    assert!(!m.contains("le faltan"), "{m}");
+}
+
+#[test]
+fn una_lista_completa_del_modelo_con_el_servidor_pending_confirma_las_herramientas() {
+    let gruv = mcp("gruv");
+    let completas: Vec<String> = tools_de(gruv).iter().map(|t| format!("mcp__gruv-tomy__{t}")).collect();
+    let salida = init_gruv("pending", &[], Some(json!({ "herramientas": completas })));
+    let sv = servidores_de_salida(&salida).unwrap();
+    assert!(sv[0].incompleta);
+    assert_eq!(disponibilidad(gruv, Some(&cuenta(sv)), None), tiene_d("gruv-tomy", "mcp__gruv-tomy__", Pendiente, true, true));
+}
+
+#[test]
+fn un_init_connected_con_todas_las_herramientas_es_firme_y_no_da_problema() {
+    let gruv = mcp("gruv");
+    let sv = servidores_de_salida(&init_gruv("connected", &tools_de(gruv), None)).unwrap();
+    assert!(!sv[0].incompleta);
+    assert_eq!(problema_en_sesion(gruv, "mcp__gruv-tomy__", Some(&sv)), None);
+}
+
+#[test]
+fn un_init_connected_sin_una_herramienta_sigue_diciendo_cual_falta() {
+    let gruv = mcp("gruv");
+    let sin: Vec<String> = tools_de(gruv).into_iter().filter(|t| t != "ver_mi_inicio").collect();
+    let sv = servidores_de_salida(&init_gruv("connected", &sin, None)).unwrap();
+    assert!(!sv[0].incompleta);
+    let esperado = Disponibilidad::Falta { parecido: Some(("gruv-tomy".into(), strs(&["ver_mi_inicio"]))) };
+    assert_eq!(disponibilidad(gruv, Some(&cuenta(sv.clone())), None), esperado);
+    assert_eq!(problema_en_sesion(gruv, "mcp__gruv-tomy__", Some(&sv)), Some(esperado));
+}
+
+#[test]
+fn un_init_pending_con_herramientas_parciales_queda_incompleto_y_la_sesion_no_dice_falta() {
+    let gruv = mcp("gruv");
+    let sv = servidores_de_salida(&init_gruv("pending", &strs(&["listar_tickets"]), None)).unwrap();
+    assert!(sv[0].incompleta);
+    assert_eq!(
+        problema_en_sesion(gruv, "mcp__gruv-tomy__", Some(&[srv_inc("gruv-tomy", Pendiente, &["listar_tickets"])])),
+        Some(tiene_d("gruv-tomy", "mcp__gruv-tomy__", Pendiente, true, false))
+    );
+}
+
+#[test]
+fn una_lista_incompleta_nunca_descarta_al_candidato_pero_tampoco_lo_verifica() {
+    let gruv = mcp("gruv");
+    let inc = srv_inc("gruv-tomy", Pendiente, &["listar_tickets"]);
+    assert_eq!(nombres(&candidatos(gruv, std::slice::from_ref(&inc))), strs(&["gruv-tomy"]));
+    let firme = srv("gruv-tomy", Conectado, Some(strs(&["listar_tickets"])));
+    assert!(candidatos(gruv, &[firme]).is_empty());
+}
+
+#[test]
+fn una_lista_incompleta_de_otro_nombre_no_se_adapta_sola() {
+    let gruv = mcp("gruv");
+    let parcial = cuenta(vec![srv_inc("mis-tickets", Pendiente, &["listar_tickets"])]);
+    assert_eq!(disponibilidad(gruv, Some(&parcial), None), Disponibilidad::Falta { parecido: None });
+    let t: Vec<&str> = gruv.herramientas.lista.iter().chain(gruv.herramientas.detalle.iter()).map(String::as_str).collect();
+    let completa = cuenta(vec![srv_inc("mis-tickets", Pendiente, &t)]);
+    assert_eq!(disponibilidad(gruv, Some(&completa), None), Disponibilidad::Elegir { opciones: vec![opcion("mis-tickets", "mcp__mis-tickets__", Pendiente)] });
+}
+
+#[test]
+fn un_cache_viejo_sin_el_campo_carga_como_firme_y_el_nuevo_hace_ida_y_vuelta() {
+    let viejo = json!({
+        "version": 1,
+        "cuentas": { "c": { "revisadaEn": 1, "servidores": [
+            { "nombre": "gruv-tomy", "prefijo": "mcp__gruv-tomy__", "estado": "pending", "herramientas": ["listar_tickets"] }
+        ] } }
+    });
+    let cargado = sanear_cache(&viejo).unwrap();
+    let s = &cargado.get("c").unwrap().servidores[0];
+    assert!(!s.incompleta);
+    assert_eq!(s.herramientas, Some(strs(&["listar_tickets"])));
+    assert_eq!(cache_a_valor(&cargado)["cuentas"]["c"]["servidores"][0].get("incompleta"), None);
+
+    let mut nuevo = cargado.clone();
+    nuevo.get_mut("c").unwrap().servidores[0].incompleta = true;
+    let valor = cache_a_valor(&nuevo);
+    assert_eq!(valor["cuentas"]["c"]["servidores"][0]["incompleta"], json!(true));
+    assert!(sanear_cache(&valor).unwrap().get("c").unwrap().servidores[0].incompleta);
+    let sin_lista = json!({ "version": 1, "cuentas": { "c": { "revisadaEn": 1, "servidores": [
+        { "nombre": "gruv-tomy", "prefijo": "mcp__gruv-tomy__", "estado": "pending", "incompleta": true }
+    ] } } });
+    assert!(!sanear_cache(&sin_lista).unwrap().get("c").unwrap().servidores[0].incompleta);
 }
