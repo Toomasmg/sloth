@@ -10,7 +10,8 @@ use sloth_core::features::permissions::{
 };
 use sloth_core::features::permissions_paths::dentro_del_repo_en_disco;
 use sloth_core::features::poda::podar_segun_store;
-use sloth_core::persistencia::{escribir_json_atomico, leer_json, OpcionesLectura};
+use sloth_core::persistencia::{con_version, escribir_json_atomico, leer_json, OpcionesLectura};
+use sloth_core::versionado::Migraciones;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
@@ -21,6 +22,9 @@ const MAX_RULES: usize = 200;
 const MAX_MESSAGE: usize = 1000;
 /// Tope de reglas que acepta una importación de una vez (el archivo ya viene acotado).
 const MAX_IMPORT: usize = 500;
+
+/// `permissions.json`: sin `version` es la v1, el mismo formato.
+const VERSION_PERMISOS: u32 = 1;
 
 const NO_PENDIENTE: &str = "Ese permiso ya no está pendiente (venció o se respondió en la terminal).";
 
@@ -50,7 +54,8 @@ fn texto(v: &Value, k: &str) -> Option<String> {
 fn leer(archivo: &Path, avisos: &Avisos) -> Estado {
     let validar = |v: &Value| v.as_object().map(|_| v.clone());
     let por_defecto = || json!({});
-    let raw = leer_json(archivo, &OpcionesLectura::nuevas(&validar, &por_defecto), avisos).valor;
+    let migraciones = Migraciones::new();
+    let raw = leer_json(archivo, &OpcionesLectura::nuevas(&validar, &por_defecto).con_version(VERSION_PERMISOS, &migraciones), avisos).valor;
     let lista = |k: &str, ok: &dyn Fn(&Value) -> bool, max: usize| -> Vec<Value> {
         raw.get(k).and_then(Value::as_array).map(|a| a.iter().filter(|x| ok(x)).take(max).cloned().collect()).unwrap_or_default()
     };
@@ -70,7 +75,7 @@ impl Permisos {
     }
 
     fn guardar(&self, n: &Nucleo, e: &Estado) {
-        if let Err(err) = escribir_json_atomico(&self.archivo, &json!({ "rules": e.rules, "history": e.history })) {
+        if let Err(err) = escribir_json_atomico(&self.archivo, &con_version(VERSION_PERMISOS, json!({ "rules": e.rules, "history": e.history }))) {
             sloth_core::logger_global::aviso(NOMBRE, &format!("no se pudo guardar: {err}"));
         }
         n.ui(&format!("feat:{NOMBRE}:changed"), &[]);

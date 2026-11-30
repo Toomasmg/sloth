@@ -25,19 +25,15 @@ pub fn respaldar_una_vez(file: &Path) -> std::io::Result<bool> {
 
 /// Antes de reemplazar un archivo sin mezclarlo: si lo que hay no es lo que se va a escribir, alguien lo cambió desde la
 /// última vez (a mano o con /config) y esa versión va a `.sloth-prev`.
-pub fn respaldar_antes_de_reemplazar(file: &Path, nuevo: &str) -> std::io::Result<bool> {
+pub fn respaldar_antes_de_reemplazar(file: &Path, nuevo: impl AsRef<[u8]>) -> std::io::Result<bool> {
     if !file.exists() {
         return Ok(false);
     }
     let actual = fs::read(file)?;
-    if actual == nuevo.as_bytes() {
+    if actual == nuevo.as_ref() {
         return Ok(false);
     }
-    let prev = con_sufijo(file, ".sloth-prev");
-    let tmp = con_sufijo(&prev, &format!(".{}.tmp", std::process::id()));
-    fs::write(&tmp, actual)?;
-    fs::rename(&tmp, &prev)?;
-    Ok(true)
+    crate::persistencia::escribir_atomico_si(&con_sufijo(file, ".sloth-prev"), &actual, || Ok(true))
 }
 
 #[cfg(test)]

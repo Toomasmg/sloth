@@ -1,8 +1,10 @@
 //! Setup compartido: enlaza o copia tu `~/.claude` dentro de la carpeta de cada cuenta.
 use crate::enlace::{crear_enlace_carpeta, es_enlace_a, es_enlace_roto, quitar_enlace};
-use crate::persistencia::escribir_json_atomico;
+use crate::persistencia::{escribir_atomico_si, escribir_json_atomico};
+use crate::respaldo::{respaldar_antes_de_reemplazar, respaldar_una_vez};
 use serde_json::{Map, Value};
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 /// Carpetas que se comparten con un junction: lo que cambies en ~/.claude se ve al instante en todas las cuentas.
@@ -65,9 +67,14 @@ pub enum SettingsIlegible {
 
 /// `Ok(None)` si la cuenta no tiene settings.json.
 pub fn leer_settings_cuenta(config_dir: &Path) -> Result<Option<Map<String, Value>>, SettingsIlegible> {
-    let crudo = match fs::read(config_dir.join("settings.json")) {
+    interpretar_settings_cuenta(fs::read(config_dir.join("settings.json")))
+}
+
+/// Lo mismo a partir de una lectura ya hecha: quien después reemplaza el archivo compara contra esos mismos bytes.
+pub fn interpretar_settings_cuenta(lectura: std::io::Result<Vec<u8>>) -> Result<Option<Map<String, Value>>, SettingsIlegible> {
+    let crudo = match lectura {
         Ok(c) => c,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
         Err(_) => return Err(SettingsIlegible::Io),
     };
     let texto = String::from_utf8(crudo).map_err(|_| SettingsIlegible::Formato)?;
@@ -216,11 +223,27 @@ fn copiar_archivos(origen: &Path, destino: &Path, reporte: &mut SetupSyncReport)
         if !desde.exists() {
             continue;
         }
-        match fs::copy(&desde, destino.join(nombre)) {
-            Ok(_) => reporte.copied.push(nombre.into()),
+        match copiar_si_difiere(&desde, &destino.join(nombre)) {
+            Ok(()) => reporte.copied.push(nombre.into()),
             Err(e) => reporte.skipped.push(format!("{nombre} ({e})")),
         }
     }
+}
+
+/// La copia de la cuenta se pudo editar desde ahí (con /memory, por ejemplo): antes de reemplazarla, la primera versión
+/// queda en `.sloth-bak` y la última en `.sloth-prev`. Si ya es igual no se toca.
+fn copiar_si_difiere(desde: &Path, hasta: &Path) -> std::io::Result<()> {
+    let nuevo = fs::read(desde)?;
+    match fs::read(hasta) {
+        Ok(actual) if actual == nuevo => return Ok(()),
+        Ok(_) => {
+            respaldar_una_vez(hasta)?;
+            respaldar_antes_de_reemplazar(hasta, &nuevo)?;
+        }
+        Err(e) if e.kind() == ErrorKind::NotFound => {}
+        Err(e) => return Err(e),
+    }
+    escribir_atomico_si(hasta, &nuevo, || Ok(true)).map(|_| ())
 }
 
 /// Los MCP de usuario viven en ~/.claude.json: se agregan a la cuenta los que le falten, sin pisar los suyos.

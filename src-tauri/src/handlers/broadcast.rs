@@ -6,7 +6,7 @@ use crate::entorno::Entorno;
 use crate::router::Router;
 use serde_json::Value;
 use sloth_core::avisos::Avisos;
-use sloth_core::features::broadcast::{leer_lista, lista_a_json, sumar, Envio};
+use sloth_core::features::broadcast::{archivo_a_json, leer_archivo, lista_a_json, migraciones_archivo, sumar, Envio, CLAVE_LISTA, VERSION_ARCHIVO};
 use sloth_core::persistencia::{escribir_json_atomico, leer_json, OpcionesLectura};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -28,9 +28,11 @@ impl Broadcast {
         let archivo = self.archivo()?;
         let mut g = self.leidos.lock().unwrap_or_else(|e| e.into_inner());
         if g.as_ref().is_none_or(|(p, _)| *p != archivo) {
-            let validar = |v: &Value| leer_lista(v);
+            let validar = |v: &Value| leer_archivo(v);
             let por_defecto = Vec::new;
-            let envios = leer_json(&archivo, &OpcionesLectura::nuevas(&validar, &por_defecto), Avisos::global()).valor;
+            let migraciones = migraciones_archivo();
+            let o = OpcionesLectura::nuevas(&validar, &por_defecto).con_version(VERSION_ARCHIVO, &migraciones).con_lista_v1(CLAVE_LISTA);
+            let envios = leer_json(&archivo, &o, Avisos::global()).valor;
             *g = Some((archivo, envios));
         }
         let (p, envios) = g.as_mut().expect("recién leído");
@@ -44,7 +46,7 @@ impl Broadcast {
     fn sumar(&self, raw: &Value) -> Result<Value, String> {
         self.con_envios(|archivo, envios| {
             let nuevos = sumar(envios, raw)?;
-            escribir_json_atomico(archivo, &lista_a_json(&nuevos)).map_err(|e| e.to_string())?;
+            escribir_json_atomico(archivo, &archivo_a_json(&nuevos)).map_err(|e| e.to_string())?;
             *envios = nuevos;
             Ok(lista_a_json(envios))
         })
@@ -94,6 +96,22 @@ mod tests {
         let mut otro = Router::nuevo();
         registrar(&mut otro, t.entorno.clone());
         assert_eq!(invocar(&otro, "feat:broadcast:list", vec![]).unwrap(), l, "se lee del archivo");
+        let guardado: Value = serde_json::from_str(&std::fs::read_to_string(t.entorno.carpeta_features().unwrap().join("broadcast.json")).unwrap()).unwrap();
+        assert_eq!((guardado["version"].clone(), guardado["entries"].as_array().map(Vec::len)), (json!(2), Some(6)));
+    }
+
+    #[test]
+    fn la_lista_pelada_de_antes_se_sigue_leyendo() {
+        let (t, r) = armar("broadcast-viejo");
+        let f = t.entorno.carpeta_features().unwrap().join("broadcast.json");
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(&f, json!([envio("viejo")]).to_string()).unwrap();
+        let l = invocar(&r, "feat:broadcast:list", vec![]).unwrap();
+        assert_eq!(l[0]["id"], "viejo");
+        invocar(&r, "feat:broadcast:add", vec![envio("nuevo")]).unwrap();
+        let guardado: Value = serde_json::from_str(&std::fs::read_to_string(&f).unwrap()).unwrap();
+        assert_eq!(guardado["version"], 2);
+        assert_eq!(guardado["entries"][1]["id"], "viejo");
     }
 
     #[test]
