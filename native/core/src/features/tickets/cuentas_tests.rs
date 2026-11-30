@@ -567,36 +567,55 @@ fn una_lista_incompleta_nunca_descarta_al_candidato_pero_tampoco_lo_verifica() {
 }
 
 #[test]
-fn una_lista_incompleta_de_otro_nombre_no_se_adapta_sola() {
+fn con_el_exacto_sin_autorizar_una_incompleta_que_confirma_todo_se_adapta_y_una_parcial_no() {
     let gruv = mcp("gruv");
-    let parcial = cuenta(vec![srv_inc("mis-tickets", Pendiente, &["listar_tickets"])]);
-    assert_eq!(disponibilidad(gruv, Some(&parcial), None), Disponibilidad::Falta { parecido: None });
-    let t: Vec<&str> = gruv.herramientas.lista.iter().chain(gruv.herramientas.detalle.iter()).map(String::as_str).collect();
-    let completa = cuenta(vec![srv_inc("mis-tickets", Pendiente, &t)]);
-    assert_eq!(disponibilidad(gruv, Some(&completa), None), Disponibilidad::Elegir { opciones: vec![opcion("mis-tickets", "mcp__mis-tickets__", Pendiente)] });
+    let exacto = || srv("claude.ai Gruv", NecesitaAuth, None);
+    let completa = srv_inc("gruv-tomy", Pendiente, &tools_de(gruv).iter().map(String::as_str).collect::<Vec<_>>());
+    assert_eq!(disponibilidad(gruv, Some(&cuenta(vec![exacto(), completa])), None), tiene_d("gruv-tomy", "mcp__gruv-tomy__", Pendiente, true, true));
+    let parcial = srv_inc("gruv-tomy", Pendiente, &["listar_tickets"]);
+    assert_eq!(disponibilidad(gruv, Some(&cuenta(vec![exacto(), parcial])), None), tiene_d("claude.ai Gruv", "mcp__claude_ai_Gruv__", NecesitaAuth, false, false));
 }
 
 #[test]
-fn un_cache_viejo_sin_el_campo_carga_como_firme_y_el_nuevo_hace_ida_y_vuelta() {
+fn con_el_exacto_sin_autorizar_el_incompleto_de_otro_nombre_solo_se_ofrece() {
+    let gruv = mcp("gruv");
+    let t = tools_de(gruv);
+    let completa = srv_inc("mis-tickets", Pendiente, &t.iter().map(String::as_str).collect::<Vec<_>>());
+    let c = cuenta(vec![srv("claude.ai Gruv", NecesitaAuth, None), completa]);
+    assert_eq!(
+        disponibilidad(gruv, Some(&c), None),
+        Disponibilidad::Elegir { opciones: vec![opcion("claude.ai Gruv", "mcp__claude_ai_Gruv__", NecesitaAuth), opcion("mis-tickets", "mcp__mis-tickets__", Pendiente)] }
+    );
+    let parcial = cuenta(vec![srv("claude.ai Gruv", NecesitaAuth, None), srv_inc("mis-tickets", Pendiente, &["listar_tickets"])]);
+    assert_eq!(prefijo_de(&disponibilidad(gruv, Some(&parcial), None)), Some("mcp__claude_ai_Gruv__"));
+}
+
+#[test]
+fn con_dos_otros_gana_el_verificado_aunque_su_lista_sea_incompleta() {
+    let gruv = mcp("gruv");
+    let completa = srv_inc("gruv-tomy", Pendiente, &tools_de(gruv).iter().map(String::as_str).collect::<Vec<_>>());
+    let c = cuenta(vec![completa, srv("gruv-viejo", Pendiente, None)]);
+    assert_eq!(disponibilidad(gruv, Some(&c), None), tiene_d("gruv-tomy", "mcp__gruv-tomy__", Pendiente, true, true));
+}
+
+#[test]
+fn un_cache_viejo_sin_el_campo_deriva_incompleta_del_estado_y_el_nuevo_hace_ida_y_vuelta() {
     let viejo = json!({
         "version": 1,
         "cuentas": { "c": { "revisadaEn": 1, "servidores": [
-            { "nombre": "gruv-tomy", "prefijo": "mcp__gruv-tomy__", "estado": "pending", "herramientas": ["listar_tickets"] }
+            { "nombre": "gruv-tomy", "prefijo": "mcp__gruv-tomy__", "estado": "pending", "herramientas": ["listar_tickets"] },
+            { "nombre": "gruv", "prefijo": "mcp__gruv__", "estado": "connected", "herramientas": ["listar_tickets"] },
+            { "nombre": "sin", "prefijo": "mcp__sin__", "estado": "pending" }
         ] } }
     });
     let cargado = sanear_cache(&viejo).unwrap();
-    let s = &cargado.get("c").unwrap().servidores[0];
-    assert!(!s.incompleta);
-    assert_eq!(s.herramientas, Some(strs(&["listar_tickets"])));
-    assert_eq!(cache_a_valor(&cargado)["cuentas"]["c"]["servidores"][0].get("incompleta"), None);
-
-    let mut nuevo = cargado.clone();
-    nuevo.get_mut("c").unwrap().servidores[0].incompleta = true;
-    let valor = cache_a_valor(&nuevo);
+    let ss = &cargado.get("c").unwrap().servidores;
+    assert!(ss[0].incompleta);
+    assert_eq!(ss[0].herramientas, Some(strs(&["listar_tickets"])));
+    assert!(!ss[1].incompleta);
+    assert!(!ss[2].incompleta);
+    let valor = cache_a_valor(&cargado);
     assert_eq!(valor["cuentas"]["c"]["servidores"][0]["incompleta"], json!(true));
-    assert!(sanear_cache(&valor).unwrap().get("c").unwrap().servidores[0].incompleta);
-    let sin_lista = json!({ "version": 1, "cuentas": { "c": { "revisadaEn": 1, "servidores": [
-        { "nombre": "gruv-tomy", "prefijo": "mcp__gruv-tomy__", "estado": "pending", "incompleta": true }
-    ] } } });
-    assert!(!sanear_cache(&sin_lista).unwrap().get("c").unwrap().servidores[0].incompleta);
+    assert_eq!(valor["cuentas"]["c"]["servidores"][1].get("incompleta"), None);
+    assert_eq!(sanear_cache(&valor).unwrap(), cargado);
 }

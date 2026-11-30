@@ -202,6 +202,16 @@ fn firme(s: &ServidorMcp) -> Option<&[String]> {
     if s.incompleta { None } else { s.herramientas.as_deref() }
 }
 
+/// La lista cruda trae todas las herramientas del conector: confirma aunque sea incompleta.
+fn confirma(def: &ConectorMcp, s: &ServidorMcp) -> bool {
+    s.herramientas.as_ref().is_some_and(|hs| def.herramientas.lista.iter().all(|t| hs.contains(t)))
+}
+
+/// Se sabe algo de sus herramientas: una lista firme, o una incompleta que confirma todas.
+fn conocida(def: &ConectorMcp, s: &ServidorMcp) -> bool {
+    firme(s).is_some() || confirma(def, s)
+}
+
 fn tiene_lista(def: &ConectorMcp, s: &ServidorMcp) -> bool {
     match firme(s) {
         None => true,
@@ -272,7 +282,7 @@ fn tiene(def: &ConectorMcp, s: &ServidorMcp) -> Disponibilidad {
         prefijo: s.prefijo.clone(),
         estado: s.estado,
         adaptado: s.prefijo != def.herramientas.prefijo,
-        verificado: s.herramientas.as_ref().is_some_and(|hs| def.herramientas.lista.iter().all(|t| hs.contains(t))),
+        verificado: confirma(def, s),
     }
 }
 
@@ -296,7 +306,7 @@ pub fn disponibilidad(def: &ConectorMcp, cuenta: Option<&CuentaRevisada>, elegid
         }
     }
     let otros: Vec<&ServidorMcp> = cs.iter().copied().filter(|s| exacto.map_or(true, |e| !std::ptr::eq(*s, e))).collect();
-    let anda = |s: &ServidorMcp| firme(s).is_some() && usable(&tiene(def, s));
+    let anda = |s: &ServidorMcp| conocida(def, s) && usable(&tiene(def, s));
     // El exacto pide autorización o falló pero hay otro con el mismo sistema andando: se usa ese.
     let andando: Vec<&ServidorMcp> = otros.iter().copied().filter(|s| anda(s)).collect();
     if andando.len() == 1 {
@@ -306,7 +316,7 @@ pub fn disponibilidad(def: &ConectorMcp, cuenta: Option<&CuentaRevisada>, elegid
         let alternativas: Vec<&ServidorMcp> = andando.iter().copied().chain(ph.iter().copied().filter(|s| anda(s))).collect();
         return if alternativas.is_empty() { tiene(def, e) } else { Disponibilidad::Elegir { opciones: std::iter::once(e).chain(alternativas).map(opcion).collect() } };
     }
-    let verificados: Vec<&ServidorMcp> = otros.iter().copied().filter(|s| firme(s).is_some()).collect();
+    let verificados: Vec<&ServidorMcp> = otros.iter().copied().filter(|s| conocida(def, s)).collect();
     if verificados.len() == 1 {
         return tiene(def, verificados[0]);
     }
@@ -375,7 +385,7 @@ pub fn conviene_revisar(d: &Disponibilidad, revisada_en: Option<f64>, ahora: f64
 pub fn problema_en_sesion(def: &ConectorMcp, prefijo_usado: &str, sesion: Option<&[ServidorMcp]>) -> Option<Disponibilidad> {
     let sesion = sesion?;
     let Some(s) = sesion.iter().find(|x| x.prefijo == prefijo_usado) else { return Some(Disponibilidad::Falta { parecido: None }) };
-    if firme(s).is_some() && !tiene_lista(def, s) {
+    if !tiene_lista(def, s) {
         return Some(Disponibilidad::Falta { parecido: Some((s.nombre.clone(), faltantes(def, s))) });
     }
     let d = tiene(def, s);
@@ -448,7 +458,8 @@ fn sanear_servidor(v: &Value) -> Option<ServidorMcp> {
         out.truncate(HERRAMIENTAS_MAX);
         out
     });
-    let incompleta = herramientas.is_some() && o.get("incompleta").and_then(Value::as_bool).unwrap_or(false);
+    // Un caché sin el campo es anterior a `incompleta`: ahí la lista de un servidor sin conectar era siempre parcial.
+    let incompleta = herramientas.is_some() && (o.get("incompleta").and_then(Value::as_bool).unwrap_or(false) || estado != EstadoMcp::Conectado);
     Some(ServidorMcp { nombre: nombre.to_string(), prefijo: prefijo.to_string(), estado, herramientas, incompleta })
 }
 
