@@ -55,6 +55,86 @@ pub fn base_settings_para(cuenta: &CuentaSetup, home: &Path) -> Option<Map<Strin
     Some(leer_objeto_json(&dir_claude_usuario(home).join("settings.json")).unwrap_or_default())
 }
 
+/// El settings.json de la cuenta existe pero no se pudo leer como un objeto JSON.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SettingsIlegible;
+
+/// `Ok(None)` si la cuenta no tiene settings.json.
+pub fn leer_settings_cuenta(config_dir: &Path) -> Result<Option<Map<String, Value>>, SettingsIlegible> {
+    let crudo = match fs::read(config_dir.join("settings.json")) {
+        Ok(c) => c,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(_) => return Err(SettingsIlegible),
+    };
+    let texto = String::from_utf8(crudo).map_err(|_| SettingsIlegible)?;
+    match serde_json::from_str::<Value>(texto.strip_prefix('\u{feff}').unwrap_or(&texto)) {
+        Ok(Value::Object(m)) => Ok(Some(m)),
+        _ => Err(SettingsIlegible),
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BaseMezclada {
+    pub base: Map<String, Value>,
+    /// Claves de la cuenta con otro valor que la base (`permissions.<sub>` para las de permisos). Gana la base.
+    pub perdidas: Vec<String>,
+}
+
+const LISTAS_DE_PERMISOS: [&str; 4] = ["allow", "deny", "ask", "additionalDirectories"];
+
+/// Une lo hecho dentro de la cuenta (reglas de «Always allow», claves nuevas) con tu settings.json. `hooks` y
+/// `statusLine` los arma Sloth después, así que los de la cuenta no cuentan. Sin guardar la última base no se sabe
+/// quién cambió una clave en conflicto: gana siempre la base.
+pub fn mezclar_base_con_cuenta(base: &Map<String, Value>, cuenta: &Map<String, Value>) -> BaseMezclada {
+    let mut mezcla = base.clone();
+    let mut perdidas: Vec<String> = Vec::new();
+    for (clave, valor) in cuenta {
+        if clave == "hooks" || clave == "statusLine" {
+            continue;
+        }
+        match (mezcla.get_mut(clave), valor) {
+            (None, _) => {
+                mezcla.insert(clave.clone(), valor.clone());
+            }
+            (Some(Value::Object(de_base)), Value::Object(de_cuenta)) if clave == "permissions" => mezclar_permisos(de_base, de_cuenta, &mut perdidas),
+            (Some(actual), _) => {
+                if actual != valor {
+                    anotar(&mut perdidas, clave.clone());
+                }
+            }
+        }
+    }
+    BaseMezclada { base: mezcla, perdidas }
+}
+
+fn mezclar_permisos(de_base: &mut Map<String, Value>, de_cuenta: &Map<String, Value>, perdidas: &mut Vec<String>) {
+    for (sub, valor) in de_cuenta {
+        match (de_base.get_mut(sub), valor) {
+            (None, _) => {
+                de_base.insert(sub.clone(), valor.clone());
+            }
+            (Some(Value::Array(lista)), Value::Array(extra)) if LISTAS_DE_PERMISOS.contains(&sub.as_str()) => {
+                for e in extra {
+                    if !lista.contains(e) {
+                        lista.push(e.clone());
+                    }
+                }
+            }
+            (Some(actual), _) => {
+                if actual != valor {
+                    anotar(perdidas, format!("permissions.{sub}"));
+                }
+            }
+        }
+    }
+}
+
+fn anotar(perdidas: &mut Vec<String>, clave: String) {
+    if !perdidas.contains(&clave) {
+        perdidas.push(clave);
+    }
+}
+
 fn sincronizar_carpetas(origen: &Path, destino: &Path, reporte: &mut SetupSyncReport) {
     for nombre in CARPETAS_COMPARTIDAS {
         let desde = origen.join(nombre);
