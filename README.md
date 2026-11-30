@@ -187,7 +187,7 @@ Buscar un espacio, una acción o una persona desde el teclado.
 
 Necesitás **Windows x64** y [Claude Code](https://docs.claude.com/en/docs/claude-code) instalado.
 
-**Con el instalador.** Bajá `Sloth-Setup-<versión>.exe` desde [Releases](https://github.com/Toomasmg/sloth/releases/latest). Después se actualiza desde la propia app.
+**Con el instalador.** Bajá `Sloth_<versión>_x64-setup.exe` desde [Releases](https://github.com/Toomasmg/sloth/releases/latest). Después se actualiza desde la propia app. (`Sloth-Setup-<versión>.exe` es el mismo instalador con el nombre viejo, para que se actualicen las instalaciones anteriores a la 0.9.0.)
 
 **Desde el código.** Con Node 22.18 o más nuevo y Rust (`cargo`, con las herramientas de compilación de Visual Studio):
 
@@ -202,7 +202,7 @@ npm run build:tauri   # el ejecutable en src-tauri/target/release/sloth.exe
 ## 🚀 Primeros pasos
 
 1. **Agregá una cuenta.** Escribí un nombre y agregala: se abre Claude con esa cuenta para iniciar sesión. Para la segunda cuenta usá una ventana de incógnito en el navegador, así no reusa la sesión de la primera.
-2. **Creá un espacio** con «Nuevo espacio» (`Ctrl+N`): carpeta, cuenta, rama y, si querés, el primer mensaje para Claude. También desde un ticket: con un conector que use la skill `/ticket`, como Gruv, abre Claude con `/ticket PROJ-123`.
+2. **Creá un espacio** con «Nuevo espacio» (`Ctrl+N`): carpeta, cuenta, rama y, si querés, el primer mensaje para Claude. También desde un ticket (`PROJ-123`), si tenés un conector de tickets: abre Claude con `/ticket PROJ-123`.
 3. **Abrí varios.** Se ven en grilla. El resto está en la paleta, con `Ctrl+K`.
 
 | Atajo | Qué hace |
@@ -233,7 +233,10 @@ flowchart LR
 
 - Cada cuenta es una carpeta propia usada como `CLAUDE_CONFIG_DIR` (`%APPDATA%\Sloth\accounts\<id>\claude`). El login y el historial quedan separados.
 - **Tu setup compartido** (un switch por cuenta, activado por defecto): `skills`, `agents`, `commands`, `hooks`, `plugins` y `output-styles` de `~/.claude` se enlazan con junctions, así lo que cambies se ve al instante en todas las cuentas. `CLAUDE.md` y la statusline se copian en cada arranque, el `settings.json` se arma a partir del tuyo, y los MCP de `~/.claude.json` se agregan a la cuenta.
-- Ojo: en una cuenta con setup compartido solo se conservan las reglas de permisos que ella acumula (`allow`, `deny`, `ask` y `additionalDirectories`, por ejemplo un «Always allow»): se suman a las de `~/.claude`. Todo lo demás (modelo, modo de permisos, `env`, hooks propios, etc.) sale de tu `~/.claude/settings.json`; si había ajustes que ahí no están, te aviso. Una regla que borres de `~/.claude` puede seguir viva en las cuentas. La versión anterior queda en `settings.json.sloth-prev`, y el siguiente cambio la pisa.
+- Ojo con el setup compartido:
+  - La cuenta conserva solo las reglas de permisos que fue acumulando (`allow`, `deny`, `ask` y `additionalDirectories`, como un «Always allow»), y se suman a las de `~/.claude`.
+  - Todo lo demás (modelo, modo de permisos, `env`, hooks propios, etc.) sale de tu `~/.claude/settings.json`. Si la cuenta tenía ajustes que ahí no están, Sloth te avisa.
+  - Una regla que borres de `~/.claude` puede seguir viva en las cuentas. La versión anterior queda en `settings.json.sloth-prev`, y el siguiente cambio la pisa.
 - **Entorno limpio**: cada terminal arranca sin `ANTHROPIC_API_KEY` ni variables de otra sesión de Claude. Si la cuenta falta, la terminal no arranca.
 
 </details>

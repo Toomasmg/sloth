@@ -187,7 +187,7 @@ Find a space, an action or a teammate from the keyboard.
 
 You need **Windows x64** and [Claude Code](https://docs.claude.com/en/docs/claude-code) installed.
 
-**With the installer.** Download `Sloth-Setup-<version>.exe` from [Releases](https://github.com/Toomasmg/sloth/releases/latest). After that it updates from inside the app.
+**With the installer.** Download `Sloth_<version>_x64-setup.exe` from [Releases](https://github.com/Toomasmg/sloth/releases/latest). After that it updates from inside the app. (`Sloth-Setup-<version>.exe` is the same installer under the old name, so installs older than 0.9.0 can update.)
 
 **From source.** With Node 22.18 or newer and Rust (`cargo`, with the Visual Studio build tools):
 
@@ -202,7 +202,7 @@ npm run build:tauri   # the executable in src-tauri/target/release/sloth.exe
 ## 🚀 Getting started
 
 1. **Add an account.** Type a name and add it: Claude opens with that account so you can log in. For the second account use an incognito browser window, so it doesn't reuse the first one's session.
-2. **Create a space** with "Nuevo espacio" (`Ctrl+N`): folder, account, branch and, optionally, the first message for Claude. It also works from a ticket: with a connector that uses the `/ticket` skill, Claude opens with `/ticket PROJ-123`.
+2. **Create a space** with "Nuevo espacio" (`Ctrl+N`): folder, account, branch and, optionally, the first message for Claude. It also works from a ticket (`PROJ-123`) if you have a ticket connector: Claude opens with `/ticket PROJ-123`.
 3. **Open several.** They show up in a grid. Everything else is in the palette, with `Ctrl+K`.
 
 | Shortcut | What it does |
@@ -233,7 +233,10 @@ flowchart LR
 
 - Each account is its own folder used as `CLAUDE_CONFIG_DIR` (`%APPDATA%\Sloth\accounts\<id>\claude`). Login and history stay separate.
 - **Shared setup** (one switch per account, on by default): `skills`, `agents`, `commands`, `hooks`, `plugins` and `output-styles` from `~/.claude` are linked with junctions, so whatever you change shows up instantly in every account. `CLAUDE.md` and the statusline are copied on every start, the `settings.json` is built from yours, and the MCPs from `~/.claude.json` are added to the account.
-- Heads up: in an account with shared setup only the permission rules it accumulates are kept (`allow`, `deny`, `ask` and `additionalDirectories`, for example an "Always allow"): they are added to the ones in `~/.claude`. Everything else (model, permission mode, `env`, own hooks, etc.) comes from your `~/.claude/settings.json`; if there were settings that are not there, you get a notice. A rule you delete from `~/.claude` may live on in the accounts. The previous version is kept in `settings.json.sloth-prev`, and the next change overwrites it.
+- Heads up on shared setup:
+  - The account keeps only the permission rules it has accumulated (`allow`, `deny`, `ask` and `additionalDirectories`, like an "Always allow"), and they are added to the ones in `~/.claude`.
+  - Everything else (model, permission mode, `env`, own hooks, etc.) comes from your `~/.claude/settings.json`. If the account had settings that are not there, Sloth lets you know.
+  - A rule you delete from `~/.claude` may live on in the accounts. The previous version is kept in `settings.json.sloth-prev`, and the next change overwrites it.
 - **Clean environment**: every terminal starts without `ANTHROPIC_API_KEY` or variables from another Claude session. If the account is missing, the terminal doesn't start.
 
 </details>
