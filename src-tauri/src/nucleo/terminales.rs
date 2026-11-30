@@ -24,11 +24,23 @@ pub struct ConfDaemon {
 
 type Linea = tokio::sync::mpsc::UnboundedSender<String>;
 
+/// Tope de lo que se retiene mientras se reconecta (lo escrito, redimensionar, respuestas de permisos).
+const TOPE_RETENIDO: usize = 256 * 1024;
+
+/// Por dónde salen las líneas al daemon. Sin pipe (se cortó y se está reconectando) lo escrito se retiene, con tope, y
+/// sale en orden apenas hay pipe nuevo: lo que la persona tipea en ese rato no se pierde.
+#[derive(Default)]
+struct Escritor {
+    tx: Option<Linea>,
+    retenidas: Vec<String>,
+    bytes: usize,
+}
+
 pub struct Terminales {
     conf: ConfDaemon,
     pipe: String,
     estado: Mutex<Estado>,
-    escritor: Mutex<Option<Linea>>,
+    escritor: Mutex<Escritor>,
     esperas: Mutex<HashMap<u64, mpsc::Sender<Result<Value, String>>>>,
     /// Una conexión a la vez: dos pedidos que llegan juntos al arrancar no lanzan dos daemons.
     conectando: Mutex<()>,
@@ -182,7 +194,7 @@ impl Terminales {
                 oyente(ev);
             }
         });
-        Arc::new(Terminales { conf, pipe, estado: Mutex::new(Estado::nuevo()), escritor: Mutex::new(None), esperas: Mutex::new(HashMap::new()), conectando: Mutex::new(()), eventos: Mutex::new(tx) })
+        Arc::new(Terminales { conf, pipe, estado: Mutex::new(Estado::nuevo()), escritor: Mutex::default(), esperas: Mutex::new(HashMap::new()), conectando: Mutex::new(()), eventos: Mutex::new(tx) })
     }
 
     fn emitir(&self, ev: Evento) {
@@ -191,6 +203,28 @@ impl Terminales {
 
     fn estado(&self) -> std::sync::MutexGuard<'_, Estado> {
         self.estado.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn escritor(&self) -> std::sync::MutexGuard<'_, Escritor> {
+        self.escritor.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Pipe nuevo: primero sale lo retenido, en orden.
+    fn poner_escritor(&self, tx: Linea) {
+        let mut w = self.escritor();
+        for l in std::mem::take(&mut w.retenidas) {
+            let _ = tx.send(l);
+        }
+        w.bytes = 0;
+        w.tx = Some(tx);
+    }
+
+    /// No se reconecta: lo retenido ya no tiene a dónde ir.
+    fn no_retener(&self) {
+        self.estado().no_retener();
+        let mut w = self.escritor();
+        w.retenidas.clear();
+        w.bytes = 0;
     }
 
     pub fn conectado(&self) -> bool {
@@ -244,7 +278,7 @@ impl Terminales {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         let pipe::Conectada { mut lectura, mut escritura, mut lector, pendientes } = conn;
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<String>();
-        *self.escritor.lock().unwrap_or_else(|e| e.into_inner()) = Some(tx);
+        self.poner_escritor(tx);
         tauri::async_runtime::spawn(async move {
             while let Some(l) = rx.recv().await {
                 if escritura.write_all(l.as_bytes()).await.is_err() {
@@ -296,29 +330,47 @@ impl Terminales {
         }
     }
 
+    /// El estado no queda tomado mientras se reconecta (puede tardar ~20 s): escribir, redimensionar y responder permisos
+    /// siguen sin esperar, y lo escrito se retiene hasta que haya pipe nuevo.
     fn al_cerrar(self: Arc<Self>) {
-        *self.escritor.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        self.escritor().tx = None;
         let (rids, reintentar) = self.estado().al_cerrar();
         self.fallar(rids, ERR_CONEXION_CORTADA);
         if !reintentar {
+            self.no_retener();
             return;
         }
-        let Ok(mut k) = self.conector() else { return };
-        let (nueva, eventos) = {
-            let mut e = self.estado();
-            reconectar(&mut e, &mut k, &mut |m| log(m))
+        // Una conexión a la vez: si en el medio `asegurar` ya conectó, no hay nada que reconectar.
+        let _uno = self.conectando.lock().unwrap_or_else(|e| e.into_inner());
+        if self.conectado() {
+            return;
+        }
+        let Ok(mut k) = self.conector() else {
+            self.no_retener();
+            return;
         };
-        if let Some(conn) = nueva {
-            self.leer(conn);
+        let (nueva, eventos) = reconectar(&self.estado, &mut k, &mut |m| log(m));
+        match nueva {
+            Some(conn) => self.leer(conn),
+            None => self.no_retener(),
         }
         for ev in eventos {
             self.emitir(ev);
         }
     }
 
+    /// Lo que no espera respuesta (escribir, redimensionar, permisos): sin pipe se retiene, con tope.
     fn mandar(&self, linea: Option<String>) {
-        let (Some(l), Some(tx)) = (linea, self.escritor.lock().unwrap_or_else(|e| e.into_inner()).clone()) else { return };
-        let _ = tx.send(l);
+        let Some(l) = linea else { return };
+        let mut w = self.escritor();
+        if let Some(tx) = &w.tx {
+            let _ = tx.send(l);
+        } else if w.bytes + l.len() <= TOPE_RETENIDO {
+            w.bytes += l.len();
+            w.retenidas.push(l);
+        } else {
+            sloth_core::logger_global::aviso("terminales", "se está reconectando y se llenó lo retenido: se descarta lo escrito");
+        }
     }
 
     fn pedir(&self, armar: impl FnOnce(&mut Estado, u64) -> Result<(u64, String), sloth_core::daemon_cliente::ErrorPedido>) -> Result<Value, String> {
@@ -329,7 +381,10 @@ impl Terminales {
             self.esperas.lock().unwrap_or_else(|e| e.into_inner()).insert(rid, tx);
             linea
         };
-        self.mandar(Some(linea));
+        // Un pedido no se retiene: quien lo hizo ya recibe el error del corte y no tiene que ejecutarse después.
+        if let Some(w) = &self.escritor().tx {
+            let _ = w.send(linea);
+        }
         rx.recv_timeout(Duration::from_millis(REQUEST_TIMEOUT_MS)).unwrap_or_else(|_| Err(ERR_SIN_RESPUESTA.to_string()))
     }
 
@@ -399,7 +454,7 @@ impl Terminales {
         self.estado().marcar_apagado();
         let _ = self.pedir(|e, t| e.pedir_shutdown(t));
         let limite = std::time::Instant::now() + Duration::from_secs(3);
-        while self.escritor.lock().unwrap_or_else(|e| e.into_inner()).is_some() && std::time::Instant::now() < limite {
+        while self.escritor().tx.is_some() && std::time::Instant::now() < limite {
             std::thread::sleep(Duration::from_millis(50));
         }
         self.estado().tras_apagar();
@@ -410,7 +465,57 @@ impl Terminales {
     pub fn soltar(&self) {
         let rids = self.estado().liberar();
         self.fallar(rids, sloth_core::daemon_cliente::ERR_LIBERADO);
-        *self.escritor.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        *self.escritor() = Escritor::default();
+    }
+}
+
+#[cfg(test)]
+mod tests_retenido {
+    use super::*;
+
+    fn sin_daemon() -> Arc<Terminales> {
+        let raiz = std::env::temp_dir().join(format!("sloth-retenido-{}", std::process::id()));
+        Terminales::nuevas(ConfDaemon { raiz, version: "0.0.0-prueba".into(), exe: None }, Arc::new(|_| {}))
+    }
+
+    fn cortado(t: &Terminales) {
+        let hello = HelloOk { version: "x".into(), pid: 1, hook_url: String::new(), hook_token: String::new(), sessions: vec![SessionInfo { id: "a".into(), running: true, exit_code: None }], last_hook_events: BTreeMap::new(), permissions: vec![], protocol: Some(2) };
+        t.estado().conectar(hello);
+        t.estado().al_cerrar();
+    }
+
+    #[test]
+    fn lo_escrito_mientras_se_reconecta_sale_en_orden_con_el_pipe_nuevo() {
+        let t = sin_daemon();
+        cortado(&t);
+        t.write("a", "uno");
+        t.resize("a", 100, 30);
+        t.write("a", "dos");
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        t.poner_escritor(tx);
+        t.write("a", "tres");
+        let mut salio = vec![];
+        while let Ok(l) = rx.try_recv() {
+            salio.push(l);
+        }
+        assert_eq!(salio.len(), 4);
+        assert!(salio[0].contains("uno") && salio[1].contains("resize") && salio[2].contains("dos") && salio[3].contains("tres"), "{salio:?}");
+    }
+
+    #[test]
+    fn lo_retenido_tiene_tope_y_se_descarta_si_no_se_reconecta() {
+        let t = sin_daemon();
+        cortado(&t);
+        let grande = "x".repeat(TOPE_RETENIDO / 4);
+        for _ in 0..8 {
+            t.write("a", &grande);
+        }
+        assert!(t.escritor().bytes <= TOPE_RETENIDO);
+        t.no_retener();
+        t.write("a", "tarde");
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        t.poner_escritor(tx);
+        assert!(rx.try_recv().is_err(), "sin reconexión no sale nada de lo retenido");
     }
 }
 

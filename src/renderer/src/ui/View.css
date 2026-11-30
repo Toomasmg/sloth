@@ -93,10 +93,14 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
+  /* El contenido no salta de ancho cuando aparece o se va la barra de desplazamiento. */
+  scrollbar-gutter: stable;
 }
 .ui-view-body.flush {
   display: flex;
   overflow: hidden;
+  /* Con overflow hidden, «stable» igual reservaría el canal: acá scrollea el contenido de adentro. */
+  scrollbar-gutter: auto;
 }
 
 .ui-view button:focus-visible,

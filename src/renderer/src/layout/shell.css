@@ -17,10 +17,10 @@
   /* La lista de la paleta vive acá adentro: tiene que tapar Vistas y paneles laterales (--z-panel). */
   z-index: var(--z-menu);
   min-width: 0;
-  /* Los estados son lo más importante: la derecha nunca baja de su contenido, el buscador cede ancho
-     (200 a 520 px) y la ubicación de la izquierda se trunca antes que cualquiera de los dos. */
+  /* Los estados son lo más importante: la derecha nunca baja de su contenido. La ubicación guarda
+     240 px para leerse y el buscador cede ancho (200 a 520 px) antes que ella. */
   display: grid;
-  grid-template-columns: minmax(160px, 1fr) minmax(200px, 520px) minmax(max-content, 1fr);
+  grid-template-columns: minmax(240px, 1fr) minmax(200px, 520px) minmax(max-content, 1fr);
   container: sl-top / inline-size;
   align-items: center;
   gap: var(--s-2);
@@ -368,6 +368,7 @@ body.is-resizing-side .panes {
 /* Una sola barra sobre los paneles: pestañas a la izquierda, «Enviar a varios» y distribución a la derecha. */
 .sl-tabbar {
   flex: none;
+  container: sl-tabbar / inline-size;
   display: flex;
   align-items: center;
   gap: var(--s-2);
@@ -415,10 +416,25 @@ body.is-resizing-side .panes {
 }
 /* Distribución 1‑2‑3‑4: segmentado compacto. */
 .sl-layout-aviso {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
   color: var(--waiting);
   font-size: var(--fs-12);
   font-weight: 600;
   white-space: nowrap;
+}
+/* Barra angosta: las pestañas necesitan el lugar; «Enviar a varios» y el aviso quedan en su ícono
+   (el nombre sigue en aria-label y title). */
+@container sl-tabbar (max-width: 520px) {
+  .sl-tabbar-texto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
 }
 .sl-layout {
   display: inline-flex;

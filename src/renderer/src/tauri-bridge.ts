@@ -60,6 +60,14 @@ function activarEnlaces(enviar: (canal: string, url: string) => void): void {
   })
 }
 
+async function opcional(nombre: string, activar: () => void | Promise<void>): Promise<void> {
+  try {
+    await activar()
+  } catch (e) {
+    console.error(`[puente] no se pudo activar ${nombre}`, e)
+  }
+}
+
 export async function iniciarPuenteTauri(): Promise<void> {
   if (!('__TAURI_INTERNALS__' in window) || window.sloth) return
   const { invoke } = await import('@tauri-apps/api/core')
@@ -69,10 +77,11 @@ export async function iniciarPuenteTauri(): Promise<void> {
   await listen<{ channel: string; args: unknown[] }>('sloth://event', (e) => {
     for (const fn of oyentes.get(e.payload.channel) ?? []) fn(...e.payload.args)
   })
-  activarArrastre()
   activarEnlaces((canal, url) => void invoke('ipc_send', { channel: canal, args: [url] }))
-  activarZoom()
-  await activarArchivos()
+  // Arrastrar la ventana, el zoom y soltar archivos son extras: si alguno falla, la app arranca igual.
+  await opcional('arrastre de la ventana', activarArrastre)
+  await opcional('zoom', activarZoom)
+  await opcional('soltar archivos', activarArchivos)
   window.sloth = crearApi({
     invoke: (canal, ...args) => invoke('ipc_invoke', { channel: canal, args }),
     send: (canal, ...args) => void invoke('ipc_send', { channel: canal, args }),

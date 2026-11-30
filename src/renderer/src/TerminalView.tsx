@@ -11,6 +11,7 @@ import { PANES_FIT_EVENT } from './layout/store'
 import { MicDictado } from './features/dictado/MicDictado'
 import { PAUSA_MS, acercar, alinear, deltaEnPx, partir } from './rueda'
 import { focoLibrePara } from './focus-trap'
+import { cleanError } from './format'
 
 /** window.open con la URL: setWindowOpenHandler (main) la manda al navegador del sistema. */
 function abrirLink(uri: string): void {
@@ -142,9 +143,10 @@ export const TerminalView = memo(function TerminalView({ id, label, generation, 
         const primero = document.querySelector('.pane.focused') ?? document.querySelector('.pane:not(.hidden)')
         if (focoLibrePara(document.activeElement, document.body, el.closest('.pane'), primero)) term.focus()
       })
-      .catch((e: Error) => {
+      .catch((e: unknown) => {
         upTo = Number.MAX_SAFE_INTEGER
-        const msg = e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
+        // En Tauri el rechazo es un string, no un Error.
+        const msg = cleanError(e)
         term.write(`\x1b[31m${msg}\x1b[0m\r\n`)
         onErrorRef.current(msg)
       })
@@ -168,7 +170,10 @@ export const TerminalView = memo(function TerminalView({ id, label, generation, 
     // Pegar: texto, rutas de archivos copiados (un .zip, una carpeta) o una imagen, que main guarda
     // como PNG y pega su ruta para que Claude Code la adjunte.
     const pasteClipboard = (): void => {
-      void api.clipboardRead().then((t) => t && term.paste(t))
+      api
+        .clipboardRead()
+        .then((t) => t && term.paste(t))
+        .catch((e: unknown) => onErrorRef.current(`No pude pegar: ${cleanError(e)}`))
     }
     // Copia la selección y la limpia; si falla, la selección queda a la vista.
     const copySelection = (): void => {
@@ -177,7 +182,7 @@ export const TerminalView = memo(function TerminalView({ id, label, generation, 
       api
         .clipboardWrite(sel)
         .then(() => term.clearSelection())
-        .catch(() => undefined)
+        .catch((e: unknown) => onErrorRef.current(`No pude copiar: ${cleanError(e)}`))
     }
     // Ctrl+V y Ctrl+Shift+V pegan siempre, también en la pantalla alternativa, como Windows Terminal. Claude
     // Code dibuja ahí: si el ^V le llegaba crudo, Claude leía el portapapeles por su cuenta (lento y solo

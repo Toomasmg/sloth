@@ -6,6 +6,7 @@ import { cleanError } from './format'
 import { openPermissionReview } from './features/permissions/store'
 import './features/permissions/permissions.css'
 import { Button } from './ui'
+import { useAhora } from './lib/reloj'
 
 /** Nombre corto para mostrar: en MCP, la herramienta sin el prefijo. */
 export function toolLabel(tool: string): string {
@@ -49,8 +50,6 @@ interface Props {
   prompt: PermissionPrompt
   /** Cuántos permisos más esperan detrás de este en el mismo espacio. */
   queued: number
-  /** Reloj compartido (ms), lo actualiza App una vez por segundo. */
-  now: number
   /** Nombre del espacio y de la cuenta (la tarjeta dice «En {espacio}, con {cuenta}»). */
   spaceName?: string
   accountLabel?: string
@@ -65,13 +64,15 @@ interface Props {
  * Pedido de permiso de Claude dentro del panel del espacio. No toma el foco solo: se anuncia con una
  * región en vivo y los botones quedan a mano con Tab. «Revisar» abre la vista a pantalla completa.
  */
-export function PermissionCard({ prompt, queued, now, spaceName, accountLabel, onAnswer }: Props): React.JSX.Element {
+export function PermissionCard({ prompt, queued, spaceName, accountLabel, onAnswer }: Props): React.JSX.Element {
   const [sending, setSending] = useState<PermissionAnswer | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [denying, setDenying] = useState(false)
   const [reason, setReason] = useState('')
   const reasonRef = useRef<HTMLInputElement>(null)
   const titleId = useId()
+  // La cuenta regresiva repinta solo la tarjeta, no toda App.
+  const now = useAhora(1000)
   const kind = kindOf(prompt.tool)
   const destructivo = useMemo(() => destructivoDe(kind, prompt.input), [kind, prompt.input])
   const secs = Math.max(0, Math.ceil((prompt.expiresAt - now) / 1000))

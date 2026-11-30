@@ -10,6 +10,7 @@ use crate::daemon_protocolo::{
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 use std::io::{self, Read, Write};
+use std::sync::Mutex;
 
 pub const CONNECT_TIMEOUT_MS: u64 = 5_000;
 pub const HELLO_TIMEOUT_MS: u64 = 3_000;
@@ -225,6 +226,9 @@ pub struct Estado {
     conectado: bool,
     liberado: bool,
     reconectando: bool,
+    /// Se cortó y se va a reconectar: lo que se escribe no se descarta, sale igual la línea y la cáscara la retiene
+    /// hasta tener el pipe nuevo.
+    retener: bool,
 }
 
 impl Estado {
@@ -258,6 +262,7 @@ impl Estado {
         self.permisos = hello.permissions.clone();
         self.hello = Some(hello);
         self.conectado = true;
+        self.retener = false;
         let mut eventos = Vec::new();
         for id in permisos_viejos {
             if !self.permisos.iter().any(|p| p.id == id) {
@@ -328,7 +333,18 @@ impl Estado {
     /// corresponde reconectar (no si ya se liberó el backend).
     pub fn al_cerrar(&mut self) -> (Vec<u64>, bool) {
         self.conectado = false;
+        self.retener = !self.liberado;
         (self.fallar_todos(), !self.liberado)
+    }
+
+    /// No se va a reconectar: lo que se escriba de acá en más se descarta.
+    pub fn no_retener(&mut self) {
+        self.retener = false;
+    }
+
+    /// Si lo que se escribe ahora se retiene para mandarlo al reconectar (en vez de salir por el pipe).
+    pub fn reteniendo(&self) -> bool {
+        self.retener
     }
 
     /// Una sola reconexión a la vez.
@@ -348,12 +364,14 @@ impl Estado {
     pub fn liberar(&mut self) -> Vec<u64> {
         self.liberado = true;
         self.conectado = false;
+        self.retener = false;
         self.fallar_todos()
     }
 
     /// Antes de pedir el apagado: ya no se reconecta cuando se corte el pipe.
     pub fn marcar_apagado(&mut self) {
         self.liberado = true;
+        self.retener = false;
     }
 
     pub fn tras_apagar(&mut self) {
@@ -371,7 +389,7 @@ impl Estado {
     }
 
     fn mandar(&self, m: &ClientMessage) -> Option<String> {
-        self.conectado.then(|| codificar(m))
+        (self.conectado || self.retener).then(|| codificar(m))
     }
 
     pub fn pedir_start(&mut self, ahora_ms: u64, id: &str, spawn: SpawnSpec) -> Result<(u64, String), ErrorPedido> {
@@ -517,12 +535,16 @@ pub fn conectar_o_lanzar<K: Conector>(k: &mut K, permitir_lanzar: bool) -> Resul
 
 /// Reconexión tras un corte. Devuelve la conexión nueva (si hubo) y los eventos para la app: `Reconnect` si se logró,
 /// `Disconnect` si no. Los mensajes del daemon relanzado no se pierden: el estado se rehidrata con su `hello-ok`.
-pub fn reconectar<K: Conector>(estado: &mut Estado, k: &mut K, log: &mut dyn FnMut(&str)) -> (Option<K::Conn>, Vec<Evento>) {
-    if !estado.iniciar_reconexion() {
+/// El estado se toma solo al empezar y al terminar: conectar o lanzar puede tardar ~20 s y mientras tanto se sigue
+/// escribiendo, redimensionando y leyendo.
+pub fn reconectar<K: Conector>(estado: &Mutex<Estado>, k: &mut K, log: &mut dyn FnMut(&str)) -> (Option<K::Conn>, Vec<Evento>) {
+    let bloquear = || estado.lock().unwrap_or_else(|e| e.into_inner());
+    if !bloquear().iniciar_reconexion() {
         return (None, Vec::new());
     }
     log("[daemon] conexión cortada, reintentando");
     let r = conectar_o_lanzar(k, true);
+    let mut estado = bloquear();
     let salida = match r {
         Ok((conn, hello)) => {
             if estado.liberado {
@@ -537,6 +559,7 @@ pub fn reconectar<K: Conector>(estado: &mut Estado, k: &mut K, log: &mut dyn FnM
         }
         Err(e) => {
             log(&format!("[daemon] no se pudo reconectar: {e}"));
+            estado.no_retener();
             (None, vec![Evento::Disconnect])
         }
     };
@@ -1164,28 +1187,31 @@ mod tests {
 
     #[test]
     fn reconectar_rehidrata_y_avisa() {
-        let mut e = estado_conectado(vec![sesion("a", true)]);
-        e.al_cerrar();
+        let e = Mutex::new(estado_conectado(vec![sesion("a", true)]));
+        e.lock().unwrap().al_cerrar();
         let mut k = Falso::nuevo(vec![Ok(())]);
         let mut logs: Vec<String> = vec![];
-        let (conn, ev) = reconectar(&mut e, &mut k, &mut |m| logs.push(m.to_string()));
+        let (conn, ev) = reconectar(&e, &mut k, &mut |m| logs.push(m.to_string()));
         assert!(conn.is_some());
         assert_eq!(ev, vec![Evento::Exit { id: "a".into(), code: -1 }, Evento::Reconnect(InfoBackend { pid: Some(77), version: Some("0.8.0".into()) })]);
-        assert!(e.conectado());
+        let mut e = e.into_inner().unwrap();
+        assert!(e.conectado() && !e.reteniendo());
         assert_eq!(logs, vec!["[daemon] conexión cortada, reintentando", "[daemon] reconectado (pid 77)"]);
         assert!(e.iniciar_reconexion());
     }
 
     #[test]
     fn reconectar_que_falla_avisa_disconnect() {
-        let mut e = estado_conectado(vec![]);
-        e.al_cerrar();
+        let e = Mutex::new(estado_conectado(vec![sesion("a", true)]));
+        e.lock().unwrap().al_cerrar();
         let mut k = Falso::nuevo(vec![Err(ErrorConexion::Impostor)]);
         let mut logs: Vec<String> = vec![];
-        let (conn, ev) = reconectar(&mut e, &mut k, &mut |m| logs.push(m.to_string()));
+        let (conn, ev) = reconectar(&e, &mut k, &mut |m| logs.push(m.to_string()));
         assert!(conn.is_none());
         assert_eq!(ev, vec![Evento::Disconnect]);
         assert_eq!(logs[1], "[daemon] no se pudo reconectar: El pipe del daemon lo tiene otro proceso que no es Sloth.");
+        let mut e = e.into_inner().unwrap();
+        assert_eq!(e.escribir("a", "x"), None, "sin reconexión lo escrito ya no se retiene");
         assert!(e.iniciar_reconexion());
     }
 
@@ -1193,10 +1219,76 @@ mod tests {
     fn reconectar_liberado_no_hace_nada() {
         let mut e = estado_conectado(vec![]);
         e.liberar();
+        let e = Mutex::new(e);
         let mut k = Falso::nuevo(vec![Ok(())]);
-        let (conn, ev) = reconectar(&mut e, &mut k, &mut |_| {});
+        let (conn, ev) = reconectar(&e, &mut k, &mut |_| {});
         assert!(conn.is_none() && ev.is_empty());
         assert_eq!(k.intentos_hechos, 0);
+    }
+
+    /// Un conector que, en cada paso de conectar o lanzar, prueba tomar el estado y escribir como lo haría `pty:write`.
+    struct EscribeMientrasConecta {
+        k: Falso,
+        estado: std::sync::Arc<Mutex<Estado>>,
+        trabado: bool,
+        escrito: Vec<Option<String>>,
+    }
+
+    impl EscribeMientrasConecta {
+        fn probar(&mut self) {
+            match self.estado.try_lock() {
+                Ok(e) => self.escrito.push(e.escribir("a", "x")),
+                Err(_) => self.trabado = true,
+            }
+        }
+    }
+
+    impl Conector for EscribeMientrasConecta {
+        type Conn = u32;
+        fn intentar(&mut self) -> Result<(u32, HelloOk), ErrorConexion> {
+            self.probar();
+            self.k.intentar()
+        }
+        fn lanzar(&mut self, solo_node: bool) -> Result<Lanzado, String> {
+            self.probar();
+            self.k.lanzar(solo_node)
+        }
+        fn dormir(&mut self, ms: u64) {
+            self.probar();
+            self.k.dormir(ms)
+        }
+        fn ahora_ms(&mut self) -> u64 {
+            self.k.ahora_ms()
+        }
+    }
+
+    #[test]
+    fn reconectar_no_traba_el_estado_mientras_conecta_o_lanza_y_lo_escrito_se_retiene() {
+        let estado = std::sync::Arc::new(Mutex::new(estado_conectado(vec![sesion("a", true)])));
+        estado.lock().unwrap().al_cerrar();
+        // Sin daemon: lo lanza y espera (donde antes el estado quedaba tomado ~20 s).
+        let mut k = EscribeMientrasConecta { k: Falso::nuevo(vec![ausente(), ausente(), Ok(())]), estado: estado.clone(), trabado: false, escrito: vec![] };
+        let (conn, _) = reconectar(&estado, &mut k, &mut |_| {});
+        assert!(conn.is_some());
+        assert!(!k.trabado, "el estado quedó tomado mientras se conectaba o lanzaba el daemon");
+        assert!(k.escrito.len() >= 3);
+        let linea = codificar(&ClientMessage::Write { id: "a".into(), data: "x".into() });
+        assert!(k.escrito.iter().all(|l| l.as_deref() == Some(linea.as_str())), "lo escrito durante la reconexión se perdió: {:?}", k.escrito);
+    }
+
+    #[test]
+    fn lo_escrito_se_retiene_solo_si_se_va_a_reconectar() {
+        let mut e = Estado::nuevo();
+        assert_eq!(e.escribir("a", "x"), None, "antes de conectar no hay a quién mandarle");
+        e.conectar(hello(vec![sesion("a", true)]));
+        e.al_cerrar();
+        assert!(e.reteniendo() && e.escribir("a", "x").is_some());
+        e.liberar();
+        assert_eq!(e.escribir("a", "x"), None);
+        let mut e = estado_conectado(vec![]);
+        e.marcar_apagado();
+        e.al_cerrar();
+        assert_eq!(e.escribir("a", "x"), None, "apagado no se reconecta");
     }
 
     // ---- protocolo 1 ----

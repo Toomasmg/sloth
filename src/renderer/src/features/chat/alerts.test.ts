@@ -81,3 +81,10 @@ test('el sonido de enviar es más corto y suave que el de recibir', () => {
     assert.equal(s.notes.length, 1)
   }
 })
+
+test('RecentIds.clear olvida todo lo visto', () => {
+  const r = new RecentIds()
+  r.seen('a')
+  r.clear()
+  assert.equal(r.seen('a'), false)
+})
