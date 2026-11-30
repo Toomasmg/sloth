@@ -394,6 +394,7 @@ fn registrar_canales(router: &mut Router, c: &Arc<Chat>) {
     });
     canal!("signOut", |p, a| {
         p.principal.cerrar_sesion();
+        p.mcp.sesion_cerrada();
         Ok(Value::Null)
     });
     // chat-data.ts: equipos, directos y mensajes.
@@ -425,6 +426,7 @@ fn registrar_canales(router: &mut Router, c: &Arc<Chat>) {
     canal!("mcpSetAccounts", |p, a| p.mcp.poner_cuentas(arg(&a, 0)));
     canal!("mcpRevoke", |p, a| p.mcp.revocar(arg(&a, 0), arg(&a, 1)));
     canal!("mcpRevokeAll", |p, a| p.mcp.revocar_todo());
+    canal!("mcpSendAlwaysOff", |p, a| p.mcp.apagar_enviar_siempre());
     canal!("mcpPending", |p, a| Ok(p.mcp.pendientes()));
     canal!("mcpAnswer", |p, a| nulo(p.mcp.responder(arg(&a, 0), arg(&a, 1))));
 }

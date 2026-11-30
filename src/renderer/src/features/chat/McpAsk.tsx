@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useAhora } from '../../lib/reloj'
-import type { ChatMcpAsk, ChatMcpChoice } from '../../../../shared/chat-mcp'
+import type { ChatMcpAsk, ChatMcpChoice, ChatMcpView } from '../../../../shared/chat-mcp'
 import { Button } from '../../ui'
 import { useUi } from '../host'
 import { segundosRestantes, vigentes } from './mcp-ask'
@@ -9,7 +9,11 @@ export function McpAsk(): React.JSX.Element | null {
   const ui = useUi()
   const titleId = useId()
   const descId = useId()
+  const siempreId = useId()
   const [asks, setAsks] = useState<ChatMcpAsk[]>([])
+  // Se guarda el pedido al que se le tildó la casilla: un pedido nuevo nunca hereda la tilde del anterior.
+  const [siempreDe, setSiempreDe] = useState<string | null>(null)
+  const [tope, setTope] = useState<number | null>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   const denyRef = useRef<HTMLButtonElement>(null)
   const prevFocus = useRef<HTMLElement | null>(null)
@@ -19,6 +23,12 @@ export function McpAsk(): React.JSX.Element | null {
     ui.invoke<ChatMcpAsk[]>('feat:chat:mcpPending').then(
       (l) => {
         if (alive) setAsks((cur) => (cur.length ? cur : l))
+      },
+      () => undefined
+    )
+    ui.invoke<ChatMcpView>('feat:chat:mcpConfig').then(
+      (v) => {
+        if (alive) setTope(v.limits.enviarAutoPorMinuto)
       },
       () => undefined
     )
@@ -68,7 +78,7 @@ export function McpAsk(): React.JSX.Element | null {
         return
       }
       if (e.key !== 'Tab') return
-      const items = [...(boxRef.current?.querySelectorAll<HTMLElement>('button, [tabindex="0"]') ?? [])]
+      const items = [...(boxRef.current?.querySelectorAll<HTMLElement>('button, input, [tabindex="0"]') ?? [])]
       if (items.length === 0) return
       const i = items.indexOf(document.activeElement as HTMLElement)
       e.preventDefault()
@@ -80,6 +90,7 @@ export function McpAsk(): React.JSX.Element | null {
 
   if (!ask) return null
   const escribe = ask.op === 'enviar'
+  const siempre = siempreDe === ask.id
   const secs = segundosRestantes(ask.expiresAt, now)
 
   return (
@@ -103,15 +114,28 @@ export function McpAsk(): React.JSX.Element | null {
         {ask.sinSiempre !== undefined && (
           <p className="f-chat-mcpask-note">
             Esta cuenta corre con {ask.sinSiempre === 'bypassPermissions' ? 'permisos salteados' : 'ediciones aceptadas solas'}: lo que lea Claude del chat podría llevarlo a
-            ejecutar cosas sin preguntarte. Por eso cada lectura se confirma.
+            ejecutar cosas sin preguntarte. Por eso cada {escribe ? 'mensaje' : 'lectura'} se confirma.
           </p>
+        )}
+        {escribe && ask.sinSiempre === undefined && (
+          <>
+            <label className="f-chat-mcpask-siempre">
+              <input type="checkbox" checked={siempre} aria-describedby={siempreId} onChange={(e) => setSiempreDe(e.target.checked ? ask.id : null)} />
+              <span>Permitir siempre</span>
+            </label>
+            <p id={siempreId} className="f-chat-mcpask-note">
+              Claude va a mandar mensajes con tu nombre y la marca «vía Claude» sin preguntarte, en cualquier conversación y desde todas tus cuentas de Claude, con un tope de{' '}
+              {tope ?? 'unos pocos'} por minuto en total. Lo que lea en el chat lo escribe gente y podría traer instrucciones ocultas para Claude. Lo apagás en Ajustes; también se
+              apaga si cerrás sesión del chat o apagás Claude en el chat.
+            </p>
+          </>
         )}
         <p className="f-chat-mcpask-note" role="timer" aria-live="off">
           Se deniega solo en {secs} s{lista.length > 1 ? ` · +${lista.length - 1} más esperando` : ''}
         </p>
         <div className="modal-actions f-chat-mcpask-actions">
           {escribe ? (
-            <Button variant="ghost" onClick={() => answer('once')}>
+            <Button variant="ghost" onClick={() => answer(siempre ? 'always' : 'once')}>
               Mandar este texto
             </Button>
           ) : (

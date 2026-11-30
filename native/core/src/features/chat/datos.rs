@@ -344,6 +344,10 @@ impl ChatDatos {
         bloquear(&self.i.estado).via_col
     }
 
+    pub fn usuario_id(&self) -> Option<String> {
+        self.i.nucleo.me().map(|m| m.id)
+    }
+
     pub fn entrar_por_codigo(&self, raw: &Value) -> Res<ChatTeam> {
         self.i.entrar_por_codigo(raw)
     }

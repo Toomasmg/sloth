@@ -151,9 +151,10 @@ impl Interno {
             enabled: cfg.enabled,
             cuentas: cfg.cuentas.iter().filter(|c| ids.contains(&c.as_str())).cloned().collect(),
             grants: cfg.grants.iter().filter(|g| ids.contains(&g.account_id.as_str())).cloned().collect(),
-            limits: ChatMcpLimits { enviar_por_minuto: MCP_LIMITS.enviar_por_minuto, leer_por_minuto: MCP_LIMITS.leer_por_minuto, max_texto: MCP_LIMITS.max_texto, max_leer: MCP_LIMITS.max_leer },
+            limits: ChatMcpLimits { enviar_por_minuto: MCP_LIMITS.enviar_por_minuto, enviar_auto_por_minuto: MCP_LIMITS.enviar_auto_por_minuto, leer_por_minuto: MCP_LIMITS.leer_por_minuto, max_texto: MCP_LIMITS.max_texto, max_leer: MCP_LIMITS.max_leer },
             accounts: cuentas.iter().map(|a| regs.get(&a.id).cloned().unwrap_or_else(|| ChatMcpAccountReg { account_id: a.id.clone(), label: a.label.clone(), state: EstadoRegistro::Revisando, detail: None })).collect(),
             via_column: self.datos.columna_via(),
+            send_always: cfg.enviar_siempre.is_some() && cfg.enviar_siempre == self.datos.usuario_id(),
         }
     }
 
@@ -353,6 +354,30 @@ impl AtencionDeps for Interno {
         self.emitir_config();
     }
 
+    fn usuario_id(&self) -> Option<String> {
+        self.datos.usuario_id()
+    }
+
+    /// Entre el clic en «siempre» y acá, la persona pudo apagar el chat o cerrar sesión: en ese caso no se guarda.
+    fn guardar_enviar_siempre(&self, usuario: &str) {
+        if self.datos.usuario_id().as_deref() != Some(usuario) {
+            return;
+        }
+        {
+            let mut c = bloquear(&self.cfg);
+            if !c.enabled {
+                return;
+            }
+            c.enviar_siempre = Some(usuario.into());
+        }
+        self.guardar_o_loguear();
+        self.emitir_config();
+    }
+
+    fn registrar(&self, msg: &str) {
+        self.env.log(msg);
+    }
+
     fn modo_riesgoso(&self, cuenta: &str, ws: &str) -> Option<ModoRiesgoso> {
         let acc = self.env.cuentas().into_iter().find(|c| c.id == cuenta)?;
         let mut archivos = vec![acc.config_dir.join("settings.json")];
@@ -497,6 +522,7 @@ impl McpMain {
                 c.enabled = on;
                 if !on {
                     c.tokens.clear();
+                    c.enviar_siempre = None;
                 }
                 true
             }
@@ -557,6 +583,20 @@ impl McpMain {
         self.i.guardar()?;
         self.i.emitir_config();
         Ok(json!(self.i.vista()))
+    }
+
+    pub fn apagar_enviar_siempre(&self) -> Res<Value> {
+        bloquear(&self.i.cfg).enviar_siempre = None;
+        self.i.guardar()?;
+        self.i.emitir_config();
+        Ok(json!(self.i.vista()))
+    }
+
+    /// Al cerrar sesión: el permiso era de esa persona y no pasa a la próxima que entre.
+    pub fn sesion_cerrada(&self) {
+        bloquear(&self.i.cfg).enviar_siempre = None;
+        self.i.guardar_o_loguear();
+        self.i.emitir_config();
     }
 
     pub fn pendientes(&self) -> Value {

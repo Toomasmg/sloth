@@ -12,6 +12,7 @@ use subtle::ConstantTimeEq;
 
 pub struct LimitesMcp {
     pub enviar_por_minuto: u32,
+    pub enviar_auto_por_minuto: u32,
     pub leer_por_minuto: u32,
     pub max_texto: usize,
     pub max_leer: usize,
@@ -23,6 +24,7 @@ pub struct LimitesMcp {
 
 pub const MCP_LIMITS: LimitesMcp = LimitesMcp {
     enviar_por_minuto: 6,
+    enviar_auto_por_minuto: 3,
     leer_por_minuto: 20,
     max_texto: 4000,
     max_leer: 50,
@@ -355,6 +357,8 @@ pub struct McpConfig {
     pub grants: Vec<ChatMcpGrant>,
     /// accountId → sha256 del token. El token solo vive en el registro del MCP de esa cuenta.
     pub tokens: Vec<(String, String)>,
+    /// Id del usuario del chat que dejó a Claude enviar sin preguntar. Solo vale mientras siga siendo el usuario actual.
+    pub enviar_siempre: Option<String>,
 }
 
 impl McpConfig {
@@ -362,7 +366,7 @@ impl McpConfig {
         self.tokens.iter().find(|(id, _)| id == cuenta).map(|(_, h)| h.as_str())
     }
 
-    /// El `chat-mcp.json` de `features`: `v`, `enabled`, `cuentas`, `grants`, `tokens`, en ese orden.
+    /// El `chat-mcp.json` de `features`: `v`, `enabled`, `cuentas`, `grants`, `tokens` y, si hay, `enviarSiempre`, en ese orden.
     pub fn a_json(&self) -> Value {
         let mut o = Map::new();
         o.insert("v".into(), Value::from(2));
@@ -370,6 +374,9 @@ impl McpConfig {
         o.insert("cuentas".into(), serde_json::to_value(&self.cuentas).unwrap_or_default());
         o.insert("grants".into(), serde_json::to_value(&self.grants).unwrap_or_default());
         o.insert("tokens".into(), Value::Object(self.tokens.iter().map(|(k, v)| (k.clone(), Value::from(v.as_str()))).collect()));
+        if let Some(u) = &self.enviar_siempre {
+            o.insert("enviarSiempre".into(), Value::from(u.as_str()));
+        }
         Value::Object(o)
     }
 }
@@ -389,7 +396,8 @@ pub fn parsear_config(raw: &Value) -> McpConfig {
             break;
         }
     }
-    McpConfig { enabled: o.get("enabled") == Some(&Value::Bool(true)), cuentas: cuentas_de(o.get("cuentas")), grants, tokens: tokens_de(o.get("tokens")) }
+    let enviar_siempre = o.get("enviarSiempre").and_then(Value::as_str).filter(|s| !s.is_empty() && utf16(s) <= MAX_ID_CUENTA).map(String::from);
+    McpConfig { enabled: o.get("enabled") == Some(&Value::Bool(true)), cuentas: cuentas_de(o.get("cuentas")), grants, tokens: tokens_de(o.get("tokens")), enviar_siempre }
 }
 
 pub fn modo_riesgoso(settings: &[Value]) -> Option<ModoRiesgoso> {
@@ -612,6 +620,7 @@ mod tests {
                 cuentas: vec![],
                 grants: vec![ChatMcpGrant { account_id: "a".into(), conv: ChatConvRef::equipo(T1), nombre: "A".into(), at: 5.0 }],
                 tokens: vec![("a".into(), "f".repeat(64))],
+                enviar_siempre: None,
             }
         );
     }
@@ -630,6 +639,7 @@ mod tests {
             cuentas: vec!["a".into()],
             grants: vec![ChatMcpGrant { account_id: "a".into(), conv: ChatConvRef::equipo(T1), nombre: "A".into(), at: 5.0 }],
             tokens: vec![("a".into(), "f".repeat(64))],
+            enviar_siempre: None,
         };
         let s = c.a_json().to_string();
         assert_eq!(
@@ -637,6 +647,38 @@ mod tests {
             format!(r#"{{"v":2,"enabled":true,"cuentas":["a"],"grants":[{{"accountId":"a","conv":{{"kind":"team","id":"{T1}"}},"nombre":"A","at":5}}],"tokens":{{"a":"{}"}}}}"#, "f".repeat(64))
         );
         assert_eq!(parsear_config(&c.a_json()), c);
+    }
+
+    #[test]
+    fn un_archivo_v2_viejo_sin_enviar_siempre_carga_y_no_lo_escribe() {
+        let viejo = json!({
+            "v": 2,
+            "enabled": true,
+            "cuentas": ["a"],
+            "grants": [{"accountId": "a", "conv": {"kind": "team", "id": T1}, "nombre": "A", "at": 5}],
+            "tokens": {"a": "f".repeat(64)}
+        });
+        let c = parsear_config(&viejo);
+        assert_eq!(c.enviar_siempre, None);
+        assert!(c.enabled && c.grants.len() == 1);
+        assert!(c.a_json().get("enviarSiempre").is_none());
+    }
+
+    #[test]
+    fn enviar_siempre_se_guarda_y_vuelve_igual() {
+        let c = parsear_config(&json!({"v": 2, "enabled": true, "enviarSiempre": "u1"}));
+        assert_eq!(c.enviar_siempre.as_deref(), Some("u1"));
+        let s = c.a_json().to_string();
+        assert!(s.ends_with(r#","enviarSiempre":"u1"}"#));
+        assert_eq!(parsear_config(&c.a_json()), c);
+    }
+
+    #[test]
+    fn enviar_siempre_invalido_queda_apagado() {
+        for malo in [json!(5), json!(true), json!(null), json!(["u1"]), json!(""), json!("x".repeat(65))] {
+            assert_eq!(parsear_config(&json!({"enabled": true, "enviarSiempre": malo})).enviar_siempre, None);
+        }
+        assert!(parsear_config(&json!({"enabled": true, "enviarSiempre": "x".repeat(64)})).enviar_siempre.is_some());
     }
 
     #[test]

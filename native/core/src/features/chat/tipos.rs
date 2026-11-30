@@ -291,6 +291,7 @@ pub struct ChatMcpAccountReg {
 #[serde(rename_all = "camelCase")]
 pub struct ChatMcpLimits {
     pub enviar_por_minuto: u32,
+    pub enviar_auto_por_minuto: u32,
     pub leer_por_minuto: u32,
     pub max_texto: usize,
     pub max_leer: usize,
@@ -306,6 +307,8 @@ pub struct ChatMcpView {
     pub accounts: Vec<ChatMcpAccountReg>,
     /// El servidor tiene la 0005: la marca va en columna; si no, como prefijo en el texto.
     pub via_column: bool,
+    /// Claude manda sin preguntar (hasta el tope) porque el usuario actual lo dejó. Si cambió el usuario, queda en false.
+    pub send_always: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

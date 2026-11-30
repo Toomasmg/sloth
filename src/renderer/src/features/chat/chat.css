@@ -716,6 +716,18 @@
   color: var(--text-3);
   font-size: var(--fs-12);
 }
+.f-chat-mcpask-siempre {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: var(--s-2) 0 var(--s-1);
+  cursor: pointer;
+}
+.f-chat-mcpask-siempre input {
+  inline-size: 16px;
+  block-size: 16px;
+  accent-color: var(--accent);
+}
 .f-chat-mcpask-preview {
   margin: 0;
   max-height: 160px;

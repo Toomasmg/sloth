@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
-import { convKey } from '../../../../shared/chat'
+import { useEffect, useRef, useState } from 'react'
+import { convKey, type ChatSnapshot } from '../../../../shared/chat'
 import type { ChatMcpAccountReg, ChatMcpView } from '../../../../shared/chat-mcp'
 import { Button, InlineAlert, Tag } from '../../ui'
 import { useUi } from '../host'
-import { alternarCuenta, ordenarGrants } from '../chat/mcp-ask'
+import { alternarCuenta, claveSesion, ordenarGrants } from '../chat/mcp-ask'
 import { errText, Group, Row, ToggleRow } from './ui'
 
 function estado(a: ChatMcpAccountReg, elegida: boolean): string {
@@ -32,6 +32,9 @@ export function ChatClaudeGroup(): React.JSX.Element {
   const [view, setView] = useState<ChatMcpView | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // Una vez visto activo, el interruptor se queda (apagado) hasta cerrar Ajustes: si no, el foco caería a la nada.
+  const [siempreVisto, setSiempreVisto] = useState(false)
+  const sesionRef = useRef<string | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -44,11 +47,28 @@ export function ChatClaudeGroup(): React.JSX.Element {
       }
     )
     const off = ui.on('feat:chat:mcpConfig', (v: ChatMcpView) => setView(v))
+    // `sendAlways` depende de quién tiene la sesión del chat y main no avisa cuando cambia: se vuelve a pedir.
+    const offSesion = ui.on('feat:chat:snapshot', (s: ChatSnapshot) => {
+      const clave = claveSesion(s.auth)
+      if (clave === sesionRef.current) return
+      sesionRef.current = clave
+      ui.invoke<ChatMcpView>('feat:chat:mcpConfig').then(
+        (v) => {
+          if (alive) setView(v)
+        },
+        () => undefined
+      )
+    })
     return () => {
       alive = false
       off()
+      offSesion()
     }
   }, [ui.invoke, ui.on])
+
+  useEffect(() => {
+    if (view?.sendAlways) setSiempreVisto(true)
+  }, [view?.sendAlways])
 
   const run = async (channel: string, ...args: unknown[]): Promise<void> => {
     setBusy(true)
@@ -76,6 +96,21 @@ export function ChatClaudeGroup(): React.JSX.Element {
         onChange={(on) => void run('feat:chat:mcpSetEnabled', on)}
       />
       {err && <InlineAlert tone="danger">{err}</InlineAlert>}
+      {view && (view.sendAlways || siempreVisto) && (
+        <ToggleRow
+          title="Claude puede mandar mensajes sin preguntar"
+          hint={
+            view.sendAlways
+              ? `Lo activaste desde el aviso «Permitir siempre». Vale para todas las conversaciones y para todas tus cuentas de Claude, hasta ${view.limits.enviarAutoPorMinuto} por minuto en total (pasado ese tope vuelve a preguntar). Se apaga si cerrás sesión del chat o apagás Claude en el chat. Los mensajes salen con la marca «vía Claude» y cada uno queda en el log de Sloth.`
+              : 'Apagado: Claude te pregunta antes de cada mensaje.'
+          }
+          checked={view.sendAlways}
+          disabled={busy}
+          onChange={() => {
+            if (view.sendAlways) void run('feat:chat:mcpSendAlwaysOff')
+          }}
+        />
+      )}
       {view && view.accounts.length > 0 && (
         <Row
           title="Cuentas"
@@ -108,7 +143,7 @@ export function ChatClaudeGroup(): React.JSX.Element {
       {view && (view.enabled || grants.length > 0) && (
         <Row
           title="Conversaciones que Claude puede leer sin preguntar"
-          hint={grants.length === 0 ? 'Ninguna. Mandar mensajes siempre te pide confirmación.' : 'Mandar mensajes siempre te pide confirmación.'}
+          hint={`${grants.length === 0 ? 'Ninguna. ' : ''}${view.sendAlways ? 'Mandar mensajes está en «sin preguntar» (arriba).' : 'Mandar mensajes siempre te pide confirmación.'}`}
           stack
         >
           {grants.length > 0 && (
