@@ -5,12 +5,16 @@ use serde_json::Value;
 use sloth_core::avisos::Avisos;
 use sloth_core::daemon_protocolo::HookEventPayload;
 use sloth_core::features::sleep::{leer_dormidos, puede_dormir, tiene_texto, Dormidos, EntradaDormir, EventoHook};
-use sloth_core::persistencia::{escribir_json_atomico, leer_json, OpcionesLectura};
+use sloth_core::persistencia::{con_version, escribir_json_atomico, leer_json, OpcionesLectura};
+use sloth_core::versionado::Migraciones;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 pub const NOMBRE: &str = "sleep";
+
+/// `sleep.json`: sin `version` es la v1, el mismo formato.
+const VERSION_DORMIR: u32 = 1;
 
 #[derive(Default)]
 struct Estado {
@@ -44,7 +48,8 @@ impl Dormir {
     pub fn cargar(archivo: &Path, existe: impl Fn(&str) -> bool, confiable: bool, avisos: &Avisos) -> Dormir {
         let validar = |v: &Value| leer_dormidos(v);
         let por_defecto = Vec::new;
-        let leidos = leer_json(archivo, &OpcionesLectura::nuevas(&validar, &por_defecto), avisos).valor;
+        let migraciones = Migraciones::new();
+        let leidos = leer_json(archivo, &OpcionesLectura::nuevas(&validar, &por_defecto).con_version(VERSION_DORMIR, &migraciones), avisos).valor;
         let dormidos = Dormidos::desde_archivo(&leidos, existe, confiable);
         Dormir { archivo: archivo.to_path_buf(), estado: Mutex::new(Estado { dormidos, ..Default::default() }) }
     }
@@ -54,7 +59,7 @@ impl Dormir {
     }
 
     fn guardar(&self, e: &Estado) {
-        if let Err(err) = escribir_json_atomico(&self.archivo, &e.dormidos.a_json()) {
+        if let Err(err) = escribir_json_atomico(&self.archivo, &con_version(VERSION_DORMIR, e.dormidos.a_json())) {
             sloth_core::logger_global::aviso(NOMBRE, &format!("no se pudo guardar sleep.json: {err}"));
         }
     }

@@ -338,3 +338,42 @@ fn el_aviso_nombra_claves_cortas_y_solo_cuando_hay_algo_que_decir() {
     let roto = BaseDeCuenta { roto: true, ..sin };
     assert!(aviso_de_base("T", &roto).unwrap().contains("no se entendía"));
 }
+
+#[test]
+fn un_claude_md_editado_en_la_cuenta_se_respalda_antes_de_reemplazarlo() {
+    let e = Entorno::nuevo();
+    e.setup("CLAUDE.md", "reglas");
+    let destino = e.cuenta.join("CLAUDE.md");
+    fs::write(&destino, "lo que escribí en la cuenta").unwrap();
+    assert_eq!(e.sincronizar(false).copied, v(&["CLAUDE.md"]));
+    assert_eq!(fs::read_to_string(&destino).unwrap(), "reglas");
+    assert_eq!(fs::read_to_string(e.cuenta.join("CLAUDE.md.sloth-bak")).unwrap(), "lo que escribí en la cuenta");
+    fs::write(&destino, "otra edición").unwrap();
+    e.sincronizar(false);
+    assert_eq!(fs::read_to_string(e.cuenta.join("CLAUDE.md.sloth-bak")).unwrap(), "lo que escribí en la cuenta", "la primera no se pisa");
+    assert_eq!(fs::read_to_string(e.cuenta.join("CLAUDE.md.sloth-prev")).unwrap(), "otra edición");
+    assert_eq!(fs::read_to_string(&destino).unwrap(), "reglas");
+}
+
+#[test]
+fn un_archivo_ya_igual_no_se_reescribe_ni_se_respalda() {
+    let e = Entorno::nuevo();
+    e.setup("statusline.py", "print(1)");
+    e.sincronizar(false);
+    let destino = e.cuenta.join("statusline.py");
+    let antes = fs::metadata(&destino).unwrap().modified().unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    assert_eq!(e.sincronizar(false).copied, v(&["statusline.py"]));
+    assert_eq!(fs::metadata(&destino).unwrap().modified().unwrap(), antes);
+    let quedan: Vec<String> = fs::read_dir(&e.cuenta).unwrap().map(|x| x.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    assert_eq!(quedan, v(&["statusline.py"]), "sin respaldos ni tmp");
+}
+
+#[test]
+fn interpretar_settings_distingue_que_no_esta_de_que_no_se_puede_leer() {
+    use std::io::{Error, ErrorKind};
+    assert_eq!(interpretar_settings_cuenta(Err(Error::from(ErrorKind::NotFound))), Ok(None));
+    assert_eq!(interpretar_settings_cuenta(Err(Error::from(ErrorKind::PermissionDenied))), Err(SettingsIlegible::Io));
+    assert_eq!(interpretar_settings_cuenta(Ok(b"{\"a\":\"\xff\"}".to_vec())), Err(SettingsIlegible::Formato));
+    assert_eq!(interpretar_settings_cuenta(Ok(br#"{"a":1}"#.to_vec())).unwrap().unwrap()["a"], json!(1));
+}

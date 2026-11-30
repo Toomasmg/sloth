@@ -23,7 +23,8 @@ use super::tipos::{ChatConvRef, ChatProfile, CHAT_CALLBACK_PATH, CHAT_CALLBACK_P
 use super::validar::{validar_chat, Pedidor, Respuesta};
 use super::Res;
 use crate::features::team_config::{clave_de_repo, Lectura};
-use crate::persistencia::{escribir_json_atomico, leer_json, respaldar, OpcionesLectura};
+use crate::persistencia::{escribir_json_atomico, guardar_json_con, leer_json, respaldar, OpcionesLectura};
+use crate::versionado::Migraciones;
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -98,9 +99,13 @@ struct Guardado {
     avisado_host: Option<String>,
 }
 
+/// `chat.json`: sin `version` es la v1, el mismo formato.
+const VERSION_CHAT: u32 = 1;
+
 impl Guardado {
     fn a_json(&self) -> Value {
         let mut o = Map::new();
+        o.insert("version".into(), json!(VERSION_CHAT));
         if let Some(c) = &self.config {
             o.insert("config".into(), json!({"supabaseUrl": c.supabase_url, "anonKey": c.anon_key}));
         }
@@ -295,9 +300,9 @@ impl Principal {
         }
     }
 
+    /// La foto se toma bajo el cerrojo del archivo: dos guardados a la vez no dejan escrito el más viejo.
     fn persistir(&self) -> Res<()> {
-        let datos = bloquear(&self.e).guardado.a_json();
-        escribir_json_atomico(&self.archivo, &datos).map(|_| ()).map_err(|e| e.to_string())
+        guardar_json_con(&self.archivo, || bloquear(&self.e).guardado.a_json()).map(|_| ()).map_err(|e| e.to_string())
     }
 
     // ---------- snapshot ----------
@@ -900,7 +905,9 @@ impl Pedidor for PedidorHttp {
 fn cargar_guardado(archivo: &std::path::Path, entorno: &dyn EntornoPrincipal) -> Guardado {
     let validar = |v: &Value| v.as_object().map(|_| v.clone());
     let por_defecto = || json!({});
-    let crudo = leer_json(archivo, &OpcionesLectura::nuevas(&validar, &por_defecto), crate::avisos::Avisos::global()).valor;
+    let migraciones = Migraciones::new();
+    let o = OpcionesLectura::nuevas(&validar, &por_defecto).con_version(VERSION_CHAT, &migraciones);
+    let crudo = leer_json(archivo, &o, crate::avisos::Avisos::global()).valor;
     let mut out = Guardado::default();
     if let Some(c) = crudo.get("config") {
         match parsear_config_servidor(c) {
