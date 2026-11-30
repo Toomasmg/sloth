@@ -1,10 +1,12 @@
 //! Hooks y statusline que Sloth instala en el settings.json de cada cuenta. El servidor que recibe los hooks
 //! vive en el daemon.
+use crate::persistencia::{cerrojo_de, escribir_atomico_si};
 use crate::respaldo::{respaldar_antes_de_reemplazar, respaldar_una_vez};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use serde_json::{json, Map, Value};
 use std::fs;
+use std::io::ErrorKind;
 use std::path::Path;
 
 /// Marca que identifica nuestros hooks dentro del settings.json de cada cuenta.
@@ -112,7 +114,18 @@ pub struct ResultadoInstalar {
     pub instalado: bool,
     /// Lo que había en el settings.json se guardó en `.sloth-prev` antes de reemplazarlo.
     pub respaldado_en_prev: bool,
+    /// El settings.json cambió desde que se leyó (Claude guardó un «Always allow», por ejemplo): no se escribió nada
+    /// y conviene volver a armar la base.
+    pub cambio: bool,
     pub avisos: Vec<String>,
+}
+
+fn leer_si_hay(file: &Path) -> std::io::Result<Option<Vec<u8>>> {
+    match fs::read(file) {
+        Ok(b) => Ok(Some(b)),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
 }
 
 fn es_nuestro(comando: Option<&str>) -> bool {
@@ -122,17 +135,33 @@ fn es_nuestro(comando: Option<&str>) -> bool {
 /// Agrega (o actualiza) nuestros hooks en el settings.json de la cuenta, sin tocar los hooks que el usuario ya tenga.
 /// Con `base` (el settings.json del usuario, cuando comparte su setup) arma el de la cuenta a partir de él.
 pub fn instalar_en(config_dir: &Path, base: Option<&Value>, lanzador: &Lanzador) -> std::io::Result<ResultadoInstalar> {
+    instalar_en_sobre(config_dir, base, None, lanzador)
+}
+
+/// Como `instalar_en`, con lo que había en el settings.json cuando se armó `base` (`Some(None)`: no existía). Claude
+/// escribe en ese archivo mientras corre: si antes del rename ya no es lo leído, no se escribe y `cambio` queda en true.
+pub fn instalar_en_sobre(config_dir: &Path, base: Option<&Value>, leido: Option<Option<&[u8]>>, lanzador: &Lanzador) -> std::io::Result<ResultadoInstalar> {
     fs::create_dir_all(config_dir)?;
     let file = config_dir.join("settings.json");
+    let cerrojo = cerrojo_de(&file);
+    let _g = cerrojo.lock().unwrap_or_else(|e| e.into_inner());
     let mut res = ResultadoInstalar::default();
+    let actual = leer_si_hay(&file)?;
+    let previo: Option<Vec<u8>> = match leido {
+        Some(l) => l.map(<[u8]>::to_vec),
+        None => actual.clone(),
+    };
+    if actual != previo {
+        return Ok(cambiado(res, config_dir));
+    }
     let mut settings: Map<String, Value> = if let Some(b) = base {
         // Copia: no se muta el settings.json del usuario en memoria.
         b.as_object().cloned().unwrap_or_default()
-    } else if file.exists() {
-        let crudo = fs::read(&file)?;
-        let texto = String::from_utf8_lossy(&crudo);
-        match serde_json::from_str::<Value>(texto.strip_prefix('\u{feff}').unwrap_or(&texto)) {
-            Ok(Value::Object(o)) => o,
+    } else if let Some(crudo) = &actual {
+        // UTF-8 estricto, como `leer_settings_cuenta`: con bytes inválidos se reescribiría con «�» en su lugar.
+        let texto = std::str::from_utf8(crudo).ok();
+        match texto.map(|t| serde_json::from_str::<Value>(t.strip_prefix('\u{feff}').unwrap_or(t))) {
+            Some(Ok(Value::Object(o))) => o,
             _ => {
                 // No pisamos un settings.json que no entendemos.
                 res.avisos.push(format!("settings.json inválido en {}; no se instalan hooks", config_dir.display()));
@@ -184,11 +213,17 @@ pub fn instalar_en(config_dir: &Path, base: Option<&Value>, lanzador: &Lanzador)
             return Ok(res);
         }
     }
-    let tmp = config_dir.join("settings.json.tmp");
-    fs::write(&tmp, texto)?;
-    fs::rename(&tmp, &file)?;
+    if !escribir_atomico_si(&file, texto.as_bytes(), || Ok(leer_si_hay(&file)? == previo))? {
+        return Ok(cambiado(res, config_dir));
+    }
     res.instalado = true;
     Ok(res)
+}
+
+fn cambiado(mut res: ResultadoInstalar, config_dir: &Path) -> ResultadoInstalar {
+    res.cambio = true;
+    res.avisos.push(format!("el settings.json de {} cambió mientras se instalaban los hooks; no se tocó", config_dir.display()));
+    res
 }
 
 #[cfg(test)]
@@ -398,5 +433,62 @@ mod tests {
     fn una_que_ya_menciona_el_marcador_se_deja_igual() {
         let propia = json!({ "type": "command", "command": "python mi-sloth-statusline-custom.py" });
         assert_eq!(envolver_statusline(Some(&propia), SCRIPT, None), propia);
+    }
+
+    #[test]
+    fn instalaciones_concurrentes_en_la_misma_cuenta_no_fallan_ni_dejan_el_archivo_a_medias() {
+        let d = dir();
+        fs::create_dir_all(&d).unwrap();
+        fs::write(d.join("settings.json"), r#"{"permissions":{"allow":["Bash(ls)"]}}"#).unwrap();
+        let base = json!({ "permissions": { "allow": ["Bash(ls)"] }, "theme": "dark" });
+        std::thread::scope(|s| {
+            for i in 0..12 {
+                let (d, base) = (&d, &base);
+                s.spawn(move || {
+                    for _ in 0..10 {
+                        let b = (i % 2 == 0).then_some(base);
+                        let r = instalar_en(d, b, &con_helper()).expect("ni NotFound ni otro error");
+                        assert!(r.instalado, "{:?}", r.avisos);
+                        let s = leer(d);
+                        assert_eq!(s["hooks"]["Stop"][0]["hooks"][0]["command"], json!(format!("{HELPER} Stop")));
+                    }
+                });
+            }
+        });
+        let s = leer(&d);
+        assert_eq!(s["permissions"]["allow"], json!(["Bash(ls)"]));
+        let mut quedan: Vec<String> = fs::read_dir(&d).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        quedan.sort();
+        assert_eq!(quedan, vec!["settings.json", "settings.json.sloth-bak", "settings.json.sloth-prev"], "sin tmp sueltos");
+    }
+
+    #[test]
+    fn si_claude_guardo_algo_despues_de_armar_la_base_no_se_pisa() {
+        let d = dir();
+        fs::create_dir_all(&d).unwrap();
+        let leido = br#"{"permissions":{"allow":[]}}"#.to_vec();
+        let con_allow = r#"{"permissions":{"allow":["Bash(npm test)"]}}"#;
+        fs::write(d.join("settings.json"), con_allow).unwrap();
+        let base = json!({ "permissions": { "allow": [] } });
+        let r = instalar_en_sobre(&d, Some(&base), Some(Some(&leido)), &con_helper()).unwrap();
+        assert!(r.cambio && !r.instalado);
+        assert_eq!(fs::read_to_string(d.join("settings.json")).unwrap(), con_allow, "el «Always allow» sigue ahí");
+        let r = instalar_en_sobre(&d, Some(&base), Some(None), &con_helper()).unwrap();
+        assert!(r.cambio, "se armó creyendo que no existía");
+        let r = instalar_en_sobre(&d, None, Some(Some(con_allow.as_bytes())), &con_helper()).unwrap();
+        assert!(r.instalado && !r.cambio);
+        assert_eq!(leer(&d)["permissions"]["allow"], json!(["Bash(npm test)"]));
+    }
+
+    #[test]
+    fn un_settings_con_utf8_invalido_no_se_reescribe() {
+        let d = dir();
+        fs::create_dir_all(&d).unwrap();
+        let crudo = b"{\"model\":\"opus \xff\"}".to_vec();
+        fs::write(d.join("settings.json"), &crudo).unwrap();
+        let r = instalar_en(&d, None, &con_helper()).unwrap();
+        assert!(!r.instalado);
+        assert!(r.avisos[0].contains("settings.json inválido"));
+        assert_eq!(fs::read(d.join("settings.json")).unwrap(), crudo);
     }
 }
