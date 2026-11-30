@@ -113,8 +113,6 @@ export function CelularPanel({ onClose }: { onClose: () => void }): React.JSX.El
         err ? <InlineAlert tone="danger">{err}</InlineAlert> : <p className="f-cel-nota">Cargando…</p>
       ) : (
         <div className="f-cel-body">
-          <p className="f-cel-intro">Mirá desde el celu cómo van tus sesiones y cuánto te queda de cada límite, sin salir de lo que estés haciendo.</p>
-
           <section className="f-cel-sec" aria-labelledby="f-cel-srv">
             <h3 id="f-cel-srv" className="f-cel-h" ref={srvRef} tabIndex={-1}>En tu Wi-Fi</h3>
             <Switch checked={v.encendido} onChange={(on) => void hacer('encender', on)}>
@@ -137,12 +135,9 @@ export function CelularPanel({ onClose }: { onClose: () => void }): React.JSX.El
               <div className="f-cel-qrbox">
                 <Qr texto={v.enlace} />
                 <div className="f-cel-qrtexto">
-                  <p className="f-cel-ok">
-                    Abierto en <span className="f-cel-mono">{`${v.ip}:${v.puerto}`}</span>
-                  </p>
-                  {v.terminal && <p className="f-cel-ok">Las terminales se abren con este QR.</p>}
-                  <p className="f-cel-nota">Escaneá el QR con la cámara del celu, en el mismo Wi-Fi que la PC. El celu te va a mostrar un código: dejalo entrar acá si es el mismo.</p>
-                  <p className="f-cel-nota">Para tenerlo como app: en el navegador del celu, «Agregar a pantalla de inicio».</p>
+                  <p className="f-cel-paso">Escaneá con la cámara del celu</p>
+                  <p className="f-cel-url f-cel-mono">{`${v.ip}:${v.puerto}`}</p>
+                  {v.terminal && <span className="f-cel-etiqueta">Con terminales</span>}
                   <Button size="sm" variant="secondary" onClick={() => void copiar(v.enlace as string, 'Enlace')}>
                     Copiar enlace
                   </Button>
@@ -151,7 +146,16 @@ export function CelularPanel({ onClose }: { onClose: () => void }): React.JSX.El
             ) : (
               !v.encendido && <p className="f-cel-nota">Apagado: nada se abre en la red hasta que lo prendas.</p>
             )}
-            {v.encendido && <p className="f-cel-nota">Si Windows pregunta por el firewall, permití las redes privadas.</p>}
+            {v.encendido && (
+              <details className="f-cel-ayuda">
+                <summary>Ayuda</summary>
+                <ul>
+                  <li>El celu tiene que estar en el mismo Wi-Fi que la PC. Te muestra un código: dejalo entrar acá si es el mismo.</li>
+                  <li>Para tenerlo como app: «Agregar a pantalla de inicio» en el navegador del celu.</li>
+                  <li>Si Windows pregunta por el firewall, permití las redes privadas.</li>
+                </ul>
+              </details>
+            )}
 
             {v.entradas.map((e) => (
               <div key={e.id} className="f-cel-entrada" role="group" aria-label={`Pedido para entrar de ${e.nombre}`}>
@@ -159,7 +163,7 @@ export function CelularPanel({ onClose }: { onClose: () => void }): React.JSX.El
                   <strong>{e.nombre}</strong> <span className="f-cel-mono">{e.ip}</span> pide entrar.
                 </p>
                 <p>
-                  ¿El celu muestra <span className="f-cel-codigo">{e.codigo}</span>? Si no es tu celu o no ves ese código, tocá «No».
+                  ¿El celu muestra <span className="f-cel-codigo">{e.codigo}</span>? Si no, tocá «No».
                 </p>
                 <div className="f-cel-acciones">
                   <Button size="sm" variant="ghost" onClick={() => void responder(e.id, false)}>
@@ -180,16 +184,20 @@ export function CelularPanel({ onClose }: { onClose: () => void }): React.JSX.El
                 <ul className="f-cel-lista f-cel-acceso" aria-label="Celus con acceso">
                   {v.conAcceso.map((c) => (
                     <li key={c.id}>
-                      <span className="f-cel-quien">{c.nombre}</span>
-                      <span className="f-cel-desde">desde el {dia(c.creado)}</span>
-                      <Select size="sm" aria-label={`Qué puede hacer ${c.nombre}`} options={NIVELES} value={c.nivel} onChange={(ev) => void hacer('nivel', { id: c.id, nivel: ev.target.value })} />
-                      <Button size="sm" variant="ghost" aria-label={`Sacar a ${c.nombre}`} onClick={() => void hacer('sacar', c.id).then(() => requestAnimationFrame(() => (accesoRef.current ?? srvRef.current)?.focus()))}>
-                        Sacar
-                      </Button>
+                      <div className="f-cel-cabeza">
+                        <span className="f-cel-quien">{c.nombre}</span>
+                        <span className="f-cel-desde">desde el {dia(c.creado)}</span>
+                      </div>
+                      <div className="f-cel-ctrl">
+                        <Select size="sm" aria-label={`Qué puede hacer ${c.nombre}`} options={NIVELES} value={c.nivel} onChange={(ev) => void hacer('nivel', { id: c.id, nivel: ev.target.value })} />
+                        <Button size="sm" variant="ghost" className="f-cel-sacar" aria-label={`Sacar a ${c.nombre}`} onClick={() => void hacer('sacar', c.id).then(() => requestAnimationFrame(() => (accesoRef.current ?? srvRef.current)?.focus()))}>
+                          Sacar
+                        </Button>
+                      </div>
                     </li>
                   ))}
                 </ul>
-                <p className="f-cel-nota">Lo que elijas acá nunca pasa por encima de los interruptores de «Permisos». Un celu que no se usa en 30 días sale solo.</p>
+                <p className="f-cel-nota">Un celu sin uso en 30 días sale solo. Estos niveles no pasan por encima de «Permisos».</p>
               </>
             )}
 
@@ -265,7 +273,7 @@ export function CelularPanel({ onClose }: { onClose: () => void }): React.JSX.El
                   </ul>
                 </>
               )}
-              <p className="f-cel-nota">Desde que abriste Sloth. No guarda lo que se escribió ni los comandos. Si ves un celu que no es tuyo, sacalo de «Celus con acceso».</p>
+              <p className="f-cel-nota">Desde que abriste Sloth; no se guarda lo que se escribió. ¿Hay un celu que no es tuyo? Sacalo de «Celus con acceso».</p>
             </section>
           )}
 
@@ -279,22 +287,25 @@ export function CelularPanel({ onClose }: { onClose: () => void }): React.JSX.El
               Aprobar o rechazar desde el celu
             </Switch>
             <p className={v.aprobar ? 'f-cel-aviso' : 'f-cel-nota'}>
-              Los celus con acceso que tengan «aprobar» podrían aprobar comandos de Claude. Prendelo solo en una red de confianza. Apagado, el celu muestra el pedido pero lo respondés en la PC.
+              {v.aprobar ? 'Un celu con «aprobar» puede aprobar comandos de Claude. Solo en una red de confianza.' : 'Apagado: el celu muestra el pedido y lo respondés en la PC.'}
             </p>
             <Switch checked={v.terminal} onChange={(on) => void hacer('terminal', on)}>
               Abrir las terminales desde el celu
             </Switch>
             {v.terminal && (
               <p className="f-cel-ok" role="status">
-                {v.enlace ? 'Prendido: el botón «Terminal» aparece en cada sesión al abrir la página con el QR de «En tu Wi-Fi» o el de Tailscale. Con el de «Desde cualquier red» sale apagado.' : 'Prendido, pero «Ver Sloth en el celu» está apagado: no hay QR para abrirlas.'}
+                {v.enlace ? 'Cada sesión muestra el botón «Terminal» en el celu (Wi-Fi o Tailscale, no «Desde cualquier red»).' : 'Prendido, pero «Ver Sloth en el celu» está apagado: no hay QR para abrirlas.'}
               </p>
             )}
             <p className={v.terminal ? 'f-cel-aviso' : 'f-cel-nota'}>
-              Desde el celu vas a poder ver la terminal de cada espacio y escribir en ella como si estuvieras en la PC. Un celu con acceso y nivel «terminal» puede correr cualquier comando en esta PC. Anda en el Wi-Fi de casa y por Tailscale: abrí la página con uno de esos QR, no con el de «Desde cualquier red». En cada sesión vas a ver el botón «Terminal».
+              Un celu con nivel «terminal» puede correr cualquier comando en esta PC. Solo en redes de confianza.
             </p>
-            <p className="f-cel-aviso" role="note">
-              Lo que va entre el celu y la PC viaja cifrado en tu Wi-Fi, con una clave que se arma al emparejar el celu. Aun así la página no puede verificarse: alguien que manipule tu red a propósito podría robarte la clave. Usalo en una red propia; en una pública, de hotel o compartida, usá «Desde cualquier red», que va cifrado de punta a punta.
-            </p>
+            <details className="f-cel-ayuda">
+              <summary>Cómo viaja y qué protege</summary>
+              <p>
+                Todo va cifrado con una clave que se arma al emparejar el celu. La página no puede verificarse: alguien que manipule tu red a propósito podría robarla. Usalo en una red propia; en una pública, de hotel o compartida, usá «Desde cualquier red», que va cifrado de punta a punta.
+              </p>
+            </details>
           </section>
 
           <section className="f-cel-sec" aria-labelledby="f-cel-ntfy">
@@ -302,13 +313,11 @@ export function CelularPanel({ onClose }: { onClose: () => void }): React.JSX.El
             <Switch checked={v.ntfy.encendido} onChange={(on) => void hacer('ntfy', { encendido: on })}>
               Avisarme por ntfy
             </Switch>
-            <p className="f-cel-nota">
-              Cuando una sesión termina, te necesita o pide permiso, y Sloth no está en primer plano. El aviso (nombre del espacio y qué pasó) pasa por el servidor de ntfy que elijas. Respeta «No molestar». Al tocarlo se abre la página del celu (la dirección va sin la clave).
-            </p>
+            <p className="f-cel-nota">Avisa cuando una sesión termina, te necesita o pide permiso y Sloth no está al frente. Pasa por el servidor de ntfy que elijas y respeta «No molestar».</p>
             <Switch checked={v.ntfy.privado} onChange={(on) => void hacer('ntfy', { privado: on })}>
               Avisos sin nombres
             </Switch>
-            <p className="f-cel-nota">El aviso dice solo «Una sesión terminó» (o «te necesita», «pide permiso»): ni el nombre del espacio ni lo que dijo Claude pasan por ntfy.</p>
+            <p className="f-cel-nota">El aviso dice solo «Una sesión terminó»: ni el espacio ni lo que dijo Claude pasan por ntfy.</p>
             <form
               className="f-cel-fila"
               onSubmit={(e) => {
@@ -329,7 +338,7 @@ export function CelularPanel({ onClose }: { onClose: () => void }): React.JSX.El
                 Tu tema era corto y cualquiera podía adivinarlo: generamos uno nuevo. Suscribite a este en la app ntfy y volvé a prender los avisos.
               </InlineAlert>
             )}
-            <p className="f-cel-nota">En la app ntfy del celu, suscribite a este tema. Cualquiera que sepa el nombre puede leerlo: dejalo largo y al azar.</p>
+            <p className="f-cel-nota">Suscribite a este tema en la app ntfy. Quien sepa el nombre puede leerlo: dejalo largo y al azar.</p>
             <div className="f-cel-acciones f-cel-izq">
               <Button size="sm" variant="ghost" onClick={() => void copiar(v.ntfy.tema, 'Tema')}>
                 Copiar tema
@@ -341,43 +350,46 @@ export function CelularPanel({ onClose }: { onClose: () => void }): React.JSX.El
                 Probar aviso
               </Button>
             </div>
-            <div className="f-cel-fila">
-              <label htmlFor="f-cel-servidor" className="f-cel-label">
-                Servidor
-              </label>
-              <Input
-                id="f-cel-servidor"
-                size="sm"
-                mono
-                value={servidor}
-                onChange={(e) => setServidor(e.target.value.trim())}
-                onBlur={() => {
-                  if (servidor !== v.ntfy.servidor) void hacer('ntfy', { servidor })
+            <details className="f-cel-ayuda">
+              <summary>Servidor propio</summary>
+              <div className="f-cel-fila">
+                <label htmlFor="f-cel-servidor" className="f-cel-label">
+                  Servidor
+                </label>
+                <Input
+                  id="f-cel-servidor"
+                  size="sm"
+                  mono
+                  value={servidor}
+                  onChange={(e) => setServidor(e.target.value.trim())}
+                  onBlur={() => {
+                    if (servidor !== v.ntfy.servidor) void hacer('ntfy', { servidor })
+                  }}
+                />
+              </div>
+              {v.ntfy.conToken && <p className="f-cel-nota">El token es de este servidor: si lo cambiás, se borra.</p>}
+              <p className="f-cel-nota">Para no usar ntfy.sh, poné la dirección de tu propio servidor (docs.ntfy.sh).</p>
+              <form
+                className="f-cel-fila"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  if (token !== '') void hacer('ntfy', { token }).then((ok) => ok && setToken(''))
                 }}
-              />
-            </div>
-            {v.ntfy.conToken && <p className="f-cel-nota">El token guardado es de este servidor: si lo cambiás, se borra y hay que cargarlo de nuevo.</p>}
-            <p className="f-cel-nota">Para que los avisos no pasen por ntfy.sh, podés poner tu propio servidor de ntfy (se instala en una PC o un servidor tuyo; ver docs.ntfy.sh) y cargar su dirección acá.</p>
-            <form
-              className="f-cel-fila"
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (token !== '') void hacer('ntfy', { token }).then((ok) => ok && setToken(''))
-              }}
-            >
-              <label htmlFor="f-cel-token" className="f-cel-label">
-                Token de acceso (opcional)
-              </label>
-              <Input id="f-cel-token" size="sm" mono type="password" autoComplete="off" value={token} placeholder={v.ntfy.conToken ? 'Guardado' : undefined} onChange={(e) => setToken(e.target.value.trim())} />
-              <Button size="sm" variant="secondary" type="submit">
-                Guardar
-              </Button>
-              {v.ntfy.conToken && (
-                <Button size="sm" variant="ghost" onClick={() => void hacer('ntfy', { token: null })}>
-                  Quitar
+              >
+                <label htmlFor="f-cel-token" className="f-cel-label">
+                  Token de acceso (opcional)
+                </label>
+                <Input id="f-cel-token" size="sm" mono type="password" autoComplete="off" value={token} placeholder={v.ntfy.conToken ? 'Guardado' : undefined} onChange={(e) => setToken(e.target.value.trim())} />
+                <Button size="sm" variant="secondary" type="submit">
+                  Guardar
                 </Button>
-              )}
-            </form>
+                {v.ntfy.conToken && (
+                  <Button size="sm" variant="ghost" onClick={() => void hacer('ntfy', { token: null })}>
+                    Quitar
+                  </Button>
+                )}
+              </form>
+            </details>
           </section>
 
           {err && <InlineAlert tone="danger">{err}</InlineAlert>}
