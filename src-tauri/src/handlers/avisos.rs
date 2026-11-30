@@ -1,6 +1,6 @@
-//! Canales `feat:avisos:*` en Rust, como src/main/features/avisos.ts: los avisos para la persona (un archivo dañado que se
-//! apartó, uno en solo lectura, perfiles que no se pudieron preparar). Los junta `sloth_core::avisos::Avisos::global()`.
-//! La UI los pide al montar y cada vez que llega `feat:avisos:nuevos`.
+//! Canales `feat:avisos:*` en Rust: los avisos para la persona (un archivo dañado que se apartó, uno en solo lectura,
+//! perfiles que no se pudieron preparar). Los junta `sloth_core::avisos::Avisos::global()`. La UI los pide al montar y
+//! cada vez que llega `feat:avisos:nuevos`.
 use super::a_json;
 use crate::entorno::Entorno;
 use crate::router::Router;

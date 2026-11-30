@@ -3,9 +3,9 @@
  * ConectorMcp. Módulo puro: la validación es la misma que usa main (`validarPropio`).
  */
 import { ACCIONES, type Accion, type Estado } from '../../../../shared/tickets'
-import { ConectorInvalidoError, PLACEHOLDERS, problemaComandoTicket, type ArgValor, type ConectorDef, type ConectorMcp, type PasoLlamada } from '../../../../main/features/tickets/conector'
-import { ESTADO_EN_SNAKE, faltaConector, PISTA_ESTADOS } from '../../../../main/features/tickets/conectores/comun'
-import { jsonCanonico, validarPropio } from '../../../../main/features/tickets/propios'
+import { ConectorInvalidoError, PLACEHOLDERS, problemaComandoTicket, type ArgValor, type ConectorDef, type ConectorMcp, type PasoLlamada } from '../../../../shared/conector'
+import { ESTADO_EN_SNAKE, faltaConector, PISTA_ESTADOS } from '../../../../shared/conector-comun'
+import { jsonCanonico, validarPropio } from '../../../../shared/conector-propios'
 
 export type Rol = 'lista' | 'detalle' | 'apoyo' | 'nada'
 export type FormatoId = 'clave-numero' | 'numero' | 'alfanumerico' | 'propio'

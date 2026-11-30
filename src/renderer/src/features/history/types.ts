@@ -1,4 +1,4 @@
-/** Lo que manda main (ver src/main/features/history-core.ts y history.ts). */
+/** Lo que manda main (ver native/core/src/history_core.rs). */
 
 export interface FileTouch {
   path: string

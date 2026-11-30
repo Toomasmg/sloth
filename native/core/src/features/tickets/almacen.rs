@@ -1,6 +1,6 @@
 //! tickets.json en disco, con el fs inyectado (los tests usan uno en memoria). gruv.json solo se lee. Si tickets.json no
 //! se pudo leer, es de una versión más nueva de Sloth o no se pudo apartar antes de reemplazarlo, la sesión trabaja en
-//! memoria y no lo escribe nunca. Equivale a src/main/features/tickets/almacen.ts.
+//! memoria y no lo escribe nunca.
 use super::estado::{parsear_archivo, resolver_estado, Buscar, Lectura, Origen, Respaldar, SoloLectura, TicketsState};
 use super::modelo::Ordenado;
 use serde_json::Value;

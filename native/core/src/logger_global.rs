@@ -1,5 +1,5 @@
-//! El logger de todo el proceso. Equivale a src/main/logger-global.ts: quien lo usa no necesita saber si ya se inició;
-//! antes de `iniciar_logger` solo guarda en memoria.
+//! El logger de todo el proceso. Quien lo usa no necesita saber si ya se inició; antes de `iniciar_logger` solo guarda
+//! en memoria.
 use crate::logger::{EntradaLog, Logger, OpcionesLogger, Redactor};
 use std::fmt::Display;
 use std::path::Path;

@@ -1,12 +1,12 @@
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { abrirRespuesta, derivarClaves, sellarPedido } from '../src/main/features/celular-sello'
-import { carpetaDeDatos } from './sloth'
+import { expect, type Locator, type Page } from '@playwright/test'
+import { abrirRespuesta, derivarClaves, sellarPedido } from './celu/sello'
+import { carpetaDeDatos, type SlothApp } from './sloth'
 
 /** La clave del QR (solo sirve para pedir entrar). */
-export async function claveQr(app: ElectronApplication): Promise<string> {
+export async function claveQr(app: SlothApp): Promise<string> {
   const userData = carpetaDeDatos(app)
   return (JSON.parse(readFileSync(join(userData, 'perfiles', 'principal', 'features', 'celular.json'), 'utf8')) as { clave: string }).clave
 }
@@ -30,7 +30,7 @@ export async function emparejar(panel: Locator, base: string, qr: string): Promi
 }
 
 /** Prende «Ver Sloth en el celu» y la terminal desde el celu en el puerto dado; devuelve el enlace del QR. */
-export async function prenderCelular(app: ElectronApplication, page: Page, ip: string, puerto: number): Promise<string> {
+export async function prenderCelular(app: SlothApp, page: Page, ip: string, puerto: number): Promise<string> {
   await page.keyboard.press('Control+k')
   await page.getByRole('combobox').first().fill('Ver Sloth en el celular')
   await page.keyboard.press('Enter')

@@ -1,5 +1,5 @@
 //! Todo lo que se le pide a Claude headless (`claude -p`) para leer y escribir tickets, armado a partir de un conector:
-//! prompts, argumentos y lectura de la respuesta. No corre nada. Equivale a src/main/features/tickets/motor.ts.
+//! prompts, argumentos y lectura de la respuesta. No corre nada.
 //!
 //! Lo que devuelve el agente es dato de afuera: cada campo se valida y se acota antes de que llegue a un ticket, a un
 //! prompt o a la terminal.

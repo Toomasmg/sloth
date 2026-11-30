@@ -1,5 +1,5 @@
-//! Quita secretos y datos personales de un texto antes de copiarlo o guardarlo. Equivale a src/main/diag/redactar.ts.
-//! Los patrones llevan lookaround, por eso `fancy-regex`; `\w`, `\s` y `\d` de JavaScript son ASCII y acá se escriben como clases.
+//! Quita secretos y datos personales de un texto antes de copiarlo o guardarlo. Los patrones llevan lookaround, por eso
+//! `fancy-regex`; `\w`, `\s` y `\d` de JavaScript son ASCII y acá se escriben como clases.
 use fancy_regex::{Captures, Regex, RegexBuilder};
 use std::sync::OnceLock;
 

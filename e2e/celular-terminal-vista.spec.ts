@@ -2,7 +2,7 @@ import { networkInterfaces } from 'node:os'
 import { chromium, devices, webkit, type BrowserContext, type Page } from '@playwright/test'
 import { test, expect, fijarTamano } from './sloth'
 import { shellReady } from './terminal'
-import { elegirIp } from '../src/main/features/celular-core'
+import { elegirIp } from './celu/red'
 import { prenderCelular } from './celular-celu'
 
 /**

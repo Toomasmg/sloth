@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs'
 import { networkInterfaces } from 'node:os'
 import { join } from 'node:path'
 import { test, expect, carpetaDeDatos } from './sloth'
-import { elegirIp } from '../src/main/features/celular-core'
-import { abrirRespuesta, derivarClaves, sellarPedido } from '../src/main/features/celular-sello'
+import { elegirIp } from './celu/red'
+import { abrirRespuesta, derivarClaves, sellarPedido } from './celu/sello'
 import { emparejar } from './celular-celu'
 
 test.use({ seed: { workspaces: [{ id: 'ws-web', name: 'web', open: true }] } })

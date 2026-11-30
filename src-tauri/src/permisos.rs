@@ -1,6 +1,6 @@
 //! Permisos de WebView2. Sloth solo pide el micrófono (dictado): se concede sin preguntar, porque la página
 //! es la propia interfaz empaquetada. Todo lo demás (cámara, ubicación, etc.) queda en el valor por defecto
-//! del webview, que pregunta o niega. Es lo que antes hacía `session.setPermissionRequestHandler` en Electron.
+//! del webview, que pregunta o niega.
 use tauri::{AppHandle, Manager};
 
 #[cfg(windows)]

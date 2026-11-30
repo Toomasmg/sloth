@@ -1,6 +1,6 @@
 /**
  * Modelo de la Configuración de Sloth: tipos, valores por defecto y validación estricta.
- * Sin imports de Electron ni de Node: lo usan main (settings.ts), la interfaz y las pruebas.
+ * Sin imports de Node: lo usan la interfaz y las pruebas.
  */
 
 import { TOPE_MAX } from './cupo'

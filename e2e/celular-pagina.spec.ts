@@ -1,7 +1,7 @@
 import { chromium, devices, expect, test, webkit, type Browser, type BrowserContextOptions, type Page } from '@playwright/test'
 import type { EstadoCelular, SesionCelular } from '../src/shared/celular'
-import { crearFuenteWifi } from '../src/main/features/celular-servidor'
-import { pedidoParaCelu } from '../src/main/features/celular-core'
+import { crearServidorDePrueba } from './celu/servidor'
+import { pedidoParaCelu } from './celu/red'
 
 /**
  * La página del celu sola, sin Sloth: el servidor del Wi-Fi con un estado armado a mano, abierto en un celu
@@ -14,21 +14,15 @@ const MIN = 60_000
 let estado: EstadoCelular
 let claveActual = CLAVE
 const decisiones: string[] = []
-const fuente = crearFuenteWifi({
-  host: '127.0.0.1',
-  puerto: 0,
-  proveedor: {
-    estado: async () => ({ ...estado, ahora: Date.now() }),
-    decidir: (id, d) => {
-      decisiones.push(`${id}:${d}`)
-      estado = { ...estado, pedidos: estado.pedidos.filter((p) => p.id !== id) }
-    },
-    puedeAprobar: () => estado.aprobar,
-    clave: () => claveActual,
-    icono: () => null,
-    terminal: async () => ({ status: 403, error: 'apagada' }),
-    xterm: () => null
-  }
+const fuente = crearServidorDePrueba({
+  estado: async () => ({ ...estado, ahora: Date.now() }),
+  decidir: (id, d) => {
+    decisiones.push(`${id}:${d}`)
+    estado = { ...estado, pedidos: estado.pedidos.filter((p) => p.id !== id) }
+  },
+  puedeAprobar: () => estado.aprobar,
+  clave: () => claveActual,
+  terminal: async () => ({ status: 403, error: 'apagada' })
 })
 
 test.beforeAll(() => fuente.iniciar())

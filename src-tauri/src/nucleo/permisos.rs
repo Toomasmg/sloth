@@ -1,6 +1,6 @@
-//! Pedidos de permiso de Claude (`feat:permissions:*`), como src/main/features/permissions.ts: reglas «Permitir siempre»
-//! por espacio, historial de decisiones y avisos de Windows. Es del núcleo porque vive de sus pedidos, hooks y
-//! terminales; las reglas y decisiones están en `sloth_core::features::permissions`. Todo es por eventos: sin timers.
+//! Pedidos de permiso de Claude (`feat:permissions:*`): reglas «Permitir siempre» por espacio, historial de decisiones y
+//! avisos de Windows. Es del núcleo porque vive de sus pedidos, hooks y terminales; las reglas y decisiones están en
+//! `sloth_core::features::permissions`. Todo es por eventos: sin timers.
 use super::Nucleo;
 use serde_json::{json, Map, Value};
 use sloth_core::avisos::Avisos;

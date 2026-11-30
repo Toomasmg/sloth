@@ -1,6 +1,5 @@
 //! Nombres de los servidores MCP que tiene la cuenta en su `config.toml` (`[mcp_servers.<nombre>]`). Solo texto: quien
-//! llama lee el archivo de la carpeta de la cuenta (nunca auth.json) y no lo escribe. Equivale a
-//! src/main/features/tickets/codex-config.ts.
+//! llama lee el archivo de la carpeta de la cuenta (nunca auth.json) y no lo escribe.
 use super::modelo::{EstadoMcp, ServidorMcp};
 use super::texto::{len16, re};
 use crate::toml_escaner::{analizar, Tipo};

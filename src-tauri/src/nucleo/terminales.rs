@@ -1,6 +1,6 @@
 //! La conexión con el daemon de terminales (`native/daemon`). La lógica del protocolo es la de
 //! `sloth_core::daemon_cliente` (saludo, estado de sesiones, reconexión); acá va lo que toca el mundo: el pipe, lanzar
-//! el ejecutable y la clave en userData. Equivale a la parte de E/S de src/main/daemon-client.ts.
+//! el ejecutable y la clave en userData.
 //!
 //! El pipe se abre con E/S superpuesta (tokio): con un handle sincrónico, una lectura bloqueada en un hilo traba las
 //! escrituras de los demás (Windows serializa la E/S de un mismo archivo abierto en modo sincrónico).

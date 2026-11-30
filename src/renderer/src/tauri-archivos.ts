@@ -1,5 +1,5 @@
 /**
- * WebView2 no le da a la página la ruta de lo que se suelta (en Electron salía de webUtils). Tauri sí la
+ * WebView2 no le da a la página la ruta de lo que se suelta. Tauri sí la
  * entrega en su propio evento de arrastre. Acá ese evento se convierte en eventos DOM comunes (dragenter,
  * dragover, drop, dragleave) con objetos File que recuerdan su ruta, así los componentes no cambian:
  * siguen leyendo dataTransfer y pidiendo la ruta con api.pathForFile(file).

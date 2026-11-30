@@ -1,11 +1,11 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { networkInterfaces } from 'node:os'
 import { dirname, join } from 'node:path'
-import { chromium, devices, webkit, type BrowserContext, type ElectronApplication, type Page } from '@playwright/test'
-import { test, expect } from './sloth'
+import { chromium, devices, webkit, type BrowserContext, type Page } from '@playwright/test'
+import { test, expect, type SlothApp } from './sloth'
 import { shellReady } from './terminal'
 import { claveQr, emparejar } from './celular-celu'
-import { elegirIp } from '../src/main/features/celular-core'
+import { elegirIp } from './celu/red'
 
 /**
  * Banco de latencia de la terminal desde el celu (sin capturas). Mide en celus simulados: sirve para comparar antes y
@@ -61,7 +61,7 @@ function guardar(clave: string, valor: unknown): void {
   writeFileSync(ruta, JSON.stringify(todo, null, 2))
 }
 
-async function prepararPC(app: ElectronApplication, page: Page): Promise<string> {
+async function prepararPC(app: SlothApp, page: Page): Promise<string> {
   await shellReady(page)
   await page.keyboard.press('Control+k')
   await page.getByRole('combobox').first().fill('Ver Sloth en el celular')

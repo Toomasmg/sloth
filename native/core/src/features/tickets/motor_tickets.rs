@@ -1,5 +1,4 @@
-//! Qué es un motor de tickets: el agente headless que corre cada consulta (Claude Code, Codex). Equivale a
-//! src/main/features/tickets/motor-tickets.ts, motor-claude.ts y motores.ts.
+//! Qué es un motor de tickets: el agente headless que corre cada consulta (Claude Code, Codex).
 use super::conector::ConectorMcp;
 use super::descubrir::{build_descubrir_args, descubrir_schema, Formato};
 use super::errores::{ErrorTickets, Res};

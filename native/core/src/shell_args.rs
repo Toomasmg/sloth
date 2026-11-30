@@ -1,5 +1,5 @@
-//! Cómo se le pasa a cada shell el comando inicial de Claude (o de Codex y Copilot). Equivale a src/main/shell-args.ts.
-//! Es lo que decide qué texto llega a la línea de la shell: el primer mensaje nunca va escrito ahí.
+//! Cómo se le pasa a cada shell el comando inicial de Claude (o de Codex y Copilot). Es lo que decide qué texto llega a
+//! la línea de la shell: el primer mensaje nunca va escrito ahí.
 use crate::initial_prompt::podria_ser_subcomando;
 use base64::Engine;
 use std::collections::BTreeMap;

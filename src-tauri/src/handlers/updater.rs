@@ -321,7 +321,7 @@ impl<R: Runtime> Fuente for FuenteTauri<R> {
         let update = tauri::async_runtime::block_on(updater.check()).map_err(|e| e.to_string())?;
         let encontrada = update.as_ref().map(|u| Encontrada {
             version: u.version.clone(),
-            // `pub_date` tal cual viene en latest.json (ISO 8601), como `releaseDate` de electron-updater.
+            // `pub_date` tal cual viene en latest.json (ISO 8601).
             fecha: u.raw_json.get("pub_date").and_then(Value::as_str).map(str::to_string),
             notas: u.body.clone().unwrap_or_default(),
         });

@@ -1,5 +1,5 @@
 //! Issues de GitHub con `gh` y la sesión de la persona: arma los argumentos y lee la salida, sin pasar por Claude. No corre
-//! nada: recibe quién corre `gh` (`GhRun`). Equivale a src/main/features/tickets/gh.ts.
+//! nada: recibe quién corre `gh` (`GhRun`).
 use super::claude_run::{Mirada, Peticion, ProcesoRun, SalidaRun};
 use super::conector::{id_normalizado, ConectorGh};
 use super::errores::{ErrorTickets, Res};

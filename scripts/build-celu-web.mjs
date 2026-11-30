@@ -1,5 +1,6 @@
-// Arma la página del celu para GitHub Pages en out/celu-web: la página del Wi-Fi (celular-pagina.ts) más el
-// adaptador remoto (remoto.js), el service worker, el manifest y los íconos. No entra en `npm run build`.
+// Arma la página del celu para GitHub Pages en out/celu-web: la página del Wi-Fi (la misma que embebe la app, en
+// native/core/src/features/celular/pagina) más el adaptador remoto (remoto.js), el service worker, el manifest y los
+// íconos. No entra en `npm run build`.
 import { build } from 'rolldown'
 import { createHash } from 'node:crypto'
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -11,8 +12,16 @@ const CSP =
   "img-src 'self'; connect-src 'self' https: wss:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"
 
 function reemplazar(html, de, a) {
-  if (!html.includes(de)) throw new Error(`build-celu-web: la página de celular-pagina.ts ya no tiene «${de}»; revisá armarIndex`)
+  if (!html.includes(de)) throw new Error(`build-celu-web: la página del celu (native/core/src/features/celular/pagina/index.html) ya no tiene «${de}»; revisá armarIndex`)
   return html.split(de).join(a)
+}
+
+/** La página del Wi-Fi tal como la sirve la app: app.js es el sello más la página, como PAGINA_JS en pagina.rs. */
+export function leerPagina(root) {
+  const dir = join(root, 'native', 'core', 'src', 'features', 'celular', 'pagina')
+  const leer = (f) => readFileSync(join(dir, f), 'utf8')
+  return { html: leer('index.html'), css: leer('app.css'), js: `${leer('sello.js')}
+${leer('app.js')}` }
 }
 
 /** Transforma el HTML del Wi-Fi para servirlo desde una carpeta estática. Solo texto: no toca el archivo original. */
@@ -33,7 +42,7 @@ async function main() {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..')
   const web = join(root, 'src', 'celu-web')
   const out = join(root, 'out', 'celu-web')
-  const { PAGINA_HTML, PAGINA_CSS, PAGINA_JS } = await import(pathToFileURL(join(root, 'src', 'main', 'features', 'celular-pagina.ts')).href)
+  const pagina = leerPagina(root)
 
   rmSync(out, { recursive: true, force: true })
   mkdirSync(out, { recursive: true })
@@ -48,9 +57,9 @@ async function main() {
     })
   await bundle('remoto.ts', 'remoto.js')
 
-  writeFileSync(join(out, 'app.css'), PAGINA_CSS)
-  writeFileSync(join(out, 'app.js'), PAGINA_JS)
-  writeFileSync(join(out, 'index.html'), armarIndex(PAGINA_HTML))
+  writeFileSync(join(out, 'app.css'), pagina.css)
+  writeFileSync(join(out, 'app.js'), pagina.js)
+  writeFileSync(join(out, 'index.html'), armarIndex(pagina.html))
   for (const f of ['remoto.css', 'manifest.webmanifest']) cpSync(join(web, f), join(out, f))
   cpSync(join(web, 'iconos'), join(out, 'iconos'), { recursive: true })
   writeFileSync(join(out, '.nojekyll'), '')

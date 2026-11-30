@@ -1,6 +1,5 @@
 //! Lectura de team.json (en la carpeta de features de userData). La v1 guardaba además los tickets y la configuración de su
 //! propia consulta; desde la v2 los tickets son los del conector de Tickets y acá queda solo GitHub y el mapeo de personas.
-//! Equivale a src/main/features/team-estado.ts y a la parte de carga, guardado y vínculos de team.ts.
 use super::team::{limpiar_mapeo, login_valido, ordenar_como_js, url_de_pr_valida, Mapeo, TeamPr, NADIE};
 use serde_json::{json, Map, Value};
 use std::fs;

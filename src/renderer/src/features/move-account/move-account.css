@@ -541,3 +541,41 @@ html[data-theme='light'] .f-move-backdrop {
     display: none;
   }
 }
+
+.relevo-card {
+  margin: 0 10px 10px;
+  padding: 12px 14px;
+  border-radius: var(--r-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--perm-bg);
+  box-shadow: var(--e-2), inset 0 0 0 1px var(--warn-ring);
+}
+.relevo-title {
+  margin: 0;
+  font-size: var(--fs-13);
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.relevo-note {
+  margin: 0;
+  font-size: var(--fs-12);
+  color: var(--text-2);
+  line-height: 1.45;
+}
+.relevo-err {
+  margin: 0;
+  font-size: var(--fs-12);
+  color: var(--danger);
+}
+.relevo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.relevo-actions .btn.sm {
+  height: 30px;
+  padding: 0 14px;
+}

@@ -18,7 +18,7 @@ const inTerminal = (t: EventTarget | null): boolean => t instanceof Element && t
 /**
  * Soltar una carpeta sobre la ventana para crear un espacio. Sobre una terminal no: ahí se pegan las rutas. Devuelve si hay que mostrar el overlay.
  * Solo reacciona a archivos del sistema (`types` incluye 'Files'). Los drops dentro de un modal no
- * se interceptan (solo se evita que Electron navegue al archivo). La validación real la hace main.
+ * se interceptan (solo se evita que el webview navegue al archivo). La validación real la hace Rust.
  */
 export function useFolderDrop(opts: FolderDropOptions): boolean {
   const [active, setActive] = useState(false)

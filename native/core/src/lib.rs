@@ -1,4 +1,4 @@
-//! Sloth sin Node: el núcleo que reemplaza, módulo a módulo, a `src/main` (ver docs/migracion-rust.md).
+//! Sloth sin Node: el núcleo de la app (ver docs/migracion-rust.md).
 pub mod acotar;
 pub mod agentes;
 pub mod app_state;
@@ -34,6 +34,7 @@ pub mod primer_mensaje;
 pub mod proveedores;
 pub mod proveedores_fs;
 pub mod ptys_core;
+pub mod relevo;
 pub mod respaldo;
 pub mod rotacion;
 pub mod segundo_plano;

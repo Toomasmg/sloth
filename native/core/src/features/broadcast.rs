@@ -1,5 +1,4 @@
-//! «Últimos envíos» de Enviar a varios: validación de cada entrada y la lista guardada en `broadcast.json`. Equivale a
-//! src/main/features/broadcast.ts; el envío en sí lo hace la interfaz.
+//! «Últimos envíos» de Enviar a varios: validación de cada entrada y la lista guardada en `broadcast.json`. El envío en sí lo hace la interfaz.
 use crate::perfiles_core::es_blanco_js;
 use serde_json::{json, Map, Number, Value};
 

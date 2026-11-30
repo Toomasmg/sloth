@@ -1,5 +1,5 @@
-//! La función «git» sin Electron: valida lo que llega de la UI y arma las respuestas. Equivale a src/main/features/git.ts.
-//! Lo que toca la app (espacios, avisos a la UI, abrir el navegador) entra por `ContextoGit`; todo lo demás es de git_ops.
+//! La función «git»: valida lo que llega de la UI y arma las respuestas. Lo que toca la app (espacios, avisos
+//! a la UI, abrir el navegador) entra por `ContextoGit`; todo lo demás es de git_ops.
 use crate::avisos::Avisos;
 use crate::git_ops::*;
 use crate::git_run::{is_dir, norm_path, rama_segura, Ejecutor, Git, GitError};

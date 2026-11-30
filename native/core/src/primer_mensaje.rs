@@ -1,4 +1,4 @@
-//! Qué hacer con un primer mensaje que no se pudo pasar como argumento. Equivale a src/main/primer-mensaje.ts.
+//! Qué hacer con un primer mensaje que no se pudo pasar como argumento.
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum DestinoPrimerMensaje {

@@ -1,6 +1,6 @@
 //! Traduce el JSONL de `codex exec --json` al sobre `{type:'result',...}` que ya leen los parsers de Claude. Todo lo que
 //! llega es dato externo y las formas son supuestas (sin confirmar contra un Codex real): se valida cada campo y lo que no
-//! encaja se ignora. Equivale a src/main/features/tickets/codex-salida.ts.
+//! encaja se ignora.
 use super::texto::{colapsar, cortar16, len16, trim_js};
 use serde_json::{json, Map, Value};
 

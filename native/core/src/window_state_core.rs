@@ -1,5 +1,4 @@
 //! Lógica pura del estado de la ventana: leer lo guardado y decidir si sirve con los monitores de ahora.
-//! Equivale a src/main/window-state-core.ts.
 use serde_json::Value;
 
 #[derive(Debug, Clone, Copy, PartialEq)]

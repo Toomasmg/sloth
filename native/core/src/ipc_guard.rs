@@ -1,5 +1,5 @@
-//! Qué pedidos de IPC y qué permisos de Chromium se aceptan. Equivale a src/main/ipc-guard.ts.
-//! La URL se interpreta lo justo para comparar origen: esquema, host y puerto.
+//! Qué pedidos de IPC y qué permisos de Chromium se aceptan. La URL se interpreta lo justo
+//! para comparar origen: esquema, host y puerto.
 use serde_json::Value;
 
 #[derive(Debug, PartialEq)]

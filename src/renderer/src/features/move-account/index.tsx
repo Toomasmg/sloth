@@ -4,6 +4,7 @@ import { useUi, type Command, type FeatureUi, type UiCtx } from '../host'
 import { MoveAccountIcon } from '../../icons/SlothIcons'
 import './move-account.css'
 import { openMove, useMoveTarget } from './state'
+import { RelevoCard } from './RelevoCard'
 
 // El diálogo se carga recién al abrir el espacio a mover.
 const MoveDialog = lazy(() => import('./MoveDialog').then((m) => ({ default: m.MoveDialog })))
@@ -52,6 +53,7 @@ function commands(ui: UiCtx): Command[] {
 const ui: FeatureUi = {
   name: 'move-account',
   Global,
+  PaneBanner: RelevoCard,
   commands,
   paneActions: (ctx, paneId) =>
     canMove(ctx, paneId) ? [{ id: 'move', label: 'Mover a otra cuenta', group: 'compartir', order: 20, icon: <MoveAccountIcon size={15} />, run: () => openMove(paneId) }] : []

@@ -1,8 +1,8 @@
 //! Lógica pura de «history»: buscar texto en los transcripts de Claude Code, resumir cada conversación,
-//! exportarla a Markdown y validar rutas y preferencias. Equivale a src/main/features/history-core.ts.
-//! Todo es síncrono: la cancelación es un `AtomicBool` y los resultados salen por el callback `on_items`.
-//! Los largos y cortes de texto cuentan unidades UTF-16 como en JS; si un corte parte un par sustituto
-//! queda U+FFFD (JS dejaría la mitad suelta).
+//! exportarla a Markdown y validar rutas y preferencias. Todo es síncrono: la cancelación es un
+//! `AtomicBool` y los resultados salen por el callback `on_items`. Los largos y cortes de texto cuentan
+//! unidades UTF-16 como en JS; si un corte parte un par sustituto queda U+FFFD (JS dejaría la mitad
+//! suelta).
 use regex::{Regex, RegexBuilder};
 use serde::Serialize;
 use serde_json::{Map, Value};

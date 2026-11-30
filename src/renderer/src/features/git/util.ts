@@ -1,4 +1,4 @@
-// Tipos (los mismos que devuelve main) y funciones puras de la función «git». Sin Electron ni IPC.
+// Tipos (los mismos que devuelve main) y funciones puras de la función «git». Sin IPC.
 
 export type FileCode = 'M' | 'A' | 'D' | 'R' | 'C' | 'U' | 'T' | '??'
 

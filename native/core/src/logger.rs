@@ -1,7 +1,7 @@
-//! Log de Sloth: líneas de una sola entrada, buffer en memoria y archivo con rotación por tamaño.
-//! Equivale a src/main/logger.ts. Nada de lo que falla acá se propaga: un log roto no puede tirar abajo a quien reporta.
+//! Log de Sloth: líneas de una sola entrada, buffer en memoria y archivo con rotación por tamaño. Nada de lo que falla
+//! acá se propaga: un log roto no puede tirar abajo a quien reporta.
 //!
-//! La redacción de secretos y rutas (src/main/diag/redactar.ts) se inyecta como función: este módulo no la conoce.
+//! La redacción de secretos y rutas se inyecta como función: este módulo no la conoce.
 use crate::acotar::{acotar, recortar_utf16};
 use crate::rotacion::plan_rotacion;
 use std::collections::VecDeque;

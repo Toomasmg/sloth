@@ -1,6 +1,6 @@
 //! Bandeja del sistema: quién trabaja y quién te necesita, el tooltip y el menú, qué pasa al tocar la X (bandeja, aviso o
 //! cerrar) con los textos de sus diálogos, el punto ámbar de la barra de tareas y `features/tray.json` (versionado).
-//! Equivale a la lógica de src/main/features/tray.ts, tray-dot.ts y tray-settings.ts; la ventana y los diálogos son de afuera.
+//! La ventana y los diálogos son de afuera.
 use crate::avisos::Avisos;
 use crate::persistencia::{escribir_json_atomico, leer_json, respaldar, OpcionesLectura};
 use crate::versionado::{migrar, EstadoVersion, Migraciones};
@@ -167,7 +167,7 @@ pub struct Dialogo {
 }
 
 impl Dialogo {
-    /// La forma de lo que veían las pruebas e2e en Electron (`message`, `detail`, `buttons`, `type`, `checkboxLabel`).
+    /// La forma de lo que ven las pruebas e2e (`message`, `detail`, `buttons`, `type`, `checkboxLabel`).
     pub fn a_json(&self) -> Value {
         json!({ "type": self.tipo.nombre(), "title": self.titulo, "message": self.mensaje, "detail": self.detalle, "buttons": self.botones, "checkboxLabel": self.casilla })
     }

@@ -1,4 +1,4 @@
-//! Ciclo de vida del agente de un espacio, en un solo lugar. Equivale a src/main/agent-machine.ts.
+//! Ciclo de vida del agente de un espacio, en un solo lugar.
 //!
 //!   (sin estado) ──start──▶ idle ◀──hook──▶ working / waiting / done
 //!   cualquiera   ──exit───▶ exited ──start──▶ idle

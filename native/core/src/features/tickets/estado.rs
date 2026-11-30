@@ -1,5 +1,5 @@
 //! Estado persistido de tickets (tickets.json v2) y la migración desde gruv.json v1. Sin fs: quien llama lee los archivos
-//! y hace lo que diga `resolver_estado` (ver almacen.rs). Equivale a src/main/features/tickets/estado.ts.
+//! y hace lo que diga `resolver_estado` (ver almacen.rs).
 use super::alcance::{estados_validos, personas_validas, ventana_valida};
 use super::conector::{regex_de_persona, ConectorDef, ID_CONECTOR_RE, ID_MAX, ID_SEGURO_RE, PREFIJO_RE};
 use super::conectores::CONECTOR_LEGADO;

@@ -1,5 +1,4 @@
-//! Lo puro de la función «export-import» (equivale a lo que no toca el store ni los diálogos en
-//! src/main/features/export-import.ts): leer la selección y las elecciones que llegan por IPC, armar el documento que se
+//! Lo puro de la función «export-import» (lo que no toca el store ni los diálogos): leer la selección y las elecciones que llegan por IPC, armar el documento que se
 //! exporta y escribirlo (en claro o cifrado). NUNCA se exporta ni se importa un token, una credencial, una sesión ni la
 //! service_role: solo la URL del proyecto de Supabase del equipo.
 use super::export_crypto::{encrypt_text, Encrypted, MIN_PASSWORD};

@@ -1,5 +1,5 @@
 //! Validación de los cambios a un espacio (renombrar, ícono) que llegan por IPC (`workspaces:update`).
-//! Equivale a src/main/workspace-patch.ts. Devuelve un mensaje para mostrar si algo no es válido.
+//! Devuelve un mensaje para mostrar si algo no es válido.
 use crate::perfiles_core::es_blanco_js;
 use serde_json::Value;
 use unicode_segmentation::UnicodeSegmentation;

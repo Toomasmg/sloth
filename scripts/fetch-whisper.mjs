@@ -1,6 +1,6 @@
 // Baja el binario de whisper.cpp (Windows x64) al vendor/whisper que va al instalador (extraResources).
 // Versión fija y verificada con SHA-256: si no coincide, falla. El modelo NO se baja acá: lo baja la app
-// la primera vez que se dicta (src/main/dictado-modelo.ts). Nunca se borra lo que ya hay en vendor/whisper.
+// la primera vez que se dicta (native/core/src/features/dictado_modelo.rs). Nunca se borra lo que ya hay en vendor/whisper.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
