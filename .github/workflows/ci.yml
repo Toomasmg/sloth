@@ -100,6 +100,9 @@ jobs:
           Start-Sleep 15
           "vivo: $(-not $p.HasExited) salida: $($p.ExitCode)"
           try { (Invoke-WebRequest http://127.0.0.1:9555/json/version -UseBasicParsing).Content } catch { "CDP: $_" }
+          Get-ChildItem 'HKLM:\SOFTWARE\Policies\Microsoft', 'HKCU:\SOFTWARE\Policies\Microsoft' -Recurse -ErrorAction SilentlyContinue | ForEach-Object { "== $($_.Name)"; $_ | Get-ItemProperty | Format-List | Out-String }
+          Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Select-Object -First 3 -ExpandProperty CommandLine
+          Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object LocalPort -ge 9000 | Select-Object LocalAddress, LocalPort, OwningProcess
           Get-Content "$d\out.txt", "$d\err.txt" -ErrorAction SilentlyContinue
           Get-ChildItem $d -Recurse -Filter *.log | ForEach-Object { "== $($_.FullName)"; Get-Content $_ -Tail 40 }
           if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
