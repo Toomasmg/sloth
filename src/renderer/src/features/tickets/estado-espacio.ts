@@ -1,7 +1,7 @@
 import type { AgentStatus, PermissionPrompt } from '../../../../shared/types'
 
 /**
- * Estado de un espacio para la interfaz de Enviar y de Tickets, a partir de lo que manda main:
+ * Estado de un espacio para la interfaz de Tickets, a partir de lo que manda main:
  * `agents` (estado de la terminal) y `permissions` (pedidos de permiso pendientes).
  */
 export type SpaceStatus = 'perm' | 'working' | 'waiting' | 'done' | 'idle' | 'closed'
@@ -37,9 +37,3 @@ export const SPACE_CHIP: Record<SpaceStatus, string> = {
   idle: 'chip-done',
   closed: 'chip-idle'
 }
-
-/** Se le puede mandar un mensaje ahora (o en cola si está trabajando). */
-export const canReceive = (s: SpaceStatus): boolean => s !== 'perm' && s !== 'closed'
-
-/** Está libre para recibir: lo que está en cola se manda cuando pasa a esto. */
-export const isReady = (s: SpaceStatus): boolean => s === 'waiting' || s === 'done' || s === 'idle'

@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent } from 'react'
 import { useUi } from '../host'
 import { resolveAccountColor } from '../settings/store'
-import { SPACE_CHIP, SPACE_LABEL, spaceStatus } from '../broadcast/state'
+import { SPACE_CHIP, SPACE_LABEL, spaceStatus } from './estado-espacio'
 import { SpaceIcon } from '../../icons/SlothIcons'
 import type { Workspace } from '../../../../shared/types'
 import { fmtHoras, tintFor, type Accion, type ConectorInfo, type Detalle, type DetView, type Estado, type EstadoBase, type Ticket, type WriteOpt } from './model'
