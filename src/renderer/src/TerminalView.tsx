@@ -324,8 +324,8 @@ export const TerminalView = memo(function TerminalView({ id, label, generation, 
       if (raf) return
       raf = requestAnimationFrame(() => {
         raf = 0
-        // Durante el arrastre de la barra lateral no se ajusta: el fit llega al soltar (PANES_FIT_EVENT).
-        if (document.body.classList.contains('is-resizing-side')) return
+        // Durante el arrastre o la animación de la barra lateral no se ajusta: el fit llega al terminar (PANES_FIT_EVENT).
+        if (document.body.classList.contains('is-resizing-side') || document.body.classList.contains('is-animating-side')) return
         if (disposed || el.offsetParent === null || el.clientWidth === 0 || el.clientHeight === 0) return
         try {
           fit.fit()

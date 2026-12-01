@@ -21,6 +21,7 @@ import './sidebar.css'
 const COLLAPSED_KEY = 'sloth.sidebar.collapsed'
 
 export interface SidebarProps {
+  oculto?: boolean
   accounts: readonly Account[]
   workspaces: readonly Workspace[]
   statuses: Readonly<Record<string, AccountStatus>>
@@ -93,7 +94,7 @@ export function Sidebar(p: SidebarProps): React.JSX.Element {
   )
 
   return (
-    <aside className="sl-side" aria-label="Cuentas y espacios">
+    <aside className="sl-side" aria-label="Cuentas y espacios" inert={p.oculto}>
       <div className="sl-side-head">
         {/* El filtro ocupa el lugar del título: abrirlo no mueve la lista. */}
         {filtroAbierto ? (

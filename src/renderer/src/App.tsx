@@ -63,7 +63,7 @@ import {
   type Sizes,
   type ViewMode
 } from './layout/logic'
-import { onEqualize, safeStorage, setViewMode, useViewMode } from './layout/store'
+import { onEqualize, requestPanesFit, safeStorage, setViewMode, useViewMode } from './layout/store'
 import { useReorderDrag } from './layout/useReorderDrag'
 import { Separators } from './layout/Separators'
 import { SIDE_DEFAULT, SideResizer, clampSide, sideMax } from './layout/SideResizer'
@@ -167,8 +167,21 @@ export function App(): React.JSX.Element {
   const sideWidth = clampSide(sideW, winW)
   const sideShown = sideVisible(sideShownPref, sideNarrowOpen, winW)
   const sideMode = modoPanel(winW, sideShown)
+  const eligioEspacio = useRef(false)
+  useEffect(() => {
+    document.body.classList.add('is-animating-side')
+    const t = setTimeout(() => {
+      document.body.classList.remove('is-animating-side')
+      requestPanesFit()
+    }, 280)
+    return () => {
+      clearTimeout(t)
+      document.body.classList.remove('is-animating-side')
+    }
+  }, [sideMode])
   useEffect(() => {
     if (sideMode !== 'hoja') return
+    eligioEspacio.current = false
     const restore = captureOpener()
     document.querySelector<HTMLElement>('.sl-side [data-nav][tabindex="0"]')?.focus()
     const onKey = (e: KeyboardEvent): void => {
@@ -181,7 +194,12 @@ export function App(): React.JSX.Element {
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('keydown', onKey)
-      restore()
+      if (!eligioEspacio.current) {
+        restore()
+        return
+      }
+      eligioEspacio.current = false
+      setTimeout(() => document.querySelector<HTMLElement>('.pane.focused .xterm-helper-textarea')?.focus(), 0)
     }
   }, [sideMode])
   const sideBodyRef = useRef<HTMLDivElement>(null)
@@ -1011,6 +1029,7 @@ export function App(): React.JSX.Element {
 
         <div ref={sideBodyRef} className={`sl-body ${sideMode === 'oculto' ? 'no-side' : sideMode === 'hoja' ? 'is-sheet' : ''}`} style={{ '--side-w': `${sideWidth}px` } as CSSProperties}>
           <Sidebar
+            oculto={sideMode === 'oculto'}
             accounts={accounts}
             workspaces={workspaces}
             statuses={statuses}
@@ -1025,7 +1044,10 @@ export function App(): React.JSX.Element {
             colorOf={colorOf}
             onOpen={(id) => {
               openPane(id)
-              if (sideMode === 'hoja') setSideNarrowOpen(false)
+              if (sideMode === 'hoja') {
+                eligioEspacio.current = true
+                setSideNarrowOpen(false)
+              }
             }}
             onStartRename={(id) => setRenaming({ id, from: 'side' })}
             onRenameDone={(ws, next) => endRename(ws, 'side', next)}

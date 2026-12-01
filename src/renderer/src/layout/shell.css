@@ -308,6 +308,9 @@
   .sl-body {
     transition: grid-template-columns 0.24s var(--ease);
   }
+  body.is-resizing-side .sl-body {
+    transition: none;
+  }
   .sl-side > * {
     transition: opacity 0.24s var(--ease), transform 0.24s var(--ease);
   }
