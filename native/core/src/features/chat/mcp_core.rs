@@ -7,6 +7,7 @@ use serde::Serialize;
 use serde_json::ser::PrettyFormatter;
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
+use crate::versionado::Migraciones;
 use std::collections::HashSet;
 use subtle::ConstantTimeEq;
 
@@ -359,6 +360,16 @@ pub struct McpConfig {
     pub tokens: Vec<(String, String)>,
     /// Id del usuario del chat que dejó a Claude enviar sin preguntar. Solo vale mientras siga siendo el usuario actual.
     pub enviar_siempre: Option<String>,
+    /// Lo que la app no conoce (de una versión más nueva con la misma `version`): se guarda tal cual.
+    pub otros: Map<String, Value>,
+}
+
+/// Versión de `features/chat-mcp.json`. Antes llevaba `"v": 2` y no `version`: sin `version` es la 1, y `v` se descarta.
+pub const VERSION_CONFIG: u32 = 1;
+const CLAVES_CONFIG: [&str; 7] = ["version", "v", "enabled", "cuentas", "grants", "tokens", "enviarSiempre"];
+
+pub fn migraciones_config() -> Migraciones {
+    Migraciones::new()
 }
 
 impl McpConfig {
@@ -366,10 +377,11 @@ impl McpConfig {
         self.tokens.iter().find(|(id, _)| id == cuenta).map(|(_, h)| h.as_str())
     }
 
-    /// El `chat-mcp.json` de `features`: `v`, `enabled`, `cuentas`, `grants`, `tokens` y, si hay, `enviarSiempre`, en ese orden.
+    /// El `chat-mcp.json` de `features`: `version`, `enabled`, `cuentas`, `grants`, `tokens`, `enviarSiempre` si hay y lo
+    /// que no se conoce, en ese orden.
     pub fn a_json(&self) -> Value {
         let mut o = Map::new();
-        o.insert("v".into(), Value::from(2));
+        o.insert("version".into(), Value::from(VERSION_CONFIG));
         o.insert("enabled".into(), Value::from(self.enabled));
         o.insert("cuentas".into(), serde_json::to_value(&self.cuentas).unwrap_or_default());
         o.insert("grants".into(), serde_json::to_value(&self.grants).unwrap_or_default());
@@ -377,6 +389,7 @@ impl McpConfig {
         if let Some(u) = &self.enviar_siempre {
             o.insert("enviarSiempre".into(), Value::from(u.as_str()));
         }
+        o.extend(self.otros.iter().map(|(k, v)| (k.clone(), v.clone())));
         Value::Object(o)
     }
 }
@@ -397,7 +410,8 @@ pub fn parsear_config(raw: &Value) -> McpConfig {
         }
     }
     let enviar_siempre = o.get("enviarSiempre").and_then(Value::as_str).filter(|s| !s.is_empty() && utf16(s) <= MAX_ID_CUENTA).map(String::from);
-    McpConfig { enabled: o.get("enabled") == Some(&Value::Bool(true)), cuentas: cuentas_de(o.get("cuentas")), grants, tokens: tokens_de(o.get("tokens")), enviar_siempre }
+    let otros = o.iter().filter(|(k, _)| !CLAVES_CONFIG.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect();
+    McpConfig { enabled: o.get("enabled") == Some(&Value::Bool(true)), cuentas: cuentas_de(o.get("cuentas")), grants, tokens: tokens_de(o.get("tokens")), enviar_siempre, otros }
 }
 
 pub fn modo_riesgoso(settings: &[Value]) -> Option<ModoRiesgoso> {
@@ -621,6 +635,7 @@ mod tests {
                 grants: vec![ChatMcpGrant { account_id: "a".into(), conv: ChatConvRef::equipo(T1), nombre: "A".into(), at: 5.0 }],
                 tokens: vec![("a".into(), "f".repeat(64))],
                 enviar_siempre: None,
+                otros: Map::new(),
             }
         );
     }
@@ -633,18 +648,19 @@ mod tests {
     }
 
     #[test]
-    fn la_config_se_guarda_con_v2_y_en_orden() {
+    fn la_config_se_guarda_con_version_y_en_orden() {
         let c = McpConfig {
             enabled: true,
             cuentas: vec!["a".into()],
             grants: vec![ChatMcpGrant { account_id: "a".into(), conv: ChatConvRef::equipo(T1), nombre: "A".into(), at: 5.0 }],
             tokens: vec![("a".into(), "f".repeat(64))],
             enviar_siempre: None,
+            otros: Map::new(),
         };
         let s = c.a_json().to_string();
         assert_eq!(
             s,
-            format!(r#"{{"v":2,"enabled":true,"cuentas":["a"],"grants":[{{"accountId":"a","conv":{{"kind":"team","id":"{T1}"}},"nombre":"A","at":5}}],"tokens":{{"a":"{}"}}}}"#, "f".repeat(64))
+            format!(r#"{{"version":1,"enabled":true,"cuentas":["a"],"grants":[{{"accountId":"a","conv":{{"kind":"team","id":"{T1}"}},"nombre":"A","at":5}}],"tokens":{{"a":"{}"}}}}"#, "f".repeat(64))
         );
         assert_eq!(parsear_config(&c.a_json()), c);
     }
@@ -662,6 +678,16 @@ mod tests {
         assert_eq!(c.enviar_siempre, None);
         assert!(c.enabled && c.grants.len() == 1);
         assert!(c.a_json().get("enviarSiempre").is_none());
+    }
+
+    #[test]
+    fn el_v_viejo_no_se_vuelve_a_escribir_y_lo_desconocido_se_conserva() {
+        let c = parsear_config(&json!({"version": 1, "v": 2, "enabled": true, "nuevo": {"x": 1}}));
+        let escrito = c.a_json();
+        assert!(escrito.get("v").is_none());
+        assert_eq!(escrito["version"], 1);
+        assert_eq!(escrito["nuevo"], json!({"x": 1}));
+        assert_eq!(parsear_config(&escrito), c);
     }
 
     #[test]

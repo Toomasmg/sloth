@@ -1,8 +1,7 @@
 //! El arranque: carpeta de datos, logger, perfil activo (con sus migraciones) y la ruta del perfil con la que corre
 //! toda la sesión.
-use serde_json::json;
 use sloth_core::avisos::Avisos;
-use sloth_core::features::diagnostico::{hubo_cierre_inesperado, leer_sesion};
+use sloth_core::features::diagnostico::{hubo_cierre_inesperado, leer_sesion, sesion_a_json, sesion_futura};
 use sloth_core::features::redactar::{redactar, ContextoRedaccion};
 use sloth_core::logger_global as log;
 use sloth_core::perfiles_core::{IndicePerfiles, PERFIL_INICIAL_ID};
@@ -33,6 +32,8 @@ pub struct Arranque {
 pub struct MarcaDeSesion {
     archivo: PathBuf,
     inicio: u64,
+    /// La marca de una app más nueva no se pisa.
+    escribible: bool,
 }
 
 impl MarcaDeSesion {
@@ -47,7 +48,11 @@ impl MarcaDeSesion {
                 None
             }
         };
-        let marca = MarcaDeSesion { archivo, inicio: ahora_ms() };
+        let escribible = !sesion_futura(previa.as_deref());
+        if !escribible {
+            log::info("sesion", "sesion.json es de una versión más nueva de Sloth: no se marca esta sesión");
+        }
+        let marca = MarcaDeSesion { archivo, inicio: ahora_ms(), escribible };
         marca.escribir(false);
         (marca, hubo_cierre_inesperado(leer_sesion(previa.as_deref())))
     }
@@ -59,7 +64,10 @@ impl MarcaDeSesion {
     }
 
     fn escribir(&self, limpia: bool) {
-        if let Err(e) = escribir_json_atomico(&self.archivo, &json!({ "inicio": self.inicio, "limpia": limpia })) {
+        if !self.escribible {
+            return;
+        }
+        if let Err(e) = escribir_json_atomico(&self.archivo, &sesion_a_json(self.inicio, limpia)) {
             log::error("sesion", e);
         }
     }
@@ -156,7 +164,22 @@ mod tests {
         assert!(!crash, "la segunda cerró bien");
         let guardada: serde_json::Value = serde_json::from_str(&fs::read_to_string(raiz.join("logs").join("sesion.json")).unwrap()).unwrap();
         assert_eq!(guardada["limpia"], false);
+        assert_eq!(guardada["version"], 1);
         assert!(guardada["inicio"].as_u64().unwrap() >= primera.inicio);
+        let _ = fs::remove_dir_all(&raiz);
+    }
+
+    #[test]
+    fn la_marca_de_una_version_mas_nueva_no_se_pisa() {
+        let raiz = carpeta("sesion-futura");
+        let archivo = raiz.join("logs").join("sesion.json");
+        fs::create_dir_all(archivo.parent().unwrap()).unwrap();
+        let futura = r#"{"version":9,"inicio":1,"limpia":false}"#;
+        fs::write(&archivo, futura).unwrap();
+        let (marca, crash) = MarcaDeSesion::iniciar(&raiz);
+        assert!(!crash);
+        marca.cerrar();
+        assert_eq!(fs::read_to_string(&archivo).unwrap(), futura);
         let _ = fs::remove_dir_all(&raiz);
     }
 
