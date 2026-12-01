@@ -924,7 +924,7 @@ export function App(): React.JSX.Element {
               disabled={navDest !== 'espacios'}
               onClick={toggleSide}
             />
-            <LogoMark size={26} />
+            <LogoMark size={36} />
             <nav className="sl-where" aria-label="Ubicación">
               {navDest !== 'espacios' ? (
                 <strong>{NAV_LABEL[navDest]}</strong>
@@ -943,6 +943,7 @@ export function App(): React.JSX.Element {
             <PaletteBar />
           </div>
           <div className="sl-top-right">
+            <TitlebarOnly name="perfiles" />
             <div className="sl-top-status" role="status" aria-live="polite">
               {pendingPerms > 0 && (
                 <button type="button" className="sl-sum is-waiting" onClick={() => openPermissionReview()} aria-label={permsLabel} title={`${permsLabel}. Revisar los pedidos de permiso`}>
