@@ -89,7 +89,6 @@ import { useFolderDrop } from './useFolderDrop'
 import './workspace.css'
 import { cleanError, STATE_LABEL } from './format'
 import {
-  BroadcastIcon,
   BranchIcon,
   ChatIcon,
   CloseIcon,
@@ -934,8 +933,6 @@ export function App(): React.JSX.Element {
     if (maximized) setMaximized(null)
     setLayoutMsg(`Distribución ${LAYOUT_LABEL[k]}: hasta ${LAYOUT_CAP[k]} ${LAYOUT_CAP[k] === 1 ? 'panel' : 'paneles'} a la vista. El resto queda en pestañas.`)
   }
-  const openBroadcast = (): void =>
-    workspaces.length ? runFeatureCommand('broadcast:open', uiCtx) : notifyError('Abrí un espacio con la terminal para mandarle un mensaje.')
 
   // Ubicación corta en la barra superior: el destino, o «cuenta › espacio» del panel enfocado.
   const focusedAccId = focused ? (isLoginPane(focused) ? accountIdFromLoginPane(focused) : wsById.get(focused)?.accountId) : undefined
@@ -1083,6 +1080,8 @@ export function App(): React.JSX.Element {
                   scope={tabsRef}
                   onSelect={selectPane}
                   onHide={hideTab}
+                  onClose={hideTab}
+                  onNew={() => (accounts.length ? setNewWsMode('normal') : openSettings('cuentas'))}
                   onPointerDown={tabDrag.onPointerDown}
                   onMenu={(id, x, y) =>
                     setCtxMenu({ paneId: id, from: 'pane', x, y, back: () => tabsRef.current?.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(id)}"]`)?.focus() })
@@ -1100,10 +1099,6 @@ export function App(): React.JSX.Element {
                       }}
                     />
                   )}
-                  <button type="button" className="sl-bcast" onClick={openBroadcast} aria-label="Enviar a varios espacios" title={`Mandar un mensaje a varios espacios (${comboLabel('broadcast')})`}>
-                    <BroadcastIcon size={14} aria-hidden="true" />
-                    <span className="sl-tabbar-texto">Enviar a varios</span>
-                  </button>
                   {anchoAviso && (
                     <span className="sl-layout-aviso" role="status" title={anchoAviso}>
                       <WarningIcon size={14} />

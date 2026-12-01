@@ -145,7 +145,7 @@ test.describe('uso real', () => {
       await shot(page, name)
       await esc(page)
     }
-    await boton(page, 'Enviar a varios espacios').click()
+    await page.keyboard.press('Control+Shift+B')
     await shot(page, 'enviar-a-varios')
     await esc(page)
     await boton(page, /^Chat del equipo/).click()

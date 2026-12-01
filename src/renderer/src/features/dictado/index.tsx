@@ -112,17 +112,6 @@ const ui: FeatureUi = {
   PaneHeader: BotonDictado,
   PaneBanner: AvisosDictado,
   Global: AtajoDictado,
-  paneActions: (_ctx, paneId) => [
-    {
-      id: 'dictado',
-      label: 'Dictar con la voz',
-      group: 'editar',
-      order: 90,
-      icon: <MicrophoneIcon size={15} aria-hidden="true" />,
-      shortcut: comboLabel('dictado'),
-      run: () => alternar(paneId)
-    }
-  ],
   commands: (ctx) => [
     {
       id: 'dictado:alternar',

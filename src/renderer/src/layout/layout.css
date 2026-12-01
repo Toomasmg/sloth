@@ -46,6 +46,7 @@ body.is-resizing-row * {
   flex: 1 1 auto;
   min-width: 0;
   height: 100%;
+  align-items: flex-end;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
@@ -53,20 +54,27 @@ body.is-resizing-row * {
 .pane-tabs::-webkit-scrollbar {
   display: none;
 }
+.pane-tab-wrap {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  /* Con menos, el título queda en una letra: mejor que la tira se desplace. */
+  min-width: 96px;
+  max-width: 220px;
+  height: var(--s-6);
+}
 .pane-tab {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--s-2);
-  flex: 0 1 auto;
-  /* Con menos, el título queda en una letra: mejor que la tira se desplace. */
-  min-width: 96px;
-  max-width: 220px;
-  padding: 0 var(--s-3);
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 var(--s-6) 0 var(--s-3);
   border: none;
   background: transparent;
   color: var(--text-3);
-  font-size: var(--fs-12);
+  font-size: var(--fs-13);
   border-radius: var(--r-md) var(--r-md) 0 0;
   cursor: pointer;
   transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
@@ -107,6 +115,52 @@ body.is-resizing-row * {
 }
 .pane-tab.active .pane-tab-title {
   font-weight: 600;
+}
+.pane-tab-x {
+  position: absolute;
+  top: 50%;
+  right: var(--s-2);
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--h-xs);
+  height: var(--h-xs);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.pane-tab-x:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.pane-tab-new {
+  flex: none;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--h-sm);
+  height: var(--h-sm);
+  margin-left: var(--s-1);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.pane-tab-new:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.pane-tab-new:focus-visible,
+.pane-tab-x:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
 }
 .pane-tab-n {
   flex: none;

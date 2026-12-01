@@ -65,7 +65,12 @@ const PANTALLAS: Pantalla[] = [
   },
   {
     nombre: 'Enviar a varios espacios',
-    abrir: (page) => desdeBoton(page, 'Enviar a varios espacios'),
+    abrir: async (page) => {
+      const b = page.getByRole('tab').first()
+      await b.focus()
+      await page.keyboard.press('Control+Shift+B')
+      return b
+    },
     contenedor: dialogo('Enviar a varios espacios'),
     salida: botonCerrar
   },
