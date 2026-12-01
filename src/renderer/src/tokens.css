@@ -32,16 +32,18 @@
   --h-lg: 40px;
   --pane-head-h: 36px;
   --row-min-h: 48px;
-  --side-w: 264px;
+  --side-w: 336px;
   /* Marco de la ventana: barra superior, riel de navegación y barra de estado. */
-  --top-h: 48px;
-  --rail-w: 48px;
+  --top-h: 56px;
+  --rail-w: 64px;
   --status-h: 28px;
 
   /* ---------- Radios ---------- */
   --r-sm: 4px;
   --r-md: 6px;
   --r-lg: 10px;
+  --r-xl: 14px;
+  --r-2xl: 16px;
   --r-full: 999px;
 
   /* ---------- Movimiento ---------- */
@@ -99,6 +101,7 @@
   --danger-soft: rgba(255, 138, 138, 0.14);
   --team: #b59cff;
   --team-soft: rgba(181, 156, 255, 0.14);
+  --cuenta-pro: #7fc4d4;
   --info: #a9c7ff;
   --info-soft: rgba(138, 180, 255, 0.14);
 
@@ -182,15 +185,15 @@ html[data-density='comfortable'] {
 
 /* ---------- Tema claro: misma estructura que el oscuro ---------- */
 html[data-theme='light'] {
-  --bg: #f6f6f4;
-  --sunken: #ededea;
-  --surface: #ededea;
+  --bg: #f3f4f7;
+  --sunken: #eceff5;
+  --surface: #ffffff;
   --raised: #ffffff;
   --overlay: #ffffff;
 
-  --text: #1d2027;
-  --text-2: #434a57;
-  --text-3: #5c6270;
+  --text: #14161c;
+  --text-2: #4a5060;
+  --text-3: #5a6070;
   --placeholder: #626775;
 
   --divider: rgba(16, 22, 34, 0.08);
@@ -200,16 +203,16 @@ html[data-theme='light'] {
   --accent: #2862d0;
   --accent-fg: #ffffff;
   --accent-soft: rgba(40, 98, 208, 0.12);
-  --working: #2862d0;
-  --working-soft: rgba(40, 98, 208, 0.12);
-  --waiting: #9e5700;
-  --waiting-soft: rgba(163, 90, 0, 0.12);
-  --done: #187752;
-  --done-soft: rgba(26, 127, 87, 0.12);
-  --danger: #c62828;
-  --danger-soft: rgba(198, 40, 40, 0.1);
-  --team: #6f4fd6;
-  --team-soft: rgba(111, 79, 214, 0.12);
+  --working: #2f6fe0;
+  --working-soft: rgba(47, 111, 224, 0.12);
+  --waiting: #b4690a;
+  --waiting-soft: rgba(180, 105, 10, 0.12);
+  --done: #0b7f58;
+  --done-soft: rgba(11, 127, 88, 0.12);
+  --danger: #d23a3a;
+  --danger-soft: rgba(210, 58, 58, 0.12);
+  --team: #6a4bd6;
+  --team-soft: rgba(106, 75, 214, 0.12);
   --info: #2862d0;
   --info-soft: rgba(40, 98, 208, 0.12);
 
@@ -219,10 +222,10 @@ html[data-theme='light'] {
   --scrim: rgba(18, 22, 32, 0.28);
 
   --brand-glow: 0 0 0 3px rgba(40, 98, 208, 0.28);
-  --surface-2: #e8e8e4;
-  --card-hover: #f3f3f0;
-  --surface-hover: #ebebe7;
-  --muted: #e2e2dd;
+  --surface-2: #eceff5;
+  --card-hover: #f1f3f7;
+  --surface-hover: #e6e9f0;
+  --muted: #dfe3ec;
   --input-bg: #ffffff;
   --btn-2: #ffffff;
   --open-bg: rgba(16, 22, 34, 0.03);
@@ -244,9 +247,9 @@ html[data-theme='light'] {
   --backdrop-soft: rgba(18, 22, 32, 0.22);
   --toast-bg: #fdf0f0;
   --toast-border: rgba(198, 40, 40, 0.25);
-  --panes-bg: #e6e6e2;
+  --panes-bg: #eceef3;
   --pane-bg: #ffffff;
-  --search-bg: #ebebe7;
+  --search-bg: #eceff5;
   --seg-on: #ffffff;
   --perm-bg: #fdf7ec;
   --chip-bg: rgba(16, 22, 34, 0.06);
