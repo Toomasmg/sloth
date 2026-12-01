@@ -5,8 +5,8 @@ import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 
 /**
- * Medidas, no capturas de referencia: a 900×560 (el mínimo de la ventana) y a 1280×800 el panel lateral
- * no le quita sitio a las terminales, el commit de Git queda a la vista y las páginas dejan filas de lista.
+ * Medidas, no capturas de referencia: a 900×560 (el mínimo de la ventana) el panel lateral es una hoja y
+ * a 1280×800 va fijo; en ningún caso le quita sitio de más a las terminales, el commit de Git queda a la vista y las páginas dejan filas de lista.
  * Con SLOTH_SHOTS=<carpeta> además guarda capturas sueltas (para comparar antes/después a mano).
  */
 
@@ -50,13 +50,13 @@ test.describe('paneles y panel lateral', () => {
     for (const a of anchos) expect(a).toBeGreaterThanOrEqual(400)
   })
 
-  test('a 900 px abrir el panel lateral deja un solo panel a la vista, sin pisar la preferencia', async ({ sloth: { app, page } }) => {
+  test('a 900 px abrir el panel lateral lo muestra como hoja encima de los dos paneles, sin pisar la preferencia', async ({ sloth: { app, page } }) => {
     await tamano(app, page, 900, 560)
     await page.getByRole('button', { name: /barra lateral/ }).first().click()
     await expect(page.locator('.sl-side')).toBeVisible()
     await foto(page, 'paneles-900x560-con-lateral')
-    await expect(page.locator('.panes-area > .pane:visible')).toHaveCount(1)
-    await expect(page.locator('.sl-layout-aviso')).toContainText('Se ve 1 de 2')
+    await expect(page.locator('.panes-area > .pane:visible')).toHaveCount(2)
+    await expect(page.locator('.sl-layout-aviso')).toHaveCount(0)
     await tamano(app, page, 1280, 800)
     await expect(page.locator('.sl-layout-aviso')).toHaveCount(0)
     await expect(page.locator('.sl-side')).toBeVisible()

@@ -23,6 +23,7 @@ import { Badge, Button, EmptyState as EmptyStateBase } from './ui'
 import { openSettings } from './features/settings/bus'
 import { openHelp } from './features/help/bus'
 import { seAtiende } from './atajos-terminal'
+import { captureOpener } from './return-focus'
 import { comboLabel, isCapturingShortcut, keyTokenOf, matchShortcut } from './shortcuts'
 import type { ShortcutId } from '../../shared/settings-model'
 import { GlobalSlot, PaneBannerSlot, PaneHeaderSlot, TitlebarOnly } from './features/slots'
@@ -62,11 +63,11 @@ import {
   type Sizes,
   type ViewMode
 } from './layout/logic'
-import { onEqualize, safeStorage, setViewMode, useViewMode } from './layout/store'
+import { onEqualize, requestPanesFit, safeStorage, setViewMode, useViewMode } from './layout/store'
 import { useReorderDrag } from './layout/useReorderDrag'
 import { Separators } from './layout/Separators'
 import { SIDE_DEFAULT, SideResizer, clampSide, sideMax } from './layout/SideResizer'
-import { SIDE_AUTO_BELOW_PX, avisoAncho, capForWidth, sideVisible } from './layout/ancho-minimo'
+import { SIDE_SHEET_BELOW_PX, avisoAncho, capForWidth, modoPanel, sideVisible } from './layout/ancho-minimo'
 import { SleepingCard } from './SleepingCard'
 import { openRamas } from './features/worktrees/store'
 import { openHistory } from './features/history/index'
@@ -99,7 +100,6 @@ import {
   MaximizeIcon,
   PencilIcon,
   PermissionIcon,
-  SidebarIcon,
   TrashIcon,
   UpdateIcon,
   WarningIcon,
@@ -166,6 +166,42 @@ export function App(): React.JSX.Element {
   }, [])
   const sideWidth = clampSide(sideW, winW)
   const sideShown = sideVisible(sideShownPref, sideNarrowOpen, winW)
+  const sideMode = modoPanel(winW, sideShown)
+  const eligioEspacio = useRef(false)
+  useEffect(() => {
+    document.body.classList.add('is-animating-side')
+    const t = setTimeout(() => {
+      document.body.classList.remove('is-animating-side')
+      requestPanesFit()
+    }, 280)
+    return () => {
+      clearTimeout(t)
+      document.body.classList.remove('is-animating-side')
+    }
+  }, [sideMode])
+  useEffect(() => {
+    if (sideMode !== 'hoja') return
+    eligioEspacio.current = false
+    const restore = captureOpener()
+    document.querySelector<HTMLElement>('.sl-side [data-nav][tabindex="0"]')?.focus()
+    const onKey = (e: KeyboardEvent): void => {
+      // Con el foco en la terminal, Esc es de la shell: solo cierra si el foco está en la hoja.
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.modal-backdrop')) return
+      if (!document.activeElement?.closest('.sl-side')) return
+      e.preventDefault()
+      setSideNarrowOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      if (!eligioEspacio.current) {
+        restore()
+        return
+      }
+      eligioEspacio.current = false
+      setTimeout(() => document.querySelector<HTMLElement>('.pane.focused .xterm-helper-textarea')?.focus(), 0)
+    }
+  }, [sideMode])
   const sideBodyRef = useRef<HTMLDivElement>(null)
   const setSideWidth = (w: number): void => {
     const v = clampSide(w, window.innerWidth)
@@ -671,7 +707,7 @@ export function App(): React.JSX.Element {
   // la shell no usa (ver atajos-terminal.ts). Ctrl+K y Ctrl+, están en su propio componente.
   const toggleSide = (): void => {
     const next = !sideShown
-    if (window.innerWidth < SIDE_AUTO_BELOW_PX) return setSideNarrowOpen(next)
+    if (window.innerWidth < SIDE_SHEET_BELOW_PX) return setSideNarrowOpen(next)
     setSideShown(next)
     writeStorage(SIDEBAR_KEY, next ? '1' : '0')
   }
@@ -916,14 +952,6 @@ export function App(): React.JSX.Element {
         <header className="sl-top">
           <h1 className="sr-only">Sloth</h1>
           <div className="sl-top-left">
-            <IconButton
-              label={sideShown ? 'Ocultar la barra lateral' : winW < SIDE_AUTO_BELOW_PX ? 'Mostrar la barra lateral (bajo 1000 px de ancho arranca plegada)' : 'Mostrar la barra lateral'}
-              shortcut={comboLabel('sidebar')}
-              icon={<SidebarIcon size={17} />}
-              pressed={sideShown}
-              disabled={navDest !== 'espacios'}
-              onClick={toggleSide}
-            />
             <LogoMark size={36} />
             <nav className="sl-where" aria-label="Ubicación">
               {navDest !== 'espacios' ? (
@@ -997,10 +1025,11 @@ export function App(): React.JSX.Element {
           </div>
         </header>
 
-        <NavRail />
+        <NavRail sideShown={sideShown} sideDisabled={navDest !== 'espacios'} onToggleSide={toggleSide} />
 
-        <div ref={sideBodyRef} className={`sl-body ${sideShown ? '' : 'no-side'}`} style={{ '--side-w': `${sideWidth}px` } as CSSProperties}>
+        <div ref={sideBodyRef} className={`sl-body ${sideMode === 'oculto' ? 'no-side' : sideMode === 'hoja' ? 'is-sheet' : ''}`} style={{ '--side-w': `${sideWidth}px` } as CSSProperties}>
           <Sidebar
+            oculto={sideMode === 'oculto'}
             accounts={accounts}
             workspaces={workspaces}
             statuses={statuses}
@@ -1013,7 +1042,13 @@ export function App(): React.JSX.Element {
             editingId={renaming?.from === 'side' ? renaming.id : null}
             permisos={(id) => permsByWs.get(id)?.length ?? 0}
             colorOf={colorOf}
-            onOpen={openPane}
+            onOpen={(id) => {
+              openPane(id)
+              if (sideMode === 'hoja') {
+                eligioEspacio.current = true
+                setSideNarrowOpen(false)
+              }
+            }}
             onStartRename={(id) => setRenaming({ id, from: 'side' })}
             onRenameDone={(ws, next) => endRename(ws, 'side', next)}
             onMenu={openSideMenu}
@@ -1219,7 +1254,8 @@ export function App(): React.JSX.Element {
               {layoutMsg}
             </div>
           </main>
-          {sideShown && <SideResizer width={sideWidth} max={sideMax(winW)} bodyRef={sideBodyRef} onChange={setSideWidth} />}
+          {sideMode === 'hoja' && <div className="sl-scrim" aria-hidden="true" onClick={() => setSideNarrowOpen(false)} />}
+          {sideMode === 'fijo' && <SideResizer width={sideWidth} max={sideMax(winW)} bodyRef={sideBodyRef} onChange={setSideWidth} />}
         </div>
 
         <footer className="sl-status" aria-label="Estado">

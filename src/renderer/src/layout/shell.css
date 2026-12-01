@@ -246,6 +246,13 @@
   background: var(--hover);
   color: var(--text);
 }
+.sl-rail-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.sl-rail-btn[aria-pressed='true'] {
+  color: var(--text);
+}
 .sl-rail-btn.is-on {
   background: var(--accent-soft);
   color: var(--text);
@@ -287,10 +294,49 @@
   margin-right: var(--side-panel-w, 0px);
 }
 .sl-body.no-side {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: 0 minmax(0, 1fr);
 }
 .sl-body.no-side > .sl-side {
-  display: none;
+  visibility: hidden;
+  overflow: hidden;
+}
+.sl-body.no-side > .sl-side > * {
+  opacity: 0;
+  transform: translateX(-24px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sl-body {
+    transition: grid-template-columns 0.24s var(--ease);
+  }
+  body.is-resizing-side .sl-body {
+    transition: none;
+  }
+  .sl-side > * {
+    transition: opacity 0.24s var(--ease), transform 0.24s var(--ease);
+  }
+  .sl-body > .sl-side {
+    transition: visibility 0.24s;
+  }
+}
+
+/* Bajo 1280 px la lista no empuja los paneles: se abre encima, pegada al riel. */
+.sl-body.is-sheet {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sl-body.is-sheet > .sl-side {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: min(var(--side-w), 100%);
+  z-index: var(--z-panel);
+  box-shadow: var(--e-2);
+}
+.sl-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: calc(var(--z-panel) - 1);
+  background: var(--scrim);
 }
 
 /* Tirador del borde derecho de la barra lateral: zona de 6 px, línea de 1 px (acento al usarlo). */
@@ -684,6 +730,9 @@ body.is-resizing-side .panes {
   .sl-body.no-side {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
+  }
+  .sl-body.no-side > .sl-side {
+    display: none;
   }
   .sl-resize,
   .sl-status-keys,

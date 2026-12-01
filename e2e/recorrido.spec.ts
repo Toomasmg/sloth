@@ -106,7 +106,7 @@ test.describe('uso real', () => {
     await page.getByRole('tab', { name: /^web,/ }).click({ button: 'right' })
     await shot(page, 'menu-pestana')
     await esc(page)
-    await page.locator('.sl-foot').getByRole('button', { name: /Nuevo espacio/ }).click()
+    await page.locator('.sl-side').getByRole('button', { name: /^Nuevo espacio en/ }).first().click()
     await shot(page, 'nuevo-espacio')
     await esc(page)
   })

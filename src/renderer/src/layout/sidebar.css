@@ -118,31 +118,29 @@
   }
 }
 
-/* Cuenta: grupo sin caja. Su color (--acc) vive en el avatar y en la barra de las filas abiertas.
-   --bar es ese color para la barra: en tema claro se oscurece para que se note sobre el fondo. */
+/* Cuenta: sección con un degradado de su color (--acc), que también pinta el avatar y la línea del árbol.
+   --bar es ese color para la línea: en tema claro se oscurece para que se note sobre el fondo. */
 .sl-acc {
   --acc: var(--accent);
   --bar: var(--acc);
   /* Donde empieza el avatar: flecha y márgenes del encabezado. Las filas se alinean con él. */
   --sl-indent: calc(var(--s-1) * 2 + var(--s-4));
-  padding-bottom: var(--s-1);
+  --sl-avatar: 44px;
+  padding-bottom: var(--s-2);
+  border-radius: var(--r-2xl);
+  background: linear-gradient(165deg, color-mix(in srgb, var(--acc) 18%, transparent), transparent 85%);
 }
 html[data-theme='light'] .sl-acc {
   --bar: color-mix(in srgb, var(--acc) 55%, var(--text));
 }
 .sl-acc + .sl-acc {
-  margin-top: var(--s-1);
+  margin-top: var(--s-3);
 }
-/* El encabezado se queda arriba mientras se recorren los espacios de su cuenta. El contenedor
-   permite que el plan se acomode según el ancho real del panel, no el de la ventana. */
+/* El contenedor permite que el plan se acomode según el ancho real del panel, no el de la ventana. */
 .sl-acc-head {
-  position: sticky;
-  top: 0;
-  z-index: var(--z-pane);
   display: flex;
   align-items: center;
-  min-height: var(--h-md);
-  background: var(--surface);
+  min-height: calc(var(--sl-avatar) + var(--s-3));
   container: sl-acc-head / inline-size;
 }
 .sl-acc-toggle {
@@ -189,21 +187,19 @@ html[data-theme='light'] .sl-acc {
 .sl-acc-toggle:hover .sl-acc-chev {
   color: var(--text-2);
 }
-/* El color se aplica como tinte y no como relleno: sirve igual con cualquier color elegido y en los dos temas. */
 .sl-avatar {
   position: relative;
-  width: 20px;
-  height: 20px;
-  margin-right: var(--s-1);
+  width: var(--sl-avatar);
+  height: var(--sl-avatar);
+  margin-right: var(--s-2);
   flex: none;
   display: grid;
   place-items: center;
-  border-radius: var(--r-full);
-  font-size: var(--fs-11);
+  border-radius: var(--r-xl);
+  font-size: var(--fs-18);
   font-weight: 700;
-  color: var(--text);
-  background: color-mix(in srgb, var(--acc) 30%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acc) 70%, transparent);
+  color: var(--on-accent);
+  background: var(--acc);
 }
 .sl-acc-toggle[aria-expanded='false'] .sl-avatar {
   opacity: 0.7;
@@ -233,6 +229,13 @@ html[data-theme='light'] .sl-acc {
   overflow: hidden;
   line-height: 20px;
 }
+.sl-acc-id .sl-acc-plan {
+  align-self: center;
+  padding: 0;
+  box-shadow: none;
+  color: color-mix(in srgb, var(--bar) 80%, var(--text));
+  background: transparent;
+}
 .sl-acc-id.is-off {
   flex-wrap: nowrap;
   align-items: center;
@@ -252,7 +255,7 @@ html[data-theme='light'] .sl-acc {
 .sl-acc-cupo {
   flex: 1 1 100%;
   line-height: 14px;
-  margin-bottom: 2px;
+  margin-top: var(--s-1);
 }
 .sl-acc-name {
   flex: 0 1 auto;
@@ -356,8 +359,12 @@ html[data-theme='light'] .sl-acc {
 
 .sl-list {
   list-style: none;
-  margin: 0;
+  margin: 0 var(--s-2) 0 calc(var(--sl-indent) + var(--sl-avatar) / 2 - 1px);
   padding: 0;
+  border-left: 1.5px solid var(--bar);
+}
+.sl-list .sl-row {
+  padding-left: var(--s-3);
 }
 .sl-li {
   position: relative;
@@ -523,12 +530,7 @@ html[data-theme='light'] .sl-ico:not(.has-emoji)::before {
   padding: var(--s-1) 0;
 }
 
-.sl-foot {
-  flex: none;
-  padding: var(--s-2);
-  box-shadow: inset 0 1px 0 var(--divider);
-}
-/* «Nuevo espacio»: una fila de acción silenciosa, como las del menú. El atajo se ve como tecla. */
+/* Botón de acción del panel. */
 .sl-newbtn {
   width: 100%;
   height: var(--h-md);
