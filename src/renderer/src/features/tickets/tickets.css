@@ -517,7 +517,7 @@
   white-space: nowrap;
 }
 
-/* Chip de espacio (broadcast): en la fila, 20 px; en el detalle, 26 px. */
+/* Chip de espacio (estado del espacio): en la fila, 20 px; en el detalle, 26 px. */
 .f-tickets-space {
   margin-left: auto;
   min-width: 0;

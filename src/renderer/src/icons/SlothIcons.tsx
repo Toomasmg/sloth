@@ -228,19 +228,6 @@ export function EditorIcon(props: SlothIconProps) {
   )
 }
 
-/** Enviar a todos */
-export function BroadcastIcon(props: SlothIconProps) {
-  return (
-    <Base {...props}>
-      <path d="M7.5 12H18M7.5 11l10-5.5M7.5 13l10 5.5" />
-      <circle cx="5.5" cy="12" r="2" fill="currentColor" stroke="none" />
-      <circle cx="19.5" cy="12" r="1.6" fill="currentColor" stroke="none" />
-      <circle cx="19" cy="4.8" r="1.6" fill="currentColor" stroke="none" />
-      <circle cx="19" cy="19.2" r="1.6" fill="currentColor" stroke="none" />
-    </Base>
-  )
-}
-
 /** Más */
 export function MoreIcon(props: SlothIconProps) {
   return (
@@ -863,7 +850,6 @@ export const SLOTH_ICONS = {
   Maximize: MaximizeIcon,
   Sidebar: SidebarIcon,
   Editor: EditorIcon,
-  Broadcast: BroadcastIcon,
   More: MoreIcon,
   Account: AccountIcon,
   AddAccount: AddAccountIcon,

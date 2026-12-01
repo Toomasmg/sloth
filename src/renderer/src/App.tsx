@@ -28,7 +28,7 @@ import { comboLabel, isCapturingShortcut, keyTokenOf, matchShortcut } from './sh
 import type { ShortcutId } from '../../shared/settings-model'
 import { GlobalSlot, PaneBannerSlot, PaneHeaderSlot, TitlebarOnly } from './features/slots'
 import { openPermissionReview } from './features/permissions/store'
-import { PaletteBar, runFeatureCommand } from './features/palette'
+import { PaletteBar } from './features/palette'
 import { TerminalView } from './TerminalView'
 import { NewWorkspaceDialog } from './NewWorkspaceDialog'
 import { ConfirmDialog, type ConfirmRequest } from './ConfirmDialog'
@@ -717,8 +717,7 @@ export function App(): React.JSX.Element {
     newWs: () => {},
     rename: (): boolean => false,
     layout: (_m: ViewMode) => {},
-    chat: () => {},
-    broadcastNow: () => {}
+    chat: () => {}
   })
   winKeys.current = {
     side: toggleSide,
@@ -730,11 +729,7 @@ export function App(): React.JSX.Element {
       return true
     },
     layout: (m) => pickLayout(m),
-    chat: () => openChat(),
-    broadcastNow: () => {
-      runFeatureCommand('broadcast:open', uiCtx)
-      focusBroadcastText()
-    }
+    chat: () => openChat()
   }
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -745,7 +740,7 @@ export function App(): React.JSX.Element {
       // Qué atajos andan con la terminal enfocada (y que AltGr o una composición no los disparen) lo decide atajos-terminal.ts.
       if (!seAtiende({ ctrlKey: e.ctrlKey, altKey: e.altKey, shiftKey: e.shiftKey, altGraph: e.getModifierState('AltGraph'), isComposing: e.isComposing, key: keyTokenOf(e) }, enTerminal)) return
       // Con la terminal enfocada la tecla no tiene que llegar a xterm (la shell recibiría ^N, un CR…); afuera no se corta
-      // la propagación para no pisar los onKeyDown de React de los diálogos (p. ej. Ctrl+Shift+Enter en Enviar a varios).
+      // la propagación para no pisar los onKeyDown de React de los diálogos.
       const swallow = (ev: KeyboardEvent): void => {
         ev.preventDefault()
         if (enTerminal) ev.stopPropagation()
@@ -758,9 +753,6 @@ export function App(): React.JSX.Element {
       } else if (matchShortcut('help', e)) {
         e.preventDefault()
         openHelp('ayuda')
-      } else if (matchShortcut('broadcastNow', e)) {
-        swallow(e)
-        k.broadcastNow()
       } else if (matchShortcut('sidebar', e)) {
         e.preventDefault()
         k.side()
@@ -1368,13 +1360,6 @@ function focusVisiblePane(n: number): void {
     .map((el) => ({ el, r: el.getBoundingClientRect() }))
     .sort((a, b) => (Math.abs(a.r.top - b.r.top) > 8 ? a.r.top - b.r.top : a.r.left - b.r.left))
   panes[n - 1]?.el.querySelector<HTMLElement>('.xterm-helper-textarea')?.focus()
-}
-
-/** Enfoca el mensaje de «Enviar a varios espacios»; el diálogo se carga recién al abrirlo, así que reintenta. */
-function focusBroadcastText(tries = 30): void {
-  const ta = document.getElementById('f-broadcast-text')
-  if (ta) ta.focus()
-  else if (tries > 0) requestAnimationFrame(() => focusBroadcastText(tries - 1))
 }
 
 /** Enfoca la terminal de un panel; si recién se muestra, reintenta un par de cuadros. */

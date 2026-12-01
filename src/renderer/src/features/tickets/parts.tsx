@@ -1,6 +1,6 @@
 import { memo } from 'react'
 import { SpaceIcon } from '../../icons/SlothIcons'
-import { SPACE_CHIP, SPACE_LABEL, type SpaceStatus } from '../broadcast/state'
+import { SPACE_CHIP, SPACE_LABEL, type SpaceStatus } from './estado-espacio'
 import { prioRank, tintFor, type Categoria } from './model'
 
 /** Piezas compartidas por la lista y el detalle de tickets. */

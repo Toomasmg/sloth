@@ -16,8 +16,8 @@ pub const SHELLS: [&str; 4] = ["PowerShell 7", "Windows PowerShell", "Git Bash",
 pub const EDITORS: [&str; 4] = ["VS Code", "Cursor", "Windsurf", "Bloc de notas"];
 pub const SOUND_NAMES: [&str; 3] = ["Gota", "Campana suave", "Clic"];
 pub const UPDATE_CHANNELS: [&str; 2] = ["estable", "beta"];
-pub const SHORTCUT_IDS: [&str; 16] = [
-    "palette", "new", "sidebar", "broadcast", "layout", "settings", "chat", "history", "rename", "help", "focus1", "focus2", "focus3", "focus4", "broadcastNow", "dictado",
+pub const SHORTCUT_IDS: [&str; 14] = [
+    "palette", "new", "sidebar", "layout", "settings", "chat", "history", "rename", "help", "focus1", "focus2", "focus3", "focus4", "dictado",
 ];
 pub const SLEEP_MINUTES: [f64; 5] = [0.0, 15.0, 30.0, 60.0, 120.0];
 pub const SECTIONS: [&str; 8] = ["apariencia", "terminal", "cuentas", "general", "notif", "atajos", "updates", "rendimiento"];

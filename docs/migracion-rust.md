@@ -35,7 +35,7 @@ también Rust, así las dos implementaciones se prueban contra el mismo archivo.
    (`window-state`), ajustes (`settings-model`, `settings`), y el equivalente de `index.ts` (registro de features,
    `state:get`, cuentas y espacios).
 3. **Features chicas y aisladas**: sleep, rendimiento, help, avisos, diagnostico, onboarding, move-account,
-   templates, report, permissions, broadcast.
+   templates, report, permissions.
 4. **Features medianas**: history, git, worktrees, prs, team-config, team, perfiles, export-import, tickets, dictado.
 5. **Features grandes**: chat (`chat`, `chat-data`, `chat-mcp`, `chat-auth`...), celular (servidor, remoto, terminal,
    página web), updater y tray (conectados en Rust: `handlers/updater.rs` y `handlers/tray.rs`).
@@ -70,7 +70,7 @@ dependencias comunes se compilan una vez.
 
 Conectado: `git` (26 canales), `help` (2), `report` (4), `team-config` (11), `prs` (9), `chat` (42), `history` (9),
 `templates` (10), `worktrees` (7), `dictado` (2), `export-import` (10), `onboarding` (6), `tickets` (20),
-`team` (4), `tray` (2), `updater` (7), `broadcast` (2), `avisos` (1) y el núcleo
+`team` (4), `tray` (2), `updater` (7), `avisos` (1) y el núcleo
 (`src-tauri/src/handlers_estado.rs`): `state:get`, `permission:pending`, `daemon:info`, `daemon:shutdown`, `accounts:add`,
 `accounts:setShareSetup`, `accounts:remove`, `accounts:statuses`, `accounts:agentes`, `accounts:usage`,
 `accounts:limitesCodex`, `accounts:setLimitesExperimentales`, `accounts:setAvisoDeTurno`, `workspaces:add|remove|update|reveal`, `ui:openPanes`,
@@ -143,8 +143,8 @@ de su estado: ver `FUNCIONES_DEL_NUCLEO`.
 - `avisos`: `feat:avisos:tomar` y el evento `feat:avisos:nuevos` salen de `sloth_core::avisos::Avisos::global()`, donde
   avisan el arranque, los archivos de Rust y las funciones de Rust (`handlers/avisos.rs`). Rust deja cada aviso en el
   log («avisos»), como Node.
-- `broadcast`: solo guarda los «Últimos envíos» (`features/broadcast.json`, por perfil); el envío lo hace la UI con
-  `pty:write`.
+- `broadcast`: retirado. Guardaba solo los «Últimos envíos»; su `features/broadcast.json` queda sin uso en la carpeta de datos
+  (no se borra ni se migra).
 - `help`: el changelog lo genera `src-tauri/build.rs` desde `src/shared/changelog.ts` (`scripts/changelog-json.mjs`, con
   Node) y entra con `include_str!`; no hay copia a mano.
 - `report`: la línea del daemon sale de `daemon:info` (1,5 s como mucho). La captura de la ventana no existe en Tauri

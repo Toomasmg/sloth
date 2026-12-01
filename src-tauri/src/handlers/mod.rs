@@ -7,7 +7,6 @@ use serde_json::Value;
 use std::sync::Arc;
 
 pub mod avisos;
-pub mod broadcast;
 pub mod celular;
 pub mod chat;
 pub mod comun;
@@ -46,7 +45,7 @@ pub fn a_json<T: Serialize>(r: Result<T, String>) -> Respuesta {
 }
 
 /// Las funciones que atienden los handlers.
-pub const FUNCIONES_EN_RUST: &[&str] = &[git::NOMBRE, help::NOMBRE, report::NOMBRE, team_config::NOMBRE, prs::NOMBRE, chat::NOMBRE, history::NOMBRE, templates::NOMBRE, worktrees::NOMBRE, dictado::NOMBRE, export_import::NOMBRE, onboarding::NOMBRE, tickets::NOMBRE, team::NOMBRE, tray::NOMBRE, updater::NOMBRE, broadcast::NOMBRE, avisos::NOMBRE];
+pub const FUNCIONES_EN_RUST: &[&str] = &[git::NOMBRE, help::NOMBRE, report::NOMBRE, team_config::NOMBRE, prs::NOMBRE, chat::NOMBRE, history::NOMBRE, templates::NOMBRE, worktrees::NOMBRE, dictado::NOMBRE, export_import::NOMBRE, onboarding::NOMBRE, tickets::NOMBRE, team::NOMBRE, tray::NOMBRE, updater::NOMBRE, avisos::NOMBRE];
 
 /// Las que atiende el núcleo porque viven de su estado (`handlers_estado.rs`, `diagnostico.rs`, `sleep.rs`,
 /// `permissions.rs`, `move_account.rs`, `costo.rs`, `rendimiento.rs`, `perfiles.rs` y `celular.rs`).
@@ -73,7 +72,6 @@ pub fn registrar_todo(router: &mut Router, entorno: &Arc<Entorno>) -> Registrada
     dictado::registrar(router, entorno.clone());
     export_import::registrar(router, entorno.clone());
     onboarding::registrar(router, entorno.clone());
-    broadcast::registrar(router, entorno.clone());
     avisos::registrar(router, entorno.clone());
     // Equipo arma su vista con lo que Tickets tiene en memoria: van juntas.
     let t = tickets::registrar(router, entorno.clone());

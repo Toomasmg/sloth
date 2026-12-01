@@ -3,8 +3,6 @@
 # cuando se retiró. canales.rs revisa que cada uno tenga handler, junto con los que encuentra en la interfaz.
 # Un canal nuevo que se arme así va acá.
 feat:avisos:tomar
-feat:broadcast:add
-feat:broadcast:list
 feat:celular:aprobar
 feat:celular:encender
 feat:celular:entrar

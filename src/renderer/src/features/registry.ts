@@ -4,7 +4,6 @@ import git from './git'
 import worktrees from './worktrees'
 import prs from './prs'
 import palette, { usarFeatureUis } from './palette'
-import broadcast from './broadcast'
 import templates from './templates'
 import updater from './updater'
 import exportImport from './export-import'
@@ -29,5 +28,5 @@ import diagnostico from './diagnostico'
 import costo from './costo'
 
 /** Todas las funciones de la interfaz, en el orden en que aparecen en cada lugar. */
-export const FEATURE_UIS: FeatureUi[] = [history, git, worktrees, prs, palette, broadcast, templates, updater, exportImport, tickets, settings, onboarding, teamConfig, team, layout, chat, perfiles, help, report, sound, moveAccount, permissions, dictado, celular, avisos, regiones, diagnostico, costo]
+export const FEATURE_UIS: FeatureUi[] = [history, git, worktrees, prs, palette, templates, updater, exportImport, tickets, settings, onboarding, teamConfig, team, layout, chat, perfiles, help, report, sound, moveAccount, permissions, dictado, celular, avisos, regiones, diagnostico, costo]
 usarFeatureUis(FEATURE_UIS)

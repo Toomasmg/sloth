@@ -145,9 +145,8 @@ test.describe('uso real', () => {
       await shot(page, name)
       await esc(page)
     }
-    await page.keyboard.press('Control+Shift+B')
-    await shot(page, 'enviar-a-varios')
-    await esc(page)
+    // El 08 era «Enviar a varios», ya retirado: se salta el número para no renombrar las capturas que siguen.
+    n++
     await boton(page, /^Chat del equipo/).click()
     await shot(page, 'chat')
     await esc(page)

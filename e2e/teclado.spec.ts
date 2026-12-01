@@ -40,13 +40,11 @@ test('un solo main y un h1', async ({ sloth: { page } }) => {
   expect(await page.getByRole('heading', { level: 1 }).count()).toBeGreaterThan(0)
 })
 
-test('Ctrl+N y Ctrl+Shift+Enter con la terminal enfocada: el primero es de la shell, el segundo lo atiende la app', async ({ sloth: { page } }) => {
+test('Ctrl+N con la terminal enfocada es de la shell: no abre «Nuevo espacio»', async ({ sloth: { page } }) => {
   await recordInput(page)
   await page.locator('.terminal-host .xterm-helper-textarea').first().focus()
   await page.keyboard.press('Control+n')
   await expect(page.getByRole('dialog', { name: /Nuevo espacio/ })).toHaveCount(0)
-  await page.keyboard.press('Control+Shift+Enter')
-  await expect(page.getByRole('dialog', { name: /Enviar a varios/ })).toBeVisible()
   const { sent } = await recorded(page)
   // Los avisos de foco de xterm (CSI I y CSI O) no son teclas.
   const teclas = sent.map((x) => x.data).filter((d) => !d.startsWith(String.fromCharCode(27)))
