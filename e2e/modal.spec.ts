@@ -3,8 +3,9 @@ import { test, expect } from './sloth'
 test.use({ seed: { workspaces: [{ id: 'ws-web', name: 'web', open: true }, { id: 'ws-api', name: 'api-pagos', open: true }] } })
 
 async function abrir(page: import('@playwright/test').Page): Promise<import('@playwright/test').Locator> {
-  const opener = page.getByRole('button', { name: 'Enviar a varios espacios', exact: true }).first()
-  await opener.click()
+  const opener = page.getByRole('tab').first()
+  await opener.focus()
+  await page.keyboard.press('Control+Shift+B')
   await expect(page.getByRole('dialog', { name: 'Enviar a varios espacios' })).toBeVisible()
   return opener
 }
