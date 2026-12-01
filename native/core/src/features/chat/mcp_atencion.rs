@@ -472,6 +472,7 @@ mod tests {
             grants: vec![],
             tokens: vec![("A".into(), hash_token(&tok_a())), ("B".into(), hash_token(&tok_b()))],
             enviar_siempre: None,
+            otros: Default::default(),
         }
     }
 

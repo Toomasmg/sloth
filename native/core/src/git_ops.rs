@@ -821,7 +821,7 @@ pub struct RemoteBranch {
 }
 
 pub fn local_branches<E: Ejecutor>(g: &Git<E>, cwd: &str) -> R<Vec<LocalBranch>> {
-    let out = g.git(cwd, &["for-each-ref", "--format=%(HEAD)%09%(refname)%09%(upstream:short)%09%(contents:subject)", "refs/heads/"], ms(15_000))?;
+    let out = g.git(cwd, &["for-each-ref", "--sort=-committerdate", "--format=%(HEAD)%09%(refname)%09%(upstream:short)%09%(contents:subject)", "refs/heads/"], ms(15_000))?;
     Ok(out
         .split('\n')
         .filter(|l| !l.is_empty())
@@ -841,7 +841,7 @@ pub fn local_branches<E: Ejecutor>(g: &Git<E>, cwd: &str) -> R<Vec<LocalBranch>>
 }
 
 pub fn remote_branches<E: Ejecutor>(g: &Git<E>, cwd: &str, locals: &[LocalBranch]) -> R<Vec<RemoteBranch>> {
-    let out = g.git(cwd, &["for-each-ref", "--format=%(refname)%09%(contents:subject)", "refs/remotes/origin/"], ms(15_000))?;
+    let out = g.git(cwd, &["for-each-ref", "--sort=-committerdate", "--format=%(refname)%09%(contents:subject)", "refs/remotes/origin/"], ms(15_000))?;
     Ok(out
         .split('\n')
         .filter(|l| !l.is_empty())

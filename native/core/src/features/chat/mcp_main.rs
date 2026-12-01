@@ -7,7 +7,9 @@
 //! guarda su sha256, y se guarda recién con el registro hecho: hasta ahí ningún token de esa cuenta vale.
 use super::datos::ChatDatos;
 use super::mcp_atencion::{Atencion, AtencionDeps, MsgLeido};
-use super::mcp_core::{con_grant, debe_registrar, hash_token, modo_riesgoso, parsear_config, sin_grant, validar_cuentas, ConvCandidata, McpConfig, MCP_LIMITS};
+use super::mcp_core::{con_grant, debe_registrar, hash_token, migraciones_config, modo_riesgoso, parsear_config, sin_grant, validar_cuentas, ConvCandidata, McpConfig, MCP_LIMITS, VERSION_CONFIG};
+use crate::avisos::Avisos;
+use crate::persistencia::{leer_json, OpcionesLectura};
 use super::mcp_pipe::{borrar_info, escribir_info, iniciar_canal, linea_de_respuesta, ruta_del_canal, ServidorCanal};
 use super::mcp_registro::{args_alta_helper, args_baja, leer_registro, planificar, Accion, Registro};
 use super::tipos::*;
@@ -116,6 +118,19 @@ fn bloquear<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 fn leer_json_suave(f: &std::path::Path) -> Value {
     std::fs::read_to_string(f).ok().and_then(|t| serde_json::from_str(t.trim_start_matches('\u{feff}')).ok()).unwrap_or_else(|| json!({}))
+}
+
+/// Con versión: un archivo de una app más nueva se usa sin reescribirlo (`escribir_json_atomico` no lo pisa) y uno roto
+/// se aparta y la función queda apagada.
+fn leer_config(archivo: &std::path::Path, env: &dyn EntornoMcp) -> McpConfig {
+    let validar = |v: &Value| v.is_object().then(|| parsear_config(v));
+    let m = migraciones_config();
+    let o = OpcionesLectura::nuevas(&validar, &McpConfig::default).con_version(VERSION_CONFIG, &m);
+    let r = leer_json(archivo, &o, &Avisos::nuevo());
+    if r.apartado.is_some() || (r.solo_lectura && r.motivo.is_some()) {
+        env.log(&format!("chat-mcp: config ilegible, queda apagado: {}", mensaje_corto(r.motivo.as_deref().unwrap_or("formato inválido"))));
+    }
+    r.valor
 }
 
 struct Interno {
@@ -430,13 +445,7 @@ impl McpMain {
         if let Err(e) = borrar_info(&archivo_info) {
             env.log(&format!("chat-mcp: no se pudo borrar el chat-mcp.json anterior: {e}"));
         }
-        let mut cfg = McpConfig::default();
-        if archivo_cfg.exists() {
-            match std::fs::read_to_string(&archivo_cfg).map_err(|e| e.to_string()).and_then(|t| serde_json::from_str::<Value>(&t).map_err(|e| e.to_string())) {
-                Ok(v) => cfg = parsear_config(&v),
-                Err(e) => env.log(&format!("chat-mcp: config ilegible, queda apagado: {}", mensaje_corto(&e))),
-            }
-        }
+        let cfg = leer_config(&archivo_cfg, env.as_ref());
         let i = Arc::new(Interno {
             env,
             datos,
