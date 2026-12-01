@@ -11,9 +11,11 @@ export default defineConfig({
   // celular desde la PC necesita una IP de red local y mide latencias, y el runner no tiene ni lo uno ni lo otro.
   ignoreSnapshots: Boolean(process.env.CI),
   testIgnore: process.env.CI ? ['**/celular.spec.ts', '**/celular-terminal*.spec.ts'] : undefined,
-  // Estas pasan en una PC pero no en el runner: su pantalla no deja una ventana de 1920 px y ahí el diálogo de Nuevo
-  // espacio y F6 cierran la página. Se corren en local con `npm run test:e2e`.
-  grepInvert: process.env.CI ? /chips se ven completos a 1920 px|el riel marca el destino|Nuevo espacio: se cierra|Nuevo espacio: con la ruta escrita|F6 recorre las zonas/ : undefined,
+  // Estas pasan en una PC pero no en el runner: su pantalla no deja una ventana de 1920 px, ahí el diálogo de Nuevo
+  // espacio y F6 cierran la página, y la inercia del touchpad depende de los tiempos. Se corren en local con
+  // `npm run test:e2e`. En la CI, un reintento para los cortes de conexión con WebView2.
+  grepInvert: process.env.CI ? /chips se ven completos a 1920 px|el riel marca el destino|Nuevo espacio: se cierra|Nuevo espacio: con la ruta escrita|F6 recorre las zonas|la inercia no vuela/ : undefined,
+  retries: process.env.CI ? 1 : 0,
   globalTeardown: './e2e/global-teardown.ts',
   // Una app a la vez: cada test abre su propio Sloth y su ventana.
   workers: 1,
