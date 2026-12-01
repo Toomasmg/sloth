@@ -1,6 +1,5 @@
 //! Lógica pura de las funciones de `features`. Lo que toca el SO, los diálogos, el
 //! store o la red queda afuera: se pasa como dato o como closure.
-pub mod broadcast;
 pub mod diagnostico;
 pub mod chat;
 pub mod dictado_core;

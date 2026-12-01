@@ -712,14 +712,14 @@ mod tests {
     #[test]
     fn versionado_una_version_futura_que_no_valida_tampoco_se_aparta() {
         let (d, av) = (carpeta(), Avisos::nuevo());
-        let f = d.join("broadcast.json");
+        let f = d.join("ejemplo.json");
         fs::write(&f, r#"{"version":3,"theme":7}"#).unwrap();
         let m = sin_migraciones();
         let o = OpcionesLectura::nuevas(&validar, &defecto).con_version(2, &m);
         let r = leer_json(&f, &o, &av);
         assert_eq!(r.valor, "oscuro");
         assert!(r.apartado.is_none() && r.solo_lectura);
-        assert_eq!(nombres(&d), vec!["broadcast.json"]);
+        assert_eq!(nombres(&d), vec!["ejemplo.json"]);
     }
 
     #[test]
@@ -735,7 +735,7 @@ mod tests {
     #[test]
     fn versionado_una_lista_pelada_es_la_v1_y_pasa_por_las_migraciones() {
         let (d, av) = (carpeta(), Avisos::nuevo());
-        let f = d.join("broadcast.json");
+        let f = d.join("ejemplo.json");
         fs::write(&f, r#"[{"id":"a"}]"#).unwrap();
         let mut m = sin_migraciones();
         m.insert(1, Box::new(Ok));
@@ -743,7 +743,7 @@ mod tests {
         let r = leer_json(&f, &o, &av);
         assert_eq!(r.valor, json!({ "entries": [{ "id": "a" }], "version": 2 }));
         assert!(r.apartado.is_none() && !r.solo_lectura);
-        assert_eq!(nombres(&d).iter().filter(|n| n.starts_with("broadcast.json.bak-")).count(), 1);
+        assert_eq!(nombres(&d).iter().filter(|n| n.starts_with("ejemplo.json.bak-")).count(), 1);
         let sin_clave = OpcionesLectura { silencioso: true, ..OpcionesLectura::nuevas(&objeto, &vacio).con_version(2, &m) };
         assert!(leer_json(&f, &sin_clave, &av).apartado.is_some(), "sin `lista_v1`, una lista no es un archivo versionado");
     }
