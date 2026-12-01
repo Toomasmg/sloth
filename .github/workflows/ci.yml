@@ -85,8 +85,12 @@ jobs:
       - run: npm ci
       - run: npx playwright install chromium webkit
       - run: npm run build:tauri
-      - run: npx playwright test
-      - if: failure()
+      - name: WebView2 del runner
+        shell: pwsh
+        run: Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue | Select-Object pv
+      # Si la app no arranca fallan todos: se corta a las 5 en vez de esperar el tope del job.
+      - run: npx playwright test --max-failures=5
+      - if: ${{ !cancelled() && failure() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: e2e-reporte
