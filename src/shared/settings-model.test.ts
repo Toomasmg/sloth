@@ -60,6 +60,15 @@ test('normalize canoniza atajos y descarta los inválidos', () => {
   assert.deepEqual(s.shortcuts, { palette: 'Ctrl Shift K' })
 })
 
+test('normalize descarta el atajo retirado «broadcast» sin tirar y conserva el resto', () => {
+  const s = normalize({ shortcuts: { broadcast: 'Ctrl Shift B', palette: 'Ctrl K' } })
+  assert.deepEqual(s.shortcuts, { palette: 'Ctrl K' })
+})
+
+test('applyPatch rechaza el atajo retirado «broadcast»', () => {
+  assert.throws(() => applyPatch(D, { shortcuts: { broadcast: 'X' } }), /Atajo desconocido/)
+})
+
 test('applyPatch rechaza lo que no es objeto y las claves desconocidas', () => {
   for (const p of [null, 1, 'x', []]) assert.throws(() => applyPatch(D, p), /objeto/)
   assert.throws(() => applyPatch(D, { nope: 1 }), /desconocido: nope/)

@@ -24,7 +24,6 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: [['Ctrl', ',']], what: 'Configuración', group: 'General', id: 'settings' },
   { keys: [['?']], what: 'Esta hoja de atajos', group: 'General' },
   { keys: [['Ctrl', 'Shift', 'F']], what: 'Buscar en el historial de conversaciones', group: 'General', id: 'history' },
-  { keys: [['Ctrl', 'Shift', 'B']], what: 'Enviar a varios espacios', group: 'General', id: 'broadcast' },
   { keys: [['Ctrl', 'N']], what: 'Nuevo espacio', group: 'General', id: 'new' },
   { keys: [['Ctrl', 'B']], what: 'Mostrar u ocultar la barra lateral', group: 'General', id: 'sidebar' },
   { keys: [['F6'], ['Shift', 'F6']], what: 'Saltar entre la barra superior, el riel, la barra lateral y los paneles (sirve también dentro de la terminal)', group: 'General' },
@@ -38,7 +37,6 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: [['Ctrl', '2']], what: 'Ir al panel 2', group: 'Paneles', id: 'focus2' },
   { keys: [['Ctrl', '3']], what: 'Ir al panel 3', group: 'Paneles', id: 'focus3' },
   { keys: [['Ctrl', '4']], what: 'Ir al panel 4', group: 'Paneles', id: 'focus4' },
-  { keys: [['Ctrl', 'Shift', 'Enter']], what: 'Enviar a varios espacios, con el mensaje enfocado', group: 'General', id: 'broadcastNow' },
   { keys: [['Ctrl', 'Shift', 'D']], what: 'Dictar con la voz en el panel activo (otra vez para terminar)', group: 'Terminal', id: 'dictado' },
   { keys: [['Ctrl', 'Tab'], ['Ctrl', 'Shift', 'Tab']], what: 'Cambiar de panel (siguiente o anterior, en pestañas)', group: 'Paneles' },
   { keys: [['Ctrl', 'Alt', '←']], what: 'Mover el panel a la izquierda', group: 'Paneles' },
@@ -65,7 +63,6 @@ export const SHORTCUT_ACTIONS: readonly ShortcutAction[] = [
   { id: 'palette', name: 'Buscar (paleta de comandos)', def: 'Ctrl K' },
   { id: 'new', name: 'Nuevo espacio', def: 'Ctrl N' },
   { id: 'sidebar', name: 'Mostrar u ocultar la barra lateral', def: 'Ctrl B' },
-  { id: 'broadcast', name: 'Enviar a varios espacios', def: 'Ctrl Shift B' },
   { id: 'layout', name: 'Cambiar distribución', def: 'Ctrl Alt 1–4', fixed: true },
   { id: 'settings', name: 'Abrir configuración', def: 'Ctrl ,' },
   { id: 'chat', name: 'Abrir el chat del equipo', def: 'Ctrl Shift M' },
@@ -76,7 +73,6 @@ export const SHORTCUT_ACTIONS: readonly ShortcutAction[] = [
   { id: 'focus2', name: 'Ir al panel 2', def: 'Ctrl 2' },
   { id: 'focus3', name: 'Ir al panel 3', def: 'Ctrl 3' },
   { id: 'focus4', name: 'Ir al panel 4', def: 'Ctrl 4' },
-  { id: 'broadcastNow', name: 'Enviar a varios espacios, con el mensaje enfocado', def: 'Ctrl Shift Enter' },
   { id: 'dictado', name: 'Dictar con la voz en el panel activo', def: 'Ctrl Shift D' }
 ]
 

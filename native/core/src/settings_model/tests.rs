@@ -62,6 +62,17 @@ fn normalizar_canoniza_atajos_y_descarta_los_invalidos() {
 }
 
 #[test]
+fn normalizar_descarta_el_atajo_retirado_broadcast_y_conserva_el_resto() {
+    let s = normalizar(&json!({ "shortcuts": { "broadcast": "Ctrl Shift B", "palette": "Ctrl K" } }));
+    assert_eq!(s["shortcuts"], json!({ "palette": "Ctrl K" }));
+}
+
+#[test]
+fn aplicar_cambio_rechaza_el_atajo_retirado_broadcast() {
+    assert!(falla(json!({ "shortcuts": { "broadcast": "X" } })).contains("Atajo desconocido"));
+}
+
+#[test]
 fn aplicar_cambio_rechaza_lo_que_no_es_objeto_y_las_claves_desconocidas() {
     for p in [json!(null), json!(1), json!("x"), json!([])] {
         assert!(falla(p).contains("objeto"));
