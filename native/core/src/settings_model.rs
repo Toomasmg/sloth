@@ -539,7 +539,7 @@ pub fn resolver_oscuro(theme: &str, sistema_oscuro: bool) -> bool {
 /// color mientras la página se dibuja.
 pub fn fondo_de_ventana(theme: &str, oscuro: bool) -> &'static str {
     if !oscuro {
-        "#ededea"
+        "#ffffff"
     } else if theme == "noche" {
         "#0b0c10"
     } else {
