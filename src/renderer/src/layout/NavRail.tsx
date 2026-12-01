@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
-import { HelpIcon, HistoryIcon, SettingsIcon, TeamIcon, TerminalIcon, PullRequestIcon, TicketIcon, WorktreeIcon } from '../icons/SlothIcons'
+import { HelpIcon, HistoryIcon, SettingsIcon, SidebarIcon, TeamIcon, TerminalIcon, PullRequestIcon, TicketIcon, WorktreeIcon } from '../icons/SlothIcons'
 import { Tooltip } from '../ui'
 import { comboLabel, isCapturingShortcut } from '../shortcuts'
 import { isMine, useSnapshot } from '../features/tickets/model'
@@ -48,7 +48,7 @@ function RailButton({ dest, active, shortcut, badge }: { dest: NavDest; active: 
  * Riel de navegación: un destino por función y siempre se ve dónde estás. Ctrl+Shift+1…6 va a cada
  * destino desde cualquier lado, también con el foco en la terminal (no son teclas de la shell).
  */
-export function NavRail(): React.JSX.Element {
+export function NavRail({ sideShown, sideDisabled, onToggleSide }: { sideShown: boolean; sideDisabled: boolean; onToggleSide(): void }): React.JSX.Element {
   const current = useNavDest()
   const snap = useSnapshot()
   const team = useTeamSnapshot()
@@ -73,6 +73,18 @@ export function NavRail(): React.JSX.Element {
 
   return (
     <nav className="sl-rail" aria-label="Navegación">
+      <Tooltip text={sideShown ? 'Ocultar la barra lateral' : 'Mostrar la barra lateral'} shortcut={comboLabel('sidebar')} placement="right">
+        <button
+          type="button"
+          className="sl-rail-btn"
+          aria-label={sideShown ? 'Ocultar la barra lateral' : 'Mostrar la barra lateral'}
+          aria-pressed={sideShown}
+          disabled={sideDisabled}
+          onClick={onToggleSide}
+        >
+          <SidebarIcon size={18} />
+        </button>
+      </Tooltip>
       {NAV_MAIN.map((d, i) => (
         <RailButton
           key={d}
