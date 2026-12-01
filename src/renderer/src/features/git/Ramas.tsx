@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useUi } from '../host'
-import { BranchIcon } from '../../icons/SlothIcons'
+import { BranchIcon, SearchIcon } from '../../icons/SlothIcons'
 import { ArrowDownGlyph, ArrowUpGlyph, CheckGlyph, SpinGlyph } from './glyphs'
 import { errText, plural, type BranchesRes, type GitShared, type StashRes, type StatusRes, type SyncRes } from './util'
 import { Button, Select } from '../../ui'
+import { filtrarRamas, RAMAS_DE_A, UMBRAL_BUSCADOR } from './ramas-filtro'
 
 interface Props {
   g: GitShared
@@ -26,13 +27,24 @@ export function Ramas({ g, st, sync, stash, branches, onGoCambios }: Props): Rea
   const [newName, setNewName] = useState('')
   const [base, setBase] = useState(curName ?? '')
   const [brErr, setBrErr] = useState('')
+  const [q, setQ] = useState('')
+  const [cuantas, setCuantas] = useState(RAMAS_DE_A)
 
   const ahead = sync?.ahead ?? 0
   const behind = sync?.behind ?? 0
   const upstream = sync?.upstream ?? null
   const locals = branches?.local ?? []
-  const others = locals.filter((b) => !b.current)
-  const remotes = branches?.remote ?? []
+  const todasLasOtras = locals.filter((b) => !b.current)
+  const todasLasRemotas = branches?.remote ?? []
+  const conBuscador = todasLasOtras.length + todasLasRemotas.length > UMBRAL_BUSCADOR
+  const others = useMemo(() => filtrarRamas((branches?.local ?? []).filter((b) => !b.current), q), [branches, q])
+  const remotasFiltradas = useMemo(() => filtrarRamas(branches?.remote ?? [], q), [branches, q])
+  const remotes = remotasFiltradas.slice(0, cuantas)
+  const faltan = remotasFiltradas.length - remotes.length
+  const buscar = (v: string): void => {
+    setQ(v)
+    setCuantas(RAMAS_DE_A)
+  }
   const syncTxt = `${plural(ahead, 'commit por subir', 'commits por subir')} · ${behind} por bajar`
 
   /** Corre una acción: marca ocupado; el error va al banner del panel. */
@@ -223,6 +235,16 @@ export function Ramas({ g, st, sync, stash, branches, onGoCambios }: Props): Rea
         </div>
       </section>
 
+      {conBuscador && (
+        <div className="g-hist-top">
+          <label className="g-search">
+            <SearchIcon size={14} aria-hidden="true" />
+            <input type="search" value={q} onChange={(e) => buscar(e.target.value)} placeholder="Buscar una rama" aria-label="Buscar ramas por nombre o commit" />
+          </label>
+          {q.trim() && <span className="g-info">{plural(others.length + remotasFiltradas.length, 'rama', 'ramas')}</span>}
+        </div>
+      )}
+
       {others.length > 0 && (
         <section aria-labelledby="g-rm-loc" className="g-section">
           <h2 id="g-rm-loc" className="g-section-t">
@@ -247,10 +269,11 @@ export function Ramas({ g, st, sync, stash, branches, onGoCambios }: Props): Rea
 
       <section aria-labelledby="g-rm-rem" className="g-section">
         <h2 id="g-rm-rem" className="g-section-t">
-          Remotas en origin
+          Remotas en origin{todasLasRemotas.length > RAMAS_DE_A ? ` · las más recientes primero` : ''}
         </h2>
         <div className="g-table">
-          {remotes.length === 0 && <div className="g-sec-hint">No hay ramas remotas conocidas. Usá «Subir» para publicar la actual.</div>}
+          {todasLasRemotas.length === 0 && <div className="g-sec-hint">No hay ramas remotas conocidas. Usá «Subir» para publicar la actual.</div>}
+          {todasLasRemotas.length > 0 && remotes.length === 0 && <div className="g-sec-hint">Ninguna rama remota coincide con «{q.trim()}».</div>}
           {remotes.map((r) => {
             const isCur = r.name === curName
             return (
@@ -272,6 +295,13 @@ export function Ramas({ g, st, sync, stash, branches, onGoCambios }: Props): Rea
               </div>
             )
           })}
+          {faltan > 0 && (
+            <div className="g-trow">
+              <Button look="git" variant="ghost" onClick={() => setCuantas((n) => n + RAMAS_DE_A)}>
+                Mostrar {Math.min(faltan, RAMAS_DE_A)} más (quedan {faltan})
+              </Button>
+            </div>
+          )}
         </div>
       </section>
 
