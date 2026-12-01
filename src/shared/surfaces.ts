@@ -4,5 +4,5 @@
 export const SURFACE = {
   dark: '#101218',
   night: '#0b0c10',
-  light: '#ededea'
+  light: '#ffffff'
 }

@@ -14,7 +14,7 @@ const GROUP_ICON: Record<string, ReactNode> = {
 }
 const DEFAULT_ICON: ReactNode = <PaletteIcon size={15} />
 const groupIcon = (group: string): ReactNode => GROUP_ICON[group] ?? DEFAULT_ICON
-import { bindingOf, isCapturingShortcut, matchShortcut } from '../../shortcuts'
+import { isCapturingShortcut, matchShortcut } from '../../shortcuts'
 import { resolveAccountColor, useSettings } from '../settings/store'
 import { useUi, type Command, type FeatureUi, type UiCtx } from '../host'
 import { fuzzyFilter, splitHighlight, type FuzzyMatch } from './fuzzy'
@@ -456,7 +456,7 @@ export function PaletteBar(): React.JSX.Element {
           spellCheck={false}
           autoComplete="off"
         />
-        <kbd className="pal-hint">{open ? 'Esc' : bindingOf('palette')}</kbd>
+        {open && <kbd className="pal-hint">Esc</kbd>}
       </label>
 
       {open && (

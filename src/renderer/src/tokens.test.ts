@@ -53,14 +53,18 @@ function contraste(a: string, b: string): number {
 const TEXTO_SOBRE = ['--bg', '--sunken', '--surface', '--raised', '--overlay', '--surface-hover', '--card-hover', '--surface-2', '--input-bg', '--btn-2', '--search-bg', '--pane-bg', '--panes-bg', '--perm-bg']
 const PLACEHOLDER_SOBRE = ['--bg', '--sunken', '--surface', '--raised', '--overlay', '--input-bg', '--search-bg', '--pane-bg']
 const ESTADO_SOBRE = ['--bg', '--sunken', '--surface', '--raised', '--surface-hover']
+const ESTADOS = ['--working', '--waiting', '--done', '--danger']
 const BORDE_SOBRE = ['--bg', '--sunken', '--surface', '--raised', '--input-bg', '--surface-hover']
+function paresDeEstado(min: number): [string, string, number][] {
+  return ESTADOS.flatMap((t): [string, string, number][] => ESTADO_SOBRE.map((f) => [t, f, min]))
+}
 const PARES: [string, string, number][] = [
   ...TEXTO_SOBRE.flatMap((f): [string, string, number][] => [['--text', f, 4.5], ['--text-2', f, 4.5], ['--text-3', f, 4.5]]),
   ...PLACEHOLDER_SOBRE.map((f): [string, string, number] => ['--placeholder', f, 4.5]),
   ['--on-accent', '--accent', 4.5],
   ['--accent', '--bg', 4.5],
   ['--accent', '--raised', 4.5],
-  ...['--accent', '--waiting', '--done', '--danger', '--team', '--info'].flatMap((t): [string, string, number][] => ESTADO_SOBRE.map((f) => [t, f, 4.5])),
+  ...['--accent', '--team', '--info'].flatMap((t): [string, string, number][] => ESTADO_SOBRE.map((f) => [t, f, 4.5])),
   ...BORDE_SOBRE.flatMap((f): [string, string, number][] => [['--control-border', f, 3], ['--focus', f, 3]])
 ]
 
@@ -69,7 +73,8 @@ const NOCHE = new Map([...OSCURO, ...bloque("html[data-night='true']:not([data-t
 for (const [nombre, tema] of [['oscuro', OSCURO], ['claro', CLARO], ['más oscuro', NOCHE]] as const) {
   test(`contraste AA de los tokens (${nombre})`, () => {
     const fallas: string[] = []
-    for (const [f, b, min] of PARES) {
+    const pares = [...PARES, ...paresDeEstado(4.5)]
+    for (const [f, b, min] of pares) {
       const r = contraste(resolver(tema, f), resolver(tema, b))
       if (r < min) fallas.push(`${f} sobre ${b}: ${r.toFixed(2)} (mínimo ${min})`)
     }

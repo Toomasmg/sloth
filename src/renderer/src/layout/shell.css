@@ -18,9 +18,9 @@
   z-index: var(--z-menu);
   min-width: 0;
   /* Los estados son lo más importante: la derecha nunca baja de su contenido. La ubicación guarda
-     240 px para leerse y el buscador cede ancho (200 a 520 px) antes que ella. */
+     240 px para leerse y el buscador (hasta 640 px, corrido a la izquierda del centro) cede antes que ella. */
   display: grid;
-  grid-template-columns: minmax(240px, 1fr) minmax(200px, 520px) minmax(max-content, 1fr);
+  grid-template-columns: minmax(240px, auto) minmax(200px, 1fr) minmax(max-content, auto);
   container: sl-top / inline-size;
   align-items: center;
   gap: var(--s-2);
@@ -45,7 +45,8 @@
   padding-left: var(--s-2);
 }
 .sl-top-left .logo-mark {
-  margin: 0 var(--s-1);
+  margin: 0 var(--s-2);
+  border-radius: var(--r-lg);
 }
 /* Ubicación corta: el destino, o «cuenta › espacio» del panel enfocado. */
 .sl-where {
@@ -81,13 +82,27 @@
 .sl-top-search {
   min-width: 0;
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
+  padding-left: clamp(0px, 17.4vw, 334px);
+}
+@media (max-width: 1100px) {
+  .sl-top-search {
+    padding-left: 0;
+  }
 }
 .sl-top-status {
   display: flex;
   align-items: center;
   gap: var(--s-1);
   flex: none;
+  height: var(--h-md);
+  padding: 0 var(--s-1);
+  border: 1px solid var(--divider-strong);
+  border-radius: var(--r-full);
+  background: var(--raised);
+}
+.sl-top-status:not(:has(*)) {
+  display: none;
 }
 /* Resumen de estados: lleva al primer espacio en ese estado. Forma + color + texto. */
 .sl-sum {
@@ -99,6 +114,7 @@
   padding: 0 var(--s-2);
   border: 0;
   border-radius: var(--r-full);
+  background: transparent;
   font: inherit;
   font-size: var(--fs-12);
   font-weight: 500;
@@ -106,26 +122,22 @@
   cursor: pointer;
 }
 .sl-sum.is-waiting {
-  background: var(--waiting-soft);
   color: var(--waiting);
 }
 .sl-sum.is-working {
-  background: var(--working-soft);
   color: var(--working);
 }
 .sl-sum.is-done {
-  background: var(--done-soft);
   color: var(--done);
 }
 .sl-sum.is-danger {
-  background: var(--danger-soft);
   color: var(--danger);
 }
 .sl-sum .ic {
   color: currentColor;
 }
 .sl-sum:hover {
-  filter: brightness(1.15);
+  background: var(--hover);
 }
 .sl-sum:focus-visible,
 .sl-chat:focus-visible {

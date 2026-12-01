@@ -18,7 +18,20 @@
 .f-perfil-chip {
   display: inline-flex;
   align-items: center;
-  gap: var(--s-1);
+  gap: var(--s-2);
+  height: var(--h-md);
+  padding: 0 var(--s-2) 0 5px;
+  border-radius: var(--r-full);
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--divider-strong);
+  color: var(--text);
+  font-size: var(--fs-13);
+}
+.f-perfil-chip:hover {
+  background: var(--hover);
+}
+.f-perfil-chip > svg {
+  color: var(--text-3);
 }
 .f-perfil-chip:focus-visible {
   outline: 2px solid var(--accent);
