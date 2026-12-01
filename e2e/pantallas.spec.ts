@@ -21,8 +21,7 @@ const PANTALLAS: { nombre: string; abrir: Abrir; lista: string; captura: string 
   { nombre: 'Tickets', abrir: riel('Tickets'), lista: 'Conectá tus tickets', captura: 'tickets.png' },
   { nombre: 'Historial de sesiones', abrir: riel('Historial'), lista: 'Todavía no hay sesiones guardadas', captura: 'historial.png' },
   { nombre: 'Plantillas', abrir: paleta('Nueva plantilla'), lista: 'Todavía no hay plantillas.', captura: 'plantillas.png' },
-  { nombre: 'Ramas aparte', abrir: riel('Ramas aparte'), lista: 'Ningún espacio apunta a un repo git.', captura: 'ramas.png' },
-  { nombre: 'Enviar a varios espacios', abrir: (page) => page.keyboard.press('Control+Shift+B'), lista: 'No hay espacios con la terminal abierta.', captura: 'enviar.png' }
+  { nombre: 'Ramas aparte', abrir: riel('Ramas aparte'), lista: 'Ningún espacio apunta a un repo git.', captura: 'ramas.png' }
 ]
 
 for (const p of PANTALLAS) {

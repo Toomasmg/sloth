@@ -64,17 +64,6 @@ const PANTALLAS: Pantalla[] = [
     salida: botonCerrar
   },
   {
-    nombre: 'Enviar a varios espacios',
-    abrir: async (page) => {
-      const b = page.getByRole('tab').first()
-      await b.focus()
-      await page.keyboard.press('Control+Shift+B')
-      return b
-    },
-    contenedor: dialogo('Enviar a varios espacios'),
-    salida: botonCerrar
-  },
-  {
     nombre: 'Quitar espacio',
     abrir: (page) => desdeMenuLateral(page, 'Quitar espacio'),
     contenedor: dialogo(/¿Quitar el espacio/),

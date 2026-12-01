@@ -27,7 +27,6 @@ Claude Code usa una sola carpeta de configuración por usuario: una cuenta por v
 - **Permisos desde la app.** Cuando Claude pide permiso aparece una tarjeta: aprobar, aprobar siempre, rechazar o responder en la terminal.
 - **Terminales que siguen vivas.** Si cerrás la ventana, los agentes siguen trabajando; al reabrir se reconecta con todo el historial.
 - **Uso por cuenta.** Tokens de las últimas 5 h, de hoy y de 7 días. Al crear un espacio, Sloth sugiere la cuenta que menos usaste.
-- **Enviar a varios.** El mismo mensaje a los Claude que elijas, cada uno en su terminal.
 - **Tickets y plantillas.** Un espacio a partir de un ticket (`PROJ-123`) o de una plantilla con cuenta, rama y primer mensaje.
 - **Ramas aparte.** Los `git worktree` de tus repos, para que dos agentes no trabajen en la misma carpeta.
 - **Git.** Cambios, commit, ramas y PR con `gh`, siempre a pedido.
@@ -51,11 +50,9 @@ Claude Code usa una sola carpeta de configuración por usuario: una cuenta por v
 <table>
 <tr>
 <td width="50%"><img src="docs/img/nuevo-espacio.png" alt="Diálogo Nuevo espacio"></td>
-<td width="50%"><img src="docs/img/enviar-a-varios.png" alt="Diálogo Enviar a varios espacios"></td>
 </tr>
 <tr>
 <td align="center"><sub>Nuevo espacio: carpeta, cuenta y primer mensaje.</sub></td>
-<td align="center"><sub>Enviar a varios: un mensaje, varios Claude.</sub></td>
 </tr>
 </table>
 
