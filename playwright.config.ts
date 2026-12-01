@@ -7,6 +7,10 @@ import { defineConfig } from '@playwright/test'
  */
 export default defineConfig({
   testDir: 'e2e',
+  // En la CI (runner de GitHub) las letras y la escala no son las de una PC: las capturas se comparan solo en local. El
+  // celular desde la PC necesita una IP de red local y mide latencias, y el runner no tiene ni lo uno ni lo otro.
+  ignoreSnapshots: Boolean(process.env.CI),
+  testIgnore: process.env.CI ? ['**/celular.spec.ts', '**/celular-terminal*.spec.ts'] : undefined,
   globalTeardown: './e2e/global-teardown.ts',
   // Una app a la vez: cada test abre su propio Sloth y su ventana.
   workers: 1,

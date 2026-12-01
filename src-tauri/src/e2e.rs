@@ -11,13 +11,13 @@ pub fn activas() -> bool {
     std::env::var_os("SLOTH_E2E").is_some()
 }
 
-/// Lo que los e2e le piden a WebView2 (`--remote-debugging-port`): se lo pasa la app, porque WebView2 no siempre lee
-/// `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` (el de los runners de GitHub la ignoraba).
+/// Lo que los e2e le piden a WebView2 (`--remote-debugging-port`, `SLOTH_E2E_WEBVIEW_ARGS`): se lo pasa la app, porque
+/// WebView2 no siempre lee `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` (el de los runners de GitHub la ignoraba).
 pub fn args_de_webview() -> Option<String> {
     if !activas() {
         return None;
     }
-    std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").ok().filter(|s| !s.trim().is_empty())
+    std::env::var("SLOTH_E2E_WEBVIEW_ARGS").ok().filter(|s| !s.trim().is_empty())
 }
 
 /// Con el espía puesto, los enlaces que la app mandaría al navegador se anotan acá y no se abren.

@@ -86,7 +86,7 @@ jobs:
       - run: npx playwright install chromium webkit
       - run: npm run build:tauri
       # Si la app no arranca fallan todos: se corta a las 5 en vez de esperar el tope del job.
-      - run: npx playwright test --max-failures=5
+      - run: npx playwright test --max-failures=10
       - if: ${{ !cancelled() && failure() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
