@@ -190,6 +190,18 @@ fn ajustar_a_pantalla(app: &tauri::AppHandle) {
     }
 }
 
+/// La ventana se crea acá y no sola desde `tauri.conf.json` (`create: false`) para que los e2e le puedan sumar
+/// argumentos a WebView2. Los de siempre son los que pone wry cuando nadie le pasa ninguno.
+fn crear_ventana(app: &tauri::App) -> tauri::Result<()> {
+    let Some(cfg) = app.config().app.windows.first().cloned() else { return Ok(()) };
+    let mut b = tauri::WebviewWindowBuilder::from_config(app.handle(), &cfg)?;
+    if let Some(extra) = e2e::args_de_webview() {
+        b = b.additional_browser_args(&format!("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required {extra}"));
+    }
+    b.build()?;
+    Ok(())
+}
+
 pub fn run() {
     let mut builder = tauri::Builder::default();
     // Primero: una segunda instancia solo trae la primera al frente y se va. Una de prueba con su propia carpeta de
@@ -216,6 +228,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![ipc_invoke, ipc_send])
         .setup(|app| {
+            crear_ventana(app)?;
             arrancar(app)?;
             ajustar_a_pantalla(app.handle());
             if let (Some(e), Some(n)) = (app.try_state::<Arc<ventana::EstadoDeVentana>>(), app.try_state::<Arc<nucleo::Nucleo>>()) {
