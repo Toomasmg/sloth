@@ -53,7 +53,6 @@ function contraste(a: string, b: string): number {
 const TEXTO_SOBRE = ['--bg', '--sunken', '--surface', '--raised', '--overlay', '--surface-hover', '--card-hover', '--surface-2', '--input-bg', '--btn-2', '--search-bg', '--pane-bg', '--panes-bg', '--perm-bg']
 const PLACEHOLDER_SOBRE = ['--bg', '--sunken', '--surface', '--raised', '--overlay', '--input-bg', '--search-bg', '--pane-bg']
 const ESTADO_SOBRE = ['--bg', '--sunken', '--surface', '--raised', '--surface-hover']
-// Los estados son íconos, puntos y etiquetas cortas: en claro el diseño los valida con 3 (WCAG 1.4.11) y en oscuro siguen en 4,5.
 const ESTADOS = ['--working', '--waiting', '--done', '--danger']
 const BORDE_SOBRE = ['--bg', '--sunken', '--surface', '--raised', '--input-bg', '--surface-hover']
 function paresDeEstado(min: number): [string, string, number][] {
@@ -74,7 +73,7 @@ const NOCHE = new Map([...OSCURO, ...bloque("html[data-night='true']:not([data-t
 for (const [nombre, tema] of [['oscuro', OSCURO], ['claro', CLARO], ['más oscuro', NOCHE]] as const) {
   test(`contraste AA de los tokens (${nombre})`, () => {
     const fallas: string[] = []
-    const pares = [...PARES, ...paresDeEstado(tema === CLARO ? 3 : 4.5)]
+    const pares = [...PARES, ...paresDeEstado(4.5)]
     for (const [f, b, min] of pares) {
       const r = contraste(resolver(tema, f), resolver(tema, b))
       if (r < min) fallas.push(`${f} sobre ${b}: ${r.toFixed(2)} (mínimo ${min})`)

@@ -85,6 +85,11 @@
   justify-content: flex-start;
   padding-left: clamp(0px, 17.4vw, 334px);
 }
+@media (max-width: 1100px) {
+  .sl-top-search {
+    padding-left: 0;
+  }
+}
 .sl-top-status {
   display: flex;
   align-items: center;
