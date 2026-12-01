@@ -46,7 +46,7 @@
 }
 .sl-top-left .logo-mark {
   margin: 0 var(--s-2);
-  border-radius: 9px;
+  border-radius: var(--r-lg);
 }
 /* Ubicación corta: el destino, o «cuenta › espacio» del panel enfocado. */
 .sl-where {
