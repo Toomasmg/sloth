@@ -85,13 +85,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install chromium webkit
       - run: npm run build:tauri
-      # La pantalla del runner es de 1024x768: las pruebas a 1280 y 1920 px necesitan una más grande.
-      - name: Pantalla de 1920x1080
-        shell: pwsh
-        run: |
-          Set-DisplayResolution -Width 1920 -Height 1080 -Force
-          Get-CimInstance Win32_VideoController | Select-Object CurrentHorizontalResolution, CurrentVerticalResolution
-      # Si la app no arranca fallan todos: se corta a las 5 en vez de esperar el tope del job.
+      # Si la app no arranca fallan todos: se corta a las 10 en vez de esperar el tope del job.
       - run: npx playwright test --max-failures=10
       - if: ${{ !cancelled() && failure() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
