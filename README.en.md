@@ -29,7 +29,6 @@ The app's interface is in Spanish.
 - **Permissions from the app.** When Claude asks for permission a card shows up: approve, always approve, deny or answer in the terminal.
 - **Terminals that stay alive.** If you close the window the agents keep working; when you reopen it, it reconnects with the full history.
 - **Usage per account.** Tokens for the last 5 h, today and 7 days. When you create a space, Sloth suggests the account you've used least.
-- **Send to several.** The same message to the Claude sessions you pick, each in its own terminal.
 - **Tickets and templates.** A space from a ticket (`PROJ-123`) or from a template with account, branch and first message.
 - **Separate branches.** Your repos' `git worktree`s, so two agents don't work in the same folder.
 - **Git.** Changes, commit, branches and PRs with `gh`, always on demand.
@@ -52,12 +51,10 @@ The app's interface is in Spanish.
 
 <table>
 <tr>
-<td width="50%"><img src="docs/img/nuevo-espacio.png" alt="New space dialog"></td>
-<td width="50%"><img src="docs/img/enviar-a-varios.png" alt="Send to several spaces dialog"></td>
+<td width="100%"><img src="docs/img/nuevo-espacio.png" alt="New space dialog"></td>
 </tr>
 <tr>
 <td align="center"><sub>New space: folder, account and first message.</sub></td>
-<td align="center"><sub>Send to several: one message, several Claude sessions.</sub></td>
 </tr>
 </table>
 
