@@ -30,7 +30,7 @@ hito.
 3. **Updater y empaquetado:** instalador NSIS de Tauri, updater firmado, migración de userData desde la
    instalación Electron (misma carpeta, sin pérdida de datos), daemon `.exe` como recurso.
 4. **Features a Rust**, de las simples a las complejas, cada una quitando su parte del sidecar: ajustes,
-   historial, plantillas, ramas/git, PRs, tickets, permisos, broadcast, celular, chat, dictado.
+   historial, plantillas, ramas/git, PRs, tickets, permisos, celular, chat, dictado.
 5. **Apagar el sidecar** cuando no quede nada, y quitar Electron (hecho).
 
 ## Riesgos conocidos
