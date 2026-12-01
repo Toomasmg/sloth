@@ -8,9 +8,9 @@ import { openSettings } from '../features/settings/bus'
 import { colorHex } from '../features/templates/catalog'
 import { STATE_LABEL, shortPath } from '../format'
 import { BranchIcon, ChevronDownIcon, PermissionIcon, PlusIcon, SearchIcon, WaitingIcon, WorkingIcon } from '../icons/SlothIcons'
-import { comboLabel } from '../shortcuts'
 import { StateIcon } from '../StateIcon'
 import { IconButton, Tag } from '../ui'
+import { estiloCuenta, inicial } from './cuenta-estilo'
 import { resumenCuenta } from './cuenta-resumen'
 import { RenameInput } from './RenameInput'
 import { armarModelo, leerPlegadas, normalizarFiltro } from './sidebar-model'
@@ -158,7 +158,7 @@ export function Sidebar(p: SidebarProps): React.JSX.Element {
           const cupo = loggedOut ? undefined : p.cupos[acc.id]
           const accLabel = [acc.label, loggedOut ? 'sin sesión: iniciá sesión' : plan ? `plan ${plan}` : '', cupo ? textoCupo(cupo, p.ahora, fmtTok).etiqueta : '', sum.texto].filter(Boolean).join(', ')
           return (
-            <section key={acc.id} className="sl-acc" data-account-id={acc.id} aria-label={`Cuenta ${acc.label}`} style={{ '--acc': p.colorOf(acc.id) } as CSSProperties}>
+            <section key={acc.id} className="sl-acc" data-account-id={acc.id} aria-label={`Cuenta ${acc.label}`} style={estiloCuenta(p.colorOf(acc.id)) as CSSProperties}>
               <div className="sl-acc-head">
                 <button
                   type="button"
@@ -174,7 +174,7 @@ export function Sidebar(p: SidebarProps): React.JSX.Element {
                 >
                   <ChevronDownIcon size={14} className="sl-acc-chev" />
                   <span className={`sl-avatar${loggedOut ? ' is-off' : ''}`} aria-hidden="true">
-                    {acc.label.slice(0, 1).toUpperCase()}
+                    {inicial(acc.label)}
                   </span>
                   <span className={`sl-acc-id${loggedOut ? ' is-off' : ''}`}>
                     <span className="sl-acc-name">{acc.label}</span>
@@ -223,14 +223,6 @@ export function Sidebar(p: SidebarProps): React.JSX.Element {
         )}
 
         {modelo.sinResultados && <p className="sl-hint">Ningún espacio coincide con «{consulta.trim()}».</p>}
-      </div>
-
-      <div className="sl-foot">
-        <button type="button" className="sl-newbtn" onClick={() => (p.accounts.length ? p.onNewWorkspace() : openSettings('cuentas'))} title={p.accounts.length ? undefined : 'Primero agregá una cuenta de Claude'}>
-          <PlusIcon size={14} />
-          Nuevo espacio
-          <kbd>{comboLabel('new')}</kbd>
-        </button>
       </div>
     </aside>
   )
