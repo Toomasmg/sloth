@@ -4,7 +4,7 @@ import { withSeparators, type PaneAction } from './pane-actions'
 
 function toItems(actions: PaneAction[]): MenuItem[] {
   return withSeparators(actions).map((a) =>
-    a === 'sep' ? { type: 'separator' } : { id: a.id, label: a.label, icon: a.icon, hint: a.hint, shortcut: a.shortcut, danger: a.danger, onSelect: a.run }
+    a === 'sep' ? { type: 'separator' } : { id: a.id, label: a.label, icon: a.icon, hint: a.hint, shortcut: a.shortcut, danger: a.danger, disabled: a.disabled, onSelect: a.run }
   )
 }
 

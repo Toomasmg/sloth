@@ -75,6 +75,7 @@ import { NavRail } from './layout/NavRail'
 import { useNavDest } from './layout/nav'
 import { NAV_LABEL } from './layout/nav-model'
 import { sortPaneActions, type PaneAction } from './layout/pane-actions'
+import { cartelFantasma, sigueFantasma, type Fantasma } from './layout/pane-ghost'
 import { lineaCuenta, pildora, textoPermiso, tokensCorto } from './layout/pane-head-model'
 import { inicial } from './layout/cuenta-estilo'
 import { tokensCupo } from '../../shared/cupo'
@@ -137,6 +138,7 @@ export function App(): React.JSX.Element {
   const [agents, setAgents] = useState<Record<string, AgentStatus>>({})
   const [generations, setGenerations] = useState<Record<string, number>>({})
   const [focused, setFocused] = useState<string | null>(null)
+  const [fantasma, setFantasma] = useState<Fantasma | null>(null)
   const [maximized, setMaximized] = useState<string | null>(null)
   const [confirmReq, setConfirmReq] = useState<ConfirmRequest | null>(null)
   const askConfirm = (o: Omit<ConfirmRequest, 'resolve'>): Promise<boolean> => new Promise((resolve) => setConfirmReq({ ...o, resolve }))
@@ -340,6 +342,7 @@ export function App(): React.JSX.Element {
   const accountIndex = useMemo(() => new Map(accounts.map((a, i) => [a.id, i])), [accounts])
   const accountById = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts])
   const wsById = useMemo(() => new Map(workspaces.map((w) => [w.id, w])), [workspaces])
+  const cartel = sigueFantasma(fantasma, openPanes, (id) => wsById.has(id))
   const livePerms = useMemo(() => perms.filter((p) => wsById.has(p.workspaceId) && p.expiresAt > now), [perms, wsById, now])
   const permsByWs = useMemo(() => {
     const m = new Map<string, PermissionPrompt[]>()
@@ -386,12 +389,19 @@ export function App(): React.JSX.Element {
     }
     return true
   }
+  const dejarFantasma = (id: string, tipo: Fantasma['tipo']): void => {
+    const ws = wsById.get(id)
+    if (ws) setFantasma({ id, nombre: ws.name, tipo })
+  }
   const requestHidePane = async (id: string): Promise<void> => {
-    if (await allowPaneAction(id, 'hide')) closePane(id)
+    if (!(await allowPaneAction(id, 'hide'))) return
+    dejarFantasma(id, 'oculto')
+    closePane(id)
   }
   const requestClosePane = async (id: string): Promise<void> => {
     if (agents[id]?.state === 'working' && !(await askConfirm({ title: '¿Cerrar el panel?', body: 'Claude está trabajando en este panel. Si lo cerrás, se corta la terminal y lo que está haciendo.', yes: 'Cerrar panel', no: 'Seguir trabajando' }))) return
     if (!(await allowPaneAction(id, 'hide'))) return
+    dejarFantasma(id, 'cerrado')
     closePane(id)
     try {
       await api.ptyKill(id)
@@ -428,6 +438,7 @@ export function App(): React.JSX.Element {
   }
 
   const removeWorkspace = async (ws: Workspace): Promise<void> => {
+    if (workspaces.length <= 1) return
     const files = ws.branch ? `El worktree en ${ws.cwd} queda en disco.` : 'Los archivos de la carpeta no se tocan.'
     const working = agents[ws.id]?.state === 'working' ? ' Claude está trabajando ahí: se corta lo que hace.' : ''
     if (!(await askConfirm({ title: `¿Quitar el espacio «${ws.name}»?`, body: `Se cierra su terminal. ${files}${working}`, yes: 'Quitar espacio' }))) return
@@ -565,6 +576,7 @@ export function App(): React.JSX.Element {
     if (!(await allowPaneAction(id, 'hide'))) return
     const i = openPanes.indexOf(id)
     const neighbor = openPanes[i + 1] ?? openPanes[i - 1]
+    dejarFantasma(id, 'oculto')
     closePane(id)
     if (id === activeId && neighbor) setFocused(neighbor)
   }
@@ -852,7 +864,7 @@ export function App(): React.JSX.Element {
           ? []
           : [{ id: 'vscode', label: `Abrir en ${editorLabel}`, group: 'abrir' as const, order: 10, icon: <EditorIcon size={15} />, run: () => void revealWs(ws, 'vscode') }]),
         { id: 'folder', label: 'Abrir carpeta', group: 'abrir', order: 20, icon: <FolderIcon size={15} />, run: () => void revealWs(ws, 'folder') },
-        { id: 'remove', label: 'Quitar espacio', group: 'quitar', order: 10, danger: true, icon: <TrashIcon size={15} />, run: () => void removeWorkspace(ws) }
+        { id: 'remove', label: 'Quitar espacio', hint: workspaces.length <= 1 ? 'no se puede quitar el último' : undefined, disabled: workspaces.length <= 1, group: 'quitar', order: 10, danger: true, icon: <TrashIcon size={15} />, run: () => void removeWorkspace(ws) }
       )
     }
     if (openPanes.includes(paneId)) {
@@ -1065,7 +1077,16 @@ export function App(): React.JSX.Element {
                 />
               </div>
             )}
-            {loaded && openPanes.length === 0 && (workspaces.length === 0 ? <FirstRun /> : <EmptyState onCreate={() => (accounts.length ? setNewWsMode('normal') : openSettings('cuentas'))} />)}
+            {loaded && openPanes.length === 0 && cartel && (
+              <div className="pane-ghost" role="status">
+                <strong>{cartelFantasma(cartel).titulo}</strong>
+                <p>{cartelFantasma(cartel).detalle}</p>
+                <Button look="classic" variant="primary" onClick={() => openPane(cartel.id)}>
+                  {cartelFantasma(cartel).boton}
+                </Button>
+              </div>
+            )}
+            {loaded && openPanes.length === 0 && !cartel && (workspaces.length === 0 ? <FirstRun /> : <EmptyState onCreate={() => (accounts.length ? setNewWsMode('normal') : openSettings('cuentas'))} />)}
             {openPanes.length > 0 && (
               <div className="sl-tabbar">
                 <TabBar
