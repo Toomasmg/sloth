@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { calcularCupo } from '../../shared/cupo'
-import { textoCupo } from './cupo-texto'
+import { textoCupo, textoRenueva } from './cupo-texto'
 
 const H = 60 * 60 * 1000
 const ahora = Date.UTC(2026, 10, 26, 21, 0)
@@ -31,4 +31,10 @@ test('textoCupo: sin tope muestra los tokens y dice qué hacer', () => {
 test('textoCupo: al tope lo dice con palabras para el lector de pantalla', () => {
   const c = calcularCupo({ inicio: ahora, fin: ahora + 5 * H, tokens: 2_000_000 }, 1_000_000, ahora)
   assert.match(textoCupo(c, ahora, fmt, 'UTC').etiqueta, /al tope/)
+})
+
+test('textoRenueva: sin hora, el mismo día y el día siguiente', () => {
+  assert.equal(textoRenueva(undefined, ahora, 'UTC'), 'Cupo de 5 h')
+  assert.equal(textoRenueva(ahora + 2 * H, ahora, 'UTC'), 'Cupo de 5 h · renueva a las 23:00')
+  assert.equal(textoRenueva(ahora + 4 * H, ahora, 'UTC'), 'Cupo de 5 h · renueva mañana')
 })

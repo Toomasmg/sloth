@@ -61,7 +61,7 @@ test('el riel y la barra avisan de PRs rojos, revisiones pedidas y pendientes de
     ])
   )
   await expect(riel.getByRole('button', { name: 'PRs, 1 tuyo con CI fallando, 1 te pide revisión' })).toBeVisible()
-  await expect(chip).toHaveText('1 PR rojo')
+  await expect(chip).toHaveText(/1\s*PR en rojo/)
   await expect(chip).toHaveAccessibleName(/1 PR tuyo con CI fallando/)
   // Sin lectura de GitHub en Equipo, el riel usa lo guardado de PRs.
   await expect(riel.getByRole('button', { name: /^Equipo, 1 PR con CI fallando/ })).toBeVisible()

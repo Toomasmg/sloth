@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Account, Workspace } from '../../../shared/types'
-import { armarModelo, coincide, leerPlegadas, normalizarFiltro } from './sidebar-model'
+import { armarModelo, coincide, filaEspacio, leerPlegadas, normalizarFiltro } from './sidebar-model'
 
 const cuenta = (id: string): Account => ({ id, label: id, configDir: `/${id}`, createdAt: 0 })
 const espacio = (id: string, accountId: string, extra: Partial<Workspace> = {}): Workspace => ({
@@ -65,4 +65,38 @@ test('el filtro también alcanza a los huérfanos, y sin nada que coincida avisa
 test('leerPlegadas tolera lo que no sea un objeto', () => {
   assert.deepEqual(leerPlegadas('{"a":true}'), { a: true })
   for (const malo of [null, '', '[1]', '7', 'null', '{no json']) assert.deepEqual(leerPlegadas(malo), {})
+})
+
+test('filaEspacio: un permiso pendiente gana sobre el estado del agente', () => {
+  const f = filaEspacio({ branch: 'feat/x', cwdCorto: 'r' }, { state: 'working' }, 1)
+  assert.deepEqual(f, { sub: 'feat/x · pide permiso', mono: true, palabra: 'Te necesita', tono: 'waiting', pildora: true })
+})
+
+test('filaEspacio: trabajando usa el detalle o «trabajando»', () => {
+  assert.equal(filaEspacio({ branch: 'm', cwdCorto: 'r' }, { state: 'working', detail: 'editando' }, 0).sub, 'm · editando')
+  const f = filaEspacio({ branch: 'm', cwdCorto: 'r' }, { state: 'working' }, 0)
+  assert.equal(f.sub, 'm · trabajando')
+  assert.equal(f.palabra, 'Trabajando')
+  assert.equal(f.tono, 'working')
+})
+
+test('filaEspacio: esperando, terminó y cerrado', () => {
+  const w = filaEspacio({ branch: 'm', cwdCorto: 'r' }, { state: 'waiting' }, 0)
+  assert.deepEqual([w.sub, w.palabra, w.pildora], ['m · te espera', 'Te necesita', true])
+  const d = filaEspacio({ branch: 'm', cwdCorto: 'r' }, { state: 'done' }, 0)
+  assert.deepEqual([d.sub, d.palabra, d.tono], ['m · terminó', 'Listo', 'done'])
+  const e = filaEspacio({ branch: 'm', cwdCorto: 'r' }, { state: 'exited' }, 0)
+  assert.deepEqual([e.palabra, e.tono], ['Terminó', 'danger'])
+})
+
+test('filaEspacio: dormido, sin agente e idle', () => {
+  assert.deepEqual(filaEspacio({ cwdCorto: 'r' }, { state: 'sleeping' }, 0).sub, 'Dormido')
+  for (const a of [undefined, { state: 'idle' as const }]) {
+    const f = filaEspacio({ cwdCorto: 'r' }, a, 0)
+    assert.deepEqual(f, { sub: 'Sin sesión abierta', mono: false, palabra: 'Libre', tono: 'idle', pildora: false })
+  }
+})
+
+test('filaEspacio: sin rama usa la carpeta corta', () => {
+  assert.equal(filaEspacio({ cwdCorto: '~/repo' }, { state: 'done' }, 0).sub, '~/repo · terminó')
 })

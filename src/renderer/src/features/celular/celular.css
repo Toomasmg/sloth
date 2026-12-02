@@ -142,43 +142,49 @@
   gap: var(--s-2);
 }
 
+/* Estado en la barra inferior: el celu conectado, en verde, a la derecha. */
+.f-cel-estado {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  color: var(--text-2);
+}
+.f-cel-estado svg {
+  color: var(--done);
+  stroke-width: 1.7;
+}
+
 /* Botón de la barra (como el del chat): aparece solo con el servidor abierto; el número, si hay celus adentro. */
-.f-cel-chip {
+.f-cel-btn {
   position: relative;
-  width: var(--h-md);
-  height: var(--h-md);
+  width: 40px; /* lint-css-ok: medida del board */
+  height: 40px; /* lint-css-ok: medida del board */
   flex: none;
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: var(--r-md);
+  border-radius: var(--r-8);
   background: transparent;
-  color: var(--ok-fg);
+  color: var(--text-2);
   cursor: pointer;
 }
-.f-cel-chip:hover {
+.f-cel-btn:hover {
   background: var(--hover);
+  color: var(--text);
 }
-.f-cel-chip:focus-visible {
+.f-cel-btn:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-.f-cel-chip-n {
+.f-cel-btn-dot {
   position: absolute;
-  top: 1px;
-  right: 0;
-  min-width: var(--s-4);
-  height: var(--s-4);
-  padding: 0 var(--s-1);
+  top: 8px; /* lint-css-ok: medida del board */
+  right: 8px; /* lint-css-ok: medida del board */
+  width: 7px; /* lint-css-ok: medida del board */
+  height: 7px; /* lint-css-ok: medida del board */
   border-radius: var(--r-full);
-  display: grid;
-  place-items: center;
-  background: var(--ok-fg);
-  color: var(--bg);
-  font-size: var(--fs-11);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  box-shadow: 0 0 0 2px var(--surface);
+  background: var(--done);
+  box-shadow: 0 0 0 2px var(--sunken);
 }
 .f-cel-lista {
   list-style: none;

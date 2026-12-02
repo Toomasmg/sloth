@@ -63,6 +63,8 @@ const PARES: [string, string, number][] = [
   ...PLACEHOLDER_SOBRE.map((f): [string, string, number] => ['--placeholder', f, 4.5]),
   ['--on-accent', '--accent', 4.5],
   ['--on-primary', '--primary', 4.5],
+  ['--on-waiting', '--waiting', 4.5],
+  ['--on-danger', '--danger', 4.5],
   ...ESTADO_SOBRE.map((f): [string, string, number] => ['--primary', f, 4.5]),
   ['--accent', '--bg', 4.5],
   ['--accent', '--raised', 4.5],

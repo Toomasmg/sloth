@@ -1,4 +1,4 @@
-import type { Account, Workspace } from '../../../shared/types'
+import type { Account, AgentState, Workspace } from '../../../shared/types'
 
 export interface GrupoCuenta {
   cuenta: Account
@@ -46,5 +46,39 @@ export function leerPlegadas(crudo: string | null): Record<string, boolean> {
     return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, boolean>) : {}
   } catch {
     return {}
+  }
+}
+
+export type TonoFila = 'waiting' | 'working' | 'done' | 'danger' | 'idle'
+
+export interface FilaEspacioModelo {
+  sub: string
+  mono: boolean
+  palabra: string
+  tono: TonoFila
+  pildora: boolean
+}
+
+/** Sub-línea y estado de la fila de un espacio. Pedir un permiso pesa más que el estado del agente. */
+export function filaEspacio(
+  ws: { branch?: string; cwdCorto: string },
+  agente: { state: AgentState; detail?: string } | undefined,
+  permisos: number
+): FilaEspacioModelo {
+  const rama = ws.branch ?? ws.cwdCorto
+  if (permisos > 0) return { sub: `${rama} · pide permiso`, mono: true, palabra: 'Te necesita', tono: 'waiting', pildora: true }
+  switch (agente?.state) {
+    case 'working':
+      return { sub: `${rama} · ${agente.detail ?? 'trabajando'}`, mono: true, palabra: 'Trabajando', tono: 'working', pildora: false }
+    case 'waiting':
+      return { sub: `${rama} · te espera`, mono: true, palabra: 'Te necesita', tono: 'waiting', pildora: true }
+    case 'done':
+      return { sub: `${rama} · terminó`, mono: true, palabra: 'Listo', tono: 'done', pildora: false }
+    case 'exited':
+      return { sub: rama, mono: true, palabra: 'Terminó', tono: 'danger', pildora: false }
+    case 'sleeping':
+      return { sub: 'Dormido', mono: false, palabra: 'Libre', tono: 'idle', pildora: false }
+    default:
+      return { sub: 'Sin sesión abierta', mono: false, palabra: 'Libre', tono: 'idle', pildora: false }
   }
 }

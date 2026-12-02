@@ -52,3 +52,53 @@
 .cupo-txt > svg {
   flex: none;
 }
+
+/* Cupo de la tarjeta de cuenta (Sidebar): debajo de la fila, alineado con el nombre. */
+.cupo-cuenta {
+  --cupo-color: var(--acc, var(--accent));
+  margin: 14px 0 0 56px; /* lint-css-ok: 44 del avatar más 12 de hueco */
+  min-width: 0;
+}
+.cupo-cuenta.is-alto {
+  --cupo-color: var(--waiting);
+}
+.cupo-cuenta.is-lleno {
+  --cupo-color: var(--danger);
+}
+.cupo-cuenta-fila {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-2);
+  margin-bottom: 6px; /* lint-css-ok: medida del board */
+}
+.cupo-cuenta-txt {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-11);
+  color: var(--text-3);
+}
+.cupo-cuenta-pct {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--fs-12);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-hi);
+}
+.cupo-cuenta-bar {
+  height: 4px; /* lint-css-ok: medida del board */
+  border-radius: 2px; /* lint-css-ok: 2px del board */
+  background: var(--ln-8);
+  overflow: hidden;
+}
+.cupo-cuenta-fill {
+  display: block;
+  width: var(--cupo-pct);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--cupo-color);
+  transition: width var(--t-fast) var(--ease);
+}

@@ -15,6 +15,18 @@ export const NAV_LABEL: Record<NavDest, string> = {
   ajustes: 'Configuración'
 }
 
+/** Etiqueta corta bajo el ícono del riel (el tooltip y la barra superior usan NAV_LABEL). */
+export const NAV_RAIL_LABEL: Record<NavDest, string> = {
+  espacios: 'Espacios',
+  tickets: 'Tickets',
+  equipo: 'Equipo',
+  historial: 'Historial',
+  ramas: 'Ramas',
+  prs: 'PRs',
+  ayuda: 'Ayuda',
+  ajustes: 'Ajustes'
+}
+
 /**
  * A qué destino pertenece cada Vista, por el id de su título. Las que se abren desde otra (Reportar
  * y Primeros pasos desde Ayuda, Exportar desde Configuración) marcan a su madre.

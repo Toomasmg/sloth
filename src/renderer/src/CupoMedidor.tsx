@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import type { Cupo } from '../../shared/cupo'
 import { fmtTok } from './format'
 import { WarningIcon } from './icons/SlothIcons'
-import { textoCupo } from './cupo-texto'
+import { textoCupo, textoRenueva } from './cupo-texto'
 import './cupo.css'
 
 /** Barra fina más texto: el porcentaje y la hora van escritos, el color solo refuerza. */
@@ -23,5 +23,22 @@ export function CupoMedidor({ cupo, ahora, className }: { cupo: Cupo; ahora: num
         <span className="sr-only">{t.etiqueta}</span>
       </span>
     </span>
+  )
+}
+
+/** Cupo de la tarjeta de cuenta: leyenda y porcentaje arriba, barra de 4 px abajo. Sin tope no hay porcentaje: queda el medidor de texto. */
+export function CupoCuentaBarra({ cupo, ahora, cuenta }: { cupo: Cupo; ahora: number; cuenta: string }): React.JSX.Element {
+  if (cupo.pct === undefined) return <CupoMedidor cupo={cupo} ahora={ahora} className="sl-acc-cupo" />
+  const pct = Math.min(100, cupo.pct)
+  return (
+    <div className={`cupo-cuenta is-${cupo.nivel}`} title={textoCupo(cupo, ahora, fmtTok).largo}>
+      <div className="cupo-cuenta-fila">
+        <span className="cupo-cuenta-txt">{textoRenueva(cupo.renueva, ahora)}</span>
+        <span className="cupo-cuenta-pct">{cupo.pct} %</span>
+      </div>
+      <div className="cupo-cuenta-bar" role="progressbar" aria-label={`Cupo usado de ${cuenta}`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+        <span className="cupo-cuenta-fill" style={{ '--cupo-pct': `${pct}%` } as CSSProperties} />
+      </div>
+    </div>
   )
 }
