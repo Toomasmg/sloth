@@ -563,6 +563,13 @@ pub fn en_silencio_nocturno(minutos_del_dia: u32) -> bool {
     minutos_del_dia >= NOCHE_DESDE_MIN || minutos_del_dia < NOCHE_HASTA_MIN
 }
 
+/// «No molestar» o «No molestar de noche» dentro de su tramo: los avisos del sistema, el celular y el chat leen esto
+/// y no las claves sueltas, para que la noche silencie exactamente lo mismo que «No molestar».
+pub fn avisos_silenciados(ajustes: &Objeto, minutos_del_dia: u32) -> bool {
+    let activo = |k: &str| ajustes.get(k).and_then(Value::as_bool).unwrap_or(false);
+    activo("noMolestar") || (activo("noMolestarNoche") && en_silencio_nocturno(minutos_del_dia))
+}
+
 /// Vuelve una sección a sus valores por defecto (lo demás queda igual).
 pub fn restaurar_seccion(actual: &Objeto, seccion: &Value) -> Result<Objeto, String> {
     let mut next = actual.clone();

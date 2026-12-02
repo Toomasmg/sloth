@@ -54,6 +54,13 @@ pub fn desfase_local_min(_: u64) -> i32 {
     0
 }
 
+/// Minutos desde la medianoche en la hora local, para «No molestar de noche».
+pub fn minutos_del_dia_local() -> u32 {
+    let ms = ahora_ms();
+    let local = ms as i64 + i64::from(desfase_local_min(ms)) * 60_000;
+    (local.rem_euclid(86_400_000) / 60_000) as u32
+}
+
 /// `toLocaleDateString('sv-SE')`: `AAAA-MM-DD` en la hora local.
 pub fn fecha_local(ms: u64) -> String {
     sloth_core::features::templates::hoy(ms as f64, desfase_local_min(ms))

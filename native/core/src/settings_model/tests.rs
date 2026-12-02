@@ -497,3 +497,13 @@ fn el_silencio_nocturno_cruza_la_medianoche() {
     assert!(!en_silencio_nocturno(hm(8, 0)));
     assert!(!en_silencio_nocturno(hm(12, 0)));
 }
+
+#[test]
+fn avisos_silenciados_suma_la_noche_a_no_molestar_sin_aflojarlo() {
+    let noche = ok(json!({ "noMolestarNoche": true }));
+    assert!(avisos_silenciados(&noche, 23 * 60));
+    assert!(!avisos_silenciados(&noche, 12 * 60));
+    assert!(avisos_silenciados(&ok(json!({ "noMolestar": true })), 12 * 60));
+    assert!(!avisos_silenciados(&d(), 23 * 60));
+    assert!(!avisos_silenciados(&Objeto::new(), 23 * 60));
+}
