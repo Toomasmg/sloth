@@ -163,12 +163,14 @@ export function Drawer(): React.JSX.Element | null {
               role="tab"
               aria-selected={false}
               className="g-tab g-tab-aparte"
+              aria-label="Ramas aparte"
+              title="Ramas aparte"
               onClick={() => {
                 close()
                 openRamas(null, ws?.repoPath ?? null, wsId)
               }}
             >
-              Ramas aparte
+              <span className="g-tab-txt">Ramas aparte</span>
               <WorktreeIcon size={13} strokeWidth={1.8} aria-hidden="true" />
             </button>
           </div>
