@@ -1,7 +1,10 @@
 import { useSettings } from '../store'
 import { ACCENTS, DENSITIES, UI_FONT, type AccentChoice, type Density, type ThemeChoice } from '../../../../../shared/settings-model'
-import { Group, Row, Slider, ToggleRow, useSave, SectionHint } from '../ui'
+import { Group, Row, ToggleRow, useSave, SectionHint } from '../ui'
 import { Segmented } from '../../../ui'
+
+const TAMANOS = Array.from({ length: UI_FONT.max - UI_FONT.min + 1 }, (_, i) => UI_FONT.min + i)
+
 /* ---------- Apariencia ---------- */
 
 const TH: { id: ThemeChoice; name: string; bg: string; side: string; line: string }[] = [
@@ -73,15 +76,16 @@ export function AppearanceSection(): React.JSX.Element {
             onChange={(density) => save({ density })}
           />
         </Row>
-        <Row title={<label htmlFor="f-set-uifont">Tamaño de la interfaz</label>} hint="Agranda o achica todo: letras, botones y paneles. 13 es el tamaño de siempre.">
-          <Slider
-            id="f-set-uifont"
-            label="Tamaño de la interfaz"
-            value={s.uiFontSize}
-            min={UI_FONT.min}
-            max={UI_FONT.max}
-            format={(v) => `${Math.round((v / 13) * 100)} %`}
-            onChange={(uiFontSize) => save({ uiFontSize })}
+        {/* Botones y no un deslizador: el zoom cambia el tamaño del control mientras se arrastra y el puntero queda
+            en otro valor. Con «manual», las flechas solo mueven el foco y el zoom se aplica con Enter o clic. */}
+        <Row title="Tamaño de la interfaz" hint="Agranda o achica todo: letras, botones y paneles. 100 % es el tamaño de siempre.">
+          <Segmented<string>
+            aria-label="Tamaño de la interfaz"
+            size="sm"
+            activacion="manual"
+            value={String(s.uiFontSize)}
+            options={TAMANOS.map((px) => ({ value: String(px), label: `${Math.round((px / 13) * 100)} %` }))}
+            onChange={(v) => save({ uiFontSize: Number(v) })}
           />
         </Row>
       </Group>
