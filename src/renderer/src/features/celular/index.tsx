@@ -33,15 +33,19 @@ function Global(): React.JSX.Element | null {
   ) : null
 }
 
-/** Mientras el servidor del celu está abierto, la barra de título lo dice, y con un punto si hay algún celu adentro (la cuenta va en el nombre accesible). */
-function Chip(): React.JSX.Element | null {
+/** Siempre en la barra de título, como en el diseño: abre el panel del celu. El punto verde marca que hay algún celu adentro (la cuenta va en el nombre accesible). */
+function Chip(): React.JSX.Element {
   const v = useVistaCelular()
-  if (!v || !(v.escuchando || v.remoto?.encendido)) return null
-  const n = v.celus.length + (v.remoto?.celuActivo ? 1 : 0)
-  const donde = v.escuchando ? (v.remoto?.encendido ? 'en el Wi-Fi y desde cualquier red' : 'en el Wi-Fi') : 'desde cualquier red'
-  const quien = n === 0 ? 'ningún celu conectado' : n === 1 ? '1 celu conectado' : `${n} celus conectados`
+  const abierto = !!v && (v.escuchando || !!v.remoto?.encendido)
+  const n = v ? v.celus.length + (v.remoto?.celuActivo ? 1 : 0) : 0
+  let texto = 'Celular: apagado, abrilo para conectar tu celu'
+  if (v && abierto) {
+    const donde = v.escuchando ? (v.remoto?.encendido ? 'en el Wi-Fi y desde cualquier red' : 'en el Wi-Fi') : 'desde cualquier red'
+    const quien = n === 0 ? 'ningún celu conectado' : n === 1 ? '1 celu conectado' : `${n} celus conectados`
+    texto = `Celular: abierto ${donde}, ${quien}`
+  }
   return (
-    <button type="button" className="f-cel-btn" onClick={openCelular} aria-haspopup="dialog" aria-label={`Celular: abierto ${donde}, ${quien}`} title={`Celular abierto ${donde} · ${quien}`}>
+    <button type="button" className={`f-cel-btn${abierto ? ' is-on' : ''}`} onClick={openCelular} aria-haspopup="dialog" aria-label={texto} title={texto}>
       <PhoneIcon size={18} />
       {n > 0 && <span className="f-cel-btn-dot" aria-hidden="true" />}
     </button>
