@@ -4,7 +4,7 @@ import type { ChatMcpAsk, ChatMcpChoice, ChatMcpView } from '../../../../shared/
 import { SlothMarkIcon } from '../../icons/SlothIcons'
 import { Button } from '../../ui'
 import { useUi } from '../host'
-import { segundosRestantes, vigentes } from './mcp-ask'
+import { respondible, segundosRestantes, vigentes } from './mcp-ask'
 
 export function McpAsk(): React.JSX.Element | null {
   const ui = useUi()
@@ -16,6 +16,7 @@ export function McpAsk(): React.JSX.Element | null {
   const boxRef = useRef<HTMLDivElement>(null)
   const denyRef = useRef<HTMLButtonElement>(null)
   const prevFocus = useRef<HTMLElement | null>(null)
+  const mostradoDesde = useRef(0)
 
   useEffect(() => {
     let alive = true
@@ -56,11 +57,14 @@ export function McpAsk(): React.JSX.Element | null {
   }, [abierto])
 
   useEffect(() => {
-    if (askId) denyRef.current?.focus()
+    if (!askId) return
+    mostradoDesde.current = Date.now()
+    denyRef.current?.focus()
   }, [askId])
 
   const answer = (choice: ChatMcpChoice): void => {
     if (!ask) return
+    if (choice !== 'deny' && !respondible(mostradoDesde.current, Date.now())) return
     const id = ask.id
     setAsks((cur) => cur.filter((a) => a.id !== id))
     // Con el diálogo ya cerrado, un error en línea no se vería.
