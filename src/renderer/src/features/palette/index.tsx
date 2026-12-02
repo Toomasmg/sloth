@@ -411,7 +411,7 @@ export function PaletteBar(): React.JSX.Element {
   return (
     <div ref={wrapRef} className={`pal ${open ? 'open' : ''}`}>
       <label className="pal-field">
-        <SearchIcon size={15} />
+        <SearchIcon size={16} />
         {scoped && (
           <button
             type="button"

@@ -91,7 +91,7 @@
 .cupo-cuenta-bar {
   height: 4px; /* lint-css-ok: medida del board */
   border-radius: 2px; /* lint-css-ok: 2px del board */
-  background: var(--chip-bg);
+  background: var(--ln-8);
   overflow: hidden;
 }
 .cupo-cuenta-fill {

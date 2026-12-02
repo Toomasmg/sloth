@@ -57,8 +57,13 @@
 .sl-side-head .sl-side-search {
   width: var(--h-lg);
   height: var(--h-lg);
+  border: 0;
   border-radius: var(--r-8);
   color: var(--text-2);
+}
+/* Íconos del panel: el trazo de .ic del board (1,5) en vez del escalón por tamaño. */
+.sl-side svg {
+  stroke-width: 1.5;
 }
 .sl-filter {
   flex: 1;
@@ -193,6 +198,8 @@ html[data-theme='light'] .sl-acc {
 /* Sin esto no se vería que el grupo se pliega: el chevron apunta a la derecha cuando está plegado. */
 .sl-acc-chev {
   flex: none;
+  /* El board lo pone en un botón de 32 de ancho con el ícono de 18 al medio: 7 de aire a cada lado. */
+  margin: 0 7px; /* lint-css-ok: medida del board */
   color: var(--text-2);
   transition: transform var(--t-fast) var(--ease);
 }
@@ -239,7 +246,6 @@ html[data-theme='light'] .sl-acc {
   font-size: var(--fs-16);
   font-weight: 700;
   letter-spacing: -0.005em;
-  line-height: 1.25;
 }
 /* Categoría, punto y plan: una línea que se recorta antes que el nombre. */
 .sl-acc-meta {
@@ -262,7 +268,7 @@ html[data-theme='light'] .sl-acc {
   width: 3px; /* lint-css-ok: punto del board */
   height: 3px; /* lint-css-ok: punto del board */
   border-radius: var(--r-full);
-  background: color-mix(in srgb, var(--text-3) 50%, transparent);
+  background: var(--dot-sep);
 }
 .sl-acc-plan {
   min-width: 0;
@@ -302,6 +308,12 @@ html[data-theme='light'] .sl-acc {
 .sl-acc-stat.is-working {
   color: var(--working);
 }
+/* Categoría y plan van primero: sin lugar para la píldora, avisa el punto ámbar del avatar. */
+@container sl-acc-head (max-width: 330px) {
+  .sl-acc-warn {
+    display: none;
+  }
+}
 /* Con el panel angosto se saca el avatar: el nombre, el plan y los botones son lo que no puede faltar. */
 @container sl-acc-head (max-width: 236px) {
   .sl-avatar {
@@ -314,14 +326,17 @@ html[data-theme='light'] .sl-acc {
 .sl-acc-head .sl-acc-add {
   width: var(--h-lg);
   height: var(--h-lg);
-  border: 1px solid var(--divider-strong);
+  border: 1px solid var(--ln-10);
   border-radius: var(--r-lg);
   background: var(--open-bg);
   color: var(--silver);
 }
 .sl-acc-head .sl-acc-add:hover:not(:disabled) {
-  background: var(--hover);
-  color: var(--text);
+  background: var(--hv-10);
+  color: var(--text-hi);
+}
+.sl-acc-head .sl-acc-add:active:not(:disabled) {
+  background: var(--hv-16);
 }
 /* Cupo sin tope: el medidor de texto, alineado con el nombre como la barra. */
 .sl-acc > .sl-acc-cupo {
@@ -357,7 +372,7 @@ html[data-theme='light'] .sl-acc {
 }
 .sl-li::before {
   top: 0;
-  bottom: calc(-1 * var(--s-1));
+  bottom: 0;
   border-left: 1.5px solid var(--guia);
 }
 .sl-li:last-child::before {
@@ -379,7 +394,7 @@ html[data-theme='light'] .sl-acc {
   align-items: center;
   gap: 10px; /* lint-css-ok: medida del board */
   padding: 0 10px 0 var(--s-2); /* lint-css-ok: medida del board */
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--r-9);
   background: transparent;
   color: var(--text);
@@ -388,17 +403,24 @@ html[data-theme='light'] .sl-acc {
   cursor: pointer;
 }
 .sl-row:hover {
-  background: var(--row-hover);
+  background: var(--hv-5);
 }
 .sl-row.focused {
   background: color-mix(in srgb, var(--text) 8%, transparent);
 }
 .sl-row.focused.is-waiting {
   background: color-mix(in srgb, var(--waiting) 9%, transparent);
-  border-color: color-mix(in srgb, var(--waiting) 50%, transparent);
+  border: 1px solid color-mix(in srgb, var(--waiting) 50%, transparent);
 }
 .sl-row.focused.is-working {
-  border-color: color-mix(in srgb, var(--working) 40%, transparent);
+  border: 1px solid color-mix(in srgb, var(--working) 40%, transparent);
+}
+.sl-row.focused:hover {
+  background: var(--hv-waiting);
+}
+.sl-row:active,
+.sl-row.focused:active {
+  background: var(--hv-12);
 }
 .sl-row:focus-visible {
   outline: 2px solid var(--focus);
@@ -447,7 +469,6 @@ html[data-theme='light'] .sl-acc {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 1px;
 }
 .sl-name {
   min-width: 6ch;
@@ -458,13 +479,15 @@ html[data-theme='light'] .sl-acc {
   font-weight: 500;
 }
 .sl-row.is-idle .sl-name {
-  color: var(--text-2);
+  color: var(--text-idle);
 }
 .sl-row.focused .sl-name {
   font-weight: 600;
   color: var(--text-hi);
 }
 .sl-sub {
+  /* En el board la sub-línea es texto en línea dentro de la caja de 13 px del nombre: queda 2,4 px más abajo. */
+  margin-top: 2.4px; /* lint-css-ok: medida del board */
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -476,7 +499,7 @@ html[data-theme='light'] .sl-acc {
   font-family: var(--font-mono);
 }
 .sl-row.is-waiting .sl-sub {
-  color: color-mix(in srgb, var(--waiting) 85%, transparent);
+  color: var(--waiting-text);
 }
 /* El ticket se recorta antes de comerse el nombre. */
 .sl-row .ui-tag {

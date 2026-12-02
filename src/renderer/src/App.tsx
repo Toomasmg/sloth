@@ -24,8 +24,10 @@ import { openHelp } from './features/help/bus'
 import { seAtiende } from './atajos-terminal'
 import { captureOpener } from './return-focus'
 import { comboLabel, isCapturingShortcut, keyTokenOf, matchShortcut } from './shortcuts'
+import { terminalesActivas } from './layout/status-model'
+import { CHANGELOG } from '../../shared/changelog'
 import type { ShortcutId } from '../../shared/settings-model'
-import { GlobalSlot, PaneBannerSlot, PaneHeaderSlot, TitlebarOnly } from './features/slots'
+import { GlobalSlot, PaneBannerSlot, PaneHeaderSlot, StatusbarOnly, TitlebarOnly } from './features/slots'
 import { openPermissionReview } from './features/permissions/store'
 import { toolLabel } from './features/permissions/cajon-core'
 import { PaletteBar } from './features/palette'
@@ -98,10 +100,15 @@ import {
   EditorIcon,
   FolderIcon,
   HideIcon,
+  GaugeIcon,
   HistoryIcon,
   MaximizeIcon,
+  FourPanesIcon,
+  OnePaneIcon,
   PencilIcon,
+  ThreePanesIcon,
   TrashIcon,
+  TwoPanesIcon,
   UpdateIcon,
   WaitingIcon,
   WarningIcon,
@@ -1111,13 +1118,16 @@ export function App(): React.JSX.Element {
                     </span>
                   )}
                   <div className="sl-layout" role="group" aria-label="Distribución de paneles">
-                    {(['uno', 'dos', 'tres', 'cuatro'] as const).map((k, i) => (
+                    {(['uno', 'dos', 'tres', 'cuatro'] as const).map((k, i) => {
+                      const LayoutIcon = [OnePaneIcon, TwoPanesIcon, ThreePanesIcon, FourPanesIcon][i]
+                      return (
                       <Tooltip key={k} text={`${LAYOUT_LABEL[k]}: ${LAYOUT_CAP[k] === 1 ? '1 panel' : `hasta ${LAYOUT_CAP[k]} paneles`} a la vista${viewMode === k && modoVisto !== k ? ` (elegida; ahora se ven ${LAYOUT_CAP[modoVisto]})` : ''}${viewMode === k && anchoAviso ? `. ${anchoAviso}` : ''}`} shortcut={`Ctrl+Alt+${i + 1}`}>
                         <button type="button" aria-pressed={modoVisto === k} aria-label={`${LAYOUT_LABEL[k]}: ${LAYOUT_CAP[k] === 1 ? '1 panel' : `hasta ${LAYOUT_CAP[k]} paneles`} a la vista`} onClick={() => pickLayout(k)}>
-                          {i + 1}
+                          <LayoutIcon size={18} aria-hidden="true" />
                         </button>
                       </Tooltip>
-                    ))}
+                      )
+                    })}
                   </div>
                 </div>
               </div>
@@ -1142,6 +1152,7 @@ export function App(): React.JSX.Element {
                 const hidden = !rect
                 const paneQueue = ws ? permsByWs.get(ws.id) : undefined
                 const perm = paneQueue?.[0]
+                const permiso = textoPermiso(typeof perm?.input.command === 'string' ? perm.input.command : undefined)
                 const title = login ? 'Terminal de cuenta' : (ws?.name ?? '')
                 const estado = pildora(ag?.state, paneQueue?.length ?? 0)
                 const compacto = nVisible > 1 && !(ws && renaming?.id === ws.id && renaming.from === 'pane')
@@ -1206,19 +1217,19 @@ export function App(): React.JSX.Element {
                                   {title}
                                 </span>
                               )}
-                              {ws?.ticket && <Tag>{ws.ticket}</Tag>}
                               {ws?.branch && (
                                 <span className="pane-branch" title={`Rama ${ws.branch}`}>
                                   <BranchIcon size={12} aria-hidden="true" />
                                   <span className="pane-branch-text">{ws.branch}</span>
                                 </span>
                               )}
+                              {ws?.ticket && <Tag>{ws.ticket}</Tag>}
                             </span>
                             <span className="pane-account">{linea}</span>
                           </span>
                           {estado && (
                             <span className={`pane-state is-${estado.tono}`} role="status" title={ag?.detail}>
-                              <StateIcon state={estado.tono} size={12} />
+                              <StateIcon state={estado.tono} size={14} />
                               <span className="pane-state-label">{estado.texto}</span>
                             </span>
                           )}
@@ -1226,7 +1237,10 @@ export function App(): React.JSX.Element {
                       )}
                       {perm && (
                         <span className="pane-perm-ask">
-                          <span className="pane-perm-text">{textoPermiso(typeof perm.input.command === 'string' ? perm.input.command : undefined)}</span>
+                          <span className="pane-perm-text">
+                            {permiso.texto}
+                            {permiso.comando && <code className="pane-perm-cmd">{permiso.comando}</code>}
+                          </span>
                           <button type="button" className="pane-perm-review" onClick={() => openPermissionReview(perm.id)}>
                             Revisar pedido
                           </button>
@@ -1235,15 +1249,18 @@ export function App(): React.JSX.Element {
                       <span className="pane-actions">
                         {usoHoy > 0 && (
                           <button type="button" className="pane-chip" title="Tokens de hoy en esta cuenta. Abre Ajustes › Cuentas" onClick={() => openSettings('cuentas')}>
-                            {tokensCorto(usoHoy)} hoy
+                            <GaugeIcon size={18} aria-hidden="true" />
+                            <span>
+                              <b className="mono">{tokensCorto(usoHoy)}</b> hoy
+                            </span>
                           </button>
                         )}
                         <PaneHeaderSlot paneId={paneId} />
                         {cap > 1 && (
                           <IconButton
                             label={maximized === paneId ? 'Volver a la grilla' : 'Maximizar'}
-                            icon={maximized === paneId ? <ArrowsInIcon /> : <MaximizeIcon size={15} />}
-                            size="sm"
+                            icon={maximized === paneId ? <ArrowsInIcon /> : <MaximizeIcon size={18} />}
+                            className="pane-max"
                             onClick={() => setMaximized(maximized === paneId ? null : paneId)}
                           />
                         )}
@@ -1288,11 +1305,14 @@ export function App(): React.JSX.Element {
 
         <footer className="sl-status" aria-label="Estado">
           <span className="sl-status-count">
-            <span className="sl-status-dot" aria-hidden="true" />
-            Terminales activas: {activeTerms}
+            <span className={`sl-status-dot${activeTerms === 0 ? ' is-idle' : ''}`} aria-hidden="true" />
+            {terminalesActivas(activeTerms)}
           </span>
-          <span className="sl-status-persist">Siguen corriendo aunque cierres la ventana</span>
-          <span className="sl-status-keys">{comboLabel('palette')} para todo lo demás</span>
+          <span className="sl-status-persist">Siguen corriendo si cerrás la ventana</span>
+          <span className="sl-status-right">
+            <StatusbarOnly name="celular" />
+            <span className="sl-status-ver">v{CHANGELOG[0]?.version ?? ''}</span>
+          </span>
         </footer>
 
         <GlobalSlot />
@@ -1379,7 +1399,7 @@ export function App(): React.JSX.Element {
 /** Ícono de «maximizado → volver» (flechas hacia adentro). */
 function ArrowsInIcon(): React.JSX.Element {
   return (
-    <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <path d="M9 4v5H4M15 20v-5h5M4 9l5-5M20 15l-5 5" />
     </svg>
   )

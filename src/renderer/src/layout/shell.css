@@ -10,6 +10,16 @@
   background: var(--bg);
 }
 
+/* El board no fija interlineado ni espaciado de letras (todo es «normal») y su .mono solo cambia la familia: en las
+   zonas del marco se vuelve a eso, para que las cajas de texto midan lo mismo. */
+:is(.sl-top, .sl-rail, .sl-side, .sl-tabbar, .sl-main .pane-head, .sl-status) {
+  line-height: normal;
+  letter-spacing: normal;
+}
+:is(.sl-top, .sl-rail, .sl-side, .sl-tabbar, .sl-main .pane-head, .sl-status) .mono {
+  font-size: inherit;
+}
+
 /* ---------- Barra superior ---------- */
 .sl-top {
   grid-column: 1 / -1;
@@ -40,7 +50,7 @@
   align-items: center;
   justify-content: center;
   height: 100%;
-  border-right: 1px solid var(--divider);
+  border-right: 1px solid var(--ln-6);
 }
 .sl-top-left .logo-app {
   width: 36px; /* lint-css-ok: medida del board */
@@ -84,7 +94,7 @@
   flex: none;
   width: 1px;
   height: 20px; /* lint-css-ok: medida del board */
-  background: var(--divider-strong);
+  background: var(--ln-10);
 }
 .sl-top-status:not(:has(*)) + .sl-top-sep {
   display: none;
@@ -94,9 +104,9 @@
   display: flex;
   align-items: stretch;
   flex: none;
-  height: 36px; /* lint-css-ok: medida del board */
+  height: 38px; /* lint-css-ok: 36 de contenido más el borde, como el grupo del board */
   overflow: hidden;
-  border: 1px solid var(--divider-strong);
+  border: 1px solid var(--ln-10);
   border-radius: var(--r-lg);
   background: var(--surface);
 }
@@ -119,7 +129,7 @@
   cursor: pointer;
 }
 .sl-sum + .sl-sum {
-  border-left: 1px solid var(--divider);
+  border-left: 1px solid var(--ln-8);
 }
 .sl-sum.is-waiting {
   color: var(--waiting);
@@ -146,7 +156,10 @@
   color: var(--text-2);
 }
 .sl-sum:hover {
-  background: var(--hover);
+  background: var(--hv-7);
+}
+.sl-sum:active {
+  background: var(--hv-13);
 }
 .sl-sum:focus-visible,
 .sl-chat:focus-visible {
@@ -193,7 +206,7 @@
   cursor: pointer;
 }
 .sl-chat:hover {
-  background: var(--hover);
+  background: var(--hv-7);
   color: var(--text);
 }
 .sl-chat-badge {
@@ -232,7 +245,11 @@
   min-height: 0;
   padding: 12px 0; /* lint-css-ok: medida del board */
   background: var(--sunken);
-  border-right: 1px solid var(--divider);
+  border-right: 1px solid var(--ln-6);
+}
+/* Los íconos del riel llevan el trazo de .ic del board (1,5), no el escalón por tamaño. */
+.sl-rail svg {
+  stroke-width: 1.5;
 }
 .sl-rail-grow {
   flex: 1;
@@ -242,7 +259,7 @@
   width: 28px; /* lint-css-ok: medida del board */
   height: 1px;
   margin: 8px 0 10px; /* lint-css-ok: medida del board */
-  background: var(--divider-strong);
+  background: var(--ln-10);
 }
 .sl-rail-btn {
   position: relative;
@@ -277,18 +294,18 @@
   color: var(--text-2);
 }
 .sl-rail-lbl {
-  line-height: 1;
+  line-height: normal;
 }
-.sl-rail-btn:hover {
-  background: var(--hover);
+.sl-rail-btn:hover:not(.is-on) {
+  background: var(--hv-6);
   color: var(--text);
+}
+.sl-rail-btn:active:not(:disabled) {
+  background: var(--hv-12);
 }
 .sl-rail-btn:disabled {
   opacity: 0.4;
   cursor: default;
-}
-.sl-rail-btn[aria-pressed='true'] {
-  color: var(--text);
 }
 .sl-rail-btn.is-on {
   background: var(--rail-on);
@@ -486,27 +503,26 @@ body.is-resizing-side .panes {
 /* Una sola barra sobre los paneles: pestañas a la izquierda y la distribución 1‑4 a la derecha. */
 .sl-tabbar {
   flex: none;
+  /* Encima del área de paneles, que arranca 6 px adentro de la barra (styles.css): no le tapa las pestañas. */
+  position: relative;
+  z-index: var(--z-pane);
   container: sl-tabbar / inline-size;
   display: flex;
-  align-items: center;
-  gap: var(--s-2);
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
   height: 52px;
   min-width: 0;
-  padding: 0 var(--s-2) 0 var(--s-1);
-  box-shadow: inset 0 -1px 0 var(--divider);
+  padding: 0 6px; /* lint-css-ok: con los 10 de .panes, los 16 del board */
 }
+/* Pegado al borde de abajo de la barra, a 44 de alto como el board: el selector queda centrado en esos 44. */
 .sl-tabbar-tools {
   flex: none;
   display: flex;
   align-items: center;
-  gap: var(--s-2);
-}
-/* Un separador entre las pestañas y las herramientas de la grilla. */
-.sl-tabbar-tools::before {
-  content: '';
-  width: 1px;
-  height: var(--s-4);
-  background: var(--divider-strong);
+  align-self: flex-end;
+  height: 44px; /* lint-css-ok: medida del board */
+  gap: 14px; /* lint-css-ok: medida del board */
 }
 .sl-layout > button:focus-visible {
   outline: 2px solid var(--focus);
@@ -537,35 +553,33 @@ body.is-resizing-side .panes {
 .sl-layout {
   display: inline-flex;
   align-items: center;
-  height: var(--h-md);
   box-sizing: border-box;
   gap: 2px;
-  padding: 0 3px;
-  border-radius: var(--r-lg);
-  background: var(--sunken);
-  box-shadow: inset 0 0 0 1px var(--divider);
+  padding: 3px;
+  border-radius: var(--r-9);
+  background: var(--surface);
+  border: 1px solid var(--divider);
 }
 .sl-layout > button {
-  min-width: var(--h-xs);
-  height: var(--h-sm);
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 28px;
   transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
-  padding: 0 var(--s-2);
+  padding: 0;
   border: 0;
   border-radius: var(--r-md);
   background: transparent;
   color: var(--text-3);
-  font: inherit;
-  font-size: var(--fs-12);
-  font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
-.sl-layout > button:hover {
+.sl-layout > button:hover:not([aria-pressed='true']) {
+  background: var(--hv-7);
   color: var(--text);
 }
 .sl-layout > button[aria-pressed='true'] {
-  background: var(--surface-2);
-  color: var(--text);
-  font-weight: 600;
+  background: var(--muted);
+  color: var(--text-hi);
 }
 /* Sin paneles: estado vacío centrado sobre el fondo de la grilla. */
 .sl-empty {
@@ -630,44 +644,29 @@ body.is-resizing-side .panes {
 }
 
 /* ---------- Cabecera del panel ---------- */
-/* Dos líneas (nombre con rama o ticket, y cuenta · plan), píldora de estado, pedido de permiso, chips, maximizar y «…».
+/* Una fila: nombre con rama, cuenta debajo, píldora de estado, pedido de permiso a continuación y métricas a la derecha.
    El nombre es lo último que se recorta: primero se van la rama, el ticket y el texto del estado. */
 .sl-main .pane-head {
   position: relative;
   height: var(--pane-head-h);
-  gap: var(--s-2);
-  padding: 0 var(--s-1) 0 var(--s-3);
+  gap: var(--s-4);
+  padding: 0 var(--s-3) 0 var(--s-4);
   background: var(--surface);
   border-bottom: 1px solid var(--divider);
 }
-.sl-main .pane-head::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: var(--s-2);
-  bottom: var(--s-2);
-  width: 3px;
-  border-radius: 0 var(--r-full) var(--r-full) 0;
-  background: var(--acc);
-  transition: opacity var(--t-med) var(--ease);
-}
-/* El color de la cuenta sigue a la vista en todos, pero el panel con foco es el que se lee primero. */
-.pane:not(.focused) > .pane-head::before {
-  opacity: 0.55;
-}
 .sl-main .pane-id {
   align-items: center;
-  gap: var(--s-2);
+  gap: 10px;
 }
 .pane-id-col {
   flex: 0 1 auto;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 .pane-account {
-  font-size: var(--fs-12);
+  font-size: var(--fs-11-5);
   color: var(--text-3);
   white-space: nowrap;
   overflow: hidden;
@@ -679,7 +678,7 @@ body.is-resizing-side .panes {
   height: 100%;
   display: flex;
   align-items: center;
-  gap: var(--s-2);
+  gap: 10px;
   padding: 0;
   background: transparent;
   border: 0;
@@ -698,26 +697,26 @@ body.is-resizing-side .panes {
 }
 .pane-avatar {
   flex: none;
-  width: var(--s-5);
-  height: var(--s-5);
+  width: 28px;
+  height: 28px;
   display: grid;
   place-items: center;
-  border-radius: var(--r-md);
-  font-size: var(--fs-12);
+  border-radius: var(--r-8);
+  font-size: var(--fs-13);
   font-weight: 700;
-  color: var(--on-accent);
+  color: var(--accent-fg);
   background: var(--acc);
 }
 .pane-emoji {
   flex: none;
-  font-size: var(--fs-13);
+  font-size: var(--fs-15);
   line-height: 1;
 }
 .sl-main .pane-title {
   flex: 0 1 auto;
-  min-width: min(8ch, 100%);
+  min-width: 0;
   font-family: var(--font-ui);
-  font-size: var(--fs-15);
+  font-size: var(--fs-16);
   font-weight: 600;
   letter-spacing: 0;
   color: var(--text);
@@ -725,18 +724,24 @@ body.is-resizing-side .panes {
 .pane-branch {
   display: inline-flex;
   align-items: center;
-  gap: var(--s-1);
+  gap: 6px; /* lint-css-ok: medida del board */
   min-width: 0;
+  height: 22px;
+  /* El board deja entre el nombre y la rama un hueco para el glifo del espacio: con el gap de 10 suman 20. */
+  margin-left: 10px;
+  padding: 0 var(--s-2);
+  border-radius: var(--r-md);
+  background: var(--chip-bg);
   /* Cede su lugar mucho antes que el nombre. */
   flex: 0 1000 auto;
   font-family: var(--font-mono);
-  font-size: var(--fs-11);
-  color: var(--text-3);
+  font-size: var(--fs-11-5);
+  color: var(--text-2);
   white-space: nowrap;
-  overflow: hidden;
 }
 .pane-branch svg {
   flex: none;
+  stroke-width: 1.6;
 }
 .pane-branch-text {
   min-width: 0;
@@ -747,17 +752,32 @@ body.is-resizing-side .panes {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: var(--s-1);
-  height: var(--s-5);
-  padding: 0 var(--s-2);
+  gap: var(--s-2);
+  height: var(--pane-pill-h, 30px);
+  padding: 0 var(--s-3);
   border-radius: var(--r-full);
   background: var(--chip-bg);
-  font-size: var(--fs-12);
-  font-weight: 500;
+  font-size: var(--fs-12-5);
+  font-weight: 600;
   white-space: nowrap;
 }
 .pane-state .ic {
   color: currentColor;
+  stroke-width: 1.6;
+}
+/* Entre el nombre y la píldora el board pone un separador de 1×24 con 16 de aire a cada lado. */
+.sl-main .pane-head:not(.is-compact) > .pane-state {
+  position: relative;
+  margin-left: 17px; /* lint-css-ok: 16 de aire más el separador */
+}
+.sl-main .pane-head:not(.is-compact) > .pane-state::before {
+  content: '';
+  position: absolute;
+  left: -17px; /* lint-css-ok: idem */
+  top: 3px; /* lint-css-ok: 24 de alto centrado en los 30 de la píldora */
+  bottom: 3px; /* lint-css-ok: idem */
+  width: 1px;
+  background: var(--ln-10);
 }
 .pane-state.is-working {
   background: var(--working-soft);
@@ -779,69 +799,154 @@ body.is-resizing-side .panes {
   color: var(--text-3);
 }
 .sl-main .pane-actions {
-  gap: var(--s-1);
+  gap: var(--s-4);
+  margin-left: auto;
 }
-.pane-chip {
+/* Métricas de la cabecera («3 cambios», «3,6M hoy»): sin fondo, con ícono. */
+.pane-chip,
+.pane-actions .f-git-badge,
+.pane-actions .costo-chip {
   flex: none;
-  height: var(--s-5);
-  padding: 0 var(--s-2);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 36px;
+  padding: 0 10px;
   border: 0;
-  border-radius: var(--r-full);
-  background: var(--chip-bg);
-  color: var(--text-2);
-  font-family: var(--font-mono);
-  font-size: var(--fs-12);
+  border-radius: var(--r-8);
+  background: transparent;
+  color: var(--text-body);
+  font: inherit;
+  font-size: var(--fs-12-5);
   white-space: nowrap;
   cursor: pointer;
 }
-.pane-chip:hover {
+.pane-chip > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.pane-chip .mono,
+.pane-actions .f-git-badge .mono {
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+.pane-chip > svg {
+  color: var(--ice);
+}
+.pane-actions .f-git-badge {
+  font-weight: 400;
+}
+.pane-chip:hover,
+.pane-actions .f-git-badge:hover,
+.pane-actions .costo-chip:hover {
+  background: var(--hv-7);
   color: var(--text);
 }
+.pane-chip:active,
+.pane-actions .f-git-badge:active,
+.pane-actions .costo-chip:active {
+  background: var(--hv-13);
+}
+/* El orden visual no depende de cómo los pinta cada función. */
+.pane-actions .f-git-badge {
+  order: 1;
+}
+.pane-chip,
+.pane-actions .costo-chip {
+  order: 2;
+}
+.pane-actions .dictado-estado {
+  order: 4;
+}
+.pane-actions .dictado-btn {
+  order: 5;
+  position: relative;
+  margin-left: 17px;
+}
+.pane-actions .dictado-btn::before {
+  content: '';
+  position: absolute;
+  left: -17px; /* lint-css-ok: 16 de aire entre el separador y el micrófono, como el board */
+  top: 6px;
+  bottom: 6px;
+  width: 1px;
+  background: var(--ln-10);
+}
+.pane-actions .pane-max {
+  order: 6;
+}
+.pane-actions .pane-more {
+  order: 7;
+}
+.pane-actions .ui-icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-8);
+}
+.pane-actions .dictado-btn:is([aria-pressed='true'], [data-estado='escuchando']) {
+  background: var(--accent-soft);
+}
 .pane-perm-ask {
-  flex: 1 1 0;
+  flex: 0 1 auto;
   min-width: 0;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: var(--s-2);
+  justify-content: flex-start;
+  gap: var(--s-4);
 }
 .pane-perm-text {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--fs-12);
+  font-size: var(--fs-13);
+  color: var(--text-body);
+}
+.pane-perm-cmd {
+  padding: 2px 7px;
+  border-radius: var(--r-5);
+  background: color-mix(in srgb, var(--waiting) 10%, transparent);
   color: var(--waiting);
+  font-family: var(--font-mono);
+  font-size: var(--fs-12);
 }
 .pane-perm-review {
   flex: none;
-  height: var(--s-5);
-  padding: 0 var(--s-3);
+  height: 36px;
+  padding: 0 var(--s-4);
   border: 0;
-  border-radius: var(--r-md);
+  border-radius: var(--r-8);
   background: var(--text);
-  color: var(--surface);
-  font-size: var(--fs-12);
+  color: var(--btn-ink);
+  font-size: var(--fs-13);
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 .pane-perm-review:hover {
   opacity: 0.9;
 }
-.sl-main .pane.focused {
-  box-shadow: 0 0 0 1px var(--accent);
+/* Cabecera compacta (2 o más paneles a la vista): más baja y sin el ícono del estado. */
+.pane-head.is-compact {
+  --pane-pill-h: 24px;
+  height: 52px;
+  gap: 10px;
+  padding: 0 14px;
 }
-/* Maximizar y «…» más discretos en reposo; plenos con el mouse en la cabecera, con foco adentro o en el panel enfocado. */
-@media (hover: hover) {
-  .pane-actions {
-    opacity: 0.7;
-    transition: opacity var(--t-fast) var(--ease);
-  }
-  .pane-head:hover .pane-actions,
-  .pane-actions:focus-within,
-  .pane.focused .pane-actions {
-    opacity: 1;
-  }
+.pane-head.is-compact .pane-title {
+  font-size: var(--fs-14);
+}
+.pane-head.is-compact .pane-account {
+  font-size: var(--fs-11);
+}
+.pane-head.is-compact .pane-state {
+  padding: 0 9px;
+  border-radius: var(--r-7);
+  font-size: var(--fs-12);
+}
+.pane-head.is-compact .pane-state .ic {
+  display: none;
 }
 @container (max-width: 560px) {
   .pane-branch,
@@ -862,20 +967,20 @@ body.is-resizing-side .panes {
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  gap: var(--s-5);
+  gap: var(--s-3);
   min-width: 0;
   padding: 0 var(--s-4);
   overflow: hidden;
   white-space: nowrap;
-  background: var(--surface);
+  background: var(--sunken);
   box-shadow: inset 0 1px 0 var(--divider);
-  font-size: var(--fs-11);
-  color: var(--text-3);
+  font-size: var(--fs-12);
+  color: var(--text-2);
 }
 .sl-status-count {
   display: inline-flex;
   align-items: center;
-  gap: var(--s-2);
+  gap: var(--s-3);
 }
 .sl-status-dot {
   width: 7px;
@@ -883,10 +988,32 @@ body.is-resizing-side .panes {
   border-radius: var(--r-full);
   background: var(--done);
 }
-.sl-status-keys {
+.sl-status-dot.is-idle {
+  background: var(--text-3);
+}
+.sl-status-persist {
+  color: var(--text-3);
+}
+.sl-status-right {
   margin-left: auto;
   min-width: 0;
-  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+.sl-status-ver {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+  font-family: var(--font-mono);
+  color: var(--text-3);
+}
+/* Separador entre el celu conectado y la versión: solo si hay algo antes. */
+.sl-status-right > .sl-status-ver:not(:first-child)::before {
+  content: '';
+  width: 1px;
+  height: 14px;
+  background: var(--divider-strong);
 }
 
 /* ---------- Ventanas angostas: la barra lateral se apila arriba y los paneles quedan debajo ---------- */
@@ -900,7 +1027,7 @@ body.is-resizing-side .panes {
     display: none;
   }
   .sl-resize,
-  .sl-status-keys,
+  .sl-status-persist,
   .sl-where {
     display: none;
   }

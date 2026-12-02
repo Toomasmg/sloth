@@ -61,6 +61,7 @@ escribir(join(dir, 'sloth-state.json'), {
 })
 
 escribir(join(features, 'settings.json'), {
+  uiFontSize: 13,
   accountPlans: Object.fromEntries(cuentas.map((c) => [c.id, c.plan])),
   accountColors: Object.fromEntries(cuentas.map((c) => [c.id, c.color])),
   accountCupos: Object.fromEntries(cuentas.map((c) => [c.id, TOPE]))

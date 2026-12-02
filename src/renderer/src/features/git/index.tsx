@@ -74,7 +74,7 @@ function ChangesBadge({ paneId }: { paneId: string }): React.JSX.Element | null 
   const label = `Cambios: ${count} archivo${count === 1 ? '' : 's'} modificado${count === 1 ? '' : 's'}`
   return (
     <button type="button" className="f-git-badge" onClick={() => openDrawer(ws.id)} aria-label={label} title={label}>
-      <ChangesIcon size={12} />
+      <ChangesIcon size={18} />
       <span className="mono">{count}</span>
       <span className="f-git-badge-label">{count === 1 ? 'cambio' : 'cambios'}</span>
     </button>

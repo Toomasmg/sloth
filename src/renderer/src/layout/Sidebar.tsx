@@ -181,15 +181,10 @@ export function Sidebar(p: SidebarProps): React.JSX.Element {
                   <span className={`sl-acc-id${loggedOut ? ' is-off' : ''}`}>
                     <span className="sl-acc-name">{acc.label}</span>
                     <span className="sl-acc-meta">
-                      {loggedOut ? (
-                        <span className="sl-acc-warn">Sin sesión</span>
-                      ) : (
-                        <>
-                          <span className="sl-acc-cat">{categoriaCuenta(plan)}</span>
-                          {plan && <span className="sl-acc-dot" aria-hidden="true" />}
-                          {plan && <span className="sl-acc-plan">{plan}</span>}
-                        </>
-                      )}
+                      <span className="sl-acc-cat">{categoriaCuenta(plan)}</span>
+                      {plan && <span className="sl-acc-dot" aria-hidden="true" />}
+                      {plan && <span className="sl-acc-plan">{plan}</span>}
+                      {loggedOut && <span className="sl-acc-warn">Sin sesión</span>}
                     </span>
                   </span>
                   {!abierto && sum.texto && (

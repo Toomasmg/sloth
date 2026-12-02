@@ -23,7 +23,7 @@ const shownDialogs = (app: SlothApp): Promise<Shown[]> => pedirARust(app, 'e2e:d
 /** Espera a que la terminal del espacio esté corriendo. */
 async function terminalRunning(page: Page): Promise<void> {
   await expect(page.locator('.xterm')).toHaveCount(1)
-  await expect(page.getByText('Terminales activas: 1')).toBeVisible()
+  await expect(page.getByText('1 terminal activa')).toBeVisible()
 }
 
 const conTerminal = { workspaces: [{ id: 'ws-cierre', name: 'web', open: true }] }

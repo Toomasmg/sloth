@@ -17,7 +17,7 @@ const ICON: Record<NavDest, ReactNode> = {
   ramas: <WorktreeIcon size={20} />,
   prs: <PullRequestIcon size={20} />,
   ayuda: <HelpIcon size={20} />,
-  ajustes: <SettingsIcon size={18} />
+  ajustes: <SettingsIcon size={20} />
 }
 
 function RailButton({ dest, active, shortcut, badge }: { dest: NavDest; active: boolean; shortcut?: string; badge?: { n: number; label: string; tono?: Insignia['tono'] } }): React.JSX.Element {

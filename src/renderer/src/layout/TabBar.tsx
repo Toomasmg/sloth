@@ -2,7 +2,8 @@ import type { AgentState } from '../../../shared/types'
 import { StateIcon } from '../StateIcon'
 import { STATE_LABEL } from '../format'
 import type { ReorderDrag } from './useReorderDrag'
-import { CloseIcon, NewSpaceIcon, PermissionIcon } from '../icons/SlothIcons'
+import { CloseIcon, IdleIcon, PlusIcon, WaitingIcon } from '../icons/SlothIcons'
+import { colorTab } from './pane-head-model'
 
 export interface TabInfo {
   id: string
@@ -70,10 +71,10 @@ export function TabBar({ tabs, active, drag, scope, onSelect, onHide, onClose, o
         const selected = t.id === active
         const dropCls = drag && drag.target === t.id && drag.mode ? `drop-${drag.mode}` : ''
         const stateText = t.state ? STATE_LABEL[t.state] : 'sin estado'
-        // En reposo no hay glifo: solo se marca lo que cambia (trabaja, espera, terminó, pide permiso).
-        const glyph = t.perms > 0 ? <PermissionIcon size={14} className="ic ic-waiting" /> : t.state && t.state !== 'idle' ? <StateIcon state={t.state} size={14} /> : null
+        const tono = colorTab(t.state, t.perms)
+        const glyph = t.perms > 0 ? <WaitingIcon size={18} className="ic ic-waiting" /> : t.state && t.state !== 'idle' ? <StateIcon state={t.state} size={18} /> : <IdleIcon size={18} className="ic ic-idle" />
         return (
-          <span key={t.id} className="pane-tab-wrap">
+          <span key={t.id} className={`pane-tab-wrap ${selected ? 'is-active' : ''}`} data-tono={tono}>
             <button
               type="button"
               role="tab"
@@ -105,13 +106,13 @@ export function TabBar({ tabs, active, drag, scope, onSelect, onHide, onClose, o
               {t.perms > 1 && <span className="pane-tab-n">{t.perms}</span>}
             </button>
             <button type="button" className="pane-tab-x" aria-label={`Ocultar ${t.title}`} tabIndex={-1} onClick={() => onClose(t.id)}>
-              <CloseIcon size={12} aria-hidden="true" />
+              <CloseIcon size={14} aria-hidden="true" />
             </button>
           </span>
         )
       })}
       <button type="button" className="pane-tab-new" aria-label="Nuevo espacio" title="Nuevo espacio" onClick={onNew}>
-        <NewSpaceIcon size={16} aria-hidden="true" />
+        <PlusIcon size={18} aria-hidden="true" />
       </button>
     </div>
   )
