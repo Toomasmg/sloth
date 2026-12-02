@@ -1,24 +1,16 @@
 import { openPermissionDecisions } from '../../permissions/store'
 import { SoundTest } from '../../sound/SoundTest'
 import { useSettings } from '../store'
-import { type SoundName } from '../../../../../shared/settings-model'
+import { SOUND_NAMES, type SoundName } from '../../../../../shared/settings-model'
 import { Group, Row, ToggleRow, useSave, SectionHint } from '../ui'
 import { Select } from '../../../ui'
 import { goAfterClose } from './comunes'
 /* ---------- Notificaciones y sonido ---------- */
 
-const SOUND_OPTIONS: { value: SoundName | 'Sin sonido'; label: string }[] = [
-  { value: 'Gota', label: 'Gota' },
-  { value: 'Campana suave', label: 'Campana suave' },
-  { value: 'Clic', label: 'Clic' },
-  { value: 'Sin sonido', label: 'Sin sonido' }
-]
-
 export function NotificationsSection({ onClose }: { onClose(): void }): React.JSX.Element {
   const p = useSettings()
   const s = p.settings
   const save = useSave()
-  const selected = s.sounds ? s.soundName : 'Sin sonido'
   return (
     <>
       <Group id="g-av" title="Avisarme cuando…">
@@ -34,23 +26,20 @@ export function NotificationsSection({ onClose }: { onClose(): void }): React.JS
         </button>
       </p>
       <Group id="g-so" title="Sonido">
-        <Row title={<label htmlFor="f-set-sound">Sonido de aviso</label>} hint="Suena aunque la ventana esté en segundo plano.">
-          <Select id="f-set-sound" value={selected} onChange={(e) => {
-              const v = e.target.value
-              save(v === 'Sin sonido' ? { sounds: false } : { sounds: true, soundName: v as SoundName })
-            }}
-          >
-            {SOUND_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
+        <ToggleRow title="Sonido de aviso" hint="Suena aunque la ventana esté en segundo plano." checked={s.sounds} onChange={(sounds) => save({ sounds })} />
+        <Row title={<label htmlFor="f-set-sound">Sonido</label>}>
+          <Select id="f-set-sound" value={s.soundName} disabled={!s.sounds} onChange={(e) => save({ soundName: e.target.value as SoundName })}>
+            {SOUND_NAMES.map((o) => (
+              <option key={o} value={o}>
+                {o}
               </option>
             ))}
           </Select>
+        </Row>
+        <Row title="Probar el sonido" hint="Suena una vez con el sonido elegido.">
           <SoundTest name={s.soundName} disabled={!s.sounds} />
         </Row>
-      </Group>
-      <Group id="g-ch" title="Sonido del chat">
-        <ToggleRow title="Sonido al recibir mensajes" hint="Suena una vez por cada mensaje de otra persona. Con «Sin sonido» no suena." checked={s.notify.soundIn} onChange={(soundIn) => save({ notify: { soundIn } })} />
+        <ToggleRow title="Sonido al recibir mensajes" hint="Suena una vez por cada mensaje de otra persona." checked={s.notify.soundIn} onChange={(soundIn) => save({ notify: { soundIn } })} />
         <ToggleRow title="Sonido al enviar mensajes" hint="Un toque más corto y suave cuando mandás el tuyo." checked={s.notify.soundOut} onChange={(soundOut) => save({ notify: { soundOut } })} />
       </Group>
     </>

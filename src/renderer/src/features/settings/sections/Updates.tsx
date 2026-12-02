@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useUi } from '../../host'
-import { UpdateIcon } from '../../../icons/SlothIcons'
+import { openHelp } from '../../help/bus'
 import { setPhase } from '../../updater/phase'
 import { useUpdateDot } from '../../updater/useUpdateStatus'
 import { useSettings } from '../store'
 import { UPDATE_CHANNELS, type UpdateChannel } from '../../../../../shared/settings-model'
-import { errText, Group, useSave } from '../ui'
+import { Group, Row, Seg, useSave } from '../ui'
 import { Button } from '../../../ui'
+import { goAfterClose } from './comunes'
+import { faseDeEstado, textoBusqueda, type FaseBusqueda } from './updates-estado'
 /* ---------- Actualizaciones ---------- */
 
 interface UpdateStatus {
@@ -19,13 +21,13 @@ interface UpdateStatus {
   current: string
 }
 
-export function UpdatesSection(): React.JSX.Element {
+export function UpdatesSection({ onClose }: { onClose(): void }): React.JSX.Element {
   const ui = useUi()
   const p = useSettings()
   const save = useSave()
   const [st, setSt] = useState<UpdateStatus | null>(null)
-  const [msg, setMsg] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [fallo, setFallo] = useState(false)
+  const [alDia, setAlDia] = useState(false)
   /** «Más tarde» dejó una versión pendiente: mismo dato que el punto del engranaje. */
   const pendiente = useUpdateDot()
 
@@ -36,59 +38,23 @@ export function UpdatesSection(): React.JSX.Element {
   }, [])
 
   const check = (): void => {
-    setBusy(true)
-    setMsg(null)
+    setFallo(false)
+    setAlDia(false)
     ui.invoke<UpdateStatus>('feat:updater:check').then(
       (s) => {
         setSt(s)
-        setMsg(s.state === 'available' ? `Hay una versión nueva: ${s.version ?? ''}.` : s.upToDate ? 'Tenés la última versión.' : null)
+        setAlDia(s.state === 'idle' && s.upToDate === true)
       },
-      (e) => setMsg(errText(e))
-    ).finally(() => setBusy(false))
+      () => setFallo(true)
+    )
   }
 
-  const busyNow = st?.state === 'checking' || st?.state === 'downloading'
-  const title = !st
-    ? 'Cargando…'
-    : !st.enabled
-      ? 'Las actualizaciones están apagadas en desarrollo'
-      : st.state === 'checking'
-        ? 'Buscando una versión nueva…'
-        : st.state === 'available'
-          ? `Hay una versión nueva: ${st.version ?? ''}`
-          : st.state === 'downloading'
-            ? `Descargando ${st.version ?? ''} · ${st.percent ?? 0}%`
-            : st.state === 'ready'
-              ? `Versión ${st.version ?? ''} lista para instalar`
-              : st.state === 'error'
-                ? (st.error ?? 'No se pudo buscar actualizaciones')
-                : 'Sloth está al día'
+  const fase: FaseBusqueda = fallo ? 'error' : faseDeEstado(st?.state ?? 'idle', alDia || st?.upToDate)
+  const texto = st?.enabled === false ? 'Las actualizaciones están apagadas en desarrollo.' : textoBusqueda(fase, st?.version)
+  const ocupado = fase === 'buscando' || fase === 'bajando'
 
   return (
     <>
-      <div className="f-set-card f-set-status">
-        <span className="f-set-status-ico lg" style={{ background: 'var(--done-soft)', color: 'var(--ok-fg)' }} aria-hidden="true">
-          <UpdateIcon size={18} />
-        </span>
-        <div className="grow">
-          <div className="f-set-row-title">{title}</div>
-          <div className="f-set-hint">Versión instalada: {st?.current ?? '…'}</div>
-        </div>
-        {st?.state === 'ready' ? (
-          <Button variant="primary" size="sm" onClick={() => void ui.invoke('feat:updater:install')}>
-            Reiniciar e instalar
-          </Button>
-        ) : (
-          <Button variant="primary" size="sm" disabled={busy || busyNow || st?.enabled === false} onClick={check}>
-            Buscar ahora
-          </Button>
-        )}
-      </div>
-      {msg && (
-        <p role="status" className="f-set-ok">
-          {msg}
-        </p>
-      )}
       {pendiente && st?.version && (
         <div role="status" className="f-set-card f-set-status">
           <div className="grow">
@@ -100,20 +66,44 @@ export function UpdatesSection(): React.JSX.Element {
           </Button>
         </div>
       )}
-      <Group id="g-canal" label="Canal de actualizaciones">
-        {UPDATE_CHANNELS.map((c: UpdateChannel) => {
-          const on = p.settings.updateChannel === c
-          const hint = c === 'estable' ? 'Recomendado. Recibís las versiones probadas.' : 'Recibís las novedades antes, pueden tener errores.'
-          return (
-            <button key={c} type="button" role="radio" aria-checked={on} className="f-set-row f-set-toggle" onClick={() => save({ updateChannel: c })}>
-              <span className={`f-set-radio ${on ? 'on' : ''}`} aria-hidden="true" />
-              <span className="f-set-row-text">
-                <span className="f-set-row-title">{c === 'estable' ? 'Estable' : 'Beta'}</span>
-                <span className="f-set-hint">{hint}</span>
-              </span>
-            </button>
-          )
-        })}
+      <Group id="g-upd" title="Cómo se actualiza Sloth">
+        <Row title="Canal de actualizaciones" hint="«Estable» recibe solo versiones probadas.">
+          <Seg
+            label="Canal de actualizaciones"
+            value={p.settings.updateChannel}
+            options={UPDATE_CHANNELS.map((c: UpdateChannel) => ({ value: c, label: c === 'estable' ? 'Estable' : 'Beta' }))}
+            onPick={(updateChannel) => save({ updateChannel })}
+          />
+        </Row>
+        <Row
+          title="Buscar actualizaciones"
+          hint={
+            <>
+              Mira si hay una versión nueva y la baja sola. Sloth busca solo cada 6 horas. Versión instalada: {st?.current ?? '…'}.
+              {texto && (
+                <span role="status" className="f-set-ok">
+                  {' '}
+                  {texto}
+                </span>
+              )}
+            </>
+          }
+        >
+          {st?.state === 'ready' ? (
+            <Button variant="primary" size="sm" onClick={() => void ui.invoke('feat:updater:install')}>
+              Reiniciar e instalar
+            </Button>
+          ) : (
+            <Button size="sm" disabled={ocupado || st?.enabled === false} onClick={check}>
+              Buscar actualizaciones
+            </Button>
+          )}
+        </Row>
+        <Row title="Novedades" hint="Qué cambió en la última versión de Sloth.">
+          <Button size="sm" onClick={goAfterClose(onClose, () => openHelp('whatsnew'))}>
+            Ver novedades
+          </Button>
+        </Row>
       </Group>
     </>
   )

@@ -4,6 +4,7 @@ import { useSettings } from '../store'
 import { type ShortcutId } from '../../../../../shared/settings-model'
 import { Group, useSave, SectionHint } from '../ui'
 import { Button } from '../../../ui'
+import { visibles } from './atajos-lista'
 /* ---------- Atajos ---------- */
 
 const showCombo = (c: string): string => c.split(' ').join('+')
@@ -55,7 +56,7 @@ export function ShortcutsSection(): React.JSX.Element {
   return (
     <>
       <Group id="g-atajos">
-        {SHORTCUT_ACTIONS.map((a: ShortcutAction) => {
+        {visibles(SHORTCUT_ACTIONS).map((a: ShortcutAction) => {
           const isCap = cap === a.id
           const changed = !a.fixed && custom[a.id] !== undefined
           const label = isCap ? 'Apretá la combinación…' : showCombo(bindingOf(a.id, custom))

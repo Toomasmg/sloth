@@ -42,7 +42,7 @@ export function TerminalSection(): React.JSX.Element {
         />
       </pre>
       )}
-      <Group id="g-term" label="Texto y cursor">
+      <Group id="g-term" title="Texto y cursor">
         <Row
           title={<label htmlFor="f-set-tfont">Fuente</label>}
           hint={
@@ -78,12 +78,8 @@ export function TerminalSection(): React.JSX.Element {
           <Segmented<CursorShape> aria-label="Forma del cursor" value={t.cursorStyle} options={CURSOR_ORDER.map((c) => ({ value: c, label: CURSOR_LABEL[c] }))} onChange={(cursorStyle) => save({ terminal: { cursorStyle } })} />
         </Row>
         <ToggleRow title="Cursor que parpadea" checked={t.cursorBlink} onChange={(cursorBlink) => save({ terminal: { cursorBlink } })} />
-        <ToggleRow
-          title="Dictado más preciso"
-          hint="Usa un modelo más grande: se equivoca mucho menos, pero tarda bastante más en transcribir. La primera vez baja 574 MB."
-          checked={t.dictadoPreciso}
-          onChange={(dictadoPreciso) => save({ terminal: { dictadoPreciso } })}
-        />
+      </Group>
+      <Group id="g-shell" title="Shell e historial">
         <Row title={<label htmlFor="f-set-tscroll">Historial</label>} hint="Líneas que se guardan para subir con la rueda. Más líneas, más memoria.">
           <Slider
             id="f-set-tscroll"
@@ -105,6 +101,14 @@ export function TerminalSection(): React.JSX.Element {
             ))}
           </Select>
         </Row>
+      </Group>
+      <Group id="g-mas" title="Más">
+        <ToggleRow
+          title="Dictado más preciso"
+          hint="Usa un modelo más grande: se equivoca mucho menos, pero tarda bastante más en transcribir. La primera vez baja 574 MB."
+          checked={t.dictadoPreciso}
+          onChange={(dictadoPreciso) => save({ terminal: { dictadoPreciso } })}
+        />
       </Group>
     </>
   )

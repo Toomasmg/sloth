@@ -110,7 +110,7 @@ const FAQS: { id: string; q: string; a: string }[] = [
   {
     id: 'actualizar',
     q: '¿Cómo actualizo?',
-    a: 'Sloth busca actualizaciones solo. Para revisar ya mismo, andá a Configuración › Actualizaciones y tocá «Buscar ahora». Si querés probar novedades antes, elegí el canal Beta. El Estable es el recomendado.'
+    a: 'Sloth busca actualizaciones solo. Para revisar ya mismo, andá a Configuración › Actualizaciones y tocá «Buscar actualizaciones». Si querés probar novedades antes, elegí el canal Beta. El Estable es el recomendado.'
   }
 ]
 
