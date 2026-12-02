@@ -158,7 +158,7 @@ export function RamasPage(): React.JSX.Element | null {
   const ui = useUi()
   const uiRef = useRef(ui)
   uiRef.current = ui
-  const { open, dialog, nonce, repoPath } = useRamas()
+  const { open, dialog, nonce, repoPath, gitWsId } = useRamas()
 
   const [repos, setRepos] = useState<RepoView[] | null>(null)
   const [scanErr, setScanErr] = useState('')
@@ -247,6 +247,11 @@ export function RamasPage(): React.JSX.Element | null {
     }
   }, [repos])
 
+  function salir(): void {
+    closeRamas()
+    if (gitWsId) openDrawer(gitWsId)
+  }
+
   // Escape: primero cierra el diálogo o la confirmación; después el panel.
   useEffect(() => {
     if (!open) return
@@ -260,11 +265,11 @@ export function RamasPage(): React.JSX.Element | null {
         setRmText('')
         setRmTried(false)
         setRmErr('')
-      } else closeRamas()
+      } else salir()
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [open, dialog, rmPath, rmBusy])
+  }, [open, dialog, rmPath, rmBusy, gitWsId])
 
   const allRows = useMemo(() => repos?.flatMap((r) => r.rows) ?? [], [repos])
   const branchRows = useMemo(() => allRows.filter((r) => !r.isMain), [allRows])
@@ -367,7 +372,7 @@ export function RamasPage(): React.JSX.Element | null {
   const candidates = branchRows.filter(cleanable)
 
   return (
-    <View labelId="f-wt-view-title" title="Ramas aparte" onClose={() => !rmBusy && closeRamas()} className="f-wt-view">
+    <View labelId="f-wt-view-title" title="Ramas aparte" onClose={() => !rmBusy && salir()} backLabel={gitWsId ? 'Git' : undefined} className="f-wt-view">
       <div className="f-wt-body">
         <div className="f-wt-inner">
           <PageHead
@@ -461,7 +466,7 @@ export function RamasPage(): React.JSX.Element | null {
                 <span>Carpeta</span>
                 <span>Espacio</span>
                 <span>Estado</span>
-                <span>Último uso</span>
+                <span>Último uso · tamaño</span>
                 <span className="f-wt-cols-end">Acciones</span>
               </div>
               {rows.length === 0 && <p className="f-wt-empty-group">Nada coincide con los filtros.</p>}

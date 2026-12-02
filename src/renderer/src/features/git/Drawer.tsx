@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CloseIcon, BranchIcon } from '../../icons/SlothIcons'
+import { CloseIcon, BranchIcon, WorktreeIcon } from '../../icons/SlothIcons'
 import { SidePanel } from '../../ui/SidePanel'
 import { CheckGlyph } from './glyphs'
 import { useUi } from '../host'
 import { isLoginPane } from '../../../../shared/types'
 import { useDocumentVisible } from '../../visibility'
 import { closeDrawer, onRefresh, openDrawer, requestRefresh, useDrawer } from './store'
+import { openRamas } from '../worktrees/store'
 import { Cambios } from './Cambios'
 import { Historial } from './Historial'
 import { Ramas } from './Ramas'
@@ -157,6 +158,19 @@ export function Drawer(): React.JSX.Element | null {
                 {t.count !== undefined && <span className="g-tab-n">{t.count}</span>}
               </button>
             ))}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={false}
+              className="g-tab g-tab-aparte"
+              onClick={() => {
+                close()
+                openRamas(null, ws?.repoPath ?? null, wsId)
+              }}
+            >
+              Ramas aparte
+              <WorktreeIcon size={13} strokeWidth={1.8} aria-hidden="true" />
+            </button>
           </div>
           <span className="g-head-sp" />
           {cur && (
