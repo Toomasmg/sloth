@@ -7,6 +7,22 @@
   min-width: 0;
   background: var(--surface);
   box-shadow: inset -1px 0 0 var(--divider);
+  position: relative;
+  isolation: isolate;
+}
+/* Perezoso del board: fijo abajo, la lista pasa por encima. */
+.sl-side-mark {
+  position: absolute;
+  left: 20px; /* lint-css-ok: hueco de 296 en el panel de 336 */
+  right: 20px; /* lint-css-ok: idem */
+  bottom: 84px; /* lint-css-ok: medida del board */
+  width: 296px; /* lint-css-ok: medida del board */
+  max-width: calc(100% - 40px);
+  height: auto;
+  margin: 0 auto;
+  opacity: var(--watermark-op);
+  pointer-events: none;
+  z-index: -1; /* lint-css-ok: bajo el contenido, dentro del isolation del panel */
 }
 /* Siempre de 40 px: el título y el filtro se turnan el mismo lugar, así que abrir el filtro no mueve nada. */
 .sl-side-head {

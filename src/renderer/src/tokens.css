@@ -5,11 +5,17 @@
    data-accent y --ui-font-size (12–15), que mueve toda la escala tipográfica. */
 
 :root {
-  /* ---------- Tipografía: 6 tamaños, todos relativos a --ui-font-size ---------- */
+  /* ---------- Tipografía: escala, toda relativos a --ui-font-size ---------- */
+  --fs-10: calc(var(--ui-font-size, 13px) - 3px);
+  --fs-10-5: calc(var(--ui-font-size, 13px) - 2.5px);
   --fs-11: calc(var(--ui-font-size, 13px) - 2px);
+  --fs-11-5: calc(var(--ui-font-size, 13px) - 1.5px);
   --fs-12: calc(var(--ui-font-size, 13px) - 1px);
+  --fs-12-5: calc(var(--ui-font-size, 13px) - 0.5px);
   --fs-13: var(--ui-font-size, 13px);
+  --fs-14: calc(var(--ui-font-size, 13px) + 1px);
   --fs-15: calc(var(--ui-font-size, 13px) + 2px);
+  --fs-16: calc(var(--ui-font-size, 13px) + 3px);
   --fs-18: calc(var(--ui-font-size, 13px) + 5px);
   --fs-24: calc(var(--ui-font-size, 13px) + 11px);
   --lh-body: 1.45;
@@ -41,7 +47,11 @@
   /* ---------- Radios ---------- */
   --r-sm: 4px;
   --r-md: 6px;
+  --r-7: 7px;
+  --r-8: 8px;
+  --r-9: 9px;
   --r-lg: 10px;
+  --r-12: 12px;
   --r-xl: 14px;
   --r-2xl: 16px;
   --r-full: 999px;
@@ -99,10 +109,16 @@
   --working: #8ab4ff;
   --working-soft: rgba(138, 180, 255, 0.14);
   --waiting: #f0b45a;
+  --on-waiting: #241703;
   --waiting-soft: rgba(240, 180, 90, 0.14);
   --done: #5fd4a6;
   --done-soft: rgba(95, 212, 166, 0.14);
   --danger: #ff8a8a;
+  --on-danger: #2a0a0a;
+  --text-hi: #f4f5f7;
+  --text-body: #d6d9e0;
+  --rail-on: rgba(255, 255, 255, 0.07);
+  --watermark-op: 0.22;
   --danger-soft: rgba(255, 138, 138, 0.14);
   --team: #b59cff;
   --team-soft: rgba(181, 156, 255, 0.14);
@@ -165,8 +181,8 @@
   --amber-fg: #1c1406;
 
   /* Terminal: settings/store.ts arma el tema de xterm leyendo estos. */
-  --term-bg: #0f1117;
-  --term-fg: #c9cdd6;
+  --term-bg: #090a0e;
+  --term-fg: #d6d9e0;
   --term-cursor: #8ab4ff;
   --term-selection: rgba(138, 180, 255, 0.3);
   /* Logo (Logo.tsx). */
@@ -251,10 +267,16 @@ html[data-theme='light'] {
   --working: #2862d0;
   --working-soft: rgba(40, 98, 208, 0.12);
   --waiting: #915207;
+  --on-waiting: #ffffff;
   --waiting-soft: rgba(145, 82, 7, 0.12);
   --done: #0a7350;
   --done-soft: rgba(10, 115, 80, 0.12);
   --danger: #c42f2f;
+  --on-danger: #ffffff;
+  --text-hi: var(--text);
+  --text-body: var(--text-2);
+  --rail-on: rgba(16, 22, 34, 0.06);
+  --watermark-op: 0.1;
   --danger-soft: rgba(196, 47, 47, 0.12);
   --team: #6a4bd6;
   --team-soft: rgba(106, 75, 214, 0.12);

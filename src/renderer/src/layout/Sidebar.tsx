@@ -8,6 +8,7 @@ import { openSettings } from '../features/settings/bus'
 import { colorHex } from '../features/templates/catalog'
 import { STATE_LABEL, shortPath } from '../format'
 import { BranchIcon, ChevronDownIcon, PermissionIcon, PlusIcon, SearchIcon, WaitingIcon, WorkingIcon } from '../icons/SlothIcons'
+import slothLogo from '../assets/sloth-logo.png'
 import { StateIcon } from '../StateIcon'
 import { IconButton, Tag } from '../ui'
 import { estiloCuenta, inicial } from './cuenta-estilo'
@@ -95,6 +96,7 @@ export function Sidebar(p: SidebarProps): React.JSX.Element {
 
   return (
     <aside className="sl-side" aria-label="Cuentas y espacios" inert={p.oculto}>
+      <img className="sl-side-mark" src={slothLogo} alt="" aria-hidden="true" draggable={false} />
       <div className="sl-side-head">
         {/* El filtro ocupa el lugar del título: abrirlo no mueve la lista. */}
         {filtroAbierto ? (

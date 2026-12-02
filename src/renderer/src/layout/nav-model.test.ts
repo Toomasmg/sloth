@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { destOf, navDestForKey } from './nav-model'
+import { NAV_FOOT, NAV_MAIN, NAV_RAIL_LABEL, destOf, navDestForKey } from './nav-model'
 
 const key = (code: string, mods: Partial<{ ctrlKey: boolean; shiftKey: boolean; altKey: boolean; metaKey: boolean }> = {}) => ({
   code,
@@ -35,4 +35,12 @@ test('la Vista de arriba define el destino; Reportar y Exportar marcan a su madr
   assert.equal(destOf('fr-view-title'), 'ayuda')
   assert.equal(destOf('f-ei-view-title'), 'ajustes')
   assert.equal(destOf('otra-cosa'), 'espacios')
+})
+
+test('el riel tiene una etiqueta corta por destino', () => {
+  for (const d of [...NAV_MAIN, ...NAV_FOOT]) {
+    const t = NAV_RAIL_LABEL[d]
+    assert.ok(t.length > 0 && t.length <= 9, `${d}: «${t}»`)
+  }
+  assert.equal(Object.keys(NAV_RAIL_LABEL).length, NAV_MAIN.length + NAV_FOOT.length)
 })
