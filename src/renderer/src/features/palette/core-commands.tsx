@@ -1,6 +1,6 @@
 import { isLoginPane, loginPaneId } from '../../../../shared/types'
 import { STATE_LABEL, cleanError, shortPath } from '../../format'
-import { toolLabel } from '../../PermissionCard'
+import { toolLabel } from '../permissions/cajon-core'
 import { decidePermission } from '../permissions/api'
 import type { Command, UiCtx } from '../host'
 import { AccountIcon, ArrowsInIcon, CheckIcon, CloseIcon, FolderIcon, HideIcon, MaximizeIcon, PlusIcon, RestoreIcon, TagIcon } from '../../icons/SlothIcons'
