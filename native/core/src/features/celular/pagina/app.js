@@ -163,6 +163,13 @@
   var TODAS = 'todas';
   var FILTROS = { waiting: 'Te necesita', done: 'Terminaron', working: 'Trabajando' };
   var filtroEstado = null;
+  var PALETA = ['#8b5cf6', '#0891b2', '#e0813b', '#3fa66b', '#d0549a', '#6b7fd7'];
+  // Siempre un valor de la paleta: el id de la cuenta nunca llega crudo al estilo.
+  function colorCuenta(id) {
+    var h = 0, t = String(id || '');
+    for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) % 9973;
+    return PALETA[h % PALETA.length];
+  }
   var nombreCuenta = function (e, id) { var c = e.cuentas.filter(function (x) { return x.id === id; })[0]; return c ? c.nombre : ''; };
   var cuentasEnVista = function (e) { return cuentaElegida === TODAS ? e.cuentas : e.cuentas.filter(function (c) { return c.id === cuentaElegida; }); };
   // Con una cuenta (o ninguna con datos) no hay selector: se ven todas las sesiones, aunque alguna sea de una cuenta que no vino.
@@ -204,7 +211,19 @@
     var hoy = enVista.filter(function (c) { return c.hoy; });
     var tk = 0, msj = 0;
     hoy.forEach(function (c) { tk += c.hoy.tokens; msj += c.hoy.mensajes; });
-    $('hoy').textContent = !hoy.length ? 'Hoy: sin datos' : !tk && !msj ? 'Hoy: sin uso todavía' : 'Hoy: ' + tokens(tk) + ' tokens · ' + msj + (msj === 1 ? ' mensaje' : ' mensajes');
+    var pie = $('hoy');
+    pie.textContent = '';
+    pie.classList.toggle('hoy-pie', hoy.length > 0);
+    if (!hoy.length) pie.textContent = 'Hoy: sin datos';
+    else if (!tk && !msj) pie.textContent = 'Hoy: sin uso todavía';
+    else {
+      var elegida = cuentaElegida === TODAS ? 'Todas' : (enVista[0] ? enVista[0].nombre : 'Todas');
+      pie.appendChild(el('span', 'hoy-quien', 'HOY · ' + elegida));
+      pie.appendChild(el('span', 'hoy-datos', tokens(tk) + ' tokens · ' + msj + (msj === 1 ? ' mensaje' : ' mensajes')));
+    }
+    var sel = $('cuentas');
+    if (cuentaElegida === TODAS) sel.style.removeProperty('--c');
+    else sel.style.setProperty('--c', colorCuenta(cuentaElegida));
   }
 
   // Un dedo de costado pasa a la cuenta de al lado (Todas, cuenta 1, cuenta 2... y vuelve a Todas). Con la terminal abierta
@@ -269,21 +288,29 @@
     });
   }
 
-  function botonTerminal(e, s) {
+  function botonTerminal(e, s, soloIcono) {
     var enWifi = e.terminal && !window.slothFetch;
     var soloWifi = !!window.slothFetch && !!e.terminalEnWifi;
     if (!(enWifi || soloWifi) || s.estado === 'exited') return null;
-    var bt = el('button', 's-term');
-    bt.appendChild(el('span', 's-term-ico', '>_'));
-    bt.appendChild(el('span', '', 'Terminal'));
+    var bt = el('button', soloIcono ? 's-term s-term-ico' : 's-term');
+    if (soloIcono) {
+      var ico = svg('svg', { viewBox: '0 0 24 24', width: 20, height: 20, fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
+      ico.appendChild(svg('path', { d: 'm5 8 4 4-4 4M12 17h7' }));
+      bt.appendChild(ico);
+    } else {
+      bt.appendChild(el('span', 's-term-ico', '>_'));
+      bt.appendChild(el('span', '', 'Terminal'));
+    }
     bt.type = 'button';
     if (soloWifi) {
       bt.disabled = true;
       bt.setAttribute('aria-label', 'Terminal de ' + s.nombre + ': escaneá el QR del Wi-Fi de casa para abrirla');
       bt.setAttribute('aria-describedby', 'term-nota');
+      bt.title = 'Escaneá el QR del Wi-Fi de casa';
     } else {
+      bt.title = 'Abrir la terminal';
       bt.setAttribute('aria-label', 'Abrir la terminal de ' + s.nombre);
-      bt.addEventListener('click', function () { abrirTerminal(s.id, s.nombre); });
+      bt.addEventListener('click', function () { abrirTerminal(s.id, s.nombre, nombreCuenta(e, s.cuentaId)); });
     }
     return bt;
   }
@@ -328,6 +355,9 @@
   function tarjetaPedido(e, p, i) {
     var li = el('li', 'pedido' + (p.destructivo ? ' destructivo' : ''));
     var cab = el('div', 'p-cab');
+    var reloj = svg('svg', { viewBox: '0 0 24 24', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
+    reloj.appendChild(svg('path', { d: 'M7 3.5h10M7 20.5h10M8 3.5v3a4 4 0 0 0 1.5 3L12 12l2.5-2.5A4 4 0 0 0 16 6.5v-3M8 20.5v-3a4 4 0 0 1 1.5-3L12 12l2.5 2.5A4 4 0 0 1 16 17.5v3' }));
+    cab.appendChild(reloj);
     var ses = e.sesiones.filter(function (s) { return s.id === p.sesionId; })[0];
     var cuenta = e.cuentas.length > 1 && ses ? '  ·  ' + nombreCuenta(e, ses.cuentaId) : '';
     cab.appendChild(el('span', 'p-nombre', p.sesion + cuenta));
@@ -336,7 +366,7 @@
     li.appendChild(el('span', 'p-titulo', (p.titulo || 'Claude pide permiso') + (e.pedidos.length > 1 ? '  ·  ' + (i + 1) + ' de ' + e.pedidos.length : '')));
     if (p.destructivo) li.appendChild(el('span', 'p-marca', 'Destructivo: ' + p.destructivo));
     var largo = esLargo(p), abierto = !!expandidos[p.id];
-    li.appendChild(el('pre', 'p-cmd' + (largo && !abierto ? ' corto' : ''), p.texto));
+    li.appendChild(el('pre', 'p-cmd p-cmd-linea' + (largo && !abierto ? ' corto' : ''), p.texto));
     if (largo) {
       var ver = el('button', 'p-ver', abierto ? 'Ver menos' : 'Ver todo (' + p.texto.length + ' caracteres)');
       ver.type = 'button';
@@ -421,7 +451,7 @@
     var hay = e.pedidos.length > 0 || esperan.length > 0;
     $('calma').hidden = hay;
     if (!hay) {
-      var ultimaListo = e.sesiones.filter(function (s) { return s.estado === 'done'; })[0];
+      var ultimaListo = e.sesiones.filter(function (s) { return s.estado === 'done'; }).sort(function (a, b) { return b.desde - a.desde; })[0];
       $('calma-s').textContent = ultimaListo ? ultimaListo.nombre + ' terminó ' + haceTexto(ahoraPc() - ultimaListo.desde) : 'Ningún permiso ni pregunta pendiente.';
     }
   }
@@ -441,6 +471,9 @@
     orden.forEach(function (s) {
       var st = ESTADOS[s.estado] || ESTADOS.idle;
       var li = el('li', s.id === conPedido ? 'del-pedido' : '');
+      var avatar = el('span', 'avatar', s.nombre.charAt(0).toUpperCase());
+      avatar.setAttribute('aria-hidden', 'true');
+      avatar.style.setProperty('--c', colorCuenta(s.cuentaId));
       var punto = el('span', 'punto');
       punto.style.background = st.c;
       var texto = el('div', 's-texto');
@@ -453,12 +486,16 @@
       var chip = el('span', 's-estado', st.t);
       chip.style.color = st.c;
       chip.style.background = st.f;
-      lado.appendChild(chip);
+      var fila = el('div', 's-fila');
+      punto.setAttribute('aria-hidden', 'true');
+      fila.appendChild(punto);
+      fila.appendChild(chip);
+      lado.appendChild(fila);
       lado.appendChild(el('span', 's-hace', hace(ahoraPc() - s.desde)));
-      li.appendChild(punto);
+      li.appendChild(avatar);
       li.appendChild(texto);
       li.appendChild(lado);
-      var bt = botonTerminal(e, s);
+      var bt = botonTerminal(e, s, true);
       if (bt) li.appendChild(bt);
       lista.appendChild(li);
     });
@@ -1118,7 +1155,7 @@
     enviarEscritura();
   }
 
-  function abrirTerminal(id, nombre) {
+  function abrirTerminal(id, nombre, cuenta) {
     soltarMirar();
     soltarEscribir();
     termId = id;
@@ -1137,6 +1174,8 @@
     termHistI = -1;
     $('term-texto').value = '';
     $('term-nombre').textContent = nombre;
+    $('term-sub').textContent = cuenta || '';
+    $('term-sub').hidden = !cuenta;
     $('term').hidden = false;
     botonesTerm();
     if (raiz.classList) raiz.classList.add('con-term');

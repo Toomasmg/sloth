@@ -186,7 +186,7 @@ button:focus-visible { outline: 2px solid #d0d3d8; outline-offset: 2px; }
 .term { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; background: var(--fondo); padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .term-top { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--borde); }
 .term-volver { flex: none; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 12px; background: transparent; color: var(--texto); }
-.term-nombre { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; color: var(--fuerte); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.term-nombre {  min-width: 0; font-size: 15px; font-weight: 600; color: var(--fuerte); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .term-vista { flex: none; min-height: 44px; padding: 0 12px; border: 1px solid var(--borde); border-radius: 12px; background: var(--panel); color: var(--texto); font-size: 13px; font-weight: 600; }
 .term-vista[data-vista="celu"] { background: var(--pista); color: var(--fuerte); }
 .term-aviso { flex: none; padding: 8px 14px; font-size: 13px; color: var(--espera); background: rgba(255,159,67,0.10); border-bottom: 1px solid rgba(255,176,103,0.3); }
@@ -230,3 +230,8 @@ html.con-term, html.con-term body { overflow: hidden; overscroll-behavior: none;
   .aguja, .valor { transition: none; }
   .c-espera.hay .num { animation: none; }
 }
+.calma-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.term-quien { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.term-sub[hidden] { display: none; }
+.lista .s-fila { display: flex; align-items: center; gap: 6px; }
+.hoy-quien { font-weight: 600; letter-spacing: .06em; }
