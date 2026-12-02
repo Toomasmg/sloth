@@ -31,3 +31,10 @@ export function textoCupo(c: Cupo, ahora: number, fmt: (n: number) => string, zo
     largo: `Ventana de 5 h: ${resumen} (${c.pct} %)${hora ? `, se renueva ${hora}` : ''}. ${AVISO}`
   }
 }
+
+/** Línea de la tarjeta de cuenta: la ventana de 5 h y cuándo se renueva. */
+export function textoRenueva(renueva: number | undefined, ahora: number, zona?: string): string {
+  if (renueva === undefined) return 'Cupo de 5 h'
+  const t = textoRenovacion(renueva, ahora, zona)
+  return t.startsWith('mañana') ? 'Cupo de 5 h · renueva mañana' : `Cupo de 5 h · renueva a las ${t}`
+}

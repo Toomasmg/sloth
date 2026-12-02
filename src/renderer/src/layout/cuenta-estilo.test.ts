@@ -19,3 +19,9 @@ test('la inicial es la primera letra en mayúscula, o ? si no hay nombre', () =>
   assert.equal(inicial(''), '?')
   assert.equal(inicial('   '), '?')
 })
+
+test('los colores por plan (Team y Pro) pasan como variable', () => {
+  assert.deepEqual(estiloCuenta('var(--team)'), { '--acc': 'var(--team)' })
+  assert.deepEqual(estiloCuenta('var(--cuenta-pro)'), { '--acc': 'var(--cuenta-pro)' })
+  assert.deepEqual(estiloCuenta('var(--otra)'), { '--acc': 'var(--accent)' })
+})

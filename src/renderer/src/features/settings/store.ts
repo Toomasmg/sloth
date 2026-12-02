@@ -314,8 +314,14 @@ export const customAccountColor = (accountId: string | undefined): string | unde
   accountId ? state.settings.accountColors[accountId] : undefined
 
 /**
- * Color de identidad de una cuenta: el elegido en Configuración o, si no hay, el automático por
- * posición. Es LA función que usan App (colorOf) y el tablero de tickets.
+ * Color de identidad de una cuenta: el elegido en Configuración o, si no hay, el del plan (Team y Pro
+ * tienen el suyo) y, sin plan conocido, el automático por posición. Es LA función que usan App (colorOf)
+ * y el tablero de tickets.
  */
 export const resolveAccountColor = (accountId: string | undefined, index: number, p: SettingsPayload = state): string =>
-  (accountId ? p.settings.accountColors[accountId] : undefined) ?? accountColor(index)
+  (accountId ? p.settings.accountColors[accountId] : undefined) ?? colorDelPlan(accountId ? p.settings.accountPlans[accountId] : undefined) ?? accountColor(index)
+
+const colorDelPlan = (plan: string | undefined): string | undefined => {
+  const t = plan?.trim().toLowerCase()
+  return t === 'team' ? 'var(--team)' : t === 'pro' ? 'var(--cuenta-pro)' : undefined
+}
