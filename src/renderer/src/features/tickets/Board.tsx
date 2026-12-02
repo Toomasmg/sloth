@@ -3,7 +3,7 @@ import { useUi } from '../host'
 import { View } from '../../ui/View'
 import { cleanError } from '../../format'
 import { spaceStatus } from './estado-espacio'
-import { CloseIcon, SearchIcon, SettingsIcon, TicketIcon } from '../../icons/SlothIcons'
+import { CloseIcon, SearchIcon, SettingsIcon, SlothMarkIcon, TicketIcon } from '../../icons/SlothIcons'
 import { Button, EmptyState, PageHead, Skeleton } from '../../ui'
 import { openSettings } from '../settings/bus'
 import type { Workspace } from '../../../../shared/types'
@@ -19,7 +19,6 @@ import {
   setBoardOpen,
   setSnapshot,
   textoUltimaConsulta,
-  timeAgo,
   useSnapshot,
   type Accion,
   type DetView,
@@ -32,6 +31,7 @@ import {
 import { TarjetaTicket, estadoKind } from './parts'
 import { ListaVirtual, UMBRAL_VENTANA } from './ListaVirtual'
 import { Detail } from './Detail'
+import { hace } from './tiempo'
 import { FiltroBar, type CambioFiltro } from './FiltroBar'
 import { Grupos } from './Grupos'
 import { grupoDe, gruposDe, GRUPO_TODOS, hayFaltante, ordenarPorGrupo } from './filtro-vista'
@@ -111,6 +111,11 @@ export function Board(): React.JSX.Element {
   const colaFiltro = useRef<Promise<unknown>>(Promise.resolve())
   const filtrosEnViaje = useRef(0)
   const [busy, setBusy] = useState<string | null>(null)
+  const [ahora, setAhora] = useState(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setAhora(Date.now()), 60_000)
+    return () => clearInterval(id)
+  }, [])
   const [err, setErr] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
   const [tpls, setTpls] = useState<TemplateLite[]>([])
@@ -418,7 +423,7 @@ export function Board(): React.JSX.Element {
     connText = 'Ninguna cuenta tiene sesión iniciada'
   } else if (snap.fetchedAt) {
     tone = 'ok'
-    connText = `Conectado con ${porGh ? 'gh' : (accLabel(snap.fetchedBy) ?? 'una cuenta')} · actualizado ${timeAgo(snap.fetchedAt)}`
+    connText = `Conectado con ${porGh ? 'gh' : (accLabel(snap.fetchedBy) ?? 'una cuenta')} · actualizado ${hace(snap.fetchedAt, ahora)}`
   }
   const topeVueltas = Boolean(snap?.lastError) && !running && !unavailable && snap?.lastRun?.tope === 'vueltas'
   const offline = Boolean(snap?.lastError) && !running && !unavailable && !topeVueltas
@@ -471,12 +476,12 @@ export function Board(): React.JSX.Element {
   const vacioNode = !snap ? null : sinConector ? (
     <EmptyState
       size="lg"
-      icon={<TicketIcon size={28} />}
+      icon={<SlothMarkIcon size={28} />}
       title="Conectá tus tickets"
       description="Traé los tickets de Jira, GitHub, Linear u otro sistema y empezá a trabajarlos desde un espacio. Sloth funciona igual sin tickets."
       action={
         <Button variant="primary" onClick={elegirConector}>
-          Elegir conector
+          Elegir un conector
         </Button>
       }
     />
@@ -551,7 +556,7 @@ export function Board(): React.JSX.Element {
             title={porGh ? `Lee los issues de ${n} con gh (solo lectura)` : `Lee los tickets de ${n} con la cuenta que la consulta (solo lectura)`}
           >
             <RefreshGlyph />
-            {running ? 'Actualizando…' : 'Actualizar'}
+            {running ? 'Trayendo tus tickets…' : 'Actualizar'}
           </button>
           <Button size="sm" onClick={elegirConector} disabled={!snap} icon={<SettingsIcon size={14} />} title="Conector, cuenta y carpeta de los tickets">
             Conector
