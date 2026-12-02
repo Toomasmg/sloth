@@ -1,13 +1,13 @@
 /* ---------- Layout de paneles: barra, separadores, arrastre y pestañas ---------- */
 
-/* Cada panel se ubica por fracciones (--x --y --w --h) dentro del área; 4px de margen por lado
-   + 4px de padding del área = 8px entre paneles y contra los bordes, como antes. */
+/* Cada panel se ubica por fracciones (--x --y --w --h) dentro del área; 6px de margen por lado
+   dan los 12px entre paneles del board, y el padding de .panes (10px) completa los 16px contra los bordes. */
 .panes-area > .pane {
   position: absolute;
-  left: calc(var(--x, 0) * 100% + 4px);
-  top: calc(var(--y, 0) * 100% + 4px);
-  width: calc(var(--w, 1) * 100% - 8px);
-  height: calc(var(--h, 1) * 100% - 8px);
+  left: calc(var(--x, 0) * 100% + 6px); /* lint-css-ok: medida del board */
+  top: calc(var(--y, 0) * 100% + 6px); /* lint-css-ok: medida del board */
+  width: calc(var(--w, 1) * 100% - 12px); /* lint-css-ok: medida del board */
+  height: calc(var(--h, 1) * 100% - 12px); /* lint-css-ok: medida del board */
 }
 .panes-area > .pane.dragging {
   opacity: 0.45;
@@ -83,6 +83,7 @@ body.is-resizing-row * {
 /* La activa se funde con la cabecera del panel; la barra de arriba lleva el color del estado. */
 .pane-tab-wrap.is-active {
   height: 44px;
+  padding-right: 14px; /* lint-css-ok: medida del board */
   background: var(--surface);
 }
 .pane-tab-wrap.is-active::after {
@@ -101,7 +102,7 @@ body.is-resizing-row * {
   display: inline-flex;
   align-items: center;
   align-self: stretch;
-  gap: var(--s-2);
+  gap: 10px; /* lint-css-ok: medida del board */
   flex: 1 1 auto;
   min-width: 0;
   padding: 0 0 0 var(--s-4);
@@ -143,7 +144,7 @@ body.is-resizing-row * {
   justify-content: center;
   width: var(--h-xs);
   height: var(--h-xs);
-  margin-left: var(--s-1);
+  margin-left: 6px; /* lint-css-ok: medida del board */
   padding: 0;
   border: 0;
   border-radius: var(--r-md);

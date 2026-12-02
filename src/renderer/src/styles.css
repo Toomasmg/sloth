@@ -684,10 +684,10 @@ textarea:disabled {
 .panes {
   display: flex;
   flex-direction: column;
-  padding: 0 12px 12px;
+  padding: 0 10px 10px; /* lint-css-ok: con los 6 del margen del panel, 16 contra los bordes */
   min-width: 0;
   min-height: 0;
-  background: var(--bg);
+  background: var(--panes-bg);
 }
 .panes.is-empty {
   justify-content: center;

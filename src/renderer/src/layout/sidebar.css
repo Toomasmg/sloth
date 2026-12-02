@@ -302,6 +302,12 @@ html[data-theme='light'] .sl-acc {
 .sl-acc-stat.is-working {
   color: var(--working);
 }
+/* Categoría y plan van primero: sin lugar para la píldora, avisa el punto ámbar del avatar. */
+@container sl-acc-head (max-width: 330px) {
+  .sl-acc-warn {
+    display: none;
+  }
+}
 /* Con el panel angosto se saca el avatar: el nombre, el plan y los botones son lo que no puede faltar. */
 @container sl-acc-head (max-width: 236px) {
   .sl-avatar {
