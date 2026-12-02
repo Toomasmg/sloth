@@ -647,7 +647,8 @@ impl Nucleo {
         }
     }
 
-    /// Al salir: con «Terminales vivas» la conexión se suelta y el daemon sigue; apagado, se cierran sus terminales.
+    /// Al salir: con «Terminales vivas» la conexión se suelta y el daemon sigue; apagado, se cierran sus terminales. Lo que
+    /// puede terminar el proceso (`al_salir_final`) va recién después, para no dejar terminales sin resolver.
     pub fn al_salir(&self) {
         if let Some(m) = self.marca_de_sesion.get() {
             m.cerrar();
@@ -658,6 +659,14 @@ impl Nucleo {
         if let Some(cel) = self.celular.get() {
             cel.detener();
         }
+        self.resolver_terminales();
+        let reiniciando = self.cambiando_perfil.load(Ordering::SeqCst);
+        for h in self.al_hook.read().unwrap_or_else(|e| e.into_inner()).iter() {
+            h.al_salir_final(reiniciando);
+        }
+    }
+
+    fn resolver_terminales(&self) {
         let Some(t) = self.terminales_si_hay() else { return };
         if self.terminales_efimeras {
             t.apagar();

@@ -190,7 +190,10 @@ impl Bandeja {
         match decidir_cierre(a_la_bandeja, hay_bandeja, !falso("confirmQuit"), corriendo) {
             Cierre::Ocultar => self.ocultar(),
             Cierre::Cerrar => {
-                self.entorno.marcar_cierre_de_la_persona();
+                // Sin «Preguntar antes de cerrar» la X sale sin avisos aunque queden terminales: ahí no hubo una decisión.
+                if !falso("confirmQuit") {
+                    self.entorno.marcar_cierre_de_la_persona();
+                }
                 self.escritorio.salir();
             }
             Cierre::Preguntar => {
@@ -645,6 +648,7 @@ mod tests {
         p.bandeja.decidir_cierre();
         assert!(pidio(&p, "pty:running").is_empty());
         assert_eq!(p.escritorio.acciones(), ["salir"]);
+        assert!(!p.t.entorno.es_cierre_de_la_persona(), "sin avisos no hubo una decisión de la persona: instalar mira las terminales");
     }
 
     #[tokio::test(flavor = "multi_thread")]

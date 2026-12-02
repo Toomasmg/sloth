@@ -657,6 +657,28 @@ mod tests {
     }
 
     #[test]
+    fn al_salir_los_hooks_deciden_antes_y_lo_final_corre_con_las_terminales_resueltas() {
+        use std::sync::atomic::Ordering;
+        struct Espia(Mutex<Vec<String>>);
+        impl crate::handlers::AlHook for Espia {
+            fn al_hook(&self, _: &str, _: Option<&str>) {}
+            fn al_salir(&self) {
+                self.0.lock().unwrap().push("salir".into());
+            }
+            fn al_salir_final(&self, reiniciando: bool) {
+                self.0.lock().unwrap().push(format!("final:{reiniciando}"));
+            }
+        }
+        let a = armar("salir-orden", None, None);
+        let espia = Arc::new(Espia(Mutex::new(vec![])));
+        a.nucleo.sumar_al_hook(vec![espia.clone() as Arc<dyn crate::handlers::AlHook>]);
+        a.nucleo.al_salir();
+        a.nucleo.cambiando_perfil.store(true, Ordering::SeqCst);
+        a.nucleo.al_salir();
+        assert_eq!(*espia.0.lock().unwrap(), ["salir", "final:false", "salir", "final:true"]);
+    }
+
+    #[test]
     fn un_dormido_arranca_dormido_y_al_despertarlo_se_reabre_con_continue() {
         let repo = std::env::temp_dir().join(format!("sloth-repo-dormido-{}", std::process::id()));
         std::fs::create_dir_all(&repo).unwrap();
