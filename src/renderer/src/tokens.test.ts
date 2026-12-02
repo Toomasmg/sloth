@@ -62,6 +62,8 @@ const PARES: [string, string, number][] = [
   ...TEXTO_SOBRE.flatMap((f): [string, string, number][] => [['--text', f, 4.5], ['--text-2', f, 4.5], ['--text-3', f, 4.5]]),
   ...PLACEHOLDER_SOBRE.map((f): [string, string, number] => ['--placeholder', f, 4.5]),
   ['--on-accent', '--accent', 4.5],
+  ['--on-primary', '--primary', 4.5],
+  ...ESTADO_SOBRE.map((f): [string, string, number] => ['--primary', f, 4.5]),
   ['--accent', '--bg', 4.5],
   ['--accent', '--raised', 4.5],
   ...['--accent', '--team', '--info'].flatMap((t): [string, string, number][] => ESTADO_SOBRE.map((f) => [t, f, 4.5])),
