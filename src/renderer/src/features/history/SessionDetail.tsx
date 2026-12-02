@@ -3,7 +3,7 @@ import { useUi } from '../host'
 import { cleanError } from '../../format'
 import { EyeIcon, HideIcon, MoreIcon, PencilIcon, TerminalIcon } from '../../icons/SlothIcons'
 import { Button, IconButton, Menu, Skeleton, type MenuItem } from '../../ui'
-import { dayLabel, durLabel, fmtTime, plainSummary, plural, spaceColor, STATUS_LABEL } from './model'
+import { dayLabel, durLabel, fmtTime, plainSummary, plural, spaceColor, STATUS_LABEL, tilesDe } from './model'
 import type { DetailItem, OpenResult, PrefsReply, SessionInfo, SessionRow } from './types'
 
 /** Detalle de una sesión: cabecera, acciones, última respuesta, conversación y archivos tocados. */
@@ -177,9 +177,18 @@ export function SessionDetail({
         </div>
       </div>
 
+      <dl className="hd-tiles" aria-label="Datos de la sesión">
+        {tilesDe({ files }, row).map((t) => (
+          <div key={t.rotulo} className="hd-tile">
+            <dt>{t.rotulo}</dt>
+            <dd>{t.valor}</dd>
+          </div>
+        ))}
+      </dl>
+
       <div className="hd-actions">
         <Button look="classic" variant="primary" onClick={() => void resume(false)} disabled={busy}>
-          {busy ? 'Abriendo…' : 'Retomar esta sesión'}
+          {busy ? 'Abriendo…' : 'Retomar la sesión'}
         </Button>
         <Button look="classic" aria-pressed={isPinned} onClick={() => void togglePin()}>
           {isPinned ? 'Quitar de fijadas' : 'Fijar'}
@@ -188,7 +197,7 @@ export function SessionDetail({
           Copiar resumen
         </Button>
         <Button look="classic" onClick={() => void exportMd()} disabled={!info}>
-          Exportar como Markdown
+          Exportar
         </Button>
         <span className="hist-grow" />
         <Button look="classic" variant="ghost" className="hd-del" onClick={() => setAskDel(true)} disabled={deleting}>
@@ -204,7 +213,7 @@ export function SessionDetail({
       {askDel && (
         <div className="hd-box danger" role="group" aria-label="Confirmar borrado">
           <span className="hd-box-text">
-            ¿Borrar «{row.title}»? Va a la Papelera de Windows; podés recuperarla desde ahí.
+            ¿Borrar? Va a la Papelera.
           </span>
           <Button look="classic" variant="ghost" onClick={() => setAskDel(false)} disabled={deleting}>
             Cancelar
