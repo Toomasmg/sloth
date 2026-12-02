@@ -146,6 +146,7 @@
 .ui-icon-btn:disabled,
 .ui-switch:disabled,
 .ui-seg-item:disabled,
+.ui-seg-item[aria-disabled='true'],
 .ui-tab:disabled,
 .ui-chip-main:disabled {
   opacity: 0.5;
@@ -439,7 +440,7 @@ kbd,
   padding: 0 var(--s-2);
   font-size: var(--fs-12);
 }
-.ui-seg-item:hover:not(:disabled):not(.is-on) {
+.ui-seg-item:hover:not(:disabled):not([aria-disabled='true']):not(.is-on) {
   background: color-mix(in srgb, var(--text) 8%, transparent);
   color: var(--text);
 }

@@ -38,6 +38,14 @@ import {
   type TeamSnapshot,
   type TeamTicket
 } from './model'
+import { actividad, repartirEquipo, type FiltroEquipo } from './filtro'
+
+const FILTROS: { id: FiltroEquipo; nombre: string }[] = [
+  { id: 'todas', nombre: 'Todas' },
+  { id: 'atender', nombre: 'Con algo para atender' },
+  { id: 'ci', nombre: 'CI fallando' },
+  { id: 'review', nombre: 'Esperan review' }
+]
 
 const ESTADO_CLS: Record<TeamTicket['categoria'], string> = { en_curso: 'run', revision: 'info', bloqueado: 'bad' }
 
@@ -51,6 +59,7 @@ export function TeamView(): React.JSX.Element {
   const [starting, setStarting] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [tarde, setTarde] = useState(false)
+  const [filtro, setFiltro] = useState<FiltroEquipo>('todas')
 
   const accLabel = (id?: string): string => ui.accounts.find((a) => a.id === id)?.label ?? '—'
   const conector = snap?.tickets.conector ?? null
@@ -161,8 +170,8 @@ export function TeamView(): React.JSX.Element {
 
   const ghRunning = snap.githubRunning || busy === 'gh'
   const ticketsRunning = snap.tickets.running || busy === 'tickets'
-  const active = snap.people.filter((p) => !p.isBot && (p.prs.length || p.tickets.length))
-  const idle = snap.people.filter((p) => p.isBot || (!p.prs.length && !p.tickets.length))
+  const { active, idle, conteos, mostrarFiltros, nadiePendiente } = repartirEquipo(snap.people, filtro)
+  const alternar = (f: FiltroEquipo): void => setFiltro((cur) => (cur === f ? 'todas' : f))
   const repoErrors = Object.entries(snap.github.errors)
   const sinRepos = !ghRunning && Boolean(snap.github.fetchedAt) && !snap.github.repos.length && !snap.github.fatal
 
@@ -254,6 +263,7 @@ export function TeamView(): React.JSX.Element {
           <GitPullRequest size={12} aria-hidden="true" /> {p.prs.length}
         </span>
       </header>
+      <p className="f-team-doing">{actividad(p)}</p>
       {p.tickets.length > 0 && (
         <section>
           <h4 className="f-team-h4">Trabajando en</h4>
@@ -405,14 +415,38 @@ export function TeamView(): React.JSX.Element {
           )}
 
           <div className="f-team-summary" role="list" aria-label="Resumen del equipo">
-            <Stat n={snap.summary.ciFailing} label={snap.summary.ciFailing === 1 ? 'PR con CI fallando' : 'PRs con CI fallando'} Icon={XCircle} tone="bad" />
-            <Stat n={snap.summary.waitingReview} label={snap.summary.waitingReview === 1 ? 'PR esperando revisión' : 'PRs esperando revisión'} Icon={CircleDashed} tone="warn" />
+            <Stat
+              n={snap.summary.ciFailing}
+              label={snap.summary.ciFailing === 1 ? 'PR con CI fallando' : 'PRs con CI fallando'}
+              Icon={XCircle}
+              tone="bad"
+              pressed={filtro === 'ci'}
+              onToggle={() => alternar('ci')}
+            />
+            <Stat
+              n={snap.summary.waitingReview}
+              label={snap.summary.waitingReview === 1 ? 'PR esperando revisión' : 'PRs esperando revisión'}
+              Icon={CircleDashed}
+              tone="warn"
+              pressed={filtro === 'review'}
+              onToggle={() => alternar('review')}
+            />
             {conector && <Stat n={snap.summary.blocked} label={snap.summary.blocked === 1 ? 'ticket bloqueado' : 'tickets bloqueados'} Icon={Prohibit} tone="bad" />}
             <p className="f-team-tot hint">
               {snap.summary.prs} PRs abiertos
               {conector && ` · ${snap.tickets.fetchedAt ? `${snap.summary.tickets} tickets activos` : `tickets: tocá «Traer de ${n}»`}`}
             </p>
           </div>
+
+          {mostrarFiltros && (
+            <div className="f-team-filtros" role="radiogroup" aria-label="Qué personas ver">
+              {FILTROS.map((f) => (
+                <button key={f.id} type="button" role="radio" aria-checked={filtro === f.id} onClick={() => setFiltro(f.id)}>
+                  {f.nombre} <span className="f-team-filtro-n">{conteos[f.id]}</span>
+                </button>
+              ))}
+            </div>
+          )}
 
           {sinRepos && (
             <EmptyState
@@ -443,22 +477,24 @@ export function TeamView(): React.JSX.Element {
 
           <div className="f-team-grid">
             {active.map(card)}
-            {snap.unassigned.length > 0 && (
-              <article className="f-team-card" aria-labelledby="f-team-n-unassigned">
-                <header className="f-team-card-head">
-                  <span className="f-team-avatar f-team-avatar-empty" aria-hidden="true">
-                    ?
-                  </span>
-                  <div className="f-team-who">
-                    <h3 id="f-team-n-unassigned">Sin asignar</h3>
-                    <p className="f-team-sub">Tickets activos sin responsable en {n}</p>
-                  </div>
-                </header>
-                <ul className="f-team-list">{snap.unassigned.map(ticketRow)}</ul>
-              </article>
-            )}
             {idle.map(card)}
           </div>
+          {nadiePendiente && (
+            <EmptyState
+              icon={<TeamIcon size={24} />}
+              title="Nadie tiene esto pendiente"
+              action={<Button onClick={() => setFiltro('todas')}>Ver todas</Button>}
+            />
+          )}
+          {filtro === 'todas' && snap.unassigned.length > 0 && (
+            <section className="f-team-unassigned" aria-labelledby="f-team-n-unassigned">
+              <h2 id="f-team-n-unassigned" className="f-team-h2">
+                Sin asignar <span className="f-team-filtro-n">{snap.unassigned.length}</span>
+              </h2>
+              <p className="f-team-sub">Tickets activos sin responsable en {n}</p>
+              <ul className="f-team-list">{snap.unassigned.map(ticketRow)}</ul>
+            </section>
+          )}
           {!snap.people.length && !ghRunning && !sinRepos && (
             <EmptyState
               icon={<TeamIcon size={24} />}
@@ -477,12 +513,38 @@ export function TeamView(): React.JSX.Element {
   )
 }
 
-function Stat({ n, label, Icon, tone }: { n: number; label: string; Icon: typeof XCircle; tone: 'bad' | 'warn' }): React.JSX.Element {
-  return (
-    <div role="listitem" className={`f-team-stat ${n ? tone : 'zero'}`}>
+function Stat({
+  n,
+  label,
+  Icon,
+  tone,
+  pressed,
+  onToggle
+}: {
+  n: number
+  label: string
+  Icon: typeof XCircle
+  tone: 'bad' | 'warn'
+  pressed?: boolean
+  onToggle?: () => void
+}): React.JSX.Element {
+  const cls = `f-team-stat ${n ? tone : 'zero'}`
+  const body = (
+    <>
       <Icon size={16} weight="bold" aria-hidden="true" />
       <b>{n}</b>
       <span>{label}</span>
+    </>
+  )
+  return (
+    <div role="listitem">
+      {onToggle ? (
+        <button type="button" className={cls} aria-pressed={pressed} onClick={onToggle}>
+          {body}
+        </button>
+      ) : (
+        <div className={cls}>{body}</div>
+      )}
     </div>
   )
 }

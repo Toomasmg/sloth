@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { useUi } from '../host'
 import { DoneIcon, ErrorIcon, UpdateIcon } from '../../icons/SlothIcons'
 import { Modal } from '../../Modal'
-import logo from '../../assets/sloth-logo.png'
 import { setPhase, setRestarting, usePhase } from './phase'
 import { showUpdateToast } from './bus'
 import { useUpdateStatus, type NoteGroup, type UpdateStatus } from './useUpdateStatus'
@@ -26,13 +25,13 @@ function Ico({ d, size, sw = 2, className }: { d: string; size: number; sw?: num
 
 const ICON_UPDATE = 'M12 4l1.8 4.7 4.7 1.8-4.7 1.8L12 17l-1.8-4.7-4.7-1.8 4.7-1.8z'
 
-/** Color, fondo y ícono por grupo de novedades: Nuevo / Mejoras / Arreglos (artboard: los tonos «-fg» claros). */
-const GROUP_TONE: Record<string, { fg: string; bg: string; icon: string }> = {
-  nuevo: { fg: 'var(--info)', bg: 'var(--info-soft)', icon: ICON_UPDATE },
-  mejoras: { fg: 'var(--success-fg)', bg: 'var(--done-soft)', icon: 'M5 16l4.5-4.5 3 3L19 7.5M14.5 7.5H19v4.5' },
-  arreglos: { fg: 'var(--warn-fg)', bg: 'var(--waiting-soft)', icon: 'M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17zM8.5 12.5l2.5 2.5 4.5-5' }
-}
-const toneOf = (g: NoteGroup): { fg: string; bg: string; icon: string } => GROUP_TONE[g.id] ?? { fg: 'var(--text-2)', bg: 'var(--raised)', icon: ICON_UPDATE }
+/** Clase de tono e ícono por grupo de novedades: Nuevo / Mejoras / Arreglos. Los colores viven en updater.css. */
+const GROUP_TONE = new Map<string, { tono: string; icon: string }>([
+  ['nuevo', { tono: 'nuevo', icon: ICON_UPDATE }],
+  ['mejoras', { tono: 'mejoras', icon: 'M5 16l4.5-4.5 3 3L19 7.5M14.5 7.5H19v4.5' }],
+  ['arreglos', { tono: 'arreglos', icon: 'M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17zM8.5 12.5l2.5 2.5 4.5-5' }]
+])
+const toneOf = (g: NoteGroup): { tono: string; icon: string } => GROUP_TONE.get(g.id) ?? { tono: 'otro', icon: ICON_UPDATE }
 
 function statusLine(st: UpdateStatus): { icon: React.ReactNode; text: string; tone: string } {
   switch (st.state) {
@@ -121,20 +120,26 @@ export function UpdateDialogs(): React.JSX.Element | null {
     body = null
   } else if (phase === 'notes' && st.state !== 'error') {
     stage = 'notes'
-    title = `Sloth ${v}`
-    subtitle = `${st.releaseDate ? `Publicada el ${fmtDate(st.releaseDate)} · ` : ''}Tenés la ${cur}`
-    icon = <img src={logo} alt="" className="f-updater-logo" />
+    const publicada = st.releaseDate ? fmtDate(st.releaseDate) : ''
+    title = 'Hay una versión nueva'
+    subtitle = `Sloth ${v}${publicada ? ` · publicada ${publicada}` : ''}`
+    icon = (
+      <span className="f-updater-ico">
+        <Ico d={ICON_UPDATE} size={18} />
+      </span>
+    )
     const groups = st.notes ?? []
     body = (
       <>
         <div className="f-updater-notes">
+          <p className="f-updater-kicker">NOVEDADES</p>
           {groups.length === 0 && <p className="f-updater-muted">Esta versión no trae notas de cambios.</p>}
           {groups.map((g) => {
             const t = toneOf(g)
             return (
-              <section key={g.id} aria-labelledby={`f-up-${g.id}`} className="f-updater-group">
-                <h3 id={`f-up-${g.id}`} style={{ color: t.fg }}>
-                  <span className="f-updater-gdot" style={{ background: t.bg, color: t.fg }} aria-hidden="true">
+              <section key={g.id} aria-labelledby={`f-up-${g.id}`} className={`f-updater-group ${t.tono}`}>
+                <h3 id={`f-up-${g.id}`}>
+                  <span className="f-updater-gdot" aria-hidden="true">
                     <Ico d={t.icon} size={13} />
                   </span>
                   {g.label}
@@ -142,7 +147,7 @@ export function UpdateDialogs(): React.JSX.Element | null {
                 <ul>
                   {g.items.map((it, i) => (
                     <li key={i}>
-                      <span className="f-updater-bullet" style={{ background: t.fg }} aria-hidden="true" />
+                      <span className="f-updater-bullet" aria-hidden="true" />
                       <span>{it}</span>
                     </li>
                   ))}
@@ -156,19 +161,16 @@ export function UpdateDialogs(): React.JSX.Element | null {
             Más tarde
           </Button>
           <span className="f-updater-grow" />
-          <Button look="classic" onClick={queue}>
-            Al cerrar Sloth
-          </Button>
           <Button look="classic" variant="primary" onClick={startDownload} autoFocus>
-            Actualizar y reiniciar
+            Descargar
           </Button>
         </footer>
       </>
     )
   } else if (st.state === 'error') {
     stage = 'error'
-    title = 'No se pudo descargar. Revisá tu conexión.'
-    subtitle = `Sloth ${v} no se instaló. La ${cur} sigue funcionando.${st.error ? ` (${st.error})` : ''}`
+    title = 'No se pudo actualizar'
+    subtitle = `La ${cur} sigue funcionando.${st.error ? ` (${st.error})` : ''}`
     icon = (
       <span className="f-updater-ico danger">
         <Ico d="M12 3.5l7 3v5c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9v-5zM12 8.5v4M12 15.5h.01" size={18} sw={1.8} />
@@ -202,13 +204,10 @@ export function UpdateDialogs(): React.JSX.Element | null {
           Al reiniciar, Sloth se cierra y se vuelve a abrir. Los espacios y las terminales vuelven solos después, con la misma distribución y la misma cuenta.
         </p>
         <footer className="f-updater-actions">
-          <Button look="classic" variant="ghost" onClick={close}>
-            Más tarde
+          <Button look="classic" onClick={queue}>
+            Se instala al cerrar Sloth
           </Button>
           <span className="f-updater-grow" />
-          <Button look="classic" onClick={queue}>
-            Al cerrar Sloth
-          </Button>
           <Button look="classic" variant="primary" onClick={() => void restartNow()} autoFocus>
             Reiniciar ahora
           </Button>
@@ -219,7 +218,7 @@ export function UpdateDialogs(): React.JSX.Element | null {
     // Descargando (o volvió a «disponible» tras cancelar): progreso real.
     stage = 'dl'
     title = `Descargando Sloth ${v}`
-    subtitle = 'Se instala cuando reinicie Sloth.'
+    subtitle = 'Seguí trabajando: no se corta nada'
     icon = (
       <span className="f-updater-ico">
         <Ico d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14" size={18} sw={1.8} />
@@ -240,7 +239,7 @@ export function UpdateDialogs(): React.JSX.Element | null {
         </div>
         <footer className="f-updater-actions">
           <Button look="classic" variant="ghost" onClick={close} data-autofocus>
-            Más tarde
+            Ocultar
           </Button>
           <span className="f-updater-grow" />
           <Button

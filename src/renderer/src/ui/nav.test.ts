@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { keyToMove, moveIndex, typeaheadIndex } from './nav'
+import { keyToMove, moveIndex, teclaEnGrupo, typeaheadIndex } from './nav'
 
 test('keyToMove respeta la orientación', () => {
   assert.equal(keyToMove('ArrowRight', 'horizontal'), 'next')
@@ -34,4 +34,27 @@ test('typeaheadIndex busca desde el siguiente con una letra y desde el actual co
   assert.equal(typeaheadIndex(labels, 0, 'z'), -1)
   assert.equal(typeaheadIndex(labels, 0, ' '), -1)
   assert.equal(typeaheadIndex(labels, 0, 'b', (i) => i === 2), -1)
+})
+
+test('teclaEnGrupo en auto activa la opción a la que llega', () => {
+  assert.deepEqual(teclaEnGrupo('ArrowRight', 3, 0, 'auto'), { foco: 1, activar: true })
+  assert.deepEqual(teclaEnGrupo('ArrowUp', 3, 0, 'auto'), { foco: 2, activar: true })
+})
+
+test('teclaEnGrupo en manual mueve el foco y nunca activa, tampoco al dar la vuelta ni con Inicio y Fin', () => {
+  for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']) {
+    for (let current = 0; current < 3; current++) {
+      const r = teclaEnGrupo(key, 3, current, 'manual')
+      assert.ok(r)
+      assert.equal(r.activar, false)
+    }
+  }
+  assert.deepEqual(teclaEnGrupo('ArrowLeft', 3, 0, 'manual'), { foco: 2, activar: false })
+  assert.deepEqual(teclaEnGrupo('End', 3, 0, 'manual'), { foco: 2, activar: false })
+})
+
+test('teclaEnGrupo ignora otras teclas y grupos sin opciones habilitadas', () => {
+  assert.equal(teclaEnGrupo('Enter', 3, 0, 'manual'), null)
+  assert.equal(teclaEnGrupo(' ', 3, 0, 'auto'), null)
+  assert.equal(teclaEnGrupo('ArrowRight', 3, 0, 'manual', () => true), null)
 })

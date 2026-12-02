@@ -71,7 +71,7 @@ async function prepararPC(app: SlothApp, page: Page): Promise<string> {
   await panel.getByRole('button', { name: 'Guardar' }).first().click()
   await panel.getByRole('switch', { name: 'Ver Sloth en el celu' }).click()
   await expect(panel.getByRole('img', { name: /Código QR/ })).toBeVisible()
-  await panel.getByRole('switch', { name: 'Abrir las terminales desde el celu' }).click()
+  await panel.getByRole('radio', { name: 'Terminal', exact: true }).click()
   const clave = await emparejar(panel, `http://${ip}:${PUERTO}`, await claveQr(app))
   return `http://${ip}:${PUERTO}/#k=${clave}`
 }

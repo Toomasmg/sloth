@@ -155,6 +155,19 @@
   color: var(--text-2);
   background: var(--raised);
 }
+button.f-team-stat {
+  border: 0;
+  font: inherit;
+  font-size: var(--fs-12);
+  cursor: pointer;
+}
+button.f-team-stat:hover {
+  color: var(--text);
+}
+button.f-team-stat[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--divider-strong);
+  color: var(--text);
+}
 .f-team-stat b {
   font-size: var(--fs-15);
   font-variant-numeric: tabular-nums;
@@ -180,6 +193,58 @@
 }
 .f-team-tot {
   margin: 0 0 0 auto;
+}
+
+.f-team-filtros {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  margin-bottom: var(--s-3);
+  border-radius: var(--r-md);
+  background: var(--input-bg);
+  box-shadow: inset 0 0 0 1px var(--divider-strong);
+}
+.f-team-filtros > button {
+  height: var(--h-sm);
+  padding: 0 var(--s-3);
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-12);
+  cursor: pointer;
+}
+.f-team-filtros > button:hover {
+  color: var(--text);
+}
+.f-team-filtros > button[aria-checked='true'] {
+  background: var(--track-off);
+  color: var(--text);
+}
+html[data-theme='light'] .f-team-filtros > button[aria-checked='true'] {
+  background: var(--knob);
+  box-shadow: var(--knob-shadow);
+}
+.f-team-filtro-n {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+.f-team-doing {
+  margin: 0 0 var(--s-2);
+  font-size: var(--fs-12);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.f-team-unassigned {
+  margin-top: var(--s-4);
+  color: var(--text-2);
+}
+.f-team-h2 {
+  margin: 0;
+  font-size: var(--fs-14);
+  color: var(--text);
 }
 
 .f-team-repoerr {
