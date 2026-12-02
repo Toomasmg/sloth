@@ -50,6 +50,7 @@ export function TeamView(): React.JSX.Element {
   const [filtro, setFiltro] = useState<FiltroEquipo>('todas')
   const tk = useSnapshot()
   const [prs, setPrs] = useState<PrsSnapshot | null>(null)
+  const [prsErr, setPrsErr] = useState<string | null>(null)
 
   const accLabel = (id?: string): string => ui.accounts.find((a) => a.id === id)?.label ?? '—'
   const conector = snap?.tickets.conector ?? null
@@ -61,7 +62,7 @@ export function TeamView(): React.JSX.Element {
     // Solo lo guardado: «Pedir review» no debería costar una llamada a GitHub.
     ui.invoke<PrsSnapshot>('feat:prs:peek').then(
       (s) => alive && setPrs(s),
-      (e) => alive && setErr(cleanError(e))
+      (e) => alive && setPrsErr(cleanError(e))
     )
     const off = ui.on('feat:prs:updated', (s: PrsSnapshot) => setPrs(s))
     return () => {
@@ -132,12 +133,13 @@ export function TeamView(): React.JSX.Element {
   }
   /** Por qué no se puede asignar un ticket desde acá (null = sí se puede). Sale de lo que ya sabe Tickets. */
   const asignarmeWhy = (): string | null => {
-    if (!tk?.conector.acciones.includes('tomar')) return `${n} no permite asignar desde Sloth.`
+    if (!tk) return 'Cargando Tickets…'
+    if (!tk.conector.acciones.includes('tomar')) return `${tk.conector.nombre} no permite asignar desde Sloth.`
     if (!tk.me?.id) return 'Elegí tu usuario en Tickets'
     return null
   }
   const asignarme = async (t: TeamTicket): Promise<void> => {
-    // El conector responde y Tickets avisa el cambio: Equipo se actualiza solo, sin releer GitHub ni gastar tokens.
+    // El conector responde y Tickets avisa el cambio: Equipo se actualiza solo, sin releer GitHub.
     const r = await run(`tomar:${t.id}`, () => ui.invoke('feat:tickets:accion', 'tomar', t.id, {}))
     if (r !== undefined) setInfo(`${t.id} quedó asignado a vos.`)
   }
@@ -283,7 +285,7 @@ export function TeamView(): React.JSX.Element {
         aria-label={`Pedirle review a @${login}`}
         align="end"
         trigger={(m) => (
-          <Button {...m} look="classic" size="sm" variant="ghost" disabled={Boolean(busy)} title={mios.length ? `Pedirle review a @${login} sobre uno de tus PRs` : 'No tenés PRs abiertos'}>
+          <Button {...m} look="classic" size="sm" variant="ghost" disabled={Boolean(busy)} title={prsErr ? `No pude leer tus PRs: ${prsErr}` : mios.length ? `Pedirle review a @${login} sobre uno de tus PRs` : 'No tenés PRs abiertos'}>
             Pedir review
           </Button>
         )}

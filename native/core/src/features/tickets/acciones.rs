@@ -9,6 +9,7 @@ use serde_json::Value;
 
 pub const MAX_HORAS: f64 = 12.0;
 const MOTIVO_HORAS: &str = "Horas cargadas desde Sloth";
+const MOTIVO_HORAS_RESTADAS: &str = "Horas descontadas desde Sloth";
 
 pub fn es_accion(v: &Value) -> Option<Accion> {
     v.as_str().and_then(Accion::de_str)
@@ -121,7 +122,7 @@ pub fn entrada_de_accion(def: &ConectorDef, a: Accion, t: &Ticket, raw: &Value, 
             }
             let mut i = AccionInput::nuevo(ticket);
             i.minutos = Some(minutos as i64);
-            i.motivo = Some(MOTIVO_HORAS.to_string());
+            i.motivo = Some(if minutos < 0.0 { MOTIVO_HORAS_RESTADAS } else { MOTIVO_HORAS }.to_string());
             Ok(Some(i))
         }
     }
@@ -322,37 +323,41 @@ mod tests {
                 i.motivo = Some("Horas cargadas desde Sloth".into())
             })
         );
+        for horas in [json!(0), json!(MAX_HORAS + 0.1), json!(0.001), Value::Null, json!("2")] {
+            falla(ent(gruv(), Accion::Horas, &libre(), json!({ "horas": horas }), &c), "Las horas tienen que ser más de 0 y hasta 12.");
+        }
         for horas in [json!(0), json!(MAX_HORAS + 0.1), json!(-MAX_HORAS - 0.1), json!(0.001), json!(-0.001), Value::Null, json!("2")] {
             falla(
-                ent(gruv(), Accion::Horas, &libre(), json!({ "horas": horas }), &c),
+                ent(&gruv_restando(), Accion::Horas, &libre(), json!({ "horas": horas }), &c),
                 "Las horas tienen que ser distintas de 0 y hasta 12 en más o en menos.",
             );
         }
     }
 
-    fn gruv_sin_restar() -> ConectorDef {
+    fn gruv_restando() -> ConectorDef {
         let mut crudo = crate::features::tickets::conectores::crudo("gruv");
-        crudo.as_object_mut().unwrap().remove("permiteRestar");
+        crudo.as_object_mut().unwrap().insert("permiteRestar".into(), json!(true));
         crate::features::tickets::conector::validar_conector(&crudo).unwrap()
     }
 
     #[test]
     fn restar_horas_pide_que_el_conector_lo_declare() {
-        assert!(gruv().base().permite_restar);
-        let sin = gruv_sin_restar();
-        assert!(!sin.base().permite_restar);
-        falla(ent(&sin, Accion::Horas, &libre(), json!({ "horas": -0.5 }), &ctx()), "Este conector no permite restar horas.");
+        assert!(gruv_restando().base().permite_restar);
+        let sin = gruv();
+        assert!(!sin.base().permite_restar, "Gruv no tiene confirmado que acepte negativos");
+        falla(ent(sin, Accion::Horas, &libre(), json!({ "horas": -0.5 }), &ctx()), "Este conector no permite restar horas.");
         for horas in [json!(0), json!(MAX_HORAS + 0.1), json!(0.001)] {
-            falla(ent(&sin, Accion::Horas, &libre(), json!({ "horas": horas }), &ctx()), "Las horas tienen que ser más de 0 y hasta 12.");
+            falla(ent(sin, Accion::Horas, &libre(), json!({ "horas": horas }), &ctx()), "Las horas tienen que ser más de 0 y hasta 12.");
         }
-        assert_eq!(ent(&sin, Accion::Horas, &libre(), json!({ "horas": 0.5 }), &ctx()).unwrap().unwrap().minutos, Some(30));
+        assert_eq!(ent(sin, Accion::Horas, &libre(), json!({ "horas": 0.5 }), &ctx()).unwrap().unwrap().minutos, Some(30));
     }
 
     #[test]
     fn restar_horas_con_permiso_manda_minutos_negativos_sin_pasarse_del_total() {
         let c = ctx();
-        let restado = |h: f64, c: &Contexto| ent(gruv(), Accion::Horas, &libre(), json!({ "horas": h }), c);
+        let restado = |h: f64, c: &Contexto| ent(&gruv_restando(), Accion::Horas, &libre(), json!({ "horas": h }), c);
         assert_eq!(restado(-0.5, &c).unwrap().unwrap().minutos, Some(-30));
+        assert_eq!(restado(-0.5, &c).unwrap().unwrap().motivo.as_deref(), Some("Horas descontadas desde Sloth"));
         falla(restado(-0.51, &c), "No hay tantas horas cargadas.");
         falla(restado(-1.0, &c), "No hay tantas horas cargadas.");
         let sin_registro = Contexto { detalle: Some(Detalle { minutos: None, ..detalle() }), ..ctx() };

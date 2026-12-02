@@ -82,8 +82,9 @@ export function MergeDialog({ repo, pr, live, onClose }: SeenProps): React.JSX.E
     setBusy(true)
     setError(null)
     try {
-      await ui.invoke('feat:prs:merge', target, method, seen.headSha, options)
-      toast({ tone: 'success', message: `#${pr.number} mergeado` })
+      const r = await ui.invoke<{ aviso?: string }>('feat:prs:merge', target, method, seen.headSha, options)
+      if (r?.aviso) toast({ tone: 'warning', message: `#${pr.number}: ${r.aviso}`, duration: 0 })
+      else toast({ tone: 'success', message: `#${pr.number} mergeado` })
       onClose()
     } catch (e) {
       setError(msg(e))

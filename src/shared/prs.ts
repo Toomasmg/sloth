@@ -1,6 +1,12 @@
 export type ChecksState = 'ok' | 'fail' | 'pending' | 'none'
 export type ReviewState = 'approved' | 'changes' | 'required' | 'none'
 export type Mergeable = 'yes' | 'conflict' | 'unknown'
+
+/** Archivos en conflicto según el clon local, con el motivo de que la lista pueda venir vacía. */
+export interface ConflictFilesResult {
+  files: string[]
+  motivo: 'conflicto' | 'limpio-local' | 'sin-clon' | 'no-se-pudo' | 'sin-conflicto'
+}
 export type MergeMethod = 'squash' | 'merge' | 'rebase'
 
 export interface PrCheck {

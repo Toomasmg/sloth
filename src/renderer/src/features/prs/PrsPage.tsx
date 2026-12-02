@@ -6,7 +6,7 @@ import { useAhora } from '../../lib/reloj'
 import { useVisiblePolling } from '../../visibility'
 import { useUi } from '../host'
 import { rebaseBlocker } from '../../../../shared/prs'
-import type { OpenBranchMode, OpenBranchResult, PrRow, PrsProblem, PrsSnapshot, PrTarget, RepoPrs } from '../../../../shared/prs'
+import type { ConflictFilesResult, OpenBranchMode, OpenBranchResult, PrRow, PrsProblem, PrsSnapshot, PrTarget, RepoPrs } from '../../../../shared/prs'
 import { DivergedDialog, MergeDialog, RebaseDialog } from './MergeDialog'
 import { PrChips } from '../PrChips'
 import { estadoDeRow } from '../pr-chips'
@@ -249,17 +249,23 @@ function Problem({ problem, refreshing, onRefresh }: { problem: NonNullable<PrsP
   return <EmptyState icon={icon} title="Ningún espacio apunta a un repo de GitHub" description="Creá un espacio con la carpeta de un repo que tenga remoto en GitHub y van a aparecer sus PRs." />
 }
 
-const SIN_CLON = 'Abrí el espacio en esta rama para ver los conflictos.'
+const SIN_ARCHIVOS: Record<ConflictFilesResult['motivo'], string> = {
+  'sin-clon': 'No hay un clon local de este repo para comparar: abrí un espacio en el repo.',
+  'limpio-local': 'Según tu clon local no hay conflictos, pero GitHub los ve: puede que tu copia de la base esté vieja. Hacé fetch y volvé a mirar.',
+  'no-se-pudo': 'No pude comparar con tu clon local: falta la base o el commit del PR, o tu git es viejo.',
+  'sin-conflicto': 'GitHub ya no ve conflictos en este PR.',
+  conflicto: 'Git marcó conflicto pero no dijo en qué archivos.'
+}
 
-/** Se pide recién cuando la persona lo quiere ver: lee el clon local, no GitHub. */
+/** Se pide recién cuando la persona lo quiere ver: lee el clon local, no GitHub. Con `key` del sha, un push nuevo la descarta. */
 function ConflictFiles({ target }: { target: PrTarget }): React.JSX.Element {
   const ui = useUi()
-  const [files, setFiles] = useState<string[] | null>(null)
+  const [res, setRes] = useState<ConflictFilesResult | null>(null)
   const [loading, setLoading] = useState(false)
   const load = async (): Promise<void> => {
     setLoading(true)
     try {
-      setFiles(await ui.invoke<string[]>('feat:prs:conflictFiles', target))
+      setRes(await ui.invoke<ConflictFilesResult>('feat:prs:conflictFiles', target))
     } catch (e) {
       toast({ tone: 'danger', message: msg(e) })
     } finally {
@@ -269,18 +275,21 @@ function ConflictFiles({ target }: { target: PrTarget }): React.JSX.Element {
   return (
     <section>
       <h3>ARCHIVOS EN CONFLICTO</h3>
-      {files === null ? (
+      {res === null ? (
         <Button variant="ghost" size="sm" loading={loading} onClick={() => void load()}>
           Ver archivos en conflicto
         </Button>
-      ) : files.length === 0 ? (
-        <p>{SIN_CLON}</p>
+      ) : res.files.length === 0 ? (
+        <p>{SIN_ARCHIVOS[res.motivo] ?? SIN_ARCHIVOS['no-se-pudo']}</p>
       ) : (
-        <ul>
-          {files.map((f) => (
-            <li key={f}>{f}</li>
-          ))}
-        </ul>
+        <>
+          <ul>
+            {res.files.map((f) => (
+              <li key={f}>{f}</li>
+            ))}
+          </ul>
+          <p>Según tu clon local, sin hacer fetch.</p>
+        </>
       )}
     </section>
   )
@@ -424,7 +433,7 @@ function PrItem({ pr, repo, rebaseBlocked, canMerge, loading, onUrl, onBranch, o
               <p>{diff}</p>
             </section>
           )}
-          {pr.mergeable === 'conflict' && <ConflictFiles target={{ repo, number: pr.number }} />}
+          {pr.mergeable === 'conflict' && <ConflictFiles key={pr.headSha} target={{ repo, number: pr.number }} />}
           <section>
             <h3>ESTADO</h3>
             {review && <p>{review}</p>}

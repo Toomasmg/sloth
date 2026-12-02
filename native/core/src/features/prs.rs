@@ -534,6 +534,19 @@ pub fn args_de_merge(t: &PrTarget, metodo: &str, head_sha: &str, borrar_rama: bo
     Ok(args)
 }
 
+/// El estado real del PR: si `gh pr merge --delete-branch` falla, así se sabe si mergeó antes de fallar al borrar la rama.
+pub fn args_de_estado_pr(t: &PrTarget) -> Result<Vec<String>, String> {
+    if !repo_valido(&t.repo) || !(1..=MAX_PR).contains(&i64::from(t.number)) {
+        return Err(if repo_valido(&t.repo) { "Número de PR inválido.".into() } else { "Repo inválido.".into() });
+    }
+    Ok(["pr", "view"].iter().map(|s| s.to_string()).chain([t.number.to_string(), "--repo".into(), t.repo.clone(), "--json".into(), "state".into()]).collect())
+}
+
+/// Solo `MERGED` cuenta: ante cualquier otra respuesta el merge se trata como fallido.
+pub fn pr_mergeado(salida: &str) -> bool {
+    serde_json::from_str::<Value>(salida).ok().and_then(|v| v.get("state").and_then(Value::as_str).map(|s| s == "MERGED")).unwrap_or(false)
+}
+
 /// Lo que el usuario tildó en el diálogo de merge. Nada o `null` es todo apagado.
 pub fn borrar_rama_pedido(opciones: &Value) -> Result<bool, String> {
     match opciones {
@@ -768,6 +781,15 @@ pub fn archivos_en_conflicto(code: i32, salida: &str) -> Vec<String> {
         }
     }
     out
+}
+
+/// Por qué `archivos_en_conflicto` dio lo que dio: con la base local vieja, `merge-tree` da limpio aunque GitHub diga que hay conflicto.
+pub fn motivo_de_conflictos(code: i32) -> &'static str {
+    match code {
+        1 => "conflicto",
+        0 => "limpio-local",
+        _ => "no-se-pudo",
+    }
 }
 
 // ---------- decisiones de la función ----------
@@ -1418,6 +1440,22 @@ mod tests {
         let muchos = format!("t\n{}\n", (0..80).map(|i| format!("f{i}.txt")).collect::<Vec<_>>().join("\n"));
         let r = archivos_en_conflicto(1, &muchos);
         assert_eq!((r.len(), r[0].as_str(), r[49].as_str()), (50, "f0.txt", "f49.txt"));
+    }
+
+    #[test]
+    fn el_motivo_distingue_conflicto_limpio_con_la_base_local_y_fallo() {
+        assert_eq!((motivo_de_conflictos(1), motivo_de_conflictos(0), motivo_de_conflictos(128), motivo_de_conflictos(-1)), ("conflicto", "limpio-local", "no-se-pudo", "no-se-pudo"));
+    }
+
+    #[test]
+    fn pr_mergeado_solo_con_estado_merged() {
+        assert!(pr_mergeado(r#"{"state":"MERGED"}"#));
+        for no in [r#"{"state":"OPEN"}"#, r#"{"state":"CLOSED"}"#, r#"{}"#, "", "no es json"] {
+            assert!(!pr_mergeado(no), "{no}");
+        }
+        let t = PrTarget { repo: "o/r".into(), number: 7 };
+        assert_eq!(args_de_estado_pr(&t).unwrap(), ["pr", "view", "7", "--repo", "o/r", "--json", "state"]);
+        assert!(args_de_estado_pr(&PrTarget { repo: "o/r;x".into(), number: 7 }).is_err());
     }
 
     #[test]

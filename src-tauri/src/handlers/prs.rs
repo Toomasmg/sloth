@@ -10,8 +10,8 @@ use crate::router::Router;
 use serde_json::{json, Value};
 use sloth_core::features::proceso::{legible, normalizar_ruta, Ejecutor, Real, Salida};
 use sloth_core::features::prs::{
-    abrir_rama, archivos_en_conflicto, args_de_actualizar_rama, args_de_conflictos, args_de_merge, args_de_prs_sobre_rama, args_de_rama_protegida, args_de_review, bloqueo_de_rebase,
-    borrar_rama_pedido, cargar, comando_de_merge, fila_de, fusionar_ids, guardar, hace_falta_refrescar, hay_prs_sobre_rama, head_visto, leer_repo, login_valido, metodo_de,
+    abrir_rama, archivos_en_conflicto, motivo_de_conflictos, args_de_actualizar_rama, args_de_conflictos, args_de_estado_pr, args_de_merge, args_de_prs_sobre_rama, args_de_rama_protegida, args_de_review, bloqueo_de_rebase,
+    borrar_rama_pedido, cargar, comando_de_merge, fila_de, fusionar_ids, guardar, hace_falta_refrescar, hay_prs_sobre_rama, head_visto, pr_mergeado, leer_repo, login_valido, metodo_de,
     modo_valido, puede_borrar_rama, rama_protegida, remoto_de_github, revisor_permitido, url_permitida, EntornoPrs, EspacioPrs, FilaPr, Instantanea, Mergeable, NuevoEspacio,
     Ocupados, PrTarget, Problema, RepoLeido, RepoPrs, AUTH_TTL_MS, PARALELO,
 };
@@ -317,7 +317,15 @@ impl Prs {
             let raiz = self.entorno.raiz();
             let r = self.correr("gh", &args_de_merge(&f.target, m.como_texto(), &head, borrar)?, Some(&raiz), 120);
             if r.code != 0 {
-                return Err(legible(&r, "gh pr merge"));
+                let error = legible(&r, "gh pr merge");
+                // gh mergea y recién después borra la rama: si eso falla sale con error aunque el PR ya esté mergeado.
+                let mergeado = borrar && pr_mergeado(&self.correr("gh", &args_de_estado_pr(&f.target)?, Some(&raiz), 20).stdout);
+                if !mergeado {
+                    return Err(error);
+                }
+                drop(_reserva);
+                self.refrescar_tras_cambio();
+                return Ok(json!({ "ok": true, "aviso": format!("Mergeado; no se pudo borrar la rama: {error}") }));
             }
         }
         self.refrescar_tras_cambio();
@@ -361,17 +369,18 @@ impl Prs {
         Ok(json!({ "ok": true }))
     }
 
-    /// Archivos en conflicto de un PR, leídos del clon local con `git merge-tree`; sin clon o sin git 2.38 da `[]`.
+    /// Archivos en conflicto de un PR, leídos del clon local con `git merge-tree` (que escribe árbol y blobs sueltos en su
+    /// `.git`; gc los limpia). Con el motivo, porque una lista vacía puede ser «sin clon», «limpio con la base local» o un fallo.
     fn conflict_files(&self, x: &Value) -> Result<Value, String> {
         let f = self.fila(x)?;
         if f.fila.mergeable != Mergeable::Conflict {
-            return Ok(json!([]));
+            return Ok(json!({ "files": [], "motivo": "sin-conflicto" }));
         }
-        let Some(carpeta) = f.repo.repo_paths.iter().find(|p| es_dir(p)) else { return Ok(json!([])) };
+        let Some(carpeta) = f.repo.repo_paths.iter().find(|p| es_dir(p)) else { return Ok(json!({ "files": [], "motivo": "sin-clon" })) };
         let args = args_de_conflictos(&f.fila.base, &f.fila.head_sha)?;
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
         let r = Prs::git_crudo(self, carpeta, &args);
-        Ok(json!(archivos_en_conflicto(r.code, &r.stdout)))
+        Ok(json!({ "files": archivos_en_conflicto(r.code, &r.stdout), "motivo": motivo_de_conflictos(r.code) }))
     }
 }
 
@@ -682,6 +691,40 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn si_mergea_pero_falla_el_borrado_de_la_rama_se_informa_como_exito_con_aviso() {
+        for (estado, mergeado) in [("MERGED", true), ("OPEN", false)] {
+            let base = mundo_normal(String::new());
+            let p = armar_prueba(&format!("prs-borrado-falla-{estado}"), move |cmd, args| {
+                let linea = args.join(" ");
+                if cmd == "gh" && linea.starts_with("pr merge") {
+                    return Salida::error(1, "failed to delete remote branch fix/algo: HTTP 403");
+                }
+                if cmd == "gh" && linea.starts_with("pr view") {
+                    return Salida::ok(&format!(r#"{{"state":"{estado}"}}"#));
+                }
+                base(cmd, args)
+            });
+            refrescada(&p).await;
+            let r = p.router.invocar("feat:prs:merge".into(), vec![pr7(), json!("squash"), json!(SHA), json!({ "deleteBranch": true })]).await;
+            assert!(p.sim.llamo("pr view 7 --repo o/r --json state"), "{estado}");
+            if mergeado {
+                let v = r.unwrap();
+                assert_eq!(v["ok"], true);
+                assert!(v["aviso"].as_str().unwrap().starts_with("Mergeado; no se pudo borrar la rama: "), "{v}");
+            } else {
+                assert!(r.is_err(), "un merge que no ocurrió sigue siendo un error");
+            }
+        }
+        let p = armar_prueba("prs-sin-borrar-falla", {
+            let base = mundo_normal(String::new());
+            move |cmd, args| if cmd == "gh" && args.join(" ").starts_with("pr merge") { Salida::error(1, "boom") } else { base(cmd, args) }
+        });
+        refrescada(&p).await;
+        assert!(p.router.invocar("feat:prs:merge".into(), vec![pr7(), json!("squash"), json!(SHA)]).await.is_err());
+        assert!(!p.sim.llamo("pr view"), "sin pedir borrar no hace falta mirar el estado");
+    }
+
+    #[tokio::test]
     async fn el_merge_con_borrar_rama_no_mergea_si_la_rama_esta_protegida_tiene_otro_pr_o_gh_no_contesta() {
         type Cambio = fn(&str) -> Option<Salida>;
         let casos: [(&str, Cambio); 3] = [
@@ -763,7 +806,7 @@ mod tests {
     async fn los_archivos_en_conflicto_salen_de_merge_tree_y_solo_si_el_pr_esta_en_conflicto() {
         let sin_conflicto = armar_prueba("prs-conf-no", mundo_normal(String::new()));
         refrescada(&sin_conflicto).await;
-        assert_eq!(sin_conflicto.router.invocar("feat:prs:conflictFiles".into(), vec![pr7()]).await.unwrap(), json!([]));
+        assert_eq!(sin_conflicto.router.invocar("feat:prs:conflictFiles".into(), vec![pr7()]).await.unwrap(), json!({ "files": [], "motivo": "sin-conflicto" }));
         assert!(!sin_conflicto.sim.llamo("merge-tree"));
 
         let base = mundo_normal(String::new());
@@ -774,7 +817,7 @@ mod tests {
             base(cmd, args)
         });
         refrescada(&p).await;
-        assert_eq!(p.router.invocar("feat:prs:conflictFiles".into(), vec![pr7()]).await.unwrap(), json!(["src/a.rs", "README.md"]));
+        assert_eq!(p.router.invocar("feat:prs:conflictFiles".into(), vec![pr7()]).await.unwrap(), json!({ "files": ["src/a.rs", "README.md"], "motivo": "conflicto" }));
         let llamadas = p.sim.llamadas.lock().unwrap().clone();
         let (_, args, _) = llamadas.iter().find(|(c, a, _)| c == "git" && a.iter().any(|x| x == "merge-tree")).unwrap();
         assert_eq!(args[args.len() - 5..], ["merge-tree", "--write-tree", "--name-only", "origin/main", SHA]);
