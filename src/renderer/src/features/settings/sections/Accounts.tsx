@@ -11,7 +11,7 @@ import { capacidadesDe, motivoSinCapacidad, nombreProveedor, proveedorIdDe } fro
 import { TITULO_LIMITES, filasLimites, formularioCuenta, textoSinLimites } from '../agente-form'
 import type { LecturaLimitesCodex } from '../../../../../shared/celular'
 import { resolveAccountColor, updateSettings, useSettings } from '../store'
-import { ACCOUNT_PALETTE, PLAN_SUGGESTIONS } from '../../../../../shared/settings-model'
+import { ACCOUNT_PALETTE, PLAN_SUGGESTIONS, type CategoriaCuenta } from '../../../../../shared/settings-model'
 import { Group, useSave, SectionHint } from '../ui'
 import { Button, IconButton, Input, Select, Tag } from '../../../ui'
 /* ---------- Cuentas ---------- */
@@ -263,6 +263,11 @@ export function AccountsSection({ onClose, adding, setAdding }: { onClose(): voi
                 {conUso && (
                   <PlanField key={`${a.id}-${p.settings.accountPlans[a.id] ?? ''}`} label={a.label} value={p.settings.accountPlans[a.id] ?? ''} onCommit={(plan) => save({ accountPlans: { [a.id]: plan || null } })} />
                 )}
+                <CategoriaField
+                  label={a.label}
+                  value={p.settings.accountCategorias[a.id]}
+                  onChange={(cat) => save({ accountCategorias: { [a.id]: cat } })}
+                />
                 <span className={`f-set-state ${logged ? 'ok' : 'warn'}`}>
                   <span className="f-set-dot" aria-hidden="true" />
                   {logged ? 'Sesión iniciada' : 'Hay que iniciar sesión'}
@@ -359,6 +364,20 @@ export function AccountsSection({ onClose, adding, setAdding }: { onClose(): voi
       </Group>
       <SectionHint>Sloth nunca lee tus contraseñas ni tus tokens. Para pasar un espacio a otra cuenta usá «Mover a otra cuenta» en el menú del espacio.</SectionHint>
     </>
+  )
+}
+
+/** Etiqueta TRABAJO/PERSONAL de la cuenta. «Automática» la deduce del plan. */
+function CategoriaField({ label, value, onChange }: { label: string; value: CategoriaCuenta | undefined; onChange(cat: CategoriaCuenta | null): void }): React.JSX.Element {
+  return (
+    <label className="f-set-plan">
+      <span className="sr-only">Categoría de {label}</span>
+      <Select size="sm" value={value ?? ''} onChange={(e) => onChange(e.target.value === 'TRABAJO' || e.target.value === 'PERSONAL' ? e.target.value : null)}>
+        <option value="">Automática</option>
+        <option value="TRABAJO">Trabajo</option>
+        <option value="PERSONAL">Personal</option>
+      </Select>
+    </label>
   )
 }
 

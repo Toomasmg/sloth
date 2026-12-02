@@ -113,6 +113,7 @@ export interface ImportResult {
     apariencia?: { theme?: string; density?: string; uiFontSize?: number; accent?: string }
     accountColors?: Record<string, string>
     accountPlans?: Record<string, string>
+    accountCategorias?: Record<string, 'TRABAJO' | 'PERSONAL'>
     atajos?: Record<string, string>
   }
   saltados: { nombre: string; motivo: string }[]

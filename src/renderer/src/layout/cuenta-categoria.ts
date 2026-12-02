@@ -1,7 +1,7 @@
-export type CategoriaCuenta = 'TRABAJO' | 'PERSONAL'
+import { categoriaDeCuenta, type CategoriaCuenta } from '../../../shared/cuenta-categoria'
 
-// No hay un campo de categoría por cuenta: se deduce del plan que escribió el usuario.
-export function categoriaCuenta(plan: string | undefined): CategoriaCuenta {
-  const p = plan?.trim().toLowerCase()
-  return p === 'team' || p === 'enterprise' ? 'TRABAJO' : 'PERSONAL'
+export type { CategoriaCuenta }
+
+export function categoriaCuenta(plan: string | undefined, propia?: CategoriaCuenta): CategoriaCuenta {
+  return categoriaDeCuenta(propia, plan)
 }

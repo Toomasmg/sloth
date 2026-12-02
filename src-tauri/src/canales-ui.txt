@@ -126,6 +126,7 @@ feat:perfiles:actividad
 feat:perfiles:borrar
 feat:perfiles:cambiar
 feat:perfiles:cerrarAjenas
+feat:perfiles:colorear
 feat:perfiles:crear
 feat:perfiles:estado
 feat:perfiles:foto

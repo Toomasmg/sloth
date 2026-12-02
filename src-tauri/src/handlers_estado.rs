@@ -975,6 +975,13 @@ mod tests {
             assert_eq!(invocar(&a, "feat:perfiles:renombrar", vec![malo, json!("x")]).unwrap_err(), "Ese perfil no existe.");
         }
         assert_eq!(invocar(&a, "feat:perfiles:estado", vec![]).unwrap()["perfiles"][1]["nombre"], "Casa", "el índice se relee");
+        assert_eq!(invocar(&a, "feat:perfiles:colorear", vec![json!(id), json!("#159a46")]).unwrap()["color"], "#159a46");
+        assert_eq!(invocar(&a, "feat:perfiles:estado", vec![]).unwrap()["perfiles"][1]["color"], "#159a46");
+        for malo in [json!("#123456"), json!(5)] {
+            assert_eq!(invocar(&a, "feat:perfiles:colorear", vec![json!(id), malo]).unwrap_err(), "Ese color no está en la lista.");
+        }
+        assert_eq!(invocar(&a, "feat:perfiles:colorear", vec![json!("nada"), json!("#159a46")]).unwrap_err(), "Ese perfil no existe.");
+        assert!(invocar(&a, "feat:perfiles:colorear", vec![json!(id), Value::Null]).unwrap().get("color").is_none());
 
         let usuario = json!({ "login": "octo-cat", "name": "Octo Cat", "avatar_url": "https://avatars.githubusercontent.com/u/1?v=4" }).to_string();
         let gh = github(Ok((0, usuario.clone())), Ok(PNG.to_vec()));

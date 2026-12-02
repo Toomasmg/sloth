@@ -68,6 +68,8 @@ export const NUCLEOS_MAX = 64
 export const SLEEP_MINUTES = [0, 15, 30, 60, 120] as const
 export type SleepMinutes = (typeof SLEEP_MINUTES)[number]
 
+export type CategoriaCuenta = 'TRABAJO' | 'PERSONAL'
+
 export interface SlothSettings {
   theme: ThemeChoice
   density: Density
@@ -78,6 +80,8 @@ export interface SlothSettings {
   accountColors: Record<string, string>
   /** accountId → plan escrito a mano («Pro», «Max»…). Es una etiqueta: Sloth nunca la lee de credenciales. */
   accountPlans: Record<string, string>
+  /** accountId → etiqueta propia TRABAJO/PERSONAL. Sin entrada se deduce del plan (ver cuenta-categoria.ts). */
+  accountCategorias: Record<string, CategoriaCuenta>
   /** accountId → tope propio de la ventana de 5 h, en tokens (ver cupo.ts). Sin entrada: el del plan. */
   accountCupos: Record<string, number>
   openAtLogin: boolean
@@ -184,6 +188,7 @@ export const DEFAULT_SETTINGS: SlothSettings = {
   },
   accountColors: {},
   accountPlans: {},
+  accountCategorias: {},
   accountCupos: {},
   openAtLogin: false,
   confirmClosePanes: true,
@@ -212,6 +217,7 @@ export const cloneSettings = (s: SlothSettings): SlothSettings => ({
   terminal: { ...s.terminal },
   accountColors: { ...s.accountColors },
   accountPlans: { ...s.accountPlans },
+  accountCategorias: { ...s.accountCategorias },
   accountCupos: { ...s.accountCupos },
   notify: { ...s.notify },
   shortcuts: { ...s.shortcuts },
@@ -337,7 +343,7 @@ export function applyPatch(current: SlothSettings, patch: unknown, opts: PatchOp
   checkKeys(
     patch,
     [
-      'theme', 'density', 'uiFontSize', 'accent', 'terminal', 'accountColors', 'accountPlans', 'accountCupos', 'openAtLogin', 'confirmClosePanes',
+      'theme', 'density', 'uiFontSize', 'accent', 'terminal', 'accountColors', 'accountPlans', 'accountCategorias', 'accountCupos', 'openAtLogin', 'confirmClosePanes',
       'reopenSpaces', 'keepTerminalsAlive', 'confirmQuit', 'sleepAfterMin', 'editor', 'projectsDir', 'sounds', 'soundName', 'noMolestar', 'notify', 'updateChannel', 'lightMode', 'shortcuts', 'rendimiento'
     ],
     ''
@@ -424,6 +430,21 @@ export function applyPatch(current: SlothSettings, patch: unknown, opts: PatchOp
     }
     if (Object.keys(next.accountPlans).length > MAX_ACCOUNT_COLORS) throw new Error('Demasiados planes de cuenta.')
   }
+  if ('accountCategorias' in patch) {
+    const ca = patch.accountCategorias
+    if (!isObj(ca)) throw new Error('accountCategorias tiene que ser un objeto.')
+    for (const [id, cat] of Object.entries(ca)) {
+      if (!ACCOUNT_ID.test(id)) throw new Error('Id de cuenta inválido.')
+      if (cat === null || cat === '') {
+        delete next.accountCategorias[id]
+        continue
+      }
+      if (cat !== 'TRABAJO' && cat !== 'PERSONAL') throw new Error('La categoría tiene que ser TRABAJO o PERSONAL.')
+      if (opts.accountExists && !opts.accountExists(id)) throw new Error('Esa cuenta no existe.')
+      next.accountCategorias[id] = cat
+    }
+    if (Object.keys(next.accountCategorias).length > MAX_ACCOUNT_COLORS) throw new Error('Demasiadas categorías de cuenta.')
+  }
   if ('accountCupos' in patch) {
     const cu = patch.accountCupos
     if (!isObj(cu)) throw new Error('accountCupos tiene que ser un objeto.')
@@ -486,6 +507,8 @@ export function normalize(raw: unknown): SlothSettings {
     for (const [id, v] of Object.entries(src.accountColors).slice(0, MAX_ACCOUNT_COLORS)) tryPatch({ accountColors: { [id]: v } })
   if (isObj(src.accountPlans))
     for (const [id, v] of Object.entries(src.accountPlans).slice(0, MAX_ACCOUNT_COLORS)) tryPatch({ accountPlans: { [id]: v } })
+  if (isObj(src.accountCategorias))
+    for (const [id, v] of Object.entries(src.accountCategorias).slice(0, MAX_ACCOUNT_COLORS)) tryPatch({ accountCategorias: { [id]: v } })
   if (isObj(src.accountCupos))
     for (const [id, v] of Object.entries(src.accountCupos).slice(0, MAX_ACCOUNT_COLORS)) tryPatch({ accountCupos: { [id]: v } })
   if (isObj(src.shortcuts))
@@ -511,6 +534,7 @@ export function resetSection(current: SlothSettings, section: unknown): SlothSet
     case 'cuentas':
       next.accountColors = {}
       next.accountPlans = {}
+      next.accountCategorias = {}
       next.accountCupos = {}
       break
     case 'general':

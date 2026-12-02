@@ -155,6 +155,28 @@ fn planes_recortados_vacio_o_null_los_quita_largo_y_control_rechazados() {
 }
 
 #[test]
+fn categoria_trabajo_o_personal_vacio_o_null_la_quita_otra_cosa_se_rechaza() {
+    assert_eq!(ok(json!({ "accountCategorias": { "a1": "TRABAJO" } }))["accountCategorias"]["a1"], json!("TRABAJO"));
+    let con = ok(json!({ "accountCategorias": { "a1": "PERSONAL" } }));
+    assert_eq!(ap(&con, json!({ "accountCategorias": { "a1": null } })).unwrap()["accountCategorias"], json!({}));
+    assert_eq!(ap(&con, json!({ "accountCategorias": { "a1": "" } })).unwrap()["accountCategorias"], json!({}));
+    for x in [json!("trabajo"), json!("OTRA"), json!(3), json!({})] {
+        assert!(ap(&d(), json!({ "accountCategorias": { "a1": x } })).unwrap_err().contains("TRABAJO o PERSONAL"));
+    }
+    assert!(ap(&d(), json!({ "accountCategorias": { "a b": "TRABAJO" } })).is_err());
+    let nunca: &dyn Fn(&str) -> bool = &|_| false;
+    assert!(aplicar_cambio(&d(), &json!({ "accountCategorias": { "a1": "TRABAJO" } }), Some(nunca)).unwrap_err().contains("no existe"));
+}
+
+#[test]
+fn un_archivo_viejo_sin_categorias_carga_con_el_mapa_vacio_y_las_invalidas_se_descartan() {
+    assert_eq!(normalizar(&json!({ "theme": "claro" }))["accountCategorias"], json!({}));
+    assert_eq!(normalizar(&json!({ "accountCategorias": { "a": "TRABAJO", "b": "x", "c": 4 } }))["accountCategorias"], json!({ "a": "TRABAJO" }));
+    let s = ok(json!({ "accountCategorias": { "a1": "TRABAJO" } }));
+    assert_eq!(restaurar_seccion(&s, &json!("cuentas")).unwrap()["accountCategorias"], json!({}));
+}
+
+#[test]
 fn tope_de_cupo_entero_cero_o_null_lo_quita_fuera_de_rango_rechazado() {
     let con = ok(json!({ "accountCupos": { "a1": 2_500_000 } }));
     assert_eq!(con["accountCupos"]["a1"], json!(2_500_000));

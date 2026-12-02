@@ -12,7 +12,8 @@ import {
   type ShortcutId,
   type SlothSettings,
   type TerminalSettings,
-  type NotifySettings
+  type NotifySettings,
+  type CategoriaCuenta
 } from '../../../../shared/settings-model'
 
 /**
@@ -103,10 +104,11 @@ export async function initSettings(): Promise<void> {
 }
 
 /** Cambio parcial. Los mapas (terminal, notify) se fusionan; accountColors y shortcuts: null quita. */
-export type SettingsPatch = Partial<Omit<SlothSettings, 'terminal' | 'accountColors' | 'accountPlans' | 'accountCupos' | 'notify' | 'shortcuts'>> & {
+export type SettingsPatch = Partial<Omit<SlothSettings, 'terminal' | 'accountColors' | 'accountPlans' | 'accountCategorias' | 'accountCupos' | 'notify' | 'shortcuts'>> & {
   terminal?: Partial<TerminalSettings>
   notify?: Partial<NotifySettings>
   accountPlans?: Record<string, string | null>
+  accountCategorias?: Record<string, CategoriaCuenta | null>
   accountCupos?: Record<string, number | null>
   accountColors?: Record<string, string | null>
   shortcuts?: Partial<Record<ShortcutId, string | null>>
@@ -116,7 +118,7 @@ export type SettingsPatch = Partial<Omit<SlothSettings, 'terminal' | 'accountCol
 export async function updateSettings(patch: SettingsPatch): Promise<void> {
   const prev = state
   const s = cloneSettings(prev.settings)
-  const { terminal, accountColors, accountPlans, accountCupos, notify, shortcuts, ...rest } = patch
+  const { terminal, accountColors, accountPlans, accountCategorias, accountCupos, notify, shortcuts, ...rest } = patch
   Object.assign(s, rest)
   if (terminal) Object.assign(s.terminal, terminal)
   if (notify) Object.assign(s.notify, notify)
@@ -129,6 +131,11 @@ export async function updateSettings(patch: SettingsPatch): Promise<void> {
     for (const [id, c] of Object.entries(accountPlans)) {
       if (c === null) delete s.accountPlans[id]
       else s.accountPlans[id] = c
+    }
+  if (accountCategorias)
+    for (const [id, c] of Object.entries(accountCategorias)) {
+      if (c === null) delete s.accountCategorias[id]
+      else s.accountCategorias[id] = c
     }
   if (accountCupos)
     for (const [id, c] of Object.entries(accountCupos)) {
