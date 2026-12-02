@@ -32,6 +32,8 @@ export interface ConectorBase {
   personaId?: string
   /** Comando de Claude con el que arranca el espacio de un ticket (p. ej. /ticket). Sin él, el espacio no lleva primer mensaje. */
   comandoTicket?: string
+  /** La herramienta de horas acepta minutos negativos: se puede restar lo cargado de más. */
+  permiteRestar?: boolean
   ejemplo: { id: string; estado: string; prioridad: string; proyecto: string }
   estados: Estado[]
   /** Lo que responde Claude cuando la cuenta no tiene el conector, y lo que se le muestra a la persona. */
@@ -263,7 +265,7 @@ const en = (xs: readonly string[], v: unknown): boolean => typeof v === 'string'
 
 const R = 'conector'
 const CLAVES_BASE = ['id', 'nombre', 'via', 'verificado', 'idRegex', 'idMayusculas', 'ejemplo', 'estados', 'faltaConector']
-const OPCIONALES_BASE = ['personaId', 'comandoTicket']
+const OPCIONALES_BASE = ['personaId', 'comandoTicket', 'permiteRestar']
 
 /** Valida lo común a toda vía y devuelve el objeto con las claves de estado. */
 function validarBase(raw: Obj, extras: readonly string[]): { o: Obj; claves: string[] } {
@@ -274,6 +276,7 @@ function validarBase(raw: Obj, extras: readonly string[]): { o: Obj; claves: str
   const mayusculas = booleano(o.idMayusculas, `${R}.idMayusculas`)
   const re = idRegex(o.idRegex, `${R}.idRegex`)
   if ('personaId' in o) idRegex(o.personaId, `${R}.personaId`)
+  if ('permiteRestar' in o) booleano(o.permiteRestar, `${R}.permiteRestar`)
   if ('comandoTicket' in o) {
     const c = campo(o.comandoTicket, `${R}.comandoTicket`, 40)
     const problema = problemaComandoTicket(c)

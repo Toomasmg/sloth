@@ -529,6 +529,7 @@
     "idRegex": "^[A-Z][A-Z0-9]*-\\d{1,7}$",
     "idMayusculas": true,
     "comandoTicket": "/ticket",
+    "permiteRestar": true,
     "ejemplo": {
       "id": "TCK-1234",
       "estado": "en_revision",
