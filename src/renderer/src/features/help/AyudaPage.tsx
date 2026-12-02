@@ -302,6 +302,20 @@ export function AyudaPage({ onClose }: { onClose: () => void }): React.JSX.Eleme
                 {s.label}
               </button>
             ))}
+            <div className="ay-side-help">
+              <b>¿Necesitás más ayuda?</b>
+              <p>Si algo no funciona, contanos qué pasó.</p>
+              <button
+                type="button"
+                className="ay-btn ay-btn-primary"
+                onClick={() => {
+                  onClose()
+                  openReport()
+                }}
+              >
+                Avisar de un problema
+              </button>
+            </div>
           </nav>
 
           <div className="ay-main">
