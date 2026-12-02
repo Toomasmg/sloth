@@ -9,12 +9,12 @@ export function BackupSection({ onClose }: { onClose(): void }): React.JSX.Eleme
       <Group id="g-bk" title="Exportar e importar">
         <ToggleLikeButton
           title="Exportar configuración…"
-          hint="Un archivo .sloth con espacios, plantillas, apariencia, atajos y reglas de permisos. Sirve para pasarla a otra PC o guardarla."
+          hint="Guarda tus ajustes, atajos y plantillas en un archivo .sloth, con tus espacios y reglas de permisos."
           onClick={goAfterClose(onClose, () => requestExportImport({ kind: 'export' }))}
         />
         <ToggleLikeButton
           title="Importar configuración…"
-          hint="Desde un archivo .sloth de otra PC. Antes te muestra qué va a agregar, y las reglas de permisos una por una."
+          hint="Reemplaza lo que coincide con lo del archivo; antes te muestra qué va a agregar y guarda un respaldo."
           onClick={goAfterClose(onClose, () => requestExportImport({ kind: 'import' }))}
         />
       </Group>
