@@ -205,6 +205,12 @@ impl Plantillas {
             }
             return Ok(t.account_id.clone());
         }
+        self.cuenta_sugerida_ahora()
+    }
+
+    /// La cuenta con sesión y menos uso en las últimas 5 h. Solo lee: no cambia nada.
+    fn cuenta_sugerida_ahora(&self) -> Result<String, String> {
+        let cuentas = comun::cuentas(&self.entorno);
         if cuentas.is_empty() {
             return Err("Agregá una cuenta primero.".into());
         }
@@ -217,6 +223,13 @@ impl Plantillas {
         };
         let con_sesion = |id: &str| estados[id]["loggedIn"].as_bool().unwrap_or(false);
         cuenta_sugerida(&cuentas, &con_sesion, &total).ok_or_else(|| "No hay ninguna cuenta para usar.".to_string())
+    }
+
+    /// `{ id, label }` de la cuenta que elegiría «Sugerida» ahora, o null si no hay ninguna.
+    fn suggestion(&self) -> Value {
+        let Ok(id) = self.cuenta_sugerida_ahora() else { return Value::Null };
+        let label = comun::cuentas(&self.entorno).iter().find(|a| texto(a, "id").as_deref() == Some(id.as_str())).and_then(|a| texto(a, "label")).unwrap_or_default();
+        json!({ "id": id, "label": label })
     }
 
     fn create(&self, id: &Value, vars: &Value) -> Result<Value, String> {
@@ -287,6 +300,7 @@ fn registrar_con(router: &mut Router, p: Arc<Plantillas>) {
     canal!("recent", |f, a| f.recent());
     canal!("branches", |f, a| Ok(f.branches(arg(&a, 0))));
     canal!("create", |f, a| a_json(f.create(arg(&a, 0), arg(&a, 1))));
+    canal!("suggestion", |f, a| Ok(f.suggestion()));
 }
 
 #[cfg(test)]
@@ -355,12 +369,12 @@ mod tests {
     }
 
     #[test]
-    fn registra_los_diez_canales() {
+    fn registra_los_once_canales() {
         let p = armar_prueba("tpl-canales");
-        for op in ["list", "save", "remove", "duplicate", "setDefault", "used", "folder", "recent", "branches", "create"] {
+        for op in ["list", "save", "remove", "duplicate", "setDefault", "used", "folder", "recent", "branches", "create", "suggestion"] {
             assert!(p.router.atiende(&format!("feat:templates:{op}")), "{op}");
         }
-        assert_eq!(p.router.canales().len(), 10);
+        assert_eq!(p.router.canales().len(), 11);
     }
 
     #[tokio::test]

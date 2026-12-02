@@ -289,8 +289,14 @@ impl ExportImport {
         let ya_tiene = |k: &str, id: &str| local.get(k).and_then(|m| m.get(id)).is_some_and(|v| !v.is_null() && v != "");
         let mut colores = Map::new();
         let mut planes = Map::new();
+        let mut categorias = Map::new();
         if g.espacios {
             for c in &parsed.cuentas {
+                if let (Some(cat), Some(id)) = (&c.categoria, id_por_label.get(&clave(&c.label))) {
+                    if !ya_tiene("accountCategorias", id) {
+                        categorias.insert(id.clone(), json!(cat));
+                    }
+                }
                 if let (Some(plan), Some(id)) = (&c.plan, id_por_label.get(&clave(&c.label))) {
                     if !ya_tiene("accountPlans", id) {
                         planes.insert(id.clone(), json!(plan));
@@ -375,6 +381,9 @@ impl ExportImport {
         }
         if !planes.is_empty() {
             ajustes.insert("accountPlans".into(), Value::Object(planes));
+        }
+        if !categorias.is_empty() {
+            ajustes.insert("accountCategorias".into(), Value::Object(categorias));
         }
         // Equipo: la URL no alcanza para conectar (falta la anon key). Se avisa, no se cambia nada.
         if let Some(url) = &parsed.equipo {

@@ -147,3 +147,14 @@
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
+
+.f-perfil-colores {
+  padding: var(--s-2) 0 0;
+}
+.f-perfil-sw-auto {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--accent);
+}

@@ -21,6 +21,7 @@ pub fn registrar(router: &mut Router, nucleo: &Arc<Nucleo>) {
     canal!("estado", |n, _a| Ok(n.perfiles.estado(n)));
     canal!("crear", |n, a| n.perfiles.crear(n, arg(&a, 0)));
     canal!("renombrar", |n, a| n.perfiles.renombrar(n, arg(&a, 0), arg(&a, 1)));
+    canal!("colorear", |n, a| n.perfiles.colorear(n, arg(&a, 0), arg(&a, 1)));
     canal!("cambiar", |n, a| n.perfiles.cambiar(n, arg(&a, 0), arg(&a, 1)));
     canal!("borrar", |n, a| n.perfiles.borrar(n, arg(&a, 0)));
     canal!("traerDeGithub", |n, a| n.perfiles.traer_de_github(n, arg(&a, 0), arg(&a, 1)));

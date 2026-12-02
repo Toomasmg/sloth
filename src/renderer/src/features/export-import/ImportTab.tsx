@@ -171,7 +171,7 @@ export function ImportTab({ ui, onClose }: { ui: UiCtx; onClose: () => void }): 
             errores.push(`Plantilla «${String(t.name)}»: ${errText(e)}`)
           }
         }
-        const ajustes = { ...(r.ajustes.apariencia ?? {}), ...(r.ajustes.accountColors ? { accountColors: r.ajustes.accountColors } : {}), ...(r.ajustes.accountPlans ? { accountPlans: r.ajustes.accountPlans } : {}), ...(r.ajustes.atajos ? { shortcuts: r.ajustes.atajos } : {}) }
+        const ajustes = { ...(r.ajustes.apariencia ?? {}), ...(r.ajustes.accountColors ? { accountColors: r.ajustes.accountColors } : {}), ...(r.ajustes.accountPlans ? { accountPlans: r.ajustes.accountPlans } : {}), ...(r.ajustes.accountCategorias ? { accountCategorias: r.ajustes.accountCategorias } : {}), ...(r.ajustes.atajos ? { shortcuts: r.ajustes.atajos } : {}) }
         if (Object.keys(ajustes).length) {
           try {
             await ui.invoke('feat:settings:set', ajustes)

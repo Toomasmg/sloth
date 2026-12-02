@@ -4,6 +4,7 @@ import { cleanError } from '../../format'
 import { Button, InlineAlert, Input, Select, Skeleton } from '../../ui'
 import { useUi } from '../host'
 import { Group, Row } from '../settings/ui'
+import { ACCOUNT_PALETTE } from '../../../../shared/settings-model'
 import { MAX_NOMBRE_PERFIL, type EntradaActividad, type PerfilVista } from '../../../../shared/perfiles'
 import { Avatar } from './Avatar'
 import { CambiarDialog } from './CambiarDialog'
@@ -126,6 +127,16 @@ function FilaPerfil({
     }
   }
 
+  const colorear = async (color: string | null): Promise<void> => {
+    setError(null)
+    try {
+      await ui.invoke('feat:perfiles:colorear', perfil.id, color)
+      await refrescarPerfiles(ui)
+    } catch (err) {
+      setError(cleanError(err))
+    }
+  }
+
   return (
     <li className="f-perfil-fila">
       <Avatar perfil={perfil} size={32} />
@@ -147,6 +158,16 @@ function FilaPerfil({
               {perfil.activo && <span className="f-perfil-activo">Activo</span>}
             </span>
             {perfil.ghLogin && <span className="f-set-hint">GitHub: {perfil.ghLogin}</span>}
+            <div className="f-set-swatches f-perfil-colores" role="radiogroup" aria-label={`Color de ${perfil.nombre}`}>
+              <button type="button" role="radio" aria-checked={!perfil.color} aria-label="Automático" title="Automático" className={`f-set-sw ${!perfil.color ? 'on' : ''}`} onClick={() => void colorear(null)}>
+                <span className="f-perfil-sw-auto" />
+              </button>
+              {ACCOUNT_PALETTE.map((c) => (
+                <button key={c.hex} type="button" role="radio" aria-checked={perfil.color === c.hex} aria-label={c.name} title={c.name} className={`f-set-sw ${perfil.color === c.hex ? 'on' : ''}`} onClick={() => void colorear(c.hex)}>
+                  <span style={{ background: c.hex }} />
+                </button>
+              ))}
+            </div>
           </>
         )}
         {!editando && error && (

@@ -105,6 +105,12 @@ fn aplicar_cambio_valida_enteros_en_rango() {
 
 #[test]
 fn aplicar_cambio_valida_listas_cerradas_y_booleanos() {
+    assert_eq!(d()["relevoCupo"], json!(true));
+    assert_eq!(ok(json!({ "relevoCupo": false }))["relevoCupo"], json!(false));
+    assert!(ap(&d(), json!({ "relevoCupo": "no" })).is_err());
+    assert_eq!(normalizar(&json!({ "theme": "claro" }))["relevoCupo"], json!(true));
+    let apagado = ok(json!({ "relevoCupo": false }));
+    assert_eq!(restaurar_seccion(&apagado, &json!("cuentas")).unwrap()["relevoCupo"], json!(true));
     for p in [json!({ "theme": "rojo" }), json!({ "editor": 3 }), json!({ "sounds": "si" }), json!({ "updateChannel": "nightly" }), json!({ "sleepAfterMin": 20 })] {
         assert!(ap(&d(), p).is_err());
     }
@@ -152,6 +158,28 @@ fn planes_recortados_vacio_o_null_los_quita_largo_y_control_rechazados() {
     for x in [json!("x".repeat(MAX_PLAN + 1)), json!("a\nb"), json!(3)] {
         assert!(ap(&d(), json!({ "accountPlans": { "a1": x } })).is_err());
     }
+}
+
+#[test]
+fn categoria_trabajo_o_personal_vacio_o_null_la_quita_otra_cosa_se_rechaza() {
+    assert_eq!(ok(json!({ "accountCategorias": { "a1": "TRABAJO" } }))["accountCategorias"]["a1"], json!("TRABAJO"));
+    let con = ok(json!({ "accountCategorias": { "a1": "PERSONAL" } }));
+    assert_eq!(ap(&con, json!({ "accountCategorias": { "a1": null } })).unwrap()["accountCategorias"], json!({}));
+    assert_eq!(ap(&con, json!({ "accountCategorias": { "a1": "" } })).unwrap()["accountCategorias"], json!({}));
+    for x in [json!("trabajo"), json!("OTRA"), json!(3), json!({})] {
+        assert!(ap(&d(), json!({ "accountCategorias": { "a1": x } })).unwrap_err().contains("TRABAJO o PERSONAL"));
+    }
+    assert!(ap(&d(), json!({ "accountCategorias": { "a b": "TRABAJO" } })).is_err());
+    let nunca: &dyn Fn(&str) -> bool = &|_| false;
+    assert!(aplicar_cambio(&d(), &json!({ "accountCategorias": { "a1": "TRABAJO" } }), Some(nunca)).unwrap_err().contains("no existe"));
+}
+
+#[test]
+fn un_archivo_viejo_sin_categorias_carga_con_el_mapa_vacio_y_las_invalidas_se_descartan() {
+    assert_eq!(normalizar(&json!({ "theme": "claro" }))["accountCategorias"], json!({}));
+    assert_eq!(normalizar(&json!({ "accountCategorias": { "a": "TRABAJO", "b": "x", "c": 4 } }))["accountCategorias"], json!({ "a": "TRABAJO" }));
+    let s = ok(json!({ "accountCategorias": { "a1": "TRABAJO" } }));
+    assert_eq!(restaurar_seccion(&s, &json!("cuentas")).unwrap()["accountCategorias"], json!({}));
 }
 
 #[test]

@@ -13,7 +13,7 @@ use sloth_core::features::move_account::{armar_resumen, carpeta_proyecto, copiar
 use sloth_core::git_ops::change_count;
 use sloth_core::git_run::{Git, ProcesoEjecutor};
 use sloth_core::proveedores::motivo_sin_capacidad;
-use sloth_core::relevo::{proponer_relevo, CuentaRelevo, TEXTO_RELEVO};
+use sloth_core::relevo::{proponer_relevo, relevo_activo, CuentaRelevo, TEXTO_RELEVO};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
@@ -124,6 +124,9 @@ impl MoverCuenta {
     pub fn relevo(&self, n: &Nucleo, ws: &Value) -> Result<Value, String> {
         let ws_id = es_id(ws).ok_or("Datos inválidos.")?;
         let sin_oferta = Ok(json!({ "offer": null }));
+        if !relevo_activo(&Value::Object(n.ajustes())) {
+            return sin_oferta;
+        }
         let Some(ws) = n.espacio(ws_id) else { return sin_oferta };
         if matches!(n.estado_de_agente(ws_id).map(|e| e.estado), Some(EstadoAgente::Working | EstadoAgente::Waiting | EstadoAgente::Exited)) {
             return sin_oferta;

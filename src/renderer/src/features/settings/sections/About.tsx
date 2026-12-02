@@ -3,6 +3,7 @@ import { useUi } from '../../host'
 import { LogoMark } from '../../../Logo'
 import { openReport } from '../../report/bus'
 import { openHelp } from '../../help/bus'
+import { pedirAbrirDiagnostico } from '../../diagnostico/bus'
 import { Group } from '../ui'
 import { buttonClass } from '../../../ui/button-class'
 import { goAfterClose, ToggleLikeButton } from './comunes'
@@ -39,6 +40,7 @@ export function AboutSection({ onClose }: { onClose(): void }): React.JSX.Elemen
       <Group id="g-mas" title="Más">
         <ToggleLikeButton title="Novedades" hint="Qué cambió en la última versión de Sloth." onClick={go(() => openHelp('whatsnew'))} />
         <ToggleLikeButton title="Ayuda y atajos" hint="Cómo se usa Sloth y las dudas más comunes." onClick={go(() => openHelp('ayuda'))} />
+        <ToggleLikeButton title="Diagnóstico" hint="Versiones, funciones y estado de Sloth, sin tus conversaciones ni tu código." onClick={go(() => pedirAbrirDiagnostico())} />
         <ToggleLikeButton title="Avisar de un problema" hint="Contanos qué pasó y armamos el reporte con los datos de la sesión." onClick={go(() => openReport())} />
       </Group>
     </>
