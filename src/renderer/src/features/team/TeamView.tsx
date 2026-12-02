@@ -3,10 +3,11 @@ import { ArrowSquareOut, CircleDashed, LinkSimple, Prohibit, Robot, XCircle } fr
 import { useUi } from '../host'
 import { PrChips } from '../PrChips'
 import { View } from '../../ui/View'
-import { Button, EmptyState, ErrorState, Select, Skeleton } from '../../ui'
+import { Button, EmptyState, ErrorState, Menu, Select, Skeleton } from '../../ui'
 import { TeamIcon, RefreshIcon, SpinnerIcon, PullRequestIcon, PlayIcon, TicketIcon, WarningIcon, CloseIcon } from '../../icons/SlothIcons'
 import { cleanError, fmtTok } from '../../format'
-import { pedirFiltroPersonas } from '../tickets/model'
+import { pedirFiltroPersonas, useSnapshot } from '../tickets/model'
+import type { PrsSnapshot } from '../../../../shared/prs'
 import type { Workspace } from '../../../../shared/types'
 import { espacioDelTicket } from '../../../../shared/templates-shared'
 import {
@@ -25,6 +26,7 @@ import {
   type TeamTicket
 } from './model'
 import { actividad, repartirEquipo, type FiltroEquipo } from './filtro'
+import { loginParaReview, misPrs } from './review'
 
 const FILTROS: { id: FiltroEquipo; nombre: string }[] = [
   { id: 'todas', nombre: 'Todas' },
@@ -46,12 +48,28 @@ export function TeamView(): React.JSX.Element {
   const [busy, setBusy] = useState<string | null>(null)
   const [tarde, setTarde] = useState(false)
   const [filtro, setFiltro] = useState<FiltroEquipo>('todas')
+  const tk = useSnapshot()
+  const [prs, setPrs] = useState<PrsSnapshot | null>(null)
 
   const accLabel = (id?: string): string => ui.accounts.find((a) => a.id === id)?.label ?? '—'
   const conector = snap?.tickets.conector ?? null
   const n = conector?.nombre ?? ''
 
   const close = (): void => setTeamOpen(false)
+  useEffect(() => {
+    let alive = true
+    // Solo lo guardado: «Pedir review» no debería costar una llamada a GitHub.
+    ui.invoke<PrsSnapshot>('feat:prs:peek').then(
+      (s) => alive && setPrs(s),
+      (e) => alive && setErr(cleanError(e))
+    )
+    const off = ui.on('feat:prs:updated', (s: PrsSnapshot) => setPrs(s))
+    return () => {
+      alive = false
+      off()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   useEffect(() => {
     if (snap) return
     const id = setTimeout(() => setTarde(true), 4000)
@@ -112,6 +130,21 @@ export function TeamView(): React.JSX.Element {
     if (!PR_URL_RE.test(p.url)) return setErr('Ese link no es de un PR de GitHub.')
     void run(`pr:${p.url}`, () => ui.invoke('feat:team:openPr', p.url))
   }
+  /** Por qué no se puede asignar un ticket desde acá (null = sí se puede). Sale de lo que ya sabe Tickets. */
+  const asignarmeWhy = (): string | null => {
+    if (!tk?.conector.acciones.includes('tomar')) return `${n} no permite asignar desde Sloth.`
+    if (!tk.me?.id) return 'Elegí tu usuario en Tickets'
+    return null
+  }
+  const asignarme = async (t: TeamTicket): Promise<void> => {
+    // El conector responde y Tickets avisa el cambio: Equipo se actualiza solo, sin releer GitHub ni gastar tokens.
+    const r = await run(`tomar:${t.id}`, () => ui.invoke('feat:tickets:accion', 'tomar', t.id, {}))
+    if (r !== undefined) setInfo(`${t.id} quedó asignado a vos.`)
+  }
+  const pedirReview = async (login: string, pr: { repo: string; number: number }): Promise<void> => {
+    const r = await run(`review:${pr.repo}#${pr.number}`, () => ui.invoke('feat:prs:requestReview', { repo: pr.repo, number: pr.number }, login))
+    if (r !== undefined) setInfo(`Le pediste review a @${login} en ${pr.repo.split('/')[1]}#${pr.number}.`)
+  }
   const clickTicket = (t: TeamTicket): void => {
     const ws = espacioDe(t)
     if (ws) {
@@ -158,8 +191,9 @@ export function TeamView(): React.JSX.Element {
   const repoErrors = Object.entries(snap.github.errors)
   const sinRepos = !ghRunning && Boolean(snap.github.fetchedAt) && !snap.github.repos.length && !snap.github.fatal
 
-  const ticketRow = (t: TeamTicket): React.JSX.Element => {
+  const ticketRow = (t: TeamTicket, asignable = false): React.JSX.Element => {
     const ws = espacioDe(t)
+    const noAsignable = asignarmeWhy()
     const E = ESTADO_CLS[t.categoria]
     return (
       <li key={t.id} className="f-team-row">
@@ -182,6 +216,18 @@ export function TeamView(): React.JSX.Element {
             </span>
           )}
         </button>
+        {asignable && (
+          <Button
+            look="classic"
+            size="sm"
+            disabled={Boolean(noAsignable) || Boolean(busy)}
+            title={noAsignable ?? `Asignarte ${t.id} en ${n}`}
+            onClick={() => void asignarme(t)}
+          >
+            {busy === `tomar:${t.id}` ? <SpinnerIcon size={14} className="spin" /> : null}
+            Asignármelo
+          </Button>
+        )}
         {t.url && /^https?:\/\//.test(t.url) && (
           <a className="icon-btn f-team-ext" href={t.url} target="_blank" rel="noreferrer" aria-label={`Abrir ${t.id} en ${n}`} title={`Abrir en ${n}`}>
             <ArrowSquareOut size={14} aria-hidden="true" />
@@ -227,6 +273,29 @@ export function TeamView(): React.JSX.Element {
     )
   }
 
+  /** «Pedir review» sobre uno de mis PRs abiertos: a la persona de esta tarjeta. Solo si tiene un login válido que no soy yo. */
+  const reviewMenu = (p: Person): React.JSX.Element | null => {
+    const login = p.isBot ? null : loginParaReview(p.logins, prs?.login ?? null)
+    if (!login) return null
+    const mios = misPrs(prs)
+    return (
+      <Menu
+        aria-label={`Pedirle review a @${login}`}
+        align="end"
+        trigger={(m) => (
+          <Button {...m} look="classic" size="sm" variant="ghost" disabled={Boolean(busy)} title={mios.length ? `Pedirle review a @${login} sobre uno de tus PRs` : 'No tenés PRs abiertos'}>
+            Pedir review
+          </Button>
+        )}
+        items={
+          mios.length
+            ? mios.map((pr) => ({ id: `${pr.repo}#${pr.number}`, label: `${pr.repo.split('/')[1]}#${pr.number} · ${pr.title}`, onSelect: () => void pedirReview(login, pr) }))
+            : [{ id: 'ninguno', label: 'No tenés PRs abiertos', disabled: true, onSelect: () => undefined }]
+        }
+      />
+    )
+  }
+
   const card = (p: Person): React.JSX.Element => (
     <article key={p.key} className="f-team-card" aria-labelledby={`f-team-n-${p.key}`}>
       <header className="f-team-card-head">
@@ -245,12 +314,13 @@ export function TeamView(): React.JSX.Element {
           <TicketIcon size={12} /> {p.tickets.length}
           <PullRequestIcon size={12} /> {p.prs.length}
         </span>
+        {reviewMenu(p)}
       </header>
       <p className="f-team-doing">{actividad(p)}</p>
       {p.tickets.length > 0 && (
         <section>
           <h4 className="f-team-h4">Trabajando en</h4>
-          <ul className="f-team-list">{p.tickets.map(ticketRow)}</ul>
+          <ul className="f-team-list">{p.tickets.map((t) => ticketRow(t))}</ul>
         </section>
       )}
       {p.prs.length > 0 && (
@@ -475,7 +545,7 @@ export function TeamView(): React.JSX.Element {
                 Sin asignar <span className="f-team-filtro-n">{snap.unassigned.length}</span>
               </h2>
               <p className="f-team-sub">Tickets activos sin responsable en {n}</p>
-              <ul className="f-team-list">{snap.unassigned.map(ticketRow)}</ul>
+              <ul className="f-team-list">{snap.unassigned.map((t) => ticketRow(t, true))}</ul>
             </section>
           )}
           {!snap.people.length && !ghRunning && !sinRepos && (
