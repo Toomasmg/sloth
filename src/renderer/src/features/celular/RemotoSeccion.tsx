@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { CelularVista } from '../../../../shared/celular'
 import { Button, InlineAlert, Switch, toast } from '../../ui'
-import { Qr } from './Qr'
+import { QrCaja } from './Qr'
 
 interface Props {
   v: CelularVista
@@ -10,7 +10,7 @@ interface Props {
   ocupado: boolean
 }
 
-/** «Desde cualquier red»: el celu ve Sloth por el Supabase del chat, con todo cifrado de punta a punta. */
+/** Alternativa a Tailscale: el celu ve Sloth por el Supabase del chat, con todo cifrado de punta a punta. */
 export function RemotoSeccion({ v, hacer, copiar, ocupado }: Props): React.JSX.Element | null {
   const [confirmar, setConfirmar] = useState(false)
   const [cerrarOtras, setCerrarOtras] = useState(true)
@@ -32,35 +32,27 @@ export function RemotoSeccion({ v, hacer, copiar, ocupado }: Props): React.JSX.E
   }
 
   return (
-    <section className="f-cel-sec" aria-labelledby="f-cel-remoto">
-      <h3 id="f-cel-remoto" className="f-cel-h">
-        Desde cualquier red
-      </h3>
+    <div className="f-cel-sub" role="group" aria-labelledby="f-cel-remoto">
+      <h4 id="f-cel-remoto" className="f-cel-h">
+        Por el chat de Sloth (sin Tailscale)
+      </h4>
       <Switch checked={r.encendido} onChange={(on) => void hacer('remoto', { encendido: on })}>
         Verlo también fuera de tu Wi-Fi
       </Switch>
-      <p className="f-cel-nota">Va por el Supabase del chat, cifrado. Nunca viaja lo que pasa en las terminales.</p>
 
       {r.encendido && r.estado === 'sin-chat' && <InlineAlert tone="warning">Iniciá sesión en el chat de Sloth para usarlo.</InlineAlert>}
       {r.encendido && r.estado === 'conectando' && <p className="f-cel-nota">Conectando…</p>}
       {r.encendido && r.estado === 'error' && <InlineAlert tone="danger">{r.error ?? 'No se pudo conectar.'}</InlineAlert>}
 
       {r.encendido && r.estado === 'listo' && enlace && (
-        <div className="f-cel-qrbox">
-          <Qr texto={enlace} />
-          <div className="f-cel-qrtexto">
-            {r.celuActivo && (
-              <p className="f-cel-ok f-cel-remoto-activo" role="status">
-                Celu mirando ahora
-              </p>
-            )}
-            <p className="f-cel-nota">Escaneá con la cámara y entrá con la misma cuenta de GitHub. Después podés instalarla como app.</p>
-            <Button size="sm" variant="secondary" onClick={() => void copiar(enlace, 'Enlace')}>
-              Copiar enlace
-            </Button>
-            <p className="f-cel-nota">El enlace lleva el código: no lo pegues en chats ni lo dejes en el portapapeles.</p>
-          </div>
-        </div>
+        <QrCaja texto={enlace} titulo="Escaneá y entrá con la misma cuenta de GitHub" onCopiar={() => void copiar(enlace, 'Enlace')}>
+          {r.celuActivo && (
+            <p className="f-cel-ok f-cel-remoto-activo" role="status">
+              Celu mirando ahora
+            </p>
+          )}
+          <p className="f-cel-nota">El enlace lleva el código: no lo pegues en chats.</p>
+        </QrCaja>
       )}
 
       {r.encendido && r.estado === 'listo' &&
@@ -75,11 +67,7 @@ export function RemotoSeccion({ v, hacer, copiar, ocupado }: Props): React.JSX.E
               <Button size="sm" variant="ghost" onClick={() => setConfirmar(false)}>
                 Cancelar
               </Button>
-              <Button
-                size="sm"
-                variant="danger"
-                onClick={() => void regenerar()}
-              >
+              <Button size="sm" variant="danger" onClick={() => void regenerar()}>
                 Regenerar código
               </Button>
             </div>
@@ -95,11 +83,9 @@ export function RemotoSeccion({ v, hacer, copiar, ocupado }: Props): React.JSX.E
           <Switch checked={r.aprobar} onChange={(on) => void hacer('remoto', { aprobar: on })}>
             También aprobar desde fuera de casa
           </Switch>
-          <p className={r.aprobar ? 'f-cel-aviso' : 'f-cel-nota'}>
-            Con esto, quien tenga tu celu desbloqueado y tu sesión de GitHub puede aprobar comandos de Claude.
-          </p>
+          <p className={r.aprobar ? 'f-cel-aviso' : 'f-cel-nota'}>Con esto, quien tenga tu celu desbloqueado y tu sesión de GitHub puede aprobar comandos de Claude.</p>
         </div>
       )}
-    </section>
+    </div>
   )
 }
