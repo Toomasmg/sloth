@@ -18,7 +18,7 @@ export function NotificationsSection({ onClose }: { onClose(): void }): React.JS
         <ToggleRow title="Claude pide permiso" hint="Te recomendamos dejarlo prendido: si no, Claude queda esperando." checked={s.notify.perm} onChange={(perm) => save({ notify: { perm } })} />
         <ToggleRow title="Avisos del chat" hint="Un aviso cuando te escriben en el chat del equipo y no lo estás mirando." checked={s.notify.team} onChange={(team) => save({ notify: { team } })} />
         <ToggleRow title="No molestar" hint="Silencia todo hasta que lo apagues." checked={s.noMolestar} onChange={(noMolestar) => save({ noMolestar })} />
-        <ToggleRow title="No molestar de noche" hint="De 22:00 a 08:00" checked={s.noMolestarNoche} onChange={(noMolestarNoche) => save({ noMolestarNoche })} />
+        <ToggleRow title="No molestar de noche" hint="De 22:00 a 08:00 silencia los sonidos y los avisos de Windows y del celular. Los pedidos de permiso también quedan sin aviso: Claude espera y los ves al abrir Sloth." checked={s.noMolestarNoche} onChange={(noMolestarNoche) => save({ noMolestarNoche })} />
       </Group>
       {s.noMolestar && <SectionHint>«No molestar» está activo: no suena nada ni avisa.</SectionHint>}
       <p className="f-set-note">

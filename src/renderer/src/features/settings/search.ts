@@ -123,6 +123,8 @@ const INDEX: readonly [string, SectionId][] = [
   ['Sonido al recibir mensajes', 'notif'],
   ['Sonido al enviar mensajes', 'notif'],
   ['No molestar', 'notif'],
+  ['No molestar de noche', 'notif'],
+  ['Volumen', 'notif'],
   ['Sonido de aviso', 'notif'],
   ['Supabase: URL del proyecto', 'equipo'],
   ['Clave publicable', 'equipo'],

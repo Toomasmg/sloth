@@ -328,7 +328,7 @@ export function CelularPanel({ onClose }: { onClose: () => void }): React.JSX.El
             <Switch checked={v.ntfy.encendido} onChange={(on) => void hacer('ntfy', { encendido: on })}>
               Avisarme por ntfy
             </Switch>
-            <p className="f-cel-nota">Avisa cuando una sesión termina, te necesita o pide permiso y Sloth no está al frente. Pasa por el servidor de ntfy que elijas y respeta «No molestar».</p>
+            <p className="f-cel-nota">Avisa cuando una sesión termina, te necesita o pide permiso y Sloth no está al frente. Pasa por el servidor de ntfy que elijas y respeta «No molestar», también el de noche (de 22:00 a 08:00): ahí los pedidos de permiso no te llegan hasta que abras Sloth.</p>
             <Switch checked={v.ntfy.privado} onChange={(on) => void hacer('ntfy', { privado: on })}>
               Avisos sin nombres
             </Switch>

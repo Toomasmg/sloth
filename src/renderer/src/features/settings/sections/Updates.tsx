@@ -77,7 +77,7 @@ export function UpdatesSection({ onClose }: { onClose(): void }): React.JSX.Elem
         </Row>
         <ToggleRow
           title="Instalar las actualizaciones al cerrar Sloth"
-          hint="Si hay una versión ya descargada, se instala sola al salir."
+          hint="Si hay una versión ya descargada, se instala sola al salir, cuando tus terminales ya están resueltas. Con «Salir» de la bandeja solo si no queda ninguna abierta. No instala al cambiar de perfil ni al apagar la PC, y al terminar el instalador Sloth se vuelve a abrir."
           checked={p.settings.installOnQuit}
           onChange={(installOnQuit) => save({ installOnQuit })}
         />
