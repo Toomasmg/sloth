@@ -1,6 +1,6 @@
 import { useLayoutEffect } from 'react'
 import { useSettings } from '../../settings/store'
-import { X } from '@phosphor-icons/react'
+import { CloseIcon } from '../../../icons/SlothIcons'
 import type { ChatProfile, ChatRole } from '../../../../../shared/chat'
 import { Button } from '../../../ui'
 import { atraparTab } from '../../../focus-trap'
@@ -65,7 +65,7 @@ export function TeamModal({
           </span>
           <h2 id={titleId}>{title}</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Cerrar" disabled={busy}>
-            <X size={16} aria-hidden="true" />
+            <CloseIcon size={16} />
           </button>
         </header>
         {children}

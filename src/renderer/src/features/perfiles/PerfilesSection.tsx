@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Modal } from '../../Modal'
 import { cleanError } from '../../format'
-import { Button, InlineAlert, Input, Select } from '../../ui'
+import { Button, InlineAlert, Input, Select, Skeleton } from '../../ui'
 import { useUi } from '../host'
 import { Group, Row } from '../settings/ui'
 import { MAX_NOMBRE_PERFIL, type EntradaActividad, type PerfilVista } from '../../../../shared/perfiles'
@@ -41,7 +41,7 @@ function Actividad({ perfilId }: { perfilId: string }): React.JSX.Element {
   }, [ui.invoke, perfilId])
 
   if (error) return <InlineAlert tone="danger">{error}</InlineAlert>
-  if (!items) return <p className="f-perfil-vacio">Cargando…</p>
+  if (!items) return <Skeleton rows={3} />
   if (items.length === 0) return <p className="f-perfil-vacio">Todavía no hay actividad.</p>
   const grupos = agruparActividadPorDia(items, Date.now())
   return (
@@ -237,7 +237,7 @@ export function PerfilesSection(): React.JSX.Element {
   const [cerrando, setCerrando] = useState(false)
   const [errorAjenas, setErrorAjenas] = useState<string | null>(null)
 
-  if (!payload) return <p className="f-perfil-vacio">Cargando…</p>
+  if (!payload) return <Skeleton rows={3} />
 
   const perfilActividad = payload.perfiles.some((p) => p.id === actividadDe) ? (actividadDe as string) : payload.activo
   const destino = payload.perfiles.find((p) => p.id === aCambiar)

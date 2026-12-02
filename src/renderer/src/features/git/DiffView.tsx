@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useUi } from '../host'
 import { WarnGlyph } from './glyphs'
 import { errText, fmtSize, lineClass, pairRows, type DiffLine, type DiffRes } from './util'
-import { Button } from '../../ui'
+import { Button, Skeleton } from '../../ui'
 
 const PAGE = 2000
 
@@ -43,7 +43,7 @@ export function DiffView({
 
   const rows = useMemo(() => (res && res.kind === 'text' && view === 'split' ? pairRows(res.lines) : []), [res, view])
 
-  if (!res) return <div className="f-git-diff-msg">{loading ? 'Cargando diff…' : ''}</div>
+  if (!res) return <div className="f-git-diff-msg">{loading ? <Skeleton rows={6} label="Cargando diff…" /> : ''}</div>
   if (res.kind === 'binary')
     return (
       <div className="f-git-diff-msg">

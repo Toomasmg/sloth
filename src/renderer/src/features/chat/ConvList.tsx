@@ -1,8 +1,9 @@
-import { ArrowsClockwise, CheckCircle, CircleNotch, GithubLogo, Key, Plus, SignIn, SignOut, Ticket, WarningCircle } from '@phosphor-icons/react'
+import { GithubLogo, Key, SignIn, SignOut } from '@phosphor-icons/react'
+import { RefreshIcon, CheckCircleIcon, SpinnerIcon, PlusIcon, TicketIcon, WarningIcon } from '../../icons/SlothIcons'
 import type { ChatConnection, ChatSnapshot, ChatTeam } from '../../../../shared/chat'
 import type { UiCtx } from '../host'
 import { openSettings } from '../settings/bus'
-import { Button } from '../../ui'
+import { Button, Skeleton } from '../../ui'
 import { InvitesList } from './teams'
 import { closeChat, errText, openChat, openJoinInvite } from './store'
 import { Av, dayLabel, sameDay, timeLabel } from './view-utils'
@@ -34,9 +35,9 @@ const CONN: Record<ChatConnection, string> = {
 }
 
 function ConnIcon({ c }: { c: ChatConnection }): React.JSX.Element {
-  if (c === 'live') return <CheckCircle size={12} weight="fill" aria-hidden="true" />
-  if (c === 'connecting' || c === 'retrying') return <ArrowsClockwise size={12} className="f-chat-spin" aria-hidden="true" />
-  return <WarningCircle size={12} aria-hidden="true" />
+  if (c === 'live') return <CheckCircleIcon size={12} />
+  if (c === 'connecting' || c === 'retrying') return <RefreshIcon size={12} className="f-chat-spin" />
+  return <WarningIcon size={12} />
 }
 
 /** Lista de conversaciones: sesión, invitaciones, equipos y mensajes directos. */
@@ -59,7 +60,7 @@ export function ConvList({
         {unread && <span className="f-chat-unread-tag">{unread}</span>}
       </div>
       <div className="f-chat-body">
-        {!snap && <p className="hint">Cargando…</p>}
+        {!snap && <Skeleton rows={4} />}
         {snap && <ListBody snap={snap} activeKey={activeKey} ui={ui} />}
       </div>
 
@@ -67,7 +68,7 @@ export function ConvList({
         <>
           <div className="f-chat-actions f-chat-list-actions">
             <Button look="classic" size="sm" onClick={() => onModal('newTeam')}>
-              <Plus size={14} aria-hidden="true" />
+              <PlusIcon size={14} />
               Nuevo equipo
             </Button>
             <Button look="classic" size="sm" variant="ghost" onClick={() => onModal('join')}>
@@ -98,7 +99,7 @@ function ListBody({ snap, activeKey, ui }: { snap: ChatSnapshot; activeKey: stri
       <div className="f-chat-block">
         <p>¿Te mandaron una invitación? Pegala y entrás al equipo en un paso.</p>
         <Button look="classic" size="sm" variant="primary" onClick={() => openJoinInvite()}>
-          <Ticket size={14} aria-hidden="true" />
+          <TicketIcon size={14} />
           Unirme con una invitación
         </Button>
         <p className="hint">Si armás el chat de tu equipo, cargá la dirección y la clave de acceso del proyecto del chat.</p>
@@ -126,7 +127,7 @@ function ListBody({ snap, activeKey, ui }: { snap: ChatSnapshot; activeKey: stri
           Iniciar sesión con GitHub
         </Button>
         <Button look="classic" size="sm" variant="ghost" onClick={() => openJoinInvite()}>
-          <Ticket size={14} aria-hidden="true" />
+          <TicketIcon size={14} />
           Unirme con una invitación
         </Button>
       </div>
@@ -136,7 +137,7 @@ function ListBody({ snap, activeKey, ui }: { snap: ChatSnapshot; activeKey: stri
     return (
       <div className="f-chat-block">
         <p role="status">
-          <CircleNotch size={14} className="f-chat-spin" aria-hidden="true" /> Esperando el navegador…
+          <SpinnerIcon size={14} className="f-chat-spin" /> Esperando el navegador…
         </p>
         {a.aviso && (
           <p className="f-chat-err" role="alert">

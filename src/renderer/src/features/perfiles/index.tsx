@@ -1,4 +1,4 @@
-import { UsersThree } from '@phosphor-icons/react'
+import { TeamIcon } from '../../icons/SlothIcons'
 import type { Command, FeatureUi } from '../host'
 import { openSettings } from '../settings/bus'
 import { PerfilChip } from './PerfilChip'
@@ -11,7 +11,7 @@ const commands = (): Command[] => [
     subtitle: 'Elegí otro perfil o administrá los tuyos',
     group: 'Acciones',
     keywords: 'perfil usuario cuenta cambiar administrar',
-    icon: <UsersThree size={16} aria-hidden="true" />,
+    icon: <TeamIcon size={16} />,
     run: () => openSettings('perfiles')
   }
 ]

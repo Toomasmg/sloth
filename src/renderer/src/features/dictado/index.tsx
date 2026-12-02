@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { MicrophoneIcon, XIcon } from '@phosphor-icons/react'
+import { MicrophoneIcon } from '@phosphor-icons/react'
+import { CloseIcon } from '../../icons/SlothIcons'
 import type { FeatureUi, UiCtx } from '../host'
 import { useUi } from '../host'
 import { IconButton } from '../../ui'
@@ -59,7 +60,7 @@ function AvisosDictado({ paneId }: { paneId: string }): React.JSX.Element | null
             </button>
           )}
           <button type="button" className="dictado-x" aria-label="Cerrar aviso" onClick={() => cerrarAviso(paneId)}>
-            <XIcon size={12} aria-hidden="true" />
+            <CloseIcon size={12} />
           </button>
         </div>
       </div>

@@ -13,7 +13,7 @@ export interface ToastItem {
 export type ToastInput = Omit<ToastItem, 'id' | 'duration'> & { duration?: number }
 
 export const MAX_TOASTS = 4
-export const DEFAULT_DURATION = 5000
+export const DEFAULT_DURATION = 4000
 export const ERROR_DURATION = 8000
 
 export function addToast(list: ToastItem[], input: ToastInput, id: number): ToastItem[] {

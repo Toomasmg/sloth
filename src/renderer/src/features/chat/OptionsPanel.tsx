@@ -1,9 +1,10 @@
 import { useEffect, useId, useState, type KeyboardEvent } from 'react'
-import { ArrowsClockwise, Broom, Check, Copy, SignOut, Ticket, X } from '@phosphor-icons/react'
+import { Broom, SignOut } from '@phosphor-icons/react'
+import { RefreshIcon, CheckIcon, CopyIcon, TicketIcon, CloseIcon } from '../../icons/SlothIcons'
 import type { ChatConvRef, ChatMember, ChatRole, ChatTeam } from '../../../../shared/chat'
 import { parseRetention } from '../../../../shared/chat-retention'
 import { useUi } from '../host'
-import { Button, IconButton, Select } from '../../ui'
+import { Button, IconButton, Select, Skeleton } from '../../ui'
 import { NEVER, OPTIONS } from './ConvSettings'
 import { optionsFor, type ChatModalKind } from './options-model'
 import { errText, setRetention } from './store'
@@ -39,7 +40,7 @@ export function OptionsPanel({ conv, team, title, subtitle, photo, initial, role
     <aside className="f-chat-opts" role="dialog" aria-label="Personas y opciones" onKeyDown={onKeyDown}>
       <header className="f-chat-opts-head">
         <h3>Personas y opciones</h3>
-        <IconButton label="Cerrar opciones" size="sm" icon={<X size={16} />} onClick={onClose} autoFocus />
+        <IconButton label="Cerrar opciones" size="sm" icon={<CloseIcon size={16} />} onClick={onClose} autoFocus />
       </header>
       <div className="f-chat-opts-body">
         <section className="f-chat-opts-id">
@@ -98,7 +99,7 @@ function People({ team, onAll }: { team: ChatTeam; onAll(): void }): React.JSX.E
     <section className="f-chat-opts-sec" aria-label="Personas">
       <h4>Personas</h4>
       {failed && <p className="f-chat-err">No se pudieron cargar las personas.</p>}
-      {!failed && members === null && <p className="hint">Cargando…</p>}
+      {!failed && members === null && <Skeleton rows={3} />}
       {members && (
         <ul className="f-chat-opts-people">
           {members.slice(0, SHORT_LIST).map((m) => (
@@ -156,18 +157,18 @@ function Invite({ team }: { team: ChatTeam }): React.JSX.Element {
       <div className="f-chat-opts-code">
         {a.code ? <code className="f-chat-team-code mono">{a.code}</code> : <span className="field-help">Todavía no hay código.</span>}
         <Button look="classic" size="sm" className="f-chat-opt-btn" onClick={a.copyCode} disabled={!a.code || busy}>
-          {a.copied === 'code' ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+          {a.copied === 'code' ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
           {a.copied === 'code' ? 'Copiado' : 'Copiar código'}
         </Button>
       </div>
       {a.expiryNote && <p className="field-help">{a.expiryNote}</p>}
       <div className="f-chat-opts-row">
         <Button look="classic" size="sm" variant="ghost" onClick={() => void a.copyFull()} disabled={!a.code || busy || a.confirmCode}>
-          {a.copied === 'full' ? <Check size={14} aria-hidden="true" /> : <Ticket size={14} aria-hidden="true" />}
+          {a.copied === 'full' ? <CheckIcon size={14} /> : <TicketIcon size={14} />}
           {a.busy === 'full' ? 'Copiando…' : a.copied === 'full' ? 'Copiado' : 'Copiar invitación completa'}
         </Button>
         <Button look="classic" size="sm" variant="ghost" onClick={a.askRegenerate} disabled={busy || a.confirmCode}>
-          <ArrowsClockwise size={14} aria-hidden="true" />
+          <RefreshIcon size={14} />
           {a.busy === 'code' ? 'Cambiando…' : a.code ? 'Cambiar código' : 'Generar código'}
         </Button>
       </div>
@@ -188,7 +189,7 @@ function Invite({ team }: { team: ChatTeam }): React.JSX.Element {
       )}
       {a.status && (
         <p className="f-chat-team-status" role="status">
-          <Check size={14} aria-hidden="true" /> {a.status}
+          <CheckIcon size={14} /> {a.status}
         </p>
       )}
     </section>

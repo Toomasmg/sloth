@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ChatsCircle, DotsThree, MagnifyingGlass, SidebarSimple } from '@phosphor-icons/react'
+import { ArrowLeftIcon, ChatIcon, MoreIcon, SearchIcon, SidebarIcon } from '../../icons/SlothIcons'
 import { type ChatConvRef, type ChatMessage, type ChatRole, type ChatTeam } from '../../../../shared/chat'
 import { dropExpired, noticeText } from '../../../../shared/chat-retention'
-import { Button, EmptyState, IconButton } from '../../ui'
+import { Button, EmptyState, IconButton, Skeleton } from '../../ui'
 import { Composer, type ComposerHandle } from './Composer'
 import { MessageItem } from './MessageItem'
 import { OptionsPanel } from './OptionsPanel'
@@ -274,12 +274,12 @@ export function Conversation({
     <>
       <header className="f-chat-head">
         {narrow ? (
-          <IconButton label="Volver a la lista" size="sm" icon={<ArrowLeft size={16} />} onClick={onBack} />
+          <IconButton label="Volver a la lista" size="sm" icon={<ArrowLeftIcon size={16} />} onClick={onBack} />
         ) : (
           <IconButton
             label={listOpen ? 'Ocultar conversaciones' : 'Mostrar conversaciones'}
             size="sm"
-            icon={<SidebarSimple size={16} />}
+            icon={<SidebarIcon size={16} />}
             pressed={listOpen}
             aria-expanded={listOpen}
             onClick={onToggleList}
@@ -296,7 +296,7 @@ export function Conversation({
           ref={searchBtnRef}
           label="Buscar en la conversación"
           size="sm"
-          icon={<MagnifyingGlass size={16} />}
+          icon={<SearchIcon size={16} />}
           pressed={searching}
           onClick={() => (searching ? closeSearch() : setSearching(true))}
         />
@@ -304,7 +304,7 @@ export function Conversation({
           ref={optionsBtnRef}
           label="Personas y opciones"
           size="sm"
-          icon={<DotsThree size={16} weight="bold" />}
+          icon={<MoreIcon size={16} />}
           pressed={optionsOpen}
           aria-haspopup="dialog"
           aria-expanded={optionsOpen}
@@ -336,12 +336,12 @@ export function Conversation({
             </Button>
           </div>
         )}
-        {!info && <p className="hint f-chat-empty">Cargando mensajes…</p>}
+        {!info && <Skeleton rows={5} label="Cargando mensajes…" />}
         {info && list.length === 0 && (
           <EmptyState
             size="sm"
             as="h3"
-            icon={<ChatsCircle size={28} />}
+            icon={<ChatIcon size={28} />}
             title="Todavía no hay mensajes"
             description={isTeam ? 'Escribí el primero: lo ve todo el equipo.' : 'Escribí el primero.'}
           />

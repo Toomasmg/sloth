@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { UsersThree } from '@phosphor-icons/react'
+import { TeamIcon } from '../../icons/SlothIcons'
 import type { FeatureUi } from '../host'
 import { useUi } from '../host'
 import { useDocumentVisible } from '../../visibility'
@@ -21,7 +21,7 @@ function TitlebarButton(): React.JSX.Element {
       title={failing ? `Equipo · ${failing} ${failing === 1 ? 'PR con CI fallando' : 'PRs con CI fallando'}` : 'Equipo: en qué anda cada uno'}
       onClick={() => setTeamOpen(!open)}
     >
-      <UsersThree size={15} aria-hidden="true" />
+      <TeamIcon size={15} />
       {failing > 0 && <span className="f-team-tb-dot" aria-hidden="true" />}
     </button>
   )

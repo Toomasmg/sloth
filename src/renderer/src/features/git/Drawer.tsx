@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CloseIcon, BranchIcon, WorktreeIcon } from '../../icons/SlothIcons'
 import { SidePanel } from '../../ui/SidePanel'
+import { Skeleton } from '../../ui/Skeleton'
 import { CheckGlyph } from './glyphs'
 import { useUi } from '../host'
 import { isLoginPane } from '../../../../shared/types'
@@ -208,7 +209,7 @@ export function Drawer(): React.JSX.Element | null {
             {tab === 'ramas' && <Ramas g={shared} st={st} sync={sync} stash={stash} branches={branches} onGoCambios={() => setTab('cambios')} />}
           </div>
         )}
-        {!st && !loadErr && <p className="g-loading">Cargando…</p>}
+        {!st && !loadErr && <Skeleton rows={4} />}
 
         {toast && (
           <div role="status" className="g-toast">

@@ -8,7 +8,7 @@ import { loadTemplates, openDialog, setPreselect, useTemplates, type TemplateDto
 import { openTeamDialog } from '../team-config/store'
 import { Modal } from '../../Modal'
 import { SearchIcon } from '../../icons/SlothIcons'
-import { Button, Chip, EmptyState, Input, Select, Textarea, toast as showToast } from '../../ui'
+import { Button, Chip, EmptyState, ErrorState, Input, Select, Textarea, toast as showToast } from '../../ui'
 
 /** Campos que se editan en el formulario (lo que el usuario puede cambiar de una plantilla propia). */
 interface Fields {
@@ -495,14 +495,7 @@ export function TemplatesScreen({ initialId, onClose }: Props): React.JSX.Elemen
             </div>
           )}
           {loadError && !loaded && (
-            <div className="tp-load-err">
-              <p className="tp-err" role="alert">
-                {loadError}
-              </p>
-              <Button size="sm" onClick={() => void loadTemplates(ctx)}>
-                Reintentar
-              </Button>
-            </div>
+            <ErrorState size="md" title="No pudimos cargar las plantillas" cause={loadError} onRetry={() => void loadTemplates(ctx)} />
           )}
           {vacioTxt && (
             <div role="status">

@@ -4,7 +4,7 @@ import { View } from '../../ui/View'
 import { cleanError } from '../../format'
 import { spaceStatus } from './estado-espacio'
 import { CloseIcon, SearchIcon, SettingsIcon, SlothMarkIcon, TicketIcon } from '../../icons/SlothIcons'
-import { Button, EmptyState, PageHead, Skeleton } from '../../ui'
+import { Button, EmptyState, ErrorState, PageHead, Skeleton } from '../../ui'
 import { openSettings } from '../settings/bus'
 import type { Workspace } from '../../../../shared/types'
 import { categoriaDe, SIN_CONECTOR, type FiltroVista } from '../../../../shared/tickets'
@@ -498,17 +498,7 @@ export function Board(): React.JSX.Element {
       }
     />
   ) : snap.lastError ? (
-    <EmptyState
-      size="lg"
-      icon={<TicketIcon size={28} />}
-      title="No pudimos cargar los tickets"
-      description={snap.lastError}
-      action={
-        <Button variant="primary" onClick={() => void refresh()} disabled={running}>
-          Reintentar
-        </Button>
-      }
-    />
+    <ErrorState title="No pudimos cargar los tickets" cause={snap.lastError} onRetry={() => void refresh()} retrying={running} />
   ) : snap.fetchedAt ? (
     <EmptyState
       size="lg"
