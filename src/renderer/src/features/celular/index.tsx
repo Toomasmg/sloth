@@ -48,9 +48,24 @@ function Chip(): React.JSX.Element | null {
   )
 }
 
+/** Abajo a la derecha, solo mientras hay algún celu conectado. */
+function EstadoCelu(): React.JSX.Element | null {
+  const v = useVistaCelular()
+  if (!v) return null
+  const n = v.celus.length + (v.remoto?.celuActivo ? 1 : 0)
+  if (n === 0) return null
+  return (
+    <span className="f-cel-estado">
+      <PhoneIcon size={14} />
+      Celular conectado
+    </span>
+  )
+}
+
 const ui: FeatureUi = {
   name: 'celular',
   Titlebar: Chip,
+  Statusbar: EstadoCelu,
   Global,
   commands: () => [
     {

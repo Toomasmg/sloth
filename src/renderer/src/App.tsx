@@ -24,8 +24,10 @@ import { openHelp } from './features/help/bus'
 import { seAtiende } from './atajos-terminal'
 import { captureOpener } from './return-focus'
 import { comboLabel, isCapturingShortcut, keyTokenOf, matchShortcut } from './shortcuts'
+import { terminalesActivas } from './layout/status-model'
+import { CHANGELOG } from '../../shared/changelog'
 import type { ShortcutId } from '../../shared/settings-model'
-import { GlobalSlot, PaneBannerSlot, PaneHeaderSlot, TitlebarOnly } from './features/slots'
+import { GlobalSlot, PaneBannerSlot, PaneHeaderSlot, StatusbarOnly, TitlebarOnly } from './features/slots'
 import { openPermissionReview } from './features/permissions/store'
 import { toolLabel } from './features/permissions/cajon-core'
 import { PaletteBar } from './features/palette'
@@ -1303,11 +1305,14 @@ export function App(): React.JSX.Element {
 
         <footer className="sl-status" aria-label="Estado">
           <span className="sl-status-count">
-            <span className="sl-status-dot" aria-hidden="true" />
-            Terminales activas: {activeTerms}
+            <span className={`sl-status-dot${activeTerms === 0 ? ' is-idle' : ''}`} aria-hidden="true" />
+            {terminalesActivas(activeTerms)}
           </span>
-          <span className="sl-status-persist">Siguen corriendo aunque cierres la ventana</span>
-          <span className="sl-status-keys">{comboLabel('palette')} para todo lo demás</span>
+          <span className="sl-status-persist">Siguen corriendo si cerrás la ventana</span>
+          <span className="sl-status-right">
+            <StatusbarOnly name="celular" />
+            <span className="sl-status-ver">v{CHANGELOG[0]?.version ?? ''}</span>
+          </span>
         </footer>
 
         <GlobalSlot />

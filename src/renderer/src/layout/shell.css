@@ -920,15 +920,15 @@ body.is-resizing-side .panes {
   padding: 0 var(--s-4);
   overflow: hidden;
   white-space: nowrap;
-  background: var(--surface);
+  background: var(--sunken);
   box-shadow: inset 0 1px 0 var(--divider);
-  font-size: var(--fs-11);
-  color: var(--text-3);
+  font-size: var(--fs-12);
+  color: var(--text-2);
 }
 .sl-status-count {
   display: inline-flex;
   align-items: center;
-  gap: var(--s-2);
+  gap: var(--s-3);
 }
 .sl-status-dot {
   width: 7px;
@@ -936,10 +936,32 @@ body.is-resizing-side .panes {
   border-radius: var(--r-full);
   background: var(--done);
 }
-.sl-status-keys {
+.sl-status-dot.is-idle {
+  background: var(--text-3);
+}
+.sl-status-persist {
+  color: var(--text-3);
+}
+.sl-status-right {
   margin-left: auto;
   min-width: 0;
-  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+.sl-status-ver {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+  font-family: var(--font-mono);
+  color: var(--text-3);
+}
+/* Separador entre el celu conectado y la versión: solo si hay algo antes. */
+.sl-status-right > .sl-status-ver:not(:first-child)::before {
+  content: '';
+  width: 1px;
+  height: 14px;
+  background: var(--divider-strong);
 }
 
 /* ---------- Ventanas angostas: la barra lateral se apila arriba y los paneles quedan debajo ---------- */
@@ -953,7 +975,7 @@ body.is-resizing-side .panes {
     display: none;
   }
   .sl-resize,
-  .sl-status-keys,
+  .sl-status-persist,
   .sl-where {
     display: none;
   }

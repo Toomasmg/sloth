@@ -142,6 +142,17 @@
   gap: var(--s-2);
 }
 
+/* Estado en la barra inferior: el celu conectado, en verde, a la derecha. */
+.f-cel-estado {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  color: var(--text-2);
+}
+.f-cel-estado svg {
+  color: var(--done);
+}
+
 /* Botón de la barra (como el del chat): aparece solo con el servidor abierto; el número, si hay celus adentro. */
 .f-cel-btn {
   position: relative;

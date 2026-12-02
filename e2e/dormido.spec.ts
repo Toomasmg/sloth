@@ -10,7 +10,7 @@ test.describe('espacio dormido', () => {
     // Nada de terminal mientras duerme: no se abrió ningún proceso.
     await expect(page.locator('.xterm')).toHaveCount(0)
     // Un dormido no cuenta como terminal activa.
-    await expect(page.getByText('Terminales activas: 0')).toBeVisible()
+    await expect(page.getByText('0 terminales activas')).toBeVisible()
     await expect(page).toHaveScreenshot('espacio-dormido.png')
   })
 
