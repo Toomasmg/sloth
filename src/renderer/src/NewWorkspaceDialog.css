@@ -244,3 +244,17 @@
 .nw-summary strong {
   color: var(--text);
 }
+
+.nw-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  min-height: 48px;
+}
+.nw-switch-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  min-width: 0;
+}

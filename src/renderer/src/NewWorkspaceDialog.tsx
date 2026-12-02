@@ -5,8 +5,8 @@ import { agenteComun, agenteDe } from '../../shared/proveedores'
 import type { Cupo } from '../../shared/cupo'
 import { CupoMedidor } from './CupoMedidor'
 import { Modal } from './Modal'
-import { Button, Chip, Input, Select, Tabs, Textarea, tabPanelProps } from './ui'
-import { FolderIcon, TemplatesIcon, TicketIcon } from './icons/SlothIcons'
+import { Button, Chip, Input, Segmented, Select, Switch, Tabs, Textarea, tabPanelProps } from './ui'
+import { FolderIcon, TicketIcon } from './icons/SlothIcons'
 import { cleanError, emptyTotals, totalTok } from './format'
 import type { NewWorkspacePreset } from './features/host'
 import { useUi } from './features/host'
@@ -17,6 +17,7 @@ import { cuentaSugerida, nombreProveedor, proveedorIdDe } from '../../shared/pro
 import { idParaComando } from '../../shared/conector'
 import { ayudaPrimerMensaje } from '../../shared/primer-mensaje-texto'
 import { applyVars, folderLabel, missingVars, normTicketId, TEMPLATE_COLOR_KEYS, today, validBranch, type VarValues } from '../../shared/templates-shared'
+import { origenEfectivo, ramasEnSegmentado, type Pestana } from './nuevo-espacio-origen'
 import './NewWorkspaceDialog.css'
 
 interface Props {
@@ -50,8 +51,6 @@ interface RecentData {
   counts: Record<string, number>
 }
 
-type Origin = 'carpeta' | 'ticket' | 'plantilla'
-
 type FieldKey = 'carpeta' | 'nombre' | 'ticket' | 'rama' | 'msg' | 'dup'
 
 const lastSegment = (p: string): string => p.split(/[\\/]/).filter(Boolean).pop() ?? ''
@@ -82,11 +81,12 @@ export function NewWorkspaceDialog(props: Props): React.JSX.Element {
   }, [accounts, statuses, usage, cupos])
 
   // Plantilla inicial: la que pidió la barra o la predeterminada. Se lee una vez.
-  const [origin, setOrigin] = useState<Origin>(() => (mode === 'ticket' ? 'ticket' : peekPreselect() || tplState.defaultId ? 'plantilla' : 'carpeta'))
+  const [pestana, setPestana] = useState<Pestana>(mode === 'ticket' ? 'ticket' : 'carpeta')
   const [tplId, setTplId] = useState<string>(() => peekPreselect() ?? tplState.defaultId ?? '')
   useEffect(() => {
     takePreselect()
   }, [])
+  const origin = origenEfectivo(pestana, tplId, (id) => tplState.list.some((t) => t.id === id))
   const ticketMode = origin === 'ticket'
   const tpl: TemplateDto | undefined = origin === 'plantilla' ? tplState.list.find((t) => t.id === tplId) : undefined
   const tplTicket = Boolean(tpl && usesTicket(tpl))
@@ -146,6 +146,7 @@ export function NewWorkspaceDialog(props: Props): React.JSX.Element {
   // Solo vale la info de la carpeta actual (la anterior puede seguir mientras se escribe).
   const cur = info && info.path === carpetaTrim ? info : null
   const hasGit = Boolean(cur?.isGit)
+  const noGit = Boolean(cur && cur.exists && !cur.isGit)
 
   useEffect(() => {
     if (!cur?.isGit) {
@@ -232,7 +233,7 @@ export function NewWorkspaceDialog(props: Props): React.JSX.Element {
 
   const submit = async (): Promise<void> => {
     if (busy) return
-    const order: FieldKey[] = ['carpeta', 'nombre', 'ticket', 'rama', 'msg', 'dup']
+    const order: FieldKey[] = ['ticket', 'nombre', 'carpeta', 'dup', 'rama', 'msg']
     const first = order.find((k) => errs[k])
     if (first) {
       setTried(true)
@@ -347,13 +348,11 @@ export function NewWorkspaceDialog(props: Props): React.JSX.Element {
   const agenteAcc = acc ? agenteDe(acc) : (agenteCuentas ?? 'Claude')
   const accNoSession = Boolean(acc && statuses[acc.id] && !statuses[acc.id].loggedIn)
 
-  const changeOrigin = (o: Origin): void => {
-    if (o === origin) return
-    setOrigin(o)
+  const changePestana = (p: Pestana): void => {
+    if (p === pestana) return
+    setPestana(p)
     setTried(false)
-    if (o === 'plantilla') {
-      if (!tplState.list.some((t) => t.id === tplId) && tplState.list[0]) pickTemplate(tplState.list[0])
-    } else setMsgEdit(null)
+    setMsgEdit(null)
   }
 
   const gitHint = !carpetaTrim
@@ -434,51 +433,54 @@ export function NewWorkspaceDialog(props: Props): React.JSX.Element {
         <Tabs
           aria-label="Origen del espacio"
           idBase="nw-origin"
-          value={origin}
-          onChange={changeOrigin}
+          value={pestana}
+          onChange={changePestana}
           tabs={[
             { id: 'carpeta', label: <span className="nw-tab"><FolderIcon size={14} /> Carpeta</span> },
-            { id: 'ticket', label: <span className="nw-tab"><TicketIcon size={14} /> Ticket</span> },
-            { id: 'plantilla', label: <span className="nw-tab"><TemplatesIcon size={14} /> Plantilla</span> }
+            { id: 'ticket', label: <span className="nw-tab"><TicketIcon size={14} /> Ticket</span> }
           ]}
         />
 
-        <div className="nw-panel" {...tabPanelProps('nw-origin', origin)}>
-          {origin === 'ticket' && ticketField}
-
-          {origin === 'plantilla' && (
+        <div className="nw-panel" {...tabPanelProps('nw-origin', pestana)}>
+          {pestana === 'carpeta' && (
             <div className="nw-field">
               <span id="nw-tpl-lbl" className="nw-lbl">
-                Plantilla
+                Empezar desde
               </span>
-              {tplState.list.length === 0 ? (
-                <span className="nw-hint">
-                  Todavía no tenés plantillas.{' '}
-                  <button type="button" className="nw-link" onClick={openTemplates}>
-                    Crear una
-                  </button>
-                </span>
-              ) : (
-                <div role="group" aria-labelledby="nw-tpl-lbl" className="nw-chips">
-                  {tplState.list.map((t) => (
-                    <Chip key={t.id} selected={tpl?.id === t.id} onClick={() => pickTemplate(t)}>
-                      {t.name}
-                    </Chip>
-                  ))}
-                </div>
-              )}
+              <div role="group" aria-labelledby="nw-tpl-lbl" className="nw-chips">
+                <Chip selected={!tpl} onClick={() => pickTemplate(undefined)}>
+                  En blanco
+                </Chip>
+                {tplState.list.map((t) => (
+                  <Chip key={t.id} selected={tpl?.id === t.id} onClick={() => pickTemplate(t)}>
+                    {t.name}
+                  </Chip>
+                ))}
+                <button type="button" className="nw-link" onClick={openTemplates}>
+                  {tplState.list.length > 0 ? 'Administrar plantillas…' : 'Crear una plantilla…'}
+                </button>
+              </div>
               {tpl?.description && <span className="nw-hint">{tpl.description}</span>}
-              {tplState.list.length > 0 && (
-                <span className="nw-hint">
-                  <button type="button" className="nw-link" onClick={openTemplates}>
-                    Administrar plantillas
-                  </button>
-                </span>
-              )}
             </div>
           )}
+          {ticketMode && ticketField}
           {origin === 'plantilla' && tplTicket && ticketField}
 
+          <div className="nw-field">
+            <label htmlFor="nw-nombre">{ticketMode ? 'Nombre (opcional)' : 'Nombre'}</label>
+            <Input
+              id="nw-nombre"
+              autoComplete="off"
+              value={name}
+              onChange={(e) => {
+                setNameRaw(e.target.value)
+                setNameTouched(true)
+              }}
+              placeholder={ticketMode ? ticketId || 'PROJ-123' : 'Ej.: front'}
+              error={showErr('nombre')}
+            />
+            <span className="nw-hint">{ticketMode ? 'Si lo dejás vacío, usa el id del ticket.' : 'Sale de la carpeta; lo podés cambiar.'}</span>
+          </div>
           <div className="nw-field">
             <label htmlFor="nw-carpeta">
               Carpeta del proyecto <span className="nw-req" aria-hidden="true">*</span>
@@ -545,68 +547,6 @@ export function NewWorkspaceDialog(props: Props): React.JSX.Element {
           )}
           {hasDup && dupAck && <span className="nw-warn-line">Vas a crear otro espacio en esta carpeta.</span>}
 
-          <div className="nw-pair">
-            <div className="nw-field">
-              <label htmlFor="nw-nombre">{ticketMode ? 'Nombre (opcional)' : 'Nombre'}</label>
-              <Input
-                id="nw-nombre"
-                autoComplete="off"
-                value={name}
-                onChange={(e) => {
-                  setNameRaw(e.target.value)
-                  setNameTouched(true)
-                }}
-                placeholder={ticketMode ? ticketId || 'PROJ-123' : 'Ej.: front'}
-                error={showErr('nombre')}
-              />
-              <span className="nw-hint">{ticketMode ? 'Si lo dejás vacío, usa el id del ticket.' : 'Sale de la carpeta; lo podés cambiar.'}</span>
-            </div>
-            {!ticketMode && (
-              <div className="nw-field">
-                <label htmlFor="nw-rama-modo">Rama</label>
-                <Select
-                  id="nw-rama-modo"
-                  value={wtOn ? 'nueva' : 'actual'}
-                  onChange={(e) => setWtOn(e.target.value === 'nueva')}
-                  options={[
-                    { value: 'actual', label: cur?.isGit ? `Rama actual · ${cur.branch ?? 'sin rama'}` : 'Rama actual' },
-                    { value: 'nueva', label: 'Rama aparte nueva (worktree)' }
-                  ]}
-                />
-              </div>
-            )}
-          </div>
-
-          {!ticketMode && wtOn && (
-            <div className="nw-pair">
-              <div className="nw-field">
-                <label htmlFor="nw-rama">Rama nueva</label>
-                <Input
-                  id="nw-rama"
-                  mono
-                  spellCheck={false}
-                  autoComplete="off"
-                  value={branchRaw}
-                  onChange={(e) => setBranchRaw(e.target.value)}
-                  placeholder="feat/mi-cambio"
-                  error={showErr('rama')}
-                />
-                <span className="nw-hint">{branchResolved && branchResolved !== branchRaw.trim() ? `Se va a crear: ${branchResolved}` : 'Sin espacios: usá guiones o barras.'}</span>
-              </div>
-              <div className="nw-field">
-                <label htmlFor="nw-base">Desde</label>
-                <Select id="nw-base" value={base} onChange={(e) => setBase(e.target.value)} disabled={!hasGit}>
-                  {!branches?.list.length && <option value={base}>{base || 'Elegí una carpeta Git'}</option>}
-                  {(branches?.list ?? []).map((b) => (
-                    <option key={b} value={b}>
-                      {b}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-            </div>
-          )}
-
           <div className="nw-field">
             <span id="nw-acc-lbl" className="nw-lbl">
               {agenteCuentas ? `Cuenta de ${agenteCuentas}` : 'Cuenta'}
@@ -634,6 +574,58 @@ export function NewWorkspaceDialog(props: Props): React.JSX.Element {
             {accounts.length === 0 && <span className="nw-err">Agregá una cuenta de Claude antes de crear un espacio.</span>}
             {accNoSession && <span className="nw-hint">{`Al abrir el espacio, ${agenteAcc} te pide iniciar sesión en esa terminal.`}</span>}
           </div>
+
+          {!ticketMode && (
+            <div className="nw-field">
+              <div className="nw-switch-row">
+                <div className="nw-switch-text">
+                  <span className="nw-lbl">
+                    Trabajar en una copia aislada
+                  </span>
+                  <span className="nw-hint">
+                    {noGit && !wtOn ? 'Las ramas aparte solo sirven en repositorios Git.' : 'Crea un worktree para no pisar los cambios de la carpeta original.'}
+                  </span>
+                </div>
+                <Switch checked={wtOn} onChange={setWtOn} disabled={noGit && !wtOn} aria-label="Trabajar en una copia aislada" />
+              </div>
+            </div>
+          )}
+
+          {!ticketMode && wtOn && (
+            <>
+              <div className="nw-field">
+                <span id="nw-base-lbl" className="nw-lbl">
+                  Rama de partida
+                </span>
+                {branches && ramasEnSegmentado(branches.list) ? (
+                  <Segmented aria-label="Rama de partida" value={base} onChange={setBase} options={branches.list.map((b) => ({ value: b, label: b }))} />
+                ) : (
+                  <Select id="nw-base" aria-labelledby="nw-base-lbl" value={base} onChange={(e) => setBase(e.target.value)} disabled={!hasGit}>
+                    {!branches?.list.length && <option value={base}>{base || 'Elegí una carpeta Git'}</option>}
+                    {(branches?.list ?? []).map((b) => (
+                      <option key={b} value={b}>
+                        {b}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </div>
+              <div className="nw-field">
+                <label htmlFor="nw-rama">Rama nueva</label>
+                <Input
+                  id="nw-rama"
+                  mono
+                  spellCheck={false}
+                  autoComplete="off"
+                  value={branchRaw}
+                  onChange={(e) => setBranchRaw(e.target.value)}
+                  placeholder="feat/mi-cambio"
+                  error={showErr('rama')}
+                />
+                <span className="nw-hint">{branchResolved && branchResolved !== branchRaw.trim() ? `Se va a crear: ${branchResolved}` : 'Sin espacios: usá guiones o barras.'}</span>
+              </div>
+            </>
+          )}
 
           {!ticketMode && (
             <div className="nw-field">
