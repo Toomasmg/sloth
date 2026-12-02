@@ -105,6 +105,12 @@ fn aplicar_cambio_valida_enteros_en_rango() {
 
 #[test]
 fn aplicar_cambio_valida_listas_cerradas_y_booleanos() {
+    assert_eq!(d()["relevoCupo"], json!(true));
+    assert_eq!(ok(json!({ "relevoCupo": false }))["relevoCupo"], json!(false));
+    assert!(ap(&d(), json!({ "relevoCupo": "no" })).is_err());
+    assert_eq!(normalizar(&json!({ "theme": "claro" }))["relevoCupo"], json!(true));
+    let apagado = ok(json!({ "relevoCupo": false }));
+    assert_eq!(restaurar_seccion(&apagado, &json!("cuentas")).unwrap()["relevoCupo"], json!(true));
     for p in [json!({ "theme": "rojo" }), json!({ "editor": 3 }), json!({ "sounds": "si" }), json!({ "updateChannel": "nightly" }), json!({ "sleepAfterMin": 20 })] {
         assert!(ap(&d(), p).is_err());
     }

@@ -4,15 +4,16 @@ import { useUi } from '../../host'
 import { MoreIcon } from '../../../icons/SlothIcons'
 import { CupoMedidor } from '../../../CupoMedidor'
 import { useCupos } from '../../../use-cupos'
+import { cuentasPorEnlazar } from '../../../../../shared/enlazar-setup'
 import { topeDePlan } from '../../../../../shared/cupo'
-import { fmtTok, totalTok, usageTitle } from '../../../format'
+import { cleanError, fmtTok, totalTok, usageTitle } from '../../../format'
 import { loginPaneId, type Account, type AgenteDisponible } from '../../../../../shared/types'
 import { capacidadesDe, motivoSinCapacidad, nombreProveedor, proveedorIdDe } from '../../../../../shared/proveedores'
 import { TITULO_LIMITES, filasLimites, formularioCuenta, textoSinLimites } from '../agente-form'
 import type { LecturaLimitesCodex } from '../../../../../shared/celular'
 import { resolveAccountColor, updateSettings, useSettings } from '../store'
 import { ACCOUNT_PALETTE, PLAN_SUGGESTIONS, type CategoriaCuenta } from '../../../../../shared/settings-model'
-import { Group, useSave, SectionHint } from '../ui'
+import { Group, Row, ToggleRow, useSave, SectionHint } from '../ui'
 import { Button, IconButton, Input, Select, Tag } from '../../../ui'
 /* ---------- Cuentas ---------- */
 
@@ -54,6 +55,28 @@ export function AccountsSection({ onClose, adding, setAdding }: { onClose(): voi
       await api.setAvisoDeTurno(acc.id, acc.avisoDeTurno !== true)
       await ui.reload()
     })
+  }
+
+  const [enlazando, setEnlazando] = useState(false)
+  const [avisoEnlace, setAvisoEnlace] = useState('')
+  const { pendientes, enlazables } = cuentasPorEnlazar(ui.accounts)
+  const enlazadas = enlazables > 0 && pendientes.length === 0
+
+  /** «Enlazar con ~/.claude» en todas las cuentas que lo permiten, de a una; los errores se juntan por cuenta. */
+  const enlazarTodas = async (): Promise<void> => {
+    setEnlazando(true)
+    setAvisoEnlace('')
+    const fallas: string[] = []
+    for (const a of pendientes) {
+      try {
+        await api.setShareSetup(a.id, true)
+      } catch (e) {
+        fallas.push(`No se pudo en ${a.label}: ${cleanError(e)}`)
+      }
+    }
+    await ui.reload()
+    setAvisoEnlace(fallas.join(' '))
+    setEnlazando(false)
   }
 
   const conLectura = ui.accounts.filter((a) => capacidadesDe(a)?.limitesExperimental === true && a.limitesExperimentales === true).map((a) => a.id)
@@ -361,6 +384,28 @@ export function AccountsSection({ onClose, adding, setAdding }: { onClose(): voi
             </div>
           )
         })}
+      </Group>
+      <Group id="g-cuentas-opciones" title="Opciones de las cuentas">
+        <ToggleRow
+          title="Pasar la sesión a otra cuenta cuando se acaba el cupo"
+          hint="Siempre te pregunta antes de pasarla."
+          checked={p.settings.relevoCupo}
+          onChange={(relevoCupo) => save({ relevoCupo })}
+        />
+        <Row title="Enlazar con ~/.claude" hint={enlazadas ? 'Todas las cuentas ya usan tu setup de ~/.claude.' : 'Skills, agents, hooks, plugins, settings y MCP de ~/.claude en todas las cuentas.'}>
+          {enlazadas ? (
+            <Tag>Enlazado</Tag>
+          ) : (
+            <Button size="sm" loading={enlazando} onClick={() => void enlazarTodas()}>
+              Enlazar ahora
+            </Button>
+          )}
+        </Row>
+        {avisoEnlace && (
+          <p role="alert" className="f-set-hint">
+            {avisoEnlace}
+          </p>
+        )}
       </Group>
       <SectionHint>Sloth nunca lee tus contraseñas ni tus tokens. Para pasar un espacio a otra cuenta usá «Mover a otra cuenta» en el menú del espacio.</SectionHint>
     </>

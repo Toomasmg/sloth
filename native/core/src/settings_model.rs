@@ -59,6 +59,7 @@ pub fn por_defecto() -> Objeto {
         "accountPlans": {},
         "accountCategorias": {},
         "accountCupos": {},
+        "relevoCupo": true,
         "openAtLogin": false,
         "confirmClosePanes": true,
         "reopenSpaces": true,
@@ -262,7 +263,7 @@ pub fn aplicar_cambio(actual: &Objeto, patch: &Value, existe_cuenta: Option<&dyn
     revisar_claves(
         p,
         &[
-            "theme", "density", "uiFontSize", "accent", "terminal", "accountColors", "accountPlans", "accountCategorias", "accountCupos", "openAtLogin", "confirmClosePanes", "reopenSpaces", "keepTerminalsAlive", "confirmQuit", "sleepAfterMin", "editor",
+            "theme", "density", "uiFontSize", "accent", "terminal", "accountColors", "accountPlans", "accountCategorias", "accountCupos", "relevoCupo", "openAtLogin", "confirmClosePanes", "reopenSpaces", "keepTerminalsAlive", "confirmQuit", "sleepAfterMin", "editor",
             "projectsDir", "sounds", "soundName", "noMolestar", "notify", "updateChannel", "lightMode", "shortcuts", "rendimiento",
         ],
         "",
@@ -285,6 +286,7 @@ pub fn aplicar_cambio(actual: &Objeto, patch: &Value, existe_cuenta: Option<&dyn
         poner(&mut next, "accent", Value::String(uno_de(v, &ACCENTS, "El color de acento")?));
     }
     for (k, etiqueta) in [
+        ("relevoCupo", "«Pasar la sesión a otra cuenta»"),
         ("openAtLogin", "«Abrir al iniciar Windows»"),
         ("confirmClosePanes", "«Confirmar al cerrar»"),
         ("reopenSpaces", "«Reabrir los espacios»"),
@@ -491,7 +493,7 @@ pub fn normalizar(raw: &Value) -> Objeto {
         }
     };
     for k in [
-        "theme", "density", "uiFontSize", "accent", "openAtLogin", "confirmClosePanes", "reopenSpaces", "keepTerminalsAlive", "confirmQuit", "sleepAfterMin", "editor", "projectsDir", "sounds", "soundName", "noMolestar", "updateChannel",
+        "theme", "density", "uiFontSize", "accent", "relevoCupo", "openAtLogin", "confirmClosePanes", "reopenSpaces", "keepTerminalsAlive", "confirmQuit", "sleepAfterMin", "editor", "projectsDir", "sounds", "soundName", "noMolestar", "updateChannel",
         "lightMode",
     ] {
         if let Some(v) = src.get(k) {
@@ -539,7 +541,7 @@ pub fn restaurar_seccion(actual: &Objeto, seccion: &Value) -> Result<Objeto, Str
     match seccion.as_str() {
         Some("apariencia") => copiar(&mut next, &["theme", "density", "uiFontSize", "accent", "lightMode"]),
         Some("terminal") => copiar(&mut next, &["terminal"]),
-        Some("cuentas") => copiar(&mut next, &["accountColors", "accountPlans", "accountCategorias", "accountCupos"]),
+        Some("cuentas") => copiar(&mut next, &["accountColors", "accountPlans", "accountCategorias", "accountCupos", "relevoCupo"]),
         Some("general") => copiar(&mut next, &["reopenSpaces", "keepTerminalsAlive", "confirmQuit", "sleepAfterMin", "openAtLogin", "confirmClosePanes", "editor", "projectsDir"]),
         Some("notif") => copiar(&mut next, &["notify", "noMolestar", "sounds", "soundName"]),
         Some("atajos") => copiar(&mut next, &["shortcuts"]),

@@ -63,6 +63,7 @@ feat:chat:updateTeam
 feat:chat:validate
 feat:diagnostico:crashPrevio
 feat:diagnostico:errorRenderer
+feat:diagnostico:resumen
 feat:diagnostico:texto
 feat:dictado:ajustes
 feat:dictado:transcribir
@@ -183,6 +184,7 @@ feat:templates:recent
 feat:templates:remove
 feat:templates:save
 feat:templates:setDefault
+feat:templates:suggestion
 feat:templates:used
 feat:tickets:accion
 feat:tickets:aceptar

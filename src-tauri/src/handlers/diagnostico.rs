@@ -6,7 +6,7 @@ use crate::nucleo::arranque::ahora_ms;
 use crate::nucleo::Nucleo;
 use crate::router::Router;
 use serde_json::Value;
-use sloth_core::features::diagnostico::{ajustes_booleanos, leer_error_renderer, texto_diagnostico, DatosDiagnostico, Limite, Nivel};
+use sloth_core::features::diagnostico::{ajustes_booleanos, carpeta_de_datos, leer_error_renderer, resumen_diagnostico, texto_diagnostico, DatosDiagnostico, DatosResumen, Limite, Nivel};
 use sloth_core::features::redactar::{redactar, ContextoRedaccion};
 use sloth_core::logger_global as log;
 use std::sync::{Arc, Mutex};
@@ -52,10 +52,29 @@ fn texto(n: &Nucleo, webview: &str) -> String {
     redactar(&texto_diagnostico(&datos, ahora_ms() as f64), &ContextoRedaccion { home: &home, user_data: &user_data })
 }
 
+/// Lo que muestra el diálogo: versiones, estado y cantidades, nunca contenido de las conversaciones ni rutas reales.
+fn resumen(n: &Nucleo, webview: &str) -> Value {
+    let home = std::env::var("USERPROFILE").unwrap_or_default();
+    let user_data = n.arranque.raiz.to_string_lossy();
+    let appdata = std::env::var("APPDATA").unwrap_or_default();
+    let datos = redactar(&carpeta_de_datos(&user_data, &appdata), &ContextoRedaccion { home: &home, user_data: &user_data });
+    resumen_diagnostico(&DatosResumen {
+        sloth: n.plataforma.version(),
+        webview: webview.to_string(),
+        daemon: n.terminales_si_hay().is_some(),
+        cuentas: n.store().accounts().len(),
+        funciones: super::nombres_en_rust().map(str::to_owned).collect(),
+        datos,
+    })
+}
+
 /// `webview`: la versión de WebView2 (la da Tauri al arrancar; vacía si no se pudo leer).
 pub fn registrar(router: &mut Router, nucleo: &Arc<Nucleo>, webview: String) {
+    let webview_resumen = webview.clone();
     let n = nucleo.clone();
     router.registrar("feat:diagnostico:texto", move |_| Ok(Value::String(texto(&n, &webview))));
+    let n = nucleo.clone();
+    router.registrar("feat:diagnostico:resumen", move |_| Ok(resumen(&n, &webview_resumen)));
     let n = nucleo.clone();
     router.registrar("feat:diagnostico:crashPrevio", move |_| Ok(Value::Bool(n.crash.tomar())));
     let limite = Mutex::new(Limite::nuevo(ERRORES_POR_MINUTO, 60_000.0));

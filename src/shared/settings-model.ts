@@ -84,6 +84,8 @@ export interface SlothSettings {
   accountCategorias: Record<string, CategoriaCuenta>
   /** accountId → tope propio de la ventana de 5 h, en tokens (ver cupo.ts). Sin entrada: el del plan. */
   accountCupos: Record<string, number>
+  /** Ofrecer pasar la sesión a otra cuenta cuando a la suya se le acaba el cupo. Siempre pregunta antes. */
+  relevoCupo: boolean
   openAtLogin: boolean
   confirmClosePanes: boolean
   /** Reabrir los espacios que estaban abiertos al iniciar (lo aplica la app al arrancar). */
@@ -190,6 +192,7 @@ export const DEFAULT_SETTINGS: SlothSettings = {
   accountPlans: {},
   accountCategorias: {},
   accountCupos: {},
+  relevoCupo: true,
   openAtLogin: false,
   confirmClosePanes: true,
   reopenSpaces: true,
@@ -343,7 +346,7 @@ export function applyPatch(current: SlothSettings, patch: unknown, opts: PatchOp
   checkKeys(
     patch,
     [
-      'theme', 'density', 'uiFontSize', 'accent', 'terminal', 'accountColors', 'accountPlans', 'accountCategorias', 'accountCupos', 'openAtLogin', 'confirmClosePanes',
+      'theme', 'density', 'uiFontSize', 'accent', 'terminal', 'accountColors', 'accountPlans', 'accountCategorias', 'accountCupos', 'relevoCupo', 'openAtLogin', 'confirmClosePanes',
       'reopenSpaces', 'keepTerminalsAlive', 'confirmQuit', 'sleepAfterMin', 'editor', 'projectsDir', 'sounds', 'soundName', 'noMolestar', 'notify', 'updateChannel', 'lightMode', 'shortcuts', 'rendimiento'
     ],
     ''
@@ -353,6 +356,7 @@ export function applyPatch(current: SlothSettings, patch: unknown, opts: PatchOp
   if ('density' in patch) next.density = oneOf(patch.density, DENSITIES, 'La densidad')
   if ('uiFontSize' in patch) next.uiFontSize = intIn(patch.uiFontSize, UI_FONT.min, UI_FONT.max, 'El tamaño de letra')
   if ('accent' in patch) next.accent = oneOf(patch.accent, ACCENTS, 'El color de acento')
+  if ('relevoCupo' in patch) next.relevoCupo = bool(patch.relevoCupo, '«Pasar la sesión a otra cuenta»')
   if ('openAtLogin' in patch) next.openAtLogin = bool(patch.openAtLogin, '«Abrir al iniciar Windows»')
   if ('confirmClosePanes' in patch) next.confirmClosePanes = bool(patch.confirmClosePanes, '«Confirmar al cerrar»')
   if ('reopenSpaces' in patch) next.reopenSpaces = bool(patch.reopenSpaces, '«Reabrir los espacios»')
@@ -491,7 +495,7 @@ export function normalize(raw: unknown): SlothSettings {
     }
   }
   const scalars = [
-    'theme', 'density', 'uiFontSize', 'accent', 'openAtLogin', 'confirmClosePanes', 'reopenSpaces', 'keepTerminalsAlive',
+    'theme', 'density', 'uiFontSize', 'accent', 'relevoCupo', 'openAtLogin', 'confirmClosePanes', 'reopenSpaces', 'keepTerminalsAlive',
     'confirmQuit', 'sleepAfterMin', 'editor', 'projectsDir', 'sounds', 'soundName', 'noMolestar', 'updateChannel', 'lightMode'
   ] as const
   for (const k of scalars) if (k in src) tryPatch({ [k]: src[k] })
@@ -536,6 +540,7 @@ export function resetSection(current: SlothSettings, section: unknown): SlothSet
       next.accountPlans = {}
       next.accountCategorias = {}
       next.accountCupos = {}
+      next.relevoCupo = d.relevoCupo
       break
     case 'general':
       next.reopenSpaces = d.reopenSpaces

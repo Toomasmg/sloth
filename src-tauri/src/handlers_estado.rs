@@ -639,6 +639,12 @@ mod tests {
         assert!(texto.contains("Funciones activas: git, "), "{texto}");
         assert!(texto.contains("La sesión anterior terminó de forma inesperada."));
 
+        let resumen = invocar(&a, "feat:diagnostico:resumen", vec![]).unwrap();
+        let mut claves: Vec<&String> = resumen.as_object().unwrap().keys().collect();
+        claves.sort();
+        assert_eq!(claves, ["cuentas", "daemon", "datos", "funciones", "nucleo", "sloth"]);
+        assert_eq!(resumen["nucleo"], "Tauri · WebView2 142.0.3595.53");
+
         assert_eq!(invocar(&a, "feat:diagnostico:crashPrevio", vec![]).unwrap(), json!(true));
         assert_eq!(invocar(&a, "feat:diagnostico:crashPrevio", vec![]).unwrap(), json!(false));
         for p in [json!(null), json!({ "mensaje": "" }), json!({ "mensaje": "roto", "stack": "at a" })] {

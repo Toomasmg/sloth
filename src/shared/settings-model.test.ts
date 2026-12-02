@@ -115,6 +115,11 @@ test('applyPatch valida enteros en rango', () => {
 })
 
 test('applyPatch valida listas cerradas y booleanos', () => {
+  assert.equal(D.relevoCupo, true)
+  assert.equal(applyPatch(D, { relevoCupo: false }).relevoCupo, false)
+  assert.throws(() => applyPatch(D, { relevoCupo: 'no' }), /Pasar la sesión/)
+  assert.equal(normalize({ theme: 'claro' }).relevoCupo, true)
+  assert.equal(resetSection(applyPatch(D, { relevoCupo: false }), 'cuentas').relevoCupo, true)
   assert.throws(() => applyPatch(D, { theme: 'rojo' }))
   assert.throws(() => applyPatch(D, { editor: 3 }))
   assert.throws(() => applyPatch(D, { sounds: 'si' }))
