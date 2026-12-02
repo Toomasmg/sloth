@@ -183,8 +183,7 @@
   background: var(--hover);
   color: var(--text);
 }
-.sl-chat-badge,
-.sl-rail-badge {
+.sl-chat-badge {
   position: absolute;
   top: 1px;
   right: 0;
@@ -219,28 +218,56 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--s-1);
+  gap: 2px; /* lint-css-ok: medida del board */
   min-height: 0;
-  padding: var(--s-2) 0;
-  background: var(--surface);
-  box-shadow: inset -1px 0 0 var(--divider);
+  padding: 12px 0; /* lint-css-ok: medida del board */
+  background: var(--sunken);
+  border-right: 1px solid var(--divider);
 }
 .sl-rail-grow {
   flex: 1;
 }
+.sl-rail-sep {
+  flex: none;
+  width: 28px; /* lint-css-ok: medida del board */
+  height: 1px;
+  margin: 8px 0 10px; /* lint-css-ok: medida del board */
+  background: var(--divider-strong);
+}
 .sl-rail-btn {
   position: relative;
-  width: 36px;
-  height: 36px;
+  width: 52px; /* lint-css-ok: medida del board */
+  height: 56px; /* lint-css-ok: medida del board */
   flex: none;
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px; /* lint-css-ok: medida del board */
   border: 0;
-  border-radius: var(--r-md);
+  border-radius: var(--r-lg);
   background: transparent;
   color: var(--text-3);
+  font-size: var(--fs-10);
+  font-weight: 500;
   cursor: pointer;
   transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.sl-rail-btn[data-nav='espacios'] {
+  font-weight: 600;
+}
+.sl-rail-btn[data-nav='ayuda'],
+.sl-rail-btn[data-nav='ajustes'] {
+  height: 52px; /* lint-css-ok: medida del board */
+  gap: 3px; /* lint-css-ok: medida del board */
+}
+.sl-rail-btn.is-toggle {
+  width: 44px; /* lint-css-ok: medida del board */
+  height: 44px; /* lint-css-ok: medida del board */
+  color: var(--text-2);
+}
+.sl-rail-lbl {
+  line-height: 1;
 }
 .sl-rail-btn:hover {
   background: var(--hover);
@@ -254,31 +281,54 @@
   color: var(--text);
 }
 .sl-rail-btn.is-on {
-  background: var(--accent-soft);
-  color: var(--text);
+  background: var(--rail-on);
+  color: var(--text-hi);
 }
-/* Dónde estás: además del fondo, una barrita de acento contra el borde (no solo color). */
+/* Dónde estás: además del fondo, una barrita contra el borde del riel (no solo color). */
 .sl-rail-btn.is-on::before {
   content: '';
   position: absolute;
-  left: calc(-1 * var(--s-1) - 2px); /* pegada al borde izquierdo del riel */
-  top: var(--s-2);
-  bottom: var(--s-2);
+  left: -6px; /* lint-css-ok: pegada al borde izquierdo del riel */
+  top: 18px; /* lint-css-ok: medida del board */
   width: 3px;
-  border-radius: var(--r-full);
-  background: var(--accent);
+  height: 20px; /* lint-css-ok: medida del board */
+  border-radius: 0 2px 2px 0; /* lint-css-ok: medida del board */
+  background: var(--text-hi);
+}
+.sl-rail-btn[data-nav='ayuda'].is-on::before,
+.sl-rail-btn[data-nav='ajustes'].is-on::before {
+  top: 16px; /* lint-css-ok: medida del board */
 }
 .sl-rail-btn:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 .sl-rail-badge {
+  position: absolute;
+  top: 3px; /* lint-css-ok: medida del board */
+  right: 6px; /* lint-css-ok: medida del board */
+  min-width: 16px; /* lint-css-ok: medida del board */
+  height: 16px; /* lint-css-ok: medida del board */
+  padding: 0 4px; /* lint-css-ok: medida del board */
+  border-radius: var(--r-8);
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-10);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   background: var(--waiting);
-  color: var(--on-accent);
+  color: var(--on-waiting);
 }
 .sl-rail-badge.is-danger {
   background: var(--danger);
-  color: var(--on-accent);
+  color: var(--on-danger);
+}
+.sl-rail-btn[data-nav='tickets'] .sl-rail-badge {
+  right: 2px; /* lint-css-ok: medida del board */
+}
+.sl-rail-btn[data-nav='equipo'] .sl-rail-badge {
+  right: -2px; /* lint-css-ok: medida del board */
+  min-width: 20px; /* lint-css-ok: medida del board */
 }
 
 /* ---------- Cuerpo: barra lateral + paneles ---------- */

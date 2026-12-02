@@ -7,16 +7,16 @@ import { useTeamSnapshot } from '../features/team/model'
 import { usePrsPendientes } from '../features/prs/store'
 import { goTo, useNavDest } from './nav'
 import { insigniaEquipo, insigniaPrs, resumenParaRiel, type Insignia } from './pendientes'
-import { NAV_FOOT, NAV_LABEL, NAV_MAIN, navDestForKey, type NavDest } from './nav-model'
+import { NAV_FOOT, NAV_LABEL, NAV_MAIN, NAV_RAIL_LABEL, navDestForKey, type NavDest } from './nav-model'
 
 const ICON: Record<NavDest, ReactNode> = {
-  espacios: <TerminalIcon size={18} />,
-  tickets: <TicketIcon size={18} />,
-  equipo: <TeamIcon size={18} />,
-  historial: <HistoryIcon size={18} />,
-  ramas: <WorktreeIcon size={18} />,
-  prs: <PullRequestIcon size={18} />,
-  ayuda: <HelpIcon size={18} />,
+  espacios: <TerminalIcon size={20} />,
+  tickets: <TicketIcon size={20} />,
+  equipo: <TeamIcon size={20} />,
+  historial: <HistoryIcon size={20} />,
+  ramas: <WorktreeIcon size={20} />,
+  prs: <PullRequestIcon size={20} />,
+  ayuda: <HelpIcon size={20} />,
   ajustes: <SettingsIcon size={18} />
 }
 
@@ -34,6 +34,7 @@ function RailButton({ dest, active, shortcut, badge }: { dest: NavDest; active: 
         onClick={() => goTo(dest)}
       >
         {ICON[dest]}
+        <span className="sl-rail-lbl">{NAV_RAIL_LABEL[dest]}</span>
         {n > 0 && (
           <span className={`sl-rail-badge${badge?.tono === 'danger' ? ' is-danger' : ''}`} aria-hidden="true">
             {n > 99 ? '99+' : n}
@@ -76,15 +77,16 @@ export function NavRail({ sideShown, sideDisabled, onToggleSide }: { sideShown: 
       <Tooltip text={sideShown ? 'Ocultar la barra lateral' : 'Mostrar la barra lateral'} shortcut={comboLabel('sidebar')} placement="right">
         <button
           type="button"
-          className="sl-rail-btn"
+          className="sl-rail-btn is-toggle"
           aria-label={sideShown ? 'Ocultar la barra lateral' : 'Mostrar la barra lateral'}
           aria-pressed={sideShown}
           disabled={sideDisabled}
           onClick={onToggleSide}
         >
-          <SidebarIcon size={18} />
+          <SidebarIcon size={20} />
         </button>
       </Tooltip>
+      <span className="sl-rail-sep" aria-hidden="true" />
       {NAV_MAIN.map((d, i) => (
         <RailButton
           key={d}
