@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { View } from '../../ui/View'
 import { Button, EmptyState, IconButton, InlineAlert, Menu, Segmented, Skeleton, Tag, toast } from '../../ui'
-import { MoreIcon, PullRequestIcon, RefreshIcon } from '../../icons/SlothIcons'
+import { ChevronDownIcon, ChevronRightIcon, MoreIcon, PullRequestIcon, RefreshIcon } from '../../icons/SlothIcons'
 import { useAhora } from '../../lib/reloj'
 import { useVisiblePolling } from '../../visibility'
 import { useUi } from '../host'
@@ -10,7 +10,8 @@ import type { OpenBranchMode, OpenBranchResult, PrRow, PrsProblem, PrsSnapshot, 
 import { DivergedDialog, MergeDialog, RebaseDialog } from './MergeDialog'
 import { PrChips } from '../PrChips'
 import { estadoDeRow } from '../pr-chips'
-import { ago, counts, filterPrs, type PrFilter } from './model'
+import { ago, checksLabel, counts, filterPrs, mergeBlocker, reviewLabel, type PrFilter } from './model'
+import { accionPrimaria, filtrarPorGrupo, resumen, type Grupo } from './resumen'
 import { closePrs } from './store'
 
 const FILTER_KEY = 'sloth.prs.filter'
@@ -26,6 +27,15 @@ function readFilter(): PrFilter {
   return 'mine'
 }
 
+const GRUPOS: { id: Grupo; label: string }[] = [
+  { id: 'atencion', label: 'Necesitan atención' },
+  { id: 'listos', label: 'Listos para mergear' },
+  { id: 'corriendo', label: 'Corriendo checks' },
+  { id: 'revision', label: 'Esperando revisión' }
+]
+
+// Pendiente de Rust: lista completa de checks con duración, archivos en conflicto, +/− y archivos por PR, y --delete-branch al mergear.
+
 const msg = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 type Dialog =
@@ -37,6 +47,7 @@ export function PrsPage(): React.JSX.Element {
   const ui = useUi()
   const [snap, setSnap] = useState<PrsSnapshot>(EMPTY)
   const [filter, setFilter] = useState<PrFilter>(readFilter)
+  const [grupo, setGrupo] = useState<Grupo | null>(null)
   const [dialog, setDialog] = useState<Dialog>(null)
   const [opening, setOpening] = useState<string | null>(null)
   const now = useAhora(30_000)
@@ -81,7 +92,11 @@ export function PrsPage(): React.JSX.Element {
   }
 
   const n = counts(snap.repos)
-  const shown = filterPrs(snap.repos, filter)
+  const byFilter = filterPrs(snap.repos, filter)
+  const stats = resumen(byFilter.flatMap((r) => r.prs))
+  const shown = grupo
+    ? byFilter.map((repo) => ({ ...repo, prs: filtrarPorGrupo(repo.prs, grupo) })).filter((repo) => repo.prs.length > 0)
+    : byFilter
   const loading = snap.at === 0 && snap.refreshing && !snap.problem
 
   // El main abre el panel del espacio (open-pane); acá solo se cierra la vista.
@@ -127,6 +142,14 @@ export function PrsPage(): React.JSX.Element {
           <Problem problem={snap.problem} refreshing={snap.refreshing} onRefresh={() => void refresh()} />
         ) : (
           <>
+            <div className="f-prs-grid">
+              {GRUPOS.map((g) => (
+                <button key={g.id} type="button" className="f-prs-stat" aria-pressed={grupo === g.id} onClick={() => setGrupo(grupo === g.id ? null : g.id)}>
+                  <span className="f-prs-stat-n">{stats[g.id]}</span>
+                  <span>{g.label}</span>
+                </button>
+              ))}
+            </div>
             <div className="f-prs-filter">
               <Segmented<PrFilter>
                 aria-label="Filtrar PRs"
@@ -140,7 +163,17 @@ export function PrsPage(): React.JSX.Element {
                 ]}
               />
             </div>
-            {shown.length === 0 ? (
+            {shown.length === 0 && grupo ? (
+              <EmptyState
+                icon={<PullRequestIcon size={28} />}
+                title="No hay PRs en este grupo"
+                action={
+                  <Button variant="secondary" onClick={() => setGrupo(null)}>
+                    Ver todos
+                  </Button>
+                }
+              />
+            ) : shown.length === 0 ? (
               <EmptyState
                 icon={<PullRequestIcon size={28} />}
                 title="No hay PRs abiertos acá"
@@ -231,6 +264,21 @@ interface PrItemProps {
 
 function PrItem({ pr, rebaseBlocked, canMerge, loading, onUrl, onBranch, onRebase, onMerge, onRefresh }: PrItemProps): React.JSX.Element {
   const failUrl = pr.failing[0]?.url ?? null
+  const [abierto, setAbierto] = useState(false)
+  const detailId = useId()
+  const accion = accionPrimaria(pr)
+  const blocker = mergeBlocker(pr)
+  const review = reviewLabel(pr.review)
+  const mergeDisabled = pr.isDraft || !canMerge
+  const mergeMotivo = pr.isDraft ? 'Es un borrador' : canMerge ? undefined : 'El repo no tiene métodos de merge habilitados'
+  const queHacer =
+    pr.mergeable === 'conflict'
+      ? 'Abrí el espacio en esta rama, resolvé los conflictos y volvé a correr los tests.'
+      : pr.checks === 'fail'
+        ? 'Mirá el check fallido y corregilo en la rama.'
+        : accion === 'mergear'
+          ? 'Está listo: revisá el método y mergeá.'
+          : null
   return (
     <li className="f-prs-row">
       <div className="f-prs-main">
@@ -257,6 +305,23 @@ function PrItem({ pr, rebaseBlocked, canMerge, loading, onUrl, onBranch, onRebas
             Te piden revisión
           </Tag>
         )}
+        {accion === 'resolver' && (
+          <Button variant="secondary" size="sm" loading={loading} disabled={pr.crossRepo} title={pr.crossRepo ? 'PR de un fork' : undefined} onClick={onBranch}>
+            Resolver en el espacio
+          </Button>
+        )}
+        {accion === 'mergear' && (
+          <Button variant="secondary" size="sm" disabled={mergeDisabled} title={mergeMotivo} onClick={onMerge}>
+            Mergear…
+          </Button>
+        )}
+        <IconButton
+          label={`Mostrar u ocultar el detalle de #${pr.number}`}
+          aria-expanded={abierto}
+          aria-controls={detailId}
+          icon={abierto ? <ChevronDownIcon size={16} /> : <ChevronRightIcon size={16} />}
+          onClick={() => setAbierto(!abierto)}
+        />
         <Menu
           aria-label={`Acciones de #${pr.number}`}
           align="end"
@@ -269,14 +334,53 @@ function PrItem({ pr, rebaseBlocked, canMerge, loading, onUrl, onBranch, onRebas
               id: 'merge',
               label: 'Mergear…',
               danger: true,
-              hint: pr.isDraft ? 'Es un borrador' : canMerge ? undefined : 'El repo no tiene métodos de merge habilitados',
-              disabled: pr.isDraft || !canMerge,
+              hint: mergeMotivo,
+              disabled: mergeDisabled,
               onSelect: onMerge
             },
             { id: 'refresh', label: 'Refrescar', onSelect: onRefresh }
           ]}
         />
       </div>
+      {abierto && (
+        <div id={detailId} className="f-prs-detail" role="region" aria-label={`Detalle de #${pr.number}`}>
+          <section>
+            <h3>CHECKS</h3>
+            <p>{checksLabel(pr)}</p>
+            {pr.failing.length > 0 && (
+              <ul>
+                {pr.failing.map((f) => (
+                  <li key={f.name}>
+                    <span>{f.name}</span>
+                    {f.url && (
+                      <button type="button" className="f-prs-link" onClick={() => onUrl(f.url!)}>
+                        Ver el fallo
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          <section>
+            <h3>ESTADO</h3>
+            {review && <p>{review}</p>}
+            {blocker && <p>{blocker}</p>}
+            {!review && !blocker && <p>Sin pendientes.</p>}
+          </section>
+          {queHacer && (
+            <section>
+              <h3>QUÉ HACER</h3>
+              <p>{queHacer}</p>
+            </section>
+          )}
+          <div>
+            <Button variant="ghost" size="sm" onClick={() => onUrl(pr.url)}>
+              Abrir en GitHub
+            </Button>
+          </div>
+        </div>
+      )}
     </li>
   )
 }

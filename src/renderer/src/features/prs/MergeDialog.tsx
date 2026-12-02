@@ -41,6 +41,13 @@ function StaleAlert({ stale, accept }: { stale: string; accept: (() => void) | n
   )
 }
 
+const methodHint = (m: MergeMethod): string =>
+  m === 'merge'
+    ? 'Mantiene todos los commits y suma un commit de merge.'
+    : m === 'squash'
+      ? 'Junta todos los commits del PR en uno solo.'
+      : 'Rebase de la rama sobre la base. Se hace en GitHub y reescribe la rama remota.'
+
 export function MergeDialog({ repo, pr, live, onClose }: SeenProps): React.JSX.Element {
   const ui = useUi()
   const { seen, stale, accept } = useSeen(pr, live)
@@ -104,13 +111,14 @@ export function MergeDialog({ repo, pr, live, onClose }: SeenProps): React.JSX.E
           </Tag>
         </p>
         <label className="f-prs-field">
-          <span>Método</span>
+          <span>MÉTODO</span>
           {methods.length > 1 ? (
             <Select value={method} onChange={(e) => setMethod(e.target.value as MergeMethod)} options={methods.map((m) => ({ value: m, label: methodLabel(m) }))} />
           ) : (
             <strong>{methodLabel(method)}</strong>
           )}
         </label>
+        <p>{methodHint(method)}</p>
         <div className="f-prs-field">
           <span>Comando</span>
           <code className="f-prs-code">{command ? command.join(' ') : '…'}</code>
