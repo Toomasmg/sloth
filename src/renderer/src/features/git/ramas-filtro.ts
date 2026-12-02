@@ -1,3 +1,6 @@
+import type { RepoPrs } from '../../../../shared/prs'
+import { prDeRama } from './pr-rama'
+
 /** Un repo grande puede tener miles de ramas remotas: se dibujan de a este tanto, las más recientes primero. */
 export const RAMAS_DE_A = 50
 
@@ -15,3 +18,6 @@ export function filtrarRamas<T extends { name: string; subject: string }>(lista:
     return palabras.every((p) => texto.includes(p))
   })
 }
+
+/** Las ramas que tienen un PR en el último snapshot de GitHub (el PR se busca por el nombre de la rama, sin el «origin/»). */
+export const soloConPr = <T extends { name: string }>(lista: readonly T[], repos: readonly RepoPrs[]): T[] => lista.filter((b) => prDeRama([...repos], b.name) !== null)

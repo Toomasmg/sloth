@@ -140,7 +140,7 @@ export const STATUS_LABEL = { perm: 'Esperando permiso', ok: 'Terminada', int: '
 
 export interface Resumen {
   sesiones: number
-  usoTotal: string
+  tiempo: string
   completadas: number
   fijadas: number
 }
@@ -148,10 +148,17 @@ export interface Resumen {
 /** Main todavía no manda tokens ni costo por sesión: el uso queda en «—» hasta que exista el dato. */
 const SIN_USO = '—'
 
+/** Suma de lo que duró cada sesión (de su primer a su último mensaje); «—» si no hay ninguna. */
+export function tiempoConClaude(rows: readonly Pick<SessionRow, 'start' | 'end'>[]): string {
+  const min = rows.reduce((a, r) => a + Math.max(0, Math.round((r.end - r.start) / 60_000)), 0)
+  if (min <= 0) return SIN_USO
+  return min >= 60 ? (min % 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${Math.floor(min / 60)} h`) : `${min} min`
+}
+
 export function resumenDe(rows: SessionRow[], pinned: Set<string>, livePerm: Set<string>): Resumen {
   return {
     sesiones: rows.length,
-    usoTotal: SIN_USO,
+    tiempo: tiempoConClaude(rows),
     completadas: rows.filter((r) => statusOf(r, livePerm) === 'ok').length,
     fijadas: rows.filter((r) => pinned.has(rowKey(r))).length
   }

@@ -260,7 +260,7 @@ export function HistoryPage({ onClose, initialSpace }: { onClose: () => void; in
           <dl className="hist-sum" aria-label="Resumen">
             {[
               ['Sesiones', resumen.sesiones],
-              ['Uso total', resumen.usoTotal],
+              ['Tiempo con Claude', resumen.tiempo],
               ['Completadas', resumen.completadas],
               ['Fijadas', resumen.fijadas]
             ].map(([rotulo, valor]) => (
