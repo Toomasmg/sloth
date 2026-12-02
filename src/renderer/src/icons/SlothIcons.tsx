@@ -1,11 +1,12 @@
-// Generado desde Iconos.dc.html (grilla 24, trazo 1,6, puntas y uniones redondeadas).
+// Generado desde Iconos.dc.html (grilla 24, puntas y uniones redondeadas).
 // Nodos: círculos rellenos en currentColor. Color = currentColor (lo pone el CSS del contenedor).
 import type { ComponentType, ReactNode } from 'react'
+import { trazoPorTamano } from './trazo'
 
 export interface SlothIconProps {
   /** Lado en px. Por defecto 16. */
   size?: number
-  /** Grosor del trazo en la grilla de 24. Por defecto 1.6 (el del diseño). */
+  /** Grosor del trazo en la grilla de 24. Por defecto sale del tamaño (trazo.ts). */
   strokeWidth?: number
   className?: string
   /** Si se pasa, el ícono es una imagen con nombre accesible; si no, se oculta a lectores de pantalla. */
@@ -14,7 +15,7 @@ export interface SlothIconProps {
 
 function Base({
   size = 16,
-  strokeWidth = 1.6,
+  strokeWidth,
   className,
   title,
   children
@@ -28,7 +29,7 @@ function Base({
       className={className}
       fill="none"
       stroke="currentColor"
-      strokeWidth={strokeWidth}
+      strokeWidth={strokeWidth ?? trazoPorTamano(size)}
       strokeLinecap="round"
       strokeLinejoin="round"
       role={labelled ? 'img' : undefined}
@@ -46,40 +47,23 @@ function Base({
 export function WorkingIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <path d="M12 4a8 8 0 1 1-8 8" />
-      <circle cx="4" cy="12" r="1.9" fill="currentColor" stroke="none" />
-      <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+      <path d="M20 12a8 8 0 0 1-13.7 5.6M4 12a8 8 0 0 1 13.7-5.6M18 3.5v3.8h-3.8M6 20.5v-3.8h3.8" />
     </Base>
   )
 }
 
-/** Te espera */
-export function WaitingIcon(props: SlothIconProps) {
-  return (
-    <Base {...props}>
-      <path d="M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0" />
-      <path d="M12 8v4l2.5 2.5" />
-    </Base>
-  )
-}
+/** Te necesita (reloj de arena) */
+export const WaitingIcon = HourglassIcon
 
-/** Pide permiso */
-export function PermissionIcon(props: SlothIconProps) {
-  return (
-    <Base {...props}>
-      <path d="M12 3.5l7 3v5c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9v-5z" />
-      <path d="M12 8.5v4" />
-      <circle cx="12" cy="15.5" r="1.1" fill="currentColor" stroke="none" />
-    </Base>
-  )
-}
+/** Pide permiso (candado) */
+export const PermissionIcon = LockIcon
 
 /** Listo */
 export function DoneIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <path d="M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0" />
-      <path d="M8.5 12.2l2.4 2.4 4.8-5" />
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="m8.5 12.3 2.5 2.5 4.5-5" />
     </Base>
   )
 }
@@ -88,18 +72,17 @@ export function DoneIcon(props: SlothIconProps) {
 export function ErrorIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <path d="M8.7 3.5h6.6l4.7 4.7v6.6l-4.7 4.7H8.7L4 14.8V8.2z" />
-      <path d="M9.5 9.5l5 5M14.5 9.5l-5 5" />
+      <path d="M12 4 3 19.5h18z" />
+      <path d="M12 10v4M12 16.8h.01" />
     </Base>
   )
 }
 
-/** En pausa */
+/** Libre (círculo punteado) */
 export function IdleIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <path d="M19 14.5A7.5 7.5 0 1 1 9.5 5a6 6 0 0 0 9.5 9.5z" />
-      <path d="M14.5 4h3l-3 3.5h3" />
+      <circle cx="12" cy="12" r="8.5" strokeDasharray="2 3.2" />
     </Base>
   )
 }
@@ -123,9 +106,8 @@ export function SlothMarkIcon(props: SlothIconProps) {
 export function SpaceIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <path d="M4 7a1.5 1.5 0 0 1 1.5-1.5h13A1.5 1.5 0 0 1 20 7v10a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17z" />
-      <path d="M7.5 10l2.5 2.5-2.5 2.5" />
-      <path d="M12.5 15h4" />
+      <rect x="3" y="4" width="18" height="16" rx="3" />
+      <path d="m7.5 9.5 3 2.5-3 2.5M12.5 14.5h4" />
     </Base>
   )
 }
@@ -208,12 +190,12 @@ export function MaximizeIcon(props: SlothIconProps) {
   )
 }
 
-/** Barra lateral */
+/** Panel lateral */
 export function SidebarIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <path d="M4 7a1.5 1.5 0 0 1 1.5-1.5h13A1.5 1.5 0 0 1 20 7v10a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17z" />
-      <path d="M9.5 5.5v13" />
+      <rect x="3.5" y="5" width="17" height="14" rx="3" />
+      <path d="M9.5 5v14" />
     </Base>
   )
 }
@@ -243,8 +225,8 @@ export function MoreIcon(props: SlothIconProps) {
 export function AccountIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <path d="M8.5 9a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0" />
-      <path d="M5 19.5c1.2-3 3.9-4.5 7-4.5s5.8 1.5 7 4.5" />
+      <circle cx="12" cy="8.5" r="3.5" />
+      <path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6" />
     </Base>
   )
 }
@@ -276,10 +258,8 @@ export function MoveAccountIcon(props: SlothIconProps) {
 export function TeamIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <path d="M6 8.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" />
-      <path d="M3.5 19c.8-2.8 2.8-4.3 5.5-4.3s4.7 1.5 5.5 4.3" />
-      <path d="M14 9.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0" />
-      <path d="M15.5 14.8c2.2 0 4 1.3 4.8 3.7" />
+      <circle cx="9" cy="8.5" r="3.2" />
+      <path d="M3.5 19.5c0-3 2.5-5 5.5-5s5.5 2 5.5 5M16 5.5a3 3 0 0 1 0 6M18 14.5c1.7.7 2.5 2.3 2.5 5" />
     </Base>
   )
 }
@@ -288,10 +268,7 @@ export function TeamIcon(props: SlothIconProps) {
 export function ChatIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <path d="M4 7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v6.5a3 3 0 0 1-3 3h-6l-4.5 3.5v-3.5A3 3 0 0 1 4 13.5z" />
-      <circle cx="9" cy="10.25" r="1" fill="currentColor" stroke="none" />
-      <circle cx="12" cy="10.25" r="1" fill="currentColor" stroke="none" />
-      <circle cx="15" cy="10.25" r="1" fill="currentColor" stroke="none" />
+      <path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7.5L5 20.5V17.5A2 2 0 0 1 4 15z" />
     </Base>
   )
 }
@@ -348,15 +325,14 @@ export function InviteIcon(props: SlothIconProps) {
   )
 }
 
-/** Rama */
+/** Ramas */
 export function BranchIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <path d="M7 4v16" />
-      <path d="M7 15c0-4 3-5.5 7-6" />
-      <path d="M14 9c1.5-2.5 4-3.5 6.5-3.5-.3 2.6-1.8 4.6-4.4 5.2-1 .2-1.6-.6-2.1-1.7z" />
-      <circle cx="7" cy="4" r="1.7" fill="currentColor" stroke="none" />
-      <circle cx="7" cy="20" r="1.7" fill="currentColor" stroke="none" />
+      <circle cx="7" cy="5.5" r="2" />
+      <circle cx="7" cy="18.5" r="2" />
+      <circle cx="17" cy="9" r="2" />
+      <path d="M7 7.5v9M17 11c0 4-10 2-10 5.5" />
     </Base>
   )
 }
@@ -375,12 +351,10 @@ export function CommitIcon(props: SlothIconProps) {
 export function PullRequestIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <path d="M4.5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
-      <path d="M6.5 8v8" />
-      <path d="M4.5 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
-      <path d="M15.5 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
-      <path d="M17.5 16V9.5A2.5 2.5 0 0 0 15 7h-4" />
-      <path d="M13 5l-2 2 2 2" />
+      <circle cx="6" cy="5.5" r="2" />
+      <circle cx="6" cy="18.5" r="2" />
+      <circle cx="18" cy="18.5" r="2" />
+      <path d="M6 7.5v9M18 16.5V10a2 2 0 0 0-2-2h-3m2-2.5L13 8l2 2.5" />
     </Base>
   )
 }
@@ -389,10 +363,8 @@ export function PullRequestIcon(props: SlothIconProps) {
 export function ChangesIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <path d="M6 3.5h8l4 4v13H6z" />
-      <path d="M14 3.5v4h4" />
-      <path d="M12 9.5v5M9.5 12h5" />
-      <path d="M9.5 17h5" />
+      <path d="M6.5 3.5h7l4 4v13h-11z" />
+      <path d="M10 12h4M12 10v4M10 17h4" />
     </Base>
   )
 }
@@ -401,9 +373,8 @@ export function ChangesIcon(props: SlothIconProps) {
 export function HistoryIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" />
-      <path d="M4 4.5v3.2h3.2" />
-      <path d="M12 8.5V12l2.5 1.5" />
+      <path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1M3.5 4.5v4h4" />
+      <path d="M12 7.5V12l3 2" />
     </Base>
   )
 }
@@ -437,8 +408,8 @@ export function TemplatesIcon(props: SlothIconProps) {
 export function TicketIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5V14a2 2 0 0 0 0-4z" />
-      <path d="M14.5 6.5V8M14.5 11.25v1.5M14.5 16v1.5" />
+      <path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h13A1.5 1.5 0 0 1 20 8.5V10a2 2 0 0 0 0 4v1.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 15.5V14a2 2 0 0 0 0-4z" />
+      <path d="M14 7v10" strokeDasharray="1.5 3" />
     </Base>
   )
 }
@@ -457,8 +428,8 @@ export function ReportIcon(props: SlothIconProps) {
 export function SearchIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <path d="M4.5 10.5a6 6 0 1 0 12 0a6 6 0 1 0 -12 0" />
-      <path d="M15 15l5 5" />
+      <circle cx="11" cy="11" r="6" />
+      <path d="m20 20-4.5-4.5" />
     </Base>
   )
 }
@@ -484,22 +455,24 @@ export function PaletteIcon(props: SlothIconProps) {
   )
 }
 
-/** Configuración */
+/** Ajustes */
 export function SettingsIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
-      <path d="M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" />
+      <path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h9M17 17h3" />
+      <circle cx="15" cy="7" r="2" />
+      <circle cx="9" cy="12" r="2" />
+      <circle cx="15" cy="17" r="2" />
     </Base>
   )
 }
 
-/** Notificaciones */
+/** Avisos */
 export function BellIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2h-14z" />
-      <path d="M10 20.5a2 2 0 0 0 4 0" />
+      <path d="M6 17v-6a6 6 0 0 1 12 0v6l1.5 2.5h-15z" />
+      <path d="M10 21.5h4" />
     </Base>
   )
 }
@@ -520,9 +493,8 @@ export function UpdateIcon(props: SlothIconProps) {
 export function HelpIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <path d="M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0" />
-      <path d="M9.6 9.5a2.5 2.5 0 0 1 4.8.8c0 1.7-2.4 2.1-2.4 3.7" />
-      <circle cx="12" cy="17" r="1" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M9.7 9.7a2.4 2.4 0 1 1 3.4 2.2c-.7.4-1.1.9-1.1 1.6M12 17h.01" />
     </Base>
   )
 }
@@ -571,13 +543,13 @@ export function SoundIcon(props: SlothIconProps) {
   )
 }
 
-/** Rendimiento (velocímetro) */
+/** Cupo */
 export function GaugeIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
       <path d="M4.5 17a8 8 0 1 1 15 0" />
-      <path d="M12 13l3.5-4" />
-      <circle cx="12" cy="13" r="1.5" fill="currentColor" stroke="none" />
+      <path d="M12 17l3.5-5" />
+      <circle cx="12" cy="17" r="1.2" fill="currentColor" stroke="none" />
     </Base>
   )
 }
@@ -586,7 +558,7 @@ export function GaugeIcon(props: SlothIconProps) {
 export function CloseIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <path d="M6 6l12 12M18 6L6 18" />
+      <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />
     </Base>
   )
 }
@@ -595,8 +567,8 @@ export function CloseIcon(props: SlothIconProps) {
 export function CopyIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.2" />
-      <path d="M15.5 8.5V6.2a2 2 0 0 0-2-2H6.2a2 2 0 0 0-2 2v7.3a2 2 0 0 0 2 2h2.3" />
+      <rect x="9" y="9" width="11" height="11" rx="2.5" />
+      <path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15" />
     </Base>
   )
 }
@@ -630,20 +602,20 @@ export function PlusIcon(props: SlothIconProps) {
   )
 }
 
-/** Desplegar hacia abajo */
+/** Desplegar */
 export function ChevronDownIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <path d="M6 9.5l6 6 6-6" />
+      <path d="m6 9 6 6 6-6" />
     </Base>
   )
 }
 
-/** Desplegar hacia la derecha */
+/** Siguiente */
 export function ChevronRightIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <path d="M9.5 6l6 6-6 6" />
+      <path d="m9 6 6 6-6 6" />
     </Base>
   )
 }
@@ -831,6 +803,87 @@ export function MinusCircleIcon(props: SlothIconProps) {
   )
 }
 
+/** Reloj de arena */
+export function HourglassIcon(props: SlothIconProps) {
+  return (
+    <Base {...props}>
+      <path d="M7 3.5h10M7 20.5h10M8 3.5v3a4 4 0 0 0 1.5 3L12 12l2.5-2.5A4 4 0 0 0 16 6.5v-3M8 20.5v-3a4 4 0 0 1 1.5-3L12 12l2.5 2.5A4 4 0 0 1 16 17.5v3" />
+    </Base>
+  )
+}
+
+/** Candado (permisos) */
+export function LockIcon(props: SlothIconProps) {
+  return (
+    <Base {...props}>
+      <rect x="5" y="11" width="14" height="9.5" rx="3" />
+      <path d="M8 11V8.5a4 4 0 0 1 8 0V11" />
+    </Base>
+  )
+}
+
+/** Celular */
+export function PhoneIcon(props: SlothIconProps) {
+  return (
+    <Base {...props}>
+      <rect x="7" y="3" width="10" height="18" rx="3" />
+      <path d="M11 17.5h2" />
+    </Base>
+  )
+}
+
+/** Dictar */
+export function MicIcon(props: SlothIconProps) {
+  return (
+    <Base {...props}>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M6 11.5a6 6 0 0 0 12 0M12 17.5v3" />
+    </Base>
+  )
+}
+
+/** Código QR */
+export function QrIcon(props: SlothIconProps) {
+  return (
+    <Base {...props}>
+      <rect x="4" y="4" width="6" height="6" rx="1.5" />
+      <rect x="14" y="4" width="6" height="6" rx="1.5" />
+      <rect x="4" y="14" width="6" height="6" rx="1.5" />
+      <path d="M14 14h2.5v2.5M20 14v.01M14 20h2.5M20 17v3" />
+    </Base>
+  )
+}
+
+/** Maletín (trabajo) */
+export function BriefcaseIcon(props: SlothIconProps) {
+  return (
+    <Base {...props}>
+      <rect x="3.5" y="7.5" width="17" height="12" rx="3" />
+      <path d="M9 7.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v1.5M3.5 13h17" />
+    </Base>
+  )
+}
+
+/** Casa (personal) */
+export function HouseIcon(props: SlothIconProps) {
+  return (
+    <Base {...props}>
+      <path d="M4 11.5 12 4.5l8 7M6 10v9.5h12V10M10 19.5v-5h4v5" />
+    </Base>
+  )
+}
+
+/** Órbita (marca) */
+export function OrbitIcon(props: SlothIconProps) {
+  return (
+    <Base {...props}>
+      <ellipse cx="12" cy="12" rx="9.5" ry="3.8" transform="rotate(-30 12 12)" />
+      <ellipse cx="12" cy="12" rx="9.5" ry="3.8" transform="rotate(30 12 12)" />
+      <rect x="8.5" y="8.5" width="7" height="7" rx="2" />
+    </Base>
+  )
+}
+
 export const SLOTH_ICONS = {
   Working: WorkingIcon,
   Waiting: WaitingIcon,
@@ -883,6 +936,14 @@ export const SLOTH_ICONS = {
   Sound: SoundIcon,
   Gauge: GaugeIcon,
   Close: CloseIcon,
+  Hourglass: HourglassIcon,
+  Lock: LockIcon,
+  Phone: PhoneIcon,
+  Mic: MicIcon,
+  Qr: QrIcon,
+  Briefcase: BriefcaseIcon,
+  House: HouseIcon,
+  Orbit: OrbitIcon,
 } as const
 
 export type SlothIconName = keyof typeof SLOTH_ICONS
