@@ -55,6 +55,26 @@ test('normalize limita la cantidad de colores y planes', () => {
   assert.equal(Object.keys(s.accountPlans).length, MAX_ACCOUNT_COLORS)
 })
 
+test('applyPatch: categoría TRABAJO o PERSONAL, vacío o null la quita, otra cosa se rechaza', () => {
+  assert.equal(applyPatch(D, { accountCategorias: { a1: 'TRABAJO' } }).accountCategorias.a1, 'TRABAJO')
+  const con = applyPatch(D, { accountCategorias: { a1: 'PERSONAL' } })
+  assert.deepEqual(applyPatch(con, { accountCategorias: { a1: null } }).accountCategorias, {})
+  assert.deepEqual(applyPatch(con, { accountCategorias: { a1: '' } }).accountCategorias, {})
+  for (const x of ['trabajo', 'OTRA', 3, {}]) assert.throws(() => applyPatch(D, { accountCategorias: { a1: x } }), /TRABAJO o PERSONAL/)
+  assert.throws(() => applyPatch(D, { accountCategorias: { 'a b': 'TRABAJO' } }), /Id/)
+  assert.throws(() => applyPatch(D, { accountCategorias: { a1: 'TRABAJO' } }, { accountExists: () => false }), /no existe/)
+})
+
+test('normalize: un settings.json viejo sin accountCategorias carga con {}, y valores inválidos se descartan', () => {
+  assert.deepEqual(normalize({ theme: 'claro' }).accountCategorias, {})
+  assert.deepEqual(normalize({ accountCategorias: { a: 'TRABAJO', b: 'x', c: 4 } }).accountCategorias, { a: 'TRABAJO' })
+})
+
+test('resetSection cuentas vacía también las categorías', () => {
+  const s = applyPatch(D, { accountCategorias: { a1: 'TRABAJO' } })
+  assert.deepEqual(resetSection(s, 'cuentas').accountCategorias, {})
+})
+
 test('normalize canoniza atajos y descarta los inválidos', () => {
   const s = normalize({ shortcuts: { palette: 'ctrl shift k', new: 'K', help: null } })
   assert.deepEqual(s.shortcuts, { palette: 'Ctrl Shift K' })
@@ -95,6 +115,11 @@ test('applyPatch valida enteros en rango', () => {
 })
 
 test('applyPatch valida listas cerradas y booleanos', () => {
+  assert.equal(D.relevoCupo, true)
+  assert.equal(applyPatch(D, { relevoCupo: false }).relevoCupo, false)
+  assert.throws(() => applyPatch(D, { relevoCupo: 'no' }), /Pasar la sesión/)
+  assert.equal(normalize({ theme: 'claro' }).relevoCupo, true)
+  assert.equal(resetSection(applyPatch(D, { relevoCupo: false }), 'cuentas').relevoCupo, true)
   assert.throws(() => applyPatch(D, { theme: 'rojo' }))
   assert.throws(() => applyPatch(D, { editor: 3 }))
   assert.throws(() => applyPatch(D, { sounds: 'si' }))

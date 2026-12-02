@@ -132,15 +132,15 @@ fn parse_import_en_cuentas_elementos_invalidos_label_faltante_o_larga_y_duplicad
     assert_eq!(
         p.cuentas,
         vec![
-            ExportedAccount { label: "Trabajo".into(), share_setup: true, plan: None, proveedor: None },
-            ExportedAccount { label: "Casa".into(), share_setup: false, plan: None, proveedor: None }
+            ExportedAccount { label: "Trabajo".into(), share_setup: true, plan: None, categoria: None, proveedor: None },
+            ExportedAccount { label: "Casa".into(), share_setup: false, plan: None, categoria: None, proveedor: None }
         ]
     );
 }
 
 #[test]
 fn cuenta_exportada_no_escribe_proveedor_para_claude_conserva_uno_desconocido_y_parse_import_descarta_ids_invalidos() {
-    let e = |extra: Value, plan: Option<&str>| serde_json::to_value(cuenta_exportada(&con(acc("a1", "Trabajo"), extra), plan)).unwrap();
+    let e = |extra: Value, plan: Option<&str>| serde_json::to_value(cuenta_exportada(&con(acc("a1", "Trabajo"), extra), plan, None)).unwrap();
     assert_eq!(e(json!({}), None), json!({ "label": "Trabajo", "shareSetup": true }));
     assert_eq!(e(json!({ "proveedor": "claude" }), Some("Max")), json!({ "label": "Trabajo", "shareSetup": true, "plan": "Max" }));
     assert_eq!(e(json!({ "proveedor": "xx" }), None), json!({ "label": "Trabajo", "shareSetup": true, "proveedor": "xx" }));
@@ -148,6 +148,22 @@ fn cuenta_exportada_no_escribe_proveedor_para_claude_conserva_uno_desconocido_y_
     let p = parse(json!({ "cuentas": [{ "label": "a", "proveedor": "xx" }, { "label": "b", "proveedor": 5 }, { "label": "c", "proveedor": "claude" }, { "label": "d", "proveedor": "x y" }] }));
     let provs: Vec<_> = p.cuentas.iter().map(|c| c.proveedor.as_deref()).collect();
     assert_eq!(provs, vec![Some("xx"), None, None, None]);
+}
+
+#[test]
+fn la_categoria_se_exporta_solo_si_es_valida_y_el_archivo_viejo_queda_igual() {
+    let e = |cat: Option<&str>| serde_json::to_value(cuenta_exportada(&acc("a1", "Trabajo"), None, cat)).unwrap();
+    assert_eq!(e(None), json!({ "label": "Trabajo", "shareSetup": true }));
+    assert_eq!(e(Some("TRABAJO")), json!({ "label": "Trabajo", "shareSetup": true, "categoria": "TRABAJO" }));
+    assert_eq!(e(Some("PERSONAL")), json!({ "label": "Trabajo", "shareSetup": true, "categoria": "PERSONAL" }));
+    assert_eq!(e(Some("otra")), json!({ "label": "Trabajo", "shareSetup": true }));
+}
+
+#[test]
+fn parse_import_conserva_la_categoria_solo_si_es_trabajo_o_personal() {
+    let p = parse(json!({ "cuentas": [{ "label": "a", "categoria": "TRABAJO" }, { "label": "b", "categoria": "PERSONAL" }, { "label": "c", "categoria": "trabajo" }, { "label": "d", "categoria": 3 }, { "label": "e" }] }));
+    let cats: Vec<_> = p.cuentas.iter().map(|c| c.categoria.as_deref()).collect();
+    assert_eq!(cats, vec![Some("TRABAJO"), Some("PERSONAL"), None, None, None]);
 }
 
 #[test]
@@ -646,7 +662,7 @@ fn el_documento_exportado_escribe_las_claves_en_el_orden_del_ts() {
 
 #[test]
 fn cuenta_exportada_conserva_codex_y_no_lleva_carpeta_ni_nada_de_login() {
-    let e = cuenta_exportada(&con(acc("a1", "Trabajo"), json!({ "proveedor": "codex" })), None);
+    let e = cuenta_exportada(&con(acc("a1", "Trabajo"), json!({ "proveedor": "codex" })), None, None);
     assert_eq!(serde_json::to_value(&e).unwrap(), json!({ "label": "Trabajo", "shareSetup": true, "proveedor": "codex" }));
     assert!(!serde_json::to_string(&e).unwrap().contains("secreto"));
     assert_eq!(parse(json!({ "cuentas": [{ "label": "a", "proveedor": "codex" }] })).cuentas[0].proveedor.as_deref(), Some("codex"));

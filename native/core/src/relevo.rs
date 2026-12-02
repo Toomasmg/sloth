@@ -2,6 +2,7 @@
 //! seguir (la persona decide). Solo mira lo que dejó la statusline en `sloth-limites.json`; no lee archivos ni el reloj.
 use crate::features::celular::core::{leer_limites, LimitesLeidos};
 use crate::features::celular::tipos::VentanaLimite;
+use serde_json::Value;
 
 /// Desde este porcentaje (de cualquiera de las dos ventanas) la cuenta se da por frenada.
 pub const UMBRAL_LIMITE: f64 = 99.0;
@@ -11,6 +12,11 @@ pub const UMBRAL_DESTINO: f64 = 90.0;
 pub const FRESCURA_MS: i64 = 15 * 60 * 1000;
 /// Lo único que Sloth escribe en la terminal al relevar: nunca texto que venga de afuera.
 pub const TEXTO_RELEVO: &str = "Continuá donde quedaste.";
+
+/// El ajuste «relevoCupo»: ausente vale que sí (los ajustes viejos no lo tienen).
+pub fn relevo_activo(ajustes: &Value) -> bool {
+    ajustes.get("relevoCupo").and_then(Value::as_bool).unwrap_or(true)
+}
 
 pub struct CuentaRelevo<'a> {
     pub id: &'a str,
@@ -70,6 +76,15 @@ pub fn proponer_relevo(actual: &CuentaRelevo, otras: &[CuentaRelevo], ahora: i64
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn el_relevo_esta_activo_salvo_que_el_ajuste_lo_apague() {
+        assert!(relevo_activo(&serde_json::json!({})));
+        assert!(relevo_activo(&serde_json::json!({ "relevoCupo": true })));
+        assert!(relevo_activo(&serde_json::json!({ "relevoCupo": "no" })));
+        assert!(!relevo_activo(&serde_json::json!({ "relevoCupo": false })));
+        assert!(relevo_activo(&Value::Null));
+    }
 
     const AHORA: i64 = 1_800_000_000_000;
     const FUTURO: i64 = AHORA + 3_600_000;

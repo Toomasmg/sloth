@@ -6,11 +6,11 @@ import { useAhora } from '../../lib/reloj'
 import { useVisiblePolling } from '../../visibility'
 import { useUi } from '../host'
 import { rebaseBlocker } from '../../../../shared/prs'
-import type { OpenBranchMode, OpenBranchResult, PrRow, PrsProblem, PrsSnapshot, PrTarget, RepoPrs } from '../../../../shared/prs'
+import type { ConflictFilesResult, OpenBranchMode, OpenBranchResult, PrRow, PrsProblem, PrsSnapshot, PrTarget, RepoPrs } from '../../../../shared/prs'
 import { DivergedDialog, MergeDialog, RebaseDialog } from './MergeDialog'
 import { PrChips } from '../PrChips'
 import { estadoDeRow } from '../pr-chips'
-import { ago, checksLabel, counts, filterPrs, mergeBlocker, reviewLabel, type PrFilter } from './model'
+import { ago, checkStateLabel, checksLabel, counts, diffLabel, filterPrs, formatDuration, mergeBlocker, reviewLabel, type PrFilter } from './model'
 import { accionPrimaria, filtrarPorGrupo, resumen, type Grupo } from './resumen'
 import { closePrs } from './store'
 
@@ -33,8 +33,6 @@ const GRUPOS: { id: Grupo; label: string }[] = [
   { id: 'corriendo', label: 'Corriendo checks' },
   { id: 'revision', label: 'Esperan tu revisión' }
 ]
-
-// Pendiente de Rust: lista completa de checks con duración, archivos en conflicto, +/− y archivos por PR, y --delete-branch al mergear.
 
 const msg = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
@@ -197,6 +195,7 @@ export function PrsPage(): React.JSX.Element {
                         <PrItem
                           key={pr.number}
                           pr={pr}
+                          repo={repo.repo}
                           rebaseBlocked={rebaseBlocker(pr, liveRepo(repo))}
                           canMerge={repo.mergeMethods.length > 0}
                           loading={opening === `${repo.repo}#${pr.number}`}
@@ -215,7 +214,7 @@ export function PrsPage(): React.JSX.Element {
           </>
         )}
       </div>
-      {dialog?.kind === 'merge' && <MergeDialog repo={dialog.repo} pr={dialog.pr} live={live} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'merge' && <MergeDialog repo={liveRepo(dialog.repo)} pr={dialog.pr} live={live} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'rebase' && <RebaseDialog repo={dialog.repo} pr={dialog.pr} live={live} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'diverged' && (
         <DivergedDialog info={dialog.info} onPick={(mode) => openBranch(dialog.repo, dialog.pr, mode)} onClose={() => setDialog(null)} />
@@ -250,8 +249,55 @@ function Problem({ problem, refreshing, onRefresh }: { problem: NonNullable<PrsP
   return <EmptyState icon={icon} title="Ningún espacio apunta a un repo de GitHub" description="Creá un espacio con la carpeta de un repo que tenga remoto en GitHub y van a aparecer sus PRs." />
 }
 
+const SIN_ARCHIVOS: Record<ConflictFilesResult['motivo'], string> = {
+  'sin-clon': 'No hay un clon local de este repo para comparar: abrí un espacio en el repo.',
+  'limpio-local': 'Según tu clon local no hay conflictos, pero GitHub los ve: puede que tu copia de la base esté vieja. Hacé fetch y volvé a mirar.',
+  'no-se-pudo': 'No pude comparar con tu clon local: falta la base o el commit del PR, o tu git es viejo.',
+  'sin-conflicto': 'GitHub ya no ve conflictos en este PR.',
+  conflicto: 'Git marcó conflicto pero no dijo en qué archivos.'
+}
+
+/** Se pide recién cuando la persona lo quiere ver: lee el clon local, no GitHub. Con `key` del sha, un push nuevo la descarta. */
+function ConflictFiles({ target }: { target: PrTarget }): React.JSX.Element {
+  const ui = useUi()
+  const [res, setRes] = useState<ConflictFilesResult | null>(null)
+  const [loading, setLoading] = useState(false)
+  const load = async (): Promise<void> => {
+    setLoading(true)
+    try {
+      setRes(await ui.invoke<ConflictFilesResult>('feat:prs:conflictFiles', target))
+    } catch (e) {
+      toast({ tone: 'danger', message: msg(e) })
+    } finally {
+      setLoading(false)
+    }
+  }
+  return (
+    <section>
+      <h3>ARCHIVOS EN CONFLICTO</h3>
+      {res === null ? (
+        <Button variant="ghost" size="sm" loading={loading} onClick={() => void load()}>
+          Ver archivos en conflicto
+        </Button>
+      ) : res.files.length === 0 ? (
+        <p>{SIN_ARCHIVOS[res.motivo] ?? SIN_ARCHIVOS['no-se-pudo']}</p>
+      ) : (
+        <>
+          <ul>
+            {res.files.map((f) => (
+              <li key={f}>{f}</li>
+            ))}
+          </ul>
+          <p>Según tu clon local, sin hacer fetch.</p>
+        </>
+      )}
+    </section>
+  )
+}
+
 interface PrItemProps {
   pr: PrRow
+  repo: string
   rebaseBlocked: string | null
   canMerge: boolean
   loading: boolean
@@ -262,13 +308,14 @@ interface PrItemProps {
   onRefresh: () => void
 }
 
-function PrItem({ pr, rebaseBlocked, canMerge, loading, onUrl, onBranch, onRebase, onMerge, onRefresh }: PrItemProps): React.JSX.Element {
+function PrItem({ pr, repo, rebaseBlocked, canMerge, loading, onUrl, onBranch, onRebase, onMerge, onRefresh }: PrItemProps): React.JSX.Element {
   const failUrl = pr.failing[0]?.url ?? null
   const [abierto, setAbierto] = useState(false)
   const detailId = useId()
   const accion = accionPrimaria(pr)
   const blocker = mergeBlocker(pr)
   const review = reviewLabel(pr.review)
+  const diff = diffLabel(pr)
   const mergeDisabled = pr.isDraft || !canMerge
   const mergeMotivo = pr.isDraft ? 'Es un borrador' : canMerge ? undefined : 'El repo no tiene métodos de merge habilitados'
   const queHacer =
@@ -291,6 +338,7 @@ function PrItem({ pr, rebaseBlocked, canMerge, loading, onUrl, onBranch, onRebas
           <Tag>
             {pr.base} ← {pr.head}
           </Tag>
+          {diff && <span className="f-prs-diff">{diff}</span>}
         </div>
       </div>
       <div className="f-prs-state">
@@ -347,21 +395,45 @@ function PrItem({ pr, rebaseBlocked, canMerge, loading, onUrl, onBranch, onRebas
           <section>
             <h3>CHECKS</h3>
             <p>{checksLabel(pr)}</p>
-            {pr.failing.length > 0 && (
+            {pr.checkList.length > 0 ? (
               <ul>
-                {pr.failing.map((f) => (
-                  <li key={f.name}>
-                    <span>{f.name}</span>
-                    {f.url && (
-                      <button type="button" className="f-prs-link" onClick={() => onUrl(f.url!)}>
-                        Ver el fallo
+                {pr.checkList.map((c, i) => (
+                  <li key={i} className="f-prs-check">
+                    <span className={`f-prs-check-state is-${c.state}`}>{checkStateLabel(c.state)}</span>
+                    <span className="f-prs-check-name">{c.name}</span>
+                    {formatDuration(c.durationMs) && <span className="f-prs-check-time">{formatDuration(c.durationMs)}</span>}
+                    {c.url && (
+                      <button type="button" className="f-prs-link" onClick={() => onUrl(c.url!)}>
+                        Ver
                       </button>
                     )}
                   </li>
                 ))}
               </ul>
+            ) : (
+              pr.failing.length > 0 && (
+                <ul>
+                  {pr.failing.map((f, i) => (
+                    <li key={i}>
+                      <span>{f.name}</span>
+                      {f.url && (
+                        <button type="button" className="f-prs-link" onClick={() => onUrl(f.url!)}>
+                          Ver el fallo
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )
             )}
           </section>
+          {diff && (
+            <section>
+              <h3>CAMBIOS</h3>
+              <p>{diff}</p>
+            </section>
+          )}
+          {pr.mergeable === 'conflict' && <ConflictFiles key={pr.headSha} target={{ repo, number: pr.number }} />}
           <section>
             <h3>ESTADO</h3>
             {review && <p>{review}</p>}

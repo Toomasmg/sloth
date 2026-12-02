@@ -30,7 +30,7 @@
   <section class="atencion" id="atencion" aria-label="Lo que te espera">
     <ul class="pedidos" id="pedidos" aria-label="Pedidos de permiso"></ul>
     <ul class="esperan" id="esperan"></ul>
-    <div class="calma" id="calma"><span class="calma-t">Nada te espera</span><span class="calma-s" id="calma-s">Ningún permiso ni pregunta pendiente.</span></div>
+    <div class="calma" id="calma"><svg class="calma-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.3 2.5 2.5 4.5-5"/></svg><div class="calma-txt"><span class="calma-t">Nada te espera</span><span class="calma-s" id="calma-s">Ningún permiso ni pregunta pendiente.</span></div></div>
     <ul class="respondidos" id="respondidos" aria-label="Respondidos desde este celu"></ul>
     <div class="solo-lector" id="aviso-nuevo" aria-live="assertive" aria-atomic="true"></div>
   </section>
@@ -55,7 +55,7 @@
 <section class="term" id="term" role="dialog" aria-modal="true" aria-labelledby="term-nombre" hidden>
   <header class="term-top">
     <button type="button" class="term-volver" id="term-volver" aria-label="Volver a las sesiones"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
-    <span class="term-nombre" id="term-nombre"></span>
+    <div class="term-quien"><span class="term-nombre" id="term-nombre"></span><span class="term-sub" id="term-sub" hidden></span></div>
     <button type="button" class="term-vista" id="term-vista">Vista PC</button>
   </header>
   <div class="term-aviso" id="term-aviso" role="status" hidden></div>

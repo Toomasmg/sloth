@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { rebaseBlocker } from './prs'
+import { deleteBranchBlocker, rebaseBlocker } from './prs'
 import type { PrRow } from './prs'
 
 const row = (over: Partial<PrRow> = {}): PrRow => ({
@@ -24,6 +24,10 @@ const row = (over: Partial<PrRow> = {}): PrRow => ({
   mine: true,
   mergeable: 'yes',
   mergeState: 'CLEAN',
+  additions: 0,
+  deletions: 0,
+  changedFiles: 0,
+  checkList: [],
   ...over
 })
 
@@ -56,4 +60,31 @@ test('rebaseBlocker en un fork depende del permiso del autor', () => {
 test('rebaseBlocker sin rama por defecto conocida (caché viejo) no arriesga', () => {
   const pr = row()
   assert.match(rebaseBlocker(pr, { defaultBranch: null, prs: [pr] }) ?? '', /refrescá/)
+})
+
+test('deleteBranchBlocker deja borrar una rama de trabajo que nadie más usa', () => {
+  const pr = row()
+  assert.equal(deleteBranchBlocker(pr, { defaultBranch: 'main', prs: [pr] }), null)
+})
+
+test('deleteBranchBlocker no deja borrar la rama por defecto ni las protegidas', () => {
+  const def = row({ head: 'trunk' })
+  assert.match(deleteBranchBlocker(def, { defaultBranch: 'trunk', prs: [def] }) ?? '', /por defecto/)
+  for (const head of ['main', 'master', 'staging', 'develop', 'production', 'release']) {
+    const pr = row({ head })
+    assert.match(deleteBranchBlocker(pr, { defaultBranch: 'trunk', prs: [pr] }) ?? '', /protegida/, head)
+  }
+})
+
+test('deleteBranchBlocker no deja borrar una rama de la que salen otros PR ni la de un fork', () => {
+  const pr = row({ number: 1, head: 'feat/base' })
+  const hijo = row({ number: 2, base: 'feat/base', head: 'feat/hijo' })
+  assert.match(deleteBranchBlocker(pr, { defaultBranch: 'main', prs: [pr, hijo] }) ?? '', /Otros PR/)
+  const fork = row({ crossRepo: true, maintainerCanModify: true, head: 'feat/x' })
+  assert.match(deleteBranchBlocker(fork, { defaultBranch: 'main', prs: [fork] }) ?? '', /fork/)
+})
+
+test('deleteBranchBlocker sin rama por defecto conocida no arriesga', () => {
+  const pr = row()
+  assert.match(deleteBranchBlocker(pr, { defaultBranch: null, prs: [pr] }) ?? '', /refrescá/)
 })

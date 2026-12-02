@@ -57,7 +57,9 @@ pub fn por_defecto() -> Objeto {
         "terminal": { "fontSize": 12.5, "fontFamily": "JetBrains Mono", "lineHeight": 1, "cursorStyle": "barra", "cursorBlink": true, "shell": "PowerShell 7", "scrollback": 5000, "dictadoPreciso": false },
         "accountColors": {},
         "accountPlans": {},
+        "accountCategorias": {},
         "accountCupos": {},
+        "relevoCupo": true,
         "openAtLogin": false,
         "confirmClosePanes": true,
         "reopenSpaces": true,
@@ -261,7 +263,7 @@ pub fn aplicar_cambio(actual: &Objeto, patch: &Value, existe_cuenta: Option<&dyn
     revisar_claves(
         p,
         &[
-            "theme", "density", "uiFontSize", "accent", "terminal", "accountColors", "accountPlans", "accountCupos", "openAtLogin", "confirmClosePanes", "reopenSpaces", "keepTerminalsAlive", "confirmQuit", "sleepAfterMin", "editor",
+            "theme", "density", "uiFontSize", "accent", "terminal", "accountColors", "accountPlans", "accountCategorias", "accountCupos", "relevoCupo", "openAtLogin", "confirmClosePanes", "reopenSpaces", "keepTerminalsAlive", "confirmQuit", "sleepAfterMin", "editor",
             "projectsDir", "sounds", "soundName", "noMolestar", "notify", "updateChannel", "lightMode", "shortcuts", "rendimiento",
         ],
         "",
@@ -284,6 +286,7 @@ pub fn aplicar_cambio(actual: &Objeto, patch: &Value, existe_cuenta: Option<&dyn
         poner(&mut next, "accent", Value::String(uno_de(v, &ACCENTS, "El color de acento")?));
     }
     for (k, etiqueta) in [
+        ("relevoCupo", "«Pasar la sesión a otra cuenta»"),
         ("openAtLogin", "«Abrir al iniciar Windows»"),
         ("confirmClosePanes", "«Confirmar al cerrar»"),
         ("reopenSpaces", "«Reabrir los espacios»"),
@@ -415,6 +418,29 @@ pub fn aplicar_cambio(actual: &Objeto, patch: &Value, existe_cuenta: Option<&dyn
             return Err("Demasiados planes de cuenta.".into());
         }
     }
+    if let Some(ca) = p.get("accountCategorias") {
+        let ca = ca.as_object().ok_or("accountCategorias tiene que ser un objeto.")?;
+        let mapa = sub(&mut next, "accountCategorias");
+        for (id, cat) in ca {
+            if !id_de_cuenta_valido(id) {
+                return Err("Id de cuenta inválido.".into());
+            }
+            if cat.is_null() || cat.as_str() == Some("") {
+                mapa.shift_remove(id);
+                continue;
+            }
+            if !matches!(cat.as_str(), Some("TRABAJO" | "PERSONAL")) {
+                return Err("La categoría tiene que ser TRABAJO o PERSONAL.".into());
+            }
+            if !cuenta_ok(id) {
+                return Err("Esa cuenta no existe.".into());
+            }
+            mapa.insert(id.clone(), cat.clone());
+        }
+        if mapa.len() > MAX_ACCOUNT_COLORS {
+            return Err("Demasiadas categorías de cuenta.".into());
+        }
+    }
     if let Some(cu) = p.get("accountCupos") {
         let cu = cu.as_object().ok_or("accountCupos tiene que ser un objeto.")?;
         let mapa = sub(&mut next, "accountCupos");
@@ -467,7 +493,7 @@ pub fn normalizar(raw: &Value) -> Objeto {
         }
     };
     for k in [
-        "theme", "density", "uiFontSize", "accent", "openAtLogin", "confirmClosePanes", "reopenSpaces", "keepTerminalsAlive", "confirmQuit", "sleepAfterMin", "editor", "projectsDir", "sounds", "soundName", "noMolestar", "updateChannel",
+        "theme", "density", "uiFontSize", "accent", "relevoCupo", "openAtLogin", "confirmClosePanes", "reopenSpaces", "keepTerminalsAlive", "confirmQuit", "sleepAfterMin", "editor", "projectsDir", "sounds", "soundName", "noMolestar", "updateChannel",
         "lightMode",
     ] {
         if let Some(v) = src.get(k) {
@@ -493,7 +519,7 @@ pub fn normalizar(raw: &Value) -> Objeto {
             }
         }
     }
-    for (grupo, tope) in [("accountColors", MAX_ACCOUNT_COLORS), ("accountPlans", MAX_ACCOUNT_COLORS), ("accountCupos", MAX_ACCOUNT_COLORS), ("shortcuts", MAX_SHORTCUTS)] {
+    for (grupo, tope) in [("accountColors", MAX_ACCOUNT_COLORS), ("accountPlans", MAX_ACCOUNT_COLORS), ("accountCategorias", MAX_ACCOUNT_COLORS), ("accountCupos", MAX_ACCOUNT_COLORS), ("shortcuts", MAX_SHORTCUTS)] {
         if let Some(Value::Object(g)) = src.get(grupo) {
             for (id, v) in g.iter().take(tope) {
                 intentar(&mut out, json!({ grupo: { id: v } }));
@@ -515,7 +541,7 @@ pub fn restaurar_seccion(actual: &Objeto, seccion: &Value) -> Result<Objeto, Str
     match seccion.as_str() {
         Some("apariencia") => copiar(&mut next, &["theme", "density", "uiFontSize", "accent", "lightMode"]),
         Some("terminal") => copiar(&mut next, &["terminal"]),
-        Some("cuentas") => copiar(&mut next, &["accountColors", "accountPlans", "accountCupos"]),
+        Some("cuentas") => copiar(&mut next, &["accountColors", "accountPlans", "accountCategorias", "accountCupos", "relevoCupo"]),
         Some("general") => copiar(&mut next, &["reopenSpaces", "keepTerminalsAlive", "confirmQuit", "sleepAfterMin", "openAtLogin", "confirmClosePanes", "editor", "projectsDir"]),
         Some("notif") => copiar(&mut next, &["notify", "noMolestar", "sounds", "soundName"]),
         Some("atajos") => copiar(&mut next, &["shortcuts"]),

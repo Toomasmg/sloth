@@ -16,6 +16,8 @@ pub const STALE_MS: u64 = 30_000;
 pub const AUTH_TTL_MS: u64 = 5 * 60_000;
 pub const PARALELO: usize = 4;
 const MAX_FALLANDO: usize = 5;
+const MAX_CHECKS: usize = 50;
+const MAX_CONFLICTOS: usize = 50;
 const MAX_PR: i64 = 10_000_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,6 +81,24 @@ pub struct CheckPr {
     pub url: Option<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum EstadoCheck {
+    Ok,
+    Fail,
+    Pending,
+}
+
+/// Un check del último commit del PR, con lo que hace falta para listarlo con su duración.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CheckDetalle {
+    pub name: String,
+    pub url: Option<String>,
+    pub state: EstadoCheck,
+    pub duration_ms: Option<u64>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct ConteoChecks {
     pub ok: u32,
@@ -109,6 +129,15 @@ pub struct FilaPr {
     pub mine: bool,
     pub mergeable: Mergeable,
     pub merge_state: String,
+    // Lo que sigue se sumó después: el prs.json viejo no lo trae y tiene que seguir leyéndose.
+    #[serde(default)]
+    pub additions: u32,
+    #[serde(default)]
+    pub deletions: u32,
+    #[serde(default)]
+    pub changed_files: u32,
+    #[serde(default)]
+    pub check_list: Vec<CheckDetalle>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -250,10 +279,10 @@ pub const PRS_QUERY: &str = concat!(
     "mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed defaultBranchRef{name} ",
     "pullRequests(states:OPEN,first:30,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{",
     "id number title url isDraft baseRefName headRefName isCrossRepository maintainerCanModify updatedAt author{login} ",
-    "mergeable mergeStateStatus reviewDecision ",
+    "mergeable mergeStateStatus reviewDecision additions deletions changedFiles ",
     "reviewRequests(first:20){nodes{requestedReviewer{... on User{login}}}} ",
     "commits(last:1){nodes{commit{oid statusCheckRollup{state contexts(first:50){nodes{__typename ",
-    "... on CheckRun{name status conclusion detailsUrl} ... on StatusContext{context state targetUrl}}}}}}}",
+    "... on CheckRun{name status conclusion detailsUrl startedAt completedAt} ... on StatusContext{context state targetUrl}}}}}}}",
     "}}}}"
 );
 
@@ -285,6 +314,14 @@ pub struct ResumenChecks {
     pub state: EstadoChecks,
     pub counts: ConteoChecks,
     pub failing: Vec<CheckPr>,
+    pub lista: Vec<CheckDetalle>,
+}
+
+/// Lo que tardó un CheckRun; nunca negativo ni inventado si falta una de las dos fechas.
+fn duracion_ms(o: &Map<String, Value>) -> Option<u64> {
+    let fecha = |k: &str| o.get(k).and_then(Value::as_str).and_then(crate::usage::parsear_iso_ms);
+    let (ini, fin) = (fecha("startedAt")?, fecha("completedAt")?);
+    u64::try_from(fin.checked_sub(ini)?).ok()
 }
 
 /// `rollup` es statusCheckRollup.state, que cubre todos los checks aunque solo se lean los primeros contextos.
@@ -297,10 +334,13 @@ pub fn resumir_checks(contextos: &[Value], rollup: Option<&Value>) -> ResumenChe
     }
     let mut counts = ConteoChecks::default();
     let mut failing = Vec::new();
+    let mut lista = Vec::new();
     for c in contextos {
         let Some(o) = c.as_object() else { continue };
         let tipo = o.get("__typename").and_then(Value::as_str);
+        let mut duracion = None;
         let (clase, nombre, url) = if tipo == Some("CheckRun") {
+            duracion = duracion_ms(o);
             let clase = if o.get("status").and_then(Value::as_str) != Some("COMPLETED") {
                 Clase::Pending
             } else if o.get("conclusion").and_then(Value::as_str).is_some_and(|c| CONCLUSIONES_FALLIDAS.contains(&c)) {
@@ -325,8 +365,18 @@ pub fn resumir_checks(contextos: &[Value], rollup: Option<&Value>) -> ResumenChe
             Clase::Fail => counts.fail += 1,
             Clase::Pending => counts.pending += 1,
         }
+        let nombre = if nombre.is_empty() { "check".to_string() } else { nombre };
+        if lista.len() < MAX_CHECKS {
+            let state = match clase {
+                Clase::Ok => EstadoCheck::Ok,
+                Clase::Fail => EstadoCheck::Fail,
+                Clase::Pending => EstadoCheck::Pending,
+            };
+            // Un check sin terminar no tiene duración: el reloj de GitHub todavía corre.
+            lista.push(CheckDetalle { name: nombre.clone(), url: url.clone(), state, duration_ms: if clase == Clase::Pending { None } else { duracion } });
+        }
         if clase == Clase::Fail && failing.len() < MAX_FALLANDO {
-            failing.push(CheckPr { name: if nombre.is_empty() { "check".into() } else { nombre }, url });
+            failing.push(CheckPr { name: nombre, url });
         }
     }
     let mut state = if counts.fail > 0 {
@@ -343,7 +393,11 @@ pub fn resumir_checks(contextos: &[Value], rollup: Option<&Value>) -> ResumenChe
         Some("PENDING") | Some("EXPECTED") if state != EstadoChecks::Fail => state = EstadoChecks::Pending,
         _ => {}
     }
-    ResumenChecks { state, counts, failing }
+    ResumenChecks { state, counts, failing, lista }
+}
+
+fn contador(v: Option<&Value>) -> u32 {
+    entero(v).and_then(|n| u32::try_from(n).ok()).unwrap_or(0)
 }
 
 fn review_de(v: Option<&Value>) -> EstadoReview {
@@ -394,6 +448,10 @@ fn fila_de_nodo(n: &Value, repo: &str, login: &str) -> Option<(FilaPr, String)> 
         checks: checks.state,
         check_counts: checks.counts,
         failing: checks.failing,
+        additions: contador(o.get("additions")),
+        deletions: contador(o.get("deletions")),
+        changed_files: contador(o.get("changedFiles")),
+        check_list: checks.lista,
         review: review_de(o.get("reviewDecision")),
         review_requested_from_me: pedida_a_mi,
         mergeable: mergeable_de(o.get("mergeable")),
@@ -454,7 +512,8 @@ pub fn head_visto(actual: &str, visto: &Value) -> Result<String, String> {
     Ok(v.to_string())
 }
 
-pub fn args_de_merge(t: &PrTarget, metodo: &str, head_sha: &str) -> Result<Vec<String>, String> {
+/// `borrar_rama` suma `--delete-branch`: quien llama tiene que haber pasado antes por `puede_borrar_rama`.
+pub fn args_de_merge(t: &PrTarget, metodo: &str, head_sha: &str, borrar_rama: bool) -> Result<Vec<String>, String> {
     if !repo_valido(&t.repo) || !(1..=MAX_PR).contains(&i64::from(t.number)) {
         return Err(if repo_valido(&t.repo) { "Número de PR inválido.".into() } else { "Repo inválido.".into() });
     }
@@ -464,7 +523,41 @@ pub fn args_de_merge(t: &PrTarget, metodo: &str, head_sha: &str) -> Result<Vec<S
     if !re_sha().is_match(head_sha) {
         return Err("Commit del PR inválido.".into());
     }
-    Ok(["pr", "merge"].iter().map(|s| s.to_string()).chain([t.number.to_string(), "--repo".into(), t.repo.clone(), format!("--{metodo}"), "--match-head-commit".into(), head_sha.into()]).collect())
+    let mut args: Vec<String> = ["pr", "merge"]
+        .iter()
+        .map(|s| s.to_string())
+        .chain([t.number.to_string(), "--repo".into(), t.repo.clone(), format!("--{metodo}"), "--match-head-commit".into(), head_sha.into()])
+        .collect();
+    if borrar_rama {
+        args.push("--delete-branch".into());
+    }
+    Ok(args)
+}
+
+/// El estado real del PR: si `gh pr merge --delete-branch` falla, así se sabe si mergeó antes de fallar al borrar la rama.
+pub fn args_de_estado_pr(t: &PrTarget) -> Result<Vec<String>, String> {
+    if !repo_valido(&t.repo) || !(1..=MAX_PR).contains(&i64::from(t.number)) {
+        return Err(if repo_valido(&t.repo) { "Número de PR inválido.".into() } else { "Repo inválido.".into() });
+    }
+    Ok(["pr", "view"].iter().map(|s| s.to_string()).chain([t.number.to_string(), "--repo".into(), t.repo.clone(), "--json".into(), "state".into()]).collect())
+}
+
+/// Solo `MERGED` cuenta: ante cualquier otra respuesta el merge se trata como fallido.
+pub fn pr_mergeado(salida: &str) -> bool {
+    serde_json::from_str::<Value>(salida).ok().and_then(|v| v.get("state").and_then(Value::as_str).map(|s| s == "MERGED")).unwrap_or(false)
+}
+
+/// Lo que el usuario tildó en el diálogo de merge. Nada o `null` es todo apagado.
+pub fn borrar_rama_pedido(opciones: &Value) -> Result<bool, String> {
+    match opciones {
+        Value::Null => Ok(false),
+        Value::Object(o) => match o.get("deleteBranch") {
+            None | Some(Value::Null) => Ok(false),
+            Some(Value::Bool(b)) => Ok(*b),
+            Some(_) => Err("Opción inválida.".into()),
+        },
+        _ => Err("Opción inválida.".into()),
+    }
 }
 
 pub const MUTACION_ACTUALIZAR_RAMA: &str = "mutation($id:ID!,$sha:GitObjectID!){updatePullRequestBranch(input:{pullRequestId:$id,expectedHeadOid:$sha,updateMethod:REBASE}){pullRequest{number}}}";
@@ -534,6 +627,7 @@ pub fn rama_libre(numero: u32, ramas: &HashSet<String>) -> Result<String, String
     Err(format!("Ya hay demasiadas ramas pr-{numero}: borrá alguna."))
 }
 
+// Misma lista que PROTECTED_BRANCHES de src/shared/prs.ts: si cambia una, cambia la otra.
 const RAMAS_PROTEGIDAS: [&str; 6] = ["main", "master", "staging", "develop", "production", "release"];
 
 /// Por qué no se ofrece el rebase en GitHub de este PR, o None si se puede.
@@ -554,6 +648,148 @@ pub fn bloqueo_de_rebase(pr: &FilaPr, repo: &RepoPrs) -> Option<String> {
         return Some(format!("Otros PR salen de {}.", pr.head));
     }
     None
+}
+
+/// Por qué no se borra la rama de este PR al mergear (con el texto que ve el usuario), o `Ok` si no hay nada en contra.
+/// Mira solo lo que ya se sabe; el handler completa con lo que dice GitHub en el momento (`rama_protegida`, `hay_prs_sobre_rama`).
+pub fn puede_borrar_rama(pr: &FilaPr, repo: &RepoPrs) -> Result<(), String> {
+    let no = |motivo: String| Err(format!("No borro esa rama: {motivo}."));
+    if pr.cross_repo {
+        return no("el PR viene de un fork".into());
+    }
+    if !nombre_de_rama_valido(&pr.head) {
+        return no("tiene un nombre que no puedo usar".into());
+    }
+    let Some(por_defecto) = repo.default_branch.as_deref().filter(|d| !d.is_empty()) else {
+        return no("no sé cuál es la rama por defecto del repo, refrescá".into());
+    };
+    if pr.head == por_defecto {
+        return no(format!("{} es la rama por defecto del repo", pr.head));
+    }
+    if RAMAS_PROTEGIDAS.contains(&pr.head.as_str()) {
+        return no(format!("{} es una rama protegida", pr.head));
+    }
+    if repo.prs.iter().any(|p| p.number != pr.number && p.base == pr.head) {
+        return no(format!("otros PR salen de {}", pr.head));
+    }
+    Ok(())
+}
+
+/// Escapa lo que no es seguro en una ruta de URL; las barras de la rama quedan como están.
+fn escapar_ruta(s: &str) -> String {
+    s.bytes().fold(String::new(), |mut out, b| {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_' | b'~' | b'/') {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+        out
+    })
+}
+
+/// `gh api` de la rama: GitHub dice si tiene reglas de protección (campo `protected`).
+pub fn args_de_rama_protegida(repo: &str, rama: &str) -> Result<Vec<String>, String> {
+    if !repo_valido(repo) || !nombre_de_rama_valido(rama) {
+        return Err("Rama inválida.".into());
+    }
+    Ok(vec!["api".into(), format!("repos/{repo}/branches/{}", escapar_ruta(rama))])
+}
+
+/// Si GitHub no contesta algo claro, la rama se trata como protegida.
+pub fn rama_protegida(salida: &str) -> bool {
+    serde_json::from_str::<Value>(salida).ok().and_then(|v| v.get("protected").and_then(Value::as_bool)) != Some(false)
+}
+
+/// PR abiertos cuya base es la rama: borrarla los cerraría.
+pub fn args_de_prs_sobre_rama(repo: &str, rama: &str) -> Result<Vec<String>, String> {
+    if !repo_valido(repo) || !nombre_de_rama_valido(rama) {
+        return Err("Rama inválida.".into());
+    }
+    Ok(["pr", "list", "--repo", repo, "--base", rama, "--state", "open", "--limit", "1", "--json", "number"].iter().map(|s| s.to_string()).collect())
+}
+
+/// `None` si la respuesta no es una lista: sin saberlo, no se borra nada.
+pub fn hay_prs_sobre_rama(salida: &str) -> Option<bool> {
+    serde_json::from_str::<Value>(salida).ok()?.as_array().map(|a| !a.is_empty())
+}
+
+fn re_login_gh() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$").unwrap())
+}
+
+/// Un login como lo acepta GitHub: no empieza ni termina con guion, así nunca parece una opción de gh.
+pub fn login_valido(v: &Value) -> Result<String, String> {
+    match v.as_str() {
+        Some(s) if re_login_gh().is_match(s) => Ok(s.to_string()),
+        _ => Err("Usuario de GitHub inválido.".into()),
+    }
+}
+
+/// Pedir review se hace sobre un PR propio y a otra persona.
+pub fn revisor_permitido(pr: &FilaPr, login: &str) -> Result<(), String> {
+    if !pr.mine {
+        return Err("Solo se pide review sobre un PR tuyo.".into());
+    }
+    if pr.author.eq_ignore_ascii_case(login) {
+        return Err("No se le puede pedir review a quien abrió el PR.".into());
+    }
+    Ok(())
+}
+
+pub fn args_de_review(t: &PrTarget, login: &str) -> Result<Vec<String>, String> {
+    if !repo_valido(&t.repo) || !(1..=MAX_PR).contains(&i64::from(t.number)) {
+        return Err(if repo_valido(&t.repo) { "Número de PR inválido.".into() } else { "Repo inválido.".into() });
+    }
+    if !re_login_gh().is_match(login) {
+        return Err("Usuario de GitHub inválido.".into());
+    }
+    Ok(["pr", "edit"].iter().map(|s| s.to_string()).chain([t.number.to_string(), "--repo".into(), t.repo.clone(), "--add-reviewer".into(), login.into()]).collect())
+}
+
+/// `git merge-tree` del head del PR contra la base que ya tiene el clon local (sin hacer fetch).
+pub fn args_de_conflictos(base: &str, head_sha: &str) -> Result<Vec<String>, String> {
+    if !nombre_de_rama_valido(base) || !re_sha().is_match(head_sha) {
+        return Err("PR inválido.".into());
+    }
+    Ok(["merge-tree", "--write-tree", "--name-only"].iter().map(|s| s.to_string()).chain([format!("origin/{base}"), head_sha.to_string()]).collect())
+}
+
+fn ruta_relativa_segura(r: &str) -> bool {
+    let b = r.as_bytes();
+    let unidad = b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':';
+    !r.is_empty() && !r.starts_with('/') && !r.starts_with('\\') && !unidad && !r.chars().any(char::is_control) && !r.split(['/', '\\']).any(|p| p == "..")
+}
+
+/// Archivos en conflicto de `merge-tree --write-tree --name-only`: la primera línea es el árbol resultante, después van los
+/// archivos hasta la línea en blanco y el resto son mensajes. Con conflictos sale con 1; cualquier otro código (limpio, git
+/// viejo, commit que no está en el clon) no da lista.
+pub fn archivos_en_conflicto(code: i32, salida: &str) -> Vec<String> {
+    if code != 1 {
+        return Vec::new();
+    }
+    let mut out: Vec<String> = Vec::new();
+    for l in salida.split('\n').map(|l| l.trim_end_matches('\r')).skip(1) {
+        if l.is_empty() {
+            break;
+        }
+        if ruta_relativa_segura(l) && !out.iter().any(|o| o == l) {
+            out.push(l.to_string());
+            if out.len() == MAX_CONFLICTOS {
+                break;
+            }
+        }
+    }
+    out
+}
+
+/// Por qué `archivos_en_conflicto` dio lo que dio: con la base local vieja, `merge-tree` da limpio aunque GitHub diga que hay conflicto.
+pub fn motivo_de_conflictos(code: i32) -> &'static str {
+    match code {
+        1 => "conflicto",
+        0 => "limpio-local",
+        _ => "no-se-pudo",
+    }
 }
 
 // ---------- decisiones de la función ----------
@@ -600,9 +836,10 @@ pub fn metodo_de(repo: &RepoPrs, fila: &FilaPr, metodo: &Value) -> Result<Metodo
     Ok(m)
 }
 
-/// Solo se abre el link del PR o el de uno de sus checks fallidos, y solo https.
+/// Solo se abre el link del PR o el de uno de sus checks, y solo https.
 pub fn url_permitida<'a>(fila: &FilaPr, url: &'a Value) -> Result<&'a str, String> {
-    let permitida = url.as_str().filter(|u| *u == fila.url || fila.failing.iter().any(|f| f.url.as_deref() == Some(u)));
+    let es_de_un_check = |u: &str| fila.failing.iter().any(|f| f.url.as_deref() == Some(u)) || fila.check_list.iter().any(|c| c.url.as_deref() == Some(u));
+    let permitida = url.as_str().filter(|u| *u == fila.url || es_de_un_check(u));
     let Some(u) = permitida else { return Err("Ese link no es de este PR.".into()) };
     if !u.starts_with("https://") {
         return Err("Solo se abren links https.".into());
@@ -611,11 +848,15 @@ pub fn url_permitida<'a>(fila: &FilaPr, url: &'a Value) -> Result<&'a str, Strin
 }
 
 /// `gh pr merge …` tal cual se le muestra al usuario para que lo corra a mano.
-pub fn comando_de_merge(repo: &RepoPrs, fila: &FilaPr, target: &PrTarget, metodo: &Value, visto: &Value) -> Result<Vec<String>, String> {
+pub fn comando_de_merge(repo: &RepoPrs, fila: &FilaPr, target: &PrTarget, metodo: &Value, visto: &Value, opciones: &Value) -> Result<Vec<String>, String> {
     let m = metodo_de(repo, fila, metodo)?;
     let head = head_visto(&fila.head_sha, visto)?;
+    let borrar = borrar_rama_pedido(opciones)?;
+    if borrar {
+        puede_borrar_rama(fila, repo)?;
+    }
     let mut v = vec!["gh".to_string()];
-    v.extend(args_de_merge(target, m.como_texto(), &head)?);
+    v.extend(args_de_merge(target, m.como_texto(), &head, borrar)?);
     Ok(v)
 }
 
@@ -934,7 +1175,7 @@ mod tests {
 
     #[test]
     fn checks_sin_checks_es_none() {
-        assert_eq!(resumir_checks(&[], None), ResumenChecks { state: EstadoChecks::None, counts: ConteoChecks::default(), failing: vec![] });
+        assert_eq!(resumir_checks(&[], None), ResumenChecks { state: EstadoChecks::None, counts: ConteoChecks::default(), failing: vec![], lista: vec![] });
     }
 
     #[test]
@@ -985,7 +1226,7 @@ mod tests {
             "id": "PR_kwABC", "number": 1, "title": "Arreglo", "url": "https://github.com/o/r/pull/1", "isDraft": false,
             "baseRefName": "staging", "headRefName": "fix/algo", "isCrossRepository": false, "updatedAt": "2026-11-16T10:00:00Z",
             "author": { "login": "yo" }, "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN", "reviewDecision": "APPROVED",
-            "reviewRequests": { "nodes": [] },
+            "additions": 12, "deletions": 3, "changedFiles": 2, "reviewRequests": { "nodes": [] },
             "commits": { "nodes": [{ "commit": { "oid": SHA, "statusCheckRollup": { "state": "SUCCESS", "contexts": { "nodes": [] } } } }] }
         });
         for (k, v) in extra.as_object().unwrap() {
@@ -1028,6 +1269,15 @@ mod tests {
         assert_eq!(b.mergeable, Mergeable::Conflict);
         assert_eq!(b.head_sha, SHA2);
         assert_eq!(a.merge_state, "CLEAN");
+        assert_eq!((a.additions, a.deletions, a.changed_files), (12, 3, 2));
+        assert!(a.check_list.is_empty());
+    }
+
+    #[test]
+    fn los_contadores_raros_o_ausentes_quedan_en_cero() {
+        let v = pr(json!({ "additions": -4, "deletions": "x", "changedFiles": null }));
+        let f = fila_de_nodo(&v, "o/r", "yo").unwrap().0;
+        assert_eq!((f.additions, f.deletions, f.changed_files), (0, 0, 0));
     }
 
     #[test]
@@ -1051,13 +1301,219 @@ mod tests {
     #[test]
     fn el_merge_nunca_fuerza_y_pasa_el_commit_a_match_head_commit() {
         let t = PrTarget { repo: "o/r".into(), number: 7 };
-        let args = args_de_merge(&t, "squash", SHA).unwrap();
+        let args = args_de_merge(&t, "squash", SHA, false).unwrap();
         assert_eq!(args, ["pr", "merge", "7", "--repo", "o/r", "--squash", "--match-head-commit", SHA]);
         for f in ["--admin", "--auto", "--delete-branch"] {
-            assert!(!args.iter().any(|a| a == f));
+            assert!(!args.iter().any(|a| a == f), "{f}");
         }
-        assert!(args_de_merge(&t, "squash", "HEAD").is_err());
-        assert!(args_de_merge(&t, "forzado", SHA).is_err());
+        assert!(args_de_merge(&t, "squash", "HEAD", false).is_err());
+        assert!(args_de_merge(&t, "forzado", SHA, false).is_err());
+    }
+
+    #[test]
+    fn borrar_la_rama_solo_suma_ese_flag_y_nunca_admin_ni_auto() {
+        let t = PrTarget { repo: "o/r".into(), number: 7 };
+        let args = args_de_merge(&t, "rebase", SHA, true).unwrap();
+        assert_eq!(args, ["pr", "merge", "7", "--repo", "o/r", "--rebase", "--match-head-commit", SHA, "--delete-branch"]);
+        for f in ["--admin", "--auto"] {
+            assert!(!args.iter().any(|a| a == f), "{f}");
+        }
+    }
+
+    #[test]
+    fn borrar_rama_pedido_es_falso_salvo_que_el_usuario_lo_tilde() {
+        assert_eq!(borrar_rama_pedido(&Value::Null), Ok(false));
+        assert_eq!(borrar_rama_pedido(&json!({})), Ok(false));
+        assert_eq!(borrar_rama_pedido(&json!({ "deleteBranch": false })), Ok(false));
+        assert_eq!(borrar_rama_pedido(&json!({ "deleteBranch": true })), Ok(true));
+        for malo in [json!({ "deleteBranch": "true" }), json!({ "deleteBranch": 1 }), json!(true), json!("si"), json!([true])] {
+            assert_eq!(borrar_rama_pedido(&malo).unwrap_err(), "Opción inválida.", "{malo}");
+        }
+    }
+
+    #[test]
+    fn la_rama_se_borra_solo_si_no_es_protegida_ni_por_defecto_ni_de_un_fork_ni_base_de_otro_pr() {
+        let a = fila(1, "staging", "fix/a");
+        assert_eq!(puede_borrar_rama(&a, &repo_con(vec![a.clone()])), Ok(()));
+        let motivo = |f: &FilaPr, r: &RepoPrs| puede_borrar_rama(f, r).unwrap_err();
+        let en_main = fila(2, "staging", "main");
+        assert_eq!(motivo(&en_main, &repo_con(vec![en_main.clone()])), "No borro esa rama: main es la rama por defecto del repo.");
+        let en_staging = fila(3, "main", "staging");
+        assert_eq!(motivo(&en_staging, &repo_con(vec![en_staging.clone()])), "No borro esa rama: staging es una rama protegida.");
+        for protegida in ["master", "develop", "production", "release"] {
+            let f = fila(4, "main", protegida);
+            assert!(motivo(&f, &repo_con(vec![f.clone()])).contains("protegida"), "{protegida}");
+        }
+        let b = fila(5, "fix/a", "fix/b");
+        assert_eq!(motivo(&a, &repo_con(vec![a.clone(), b])), "No borro esa rama: otros PR salen de fix/a.");
+        let mut fork = a.clone();
+        fork.cross_repo = true;
+        assert!(motivo(&fork, &repo_con(vec![fork.clone()])).contains("fork"));
+        let mut sin_defecto = repo_con(vec![a.clone()]);
+        sin_defecto.default_branch = None;
+        assert!(motivo(&a, &sin_defecto).contains("rama por defecto"));
+        let rara = fila(6, "main", "a b");
+        assert!(motivo(&rara, &repo_con(vec![rara.clone()])).contains("nombre"));
+    }
+
+    #[test]
+    fn la_rama_protegida_o_dudosa_segun_github_no_se_borra() {
+        assert!(!rama_protegida(r#"{"name":"fix/a","protected":false}"#));
+        assert!(rama_protegida(r#"{"name":"fix/a","protected":true}"#));
+        assert!(rama_protegida(r#"{"message":"Branch not found"}"#));
+        assert!(rama_protegida("no es json"));
+        assert!(rama_protegida(""));
+        assert_eq!(args_de_rama_protegida("o/r", "fix/a b").unwrap_err(), "Rama inválida.");
+        assert_eq!(args_de_rama_protegida("o/r", "fix/a#1").unwrap(), ["api", "repos/o/r/branches/fix/a%231"]);
+        assert!(args_de_rama_protegida("o/r;x", "a").is_err());
+        assert!(args_de_rama_protegida("o/r", "-x").is_err());
+    }
+
+    #[test]
+    fn los_pr_encima_de_la_rama_se_preguntan_a_github_con_args_separados() {
+        let a = args_de_prs_sobre_rama("o/r", "fix/a").unwrap();
+        assert_eq!(a, ["pr", "list", "--repo", "o/r", "--base", "fix/a", "--state", "open", "--limit", "1", "--json", "number"]);
+        assert!(args_de_prs_sobre_rama("o/r", "--help").is_err());
+        assert_eq!(hay_prs_sobre_rama("[]"), Some(false));
+        assert_eq!(hay_prs_sobre_rama(r#"[{"number":3}]"#), Some(true));
+        assert_eq!(hay_prs_sobre_rama("{}"), None);
+        assert_eq!(hay_prs_sobre_rama(""), None);
+    }
+
+    #[test]
+    fn el_login_de_github_se_valida_estricto() {
+        for ok in ["ana", "Ana-Perez", "a", "a1-b2", &"a".repeat(39)] {
+            assert_eq!(login_valido(&json!(ok)).as_deref(), Ok(ok), "{ok}");
+        }
+        for mal in ["", "-ana", "ana-", "a b", "ana;rm", "--add-reviewer", "ana\nx", "ana@x", "ñandu", "ana[bot]", &"a".repeat(40)] {
+            assert!(login_valido(&json!(mal)).is_err(), "{mal}");
+        }
+        assert!(login_valido(&json!(7)).is_err());
+        assert!(login_valido(&Value::Null).is_err());
+    }
+
+    #[test]
+    fn pedir_review_arma_los_args_sin_shell_y_rechaza_lo_raro() {
+        let t = PrTarget { repo: "o/r".into(), number: 9 };
+        assert_eq!(args_de_review(&t, "ana").unwrap(), ["pr", "edit", "9", "--repo", "o/r", "--add-reviewer", "ana"]);
+        assert!(args_de_review(&t, "-ana").is_err());
+        assert!(args_de_review(&t, "ana,otra").is_err());
+        assert!(args_de_review(&PrTarget { repo: "o/r;x".into(), number: 9 }, "ana").is_err());
+        assert!(args_de_review(&PrTarget { repo: "o/r".into(), number: 0 }, "ana").is_err());
+    }
+
+    #[test]
+    fn el_review_se_pide_sobre_un_pr_propio_y_a_otra_persona() {
+        let f = fila(1, "staging", "fix/a");
+        assert!(f.mine);
+        assert_eq!(revisor_permitido(&f, "ana"), Ok(()));
+        assert_eq!(revisor_permitido(&f, "YO").unwrap_err(), "No se le puede pedir review a quien abrió el PR.");
+        let mut ajeno = f;
+        ajeno.mine = false;
+        assert_eq!(revisor_permitido(&ajeno, "ana").unwrap_err(), "Solo se pide review sobre un PR tuyo.");
+    }
+
+    #[test]
+    fn los_conflictos_se_piden_con_la_base_local_y_el_commit_del_pr() {
+        assert_eq!(args_de_conflictos("staging", SHA).unwrap(), ["merge-tree", "--write-tree", "--name-only", "origin/staging", SHA]);
+        assert!(args_de_conflictos("--x", SHA).is_err());
+        assert!(args_de_conflictos("staging", "HEAD").is_err());
+        assert!(args_de_conflictos("a b", SHA).is_err());
+    }
+
+    #[test]
+    fn archivos_en_conflicto_lee_las_lineas_tras_el_arbol_hasta_el_blanco() {
+        let con = "4a5b6c\nsrc/a.rs\nREADME.md\nsrc/a.rs\n\nAuto-merging src/a.rs\nCONFLICT (content): Merge conflict in src/a.rs\n";
+        assert_eq!(archivos_en_conflicto(1, con), ["src/a.rs", "README.md"]);
+        assert_eq!(archivos_en_conflicto(1, &con.replace('\n', "\r\n")), ["src/a.rs", "README.md"]);
+        assert!(archivos_en_conflicto(0, "4a5b6c\n").is_empty());
+        assert!(archivos_en_conflicto(129, "usage: git merge-tree").is_empty());
+        assert!(archivos_en_conflicto(1, "").is_empty());
+        assert!(archivos_en_conflicto(1, "4a5b6c\n\nsolo mensajes").is_empty());
+        assert_eq!(archivos_en_conflicto(1, "t\ncarpeta con espacio/ñandú.txt\n"), ["carpeta con espacio/ñandú.txt"]);
+    }
+
+    #[test]
+    fn archivos_en_conflicto_descarta_rutas_peligrosas_y_corta_en_cincuenta() {
+        let sucio = "t\n../afuera\n/etc/passwd\nC:\\Windows\\x\n\\\\servidor\\x\na/../../b\na\u{1b}[31m\nok.txt\n\n";
+        assert_eq!(archivos_en_conflicto(1, sucio), ["ok.txt"]);
+        let muchos = format!("t\n{}\n", (0..80).map(|i| format!("f{i}.txt")).collect::<Vec<_>>().join("\n"));
+        let r = archivos_en_conflicto(1, &muchos);
+        assert_eq!((r.len(), r[0].as_str(), r[49].as_str()), (50, "f0.txt", "f49.txt"));
+    }
+
+    #[test]
+    fn el_motivo_distingue_conflicto_limpio_con_la_base_local_y_fallo() {
+        assert_eq!((motivo_de_conflictos(1), motivo_de_conflictos(0), motivo_de_conflictos(128), motivo_de_conflictos(-1)), ("conflicto", "limpio-local", "no-se-pudo", "no-se-pudo"));
+    }
+
+    #[test]
+    fn pr_mergeado_solo_con_estado_merged() {
+        assert!(pr_mergeado(r#"{"state":"MERGED"}"#));
+        for no in [r#"{"state":"OPEN"}"#, r#"{"state":"CLOSED"}"#, r#"{}"#, "", "no es json"] {
+            assert!(!pr_mergeado(no), "{no}");
+        }
+        let t = PrTarget { repo: "o/r".into(), number: 7 };
+        assert_eq!(args_de_estado_pr(&t).unwrap(), ["pr", "view", "7", "--repo", "o/r", "--json", "state"]);
+        assert!(args_de_estado_pr(&PrTarget { repo: "o/r;x".into(), number: 7 }).is_err());
+    }
+
+    #[test]
+    fn los_checks_completos_llevan_estado_url_y_duracion() {
+        let r = resumir_checks(
+            &[
+                json!({ "__typename": "CheckRun", "name": "build", "status": "COMPLETED", "conclusion": "SUCCESS", "detailsUrl": "https://ci/1", "startedAt": "2026-11-16T10:00:00Z", "completedAt": "2026-11-16T10:02:05Z" }),
+                json!({ "__typename": "CheckRun", "name": "test", "status": "IN_PROGRESS", "detailsUrl": "https://ci/2", "startedAt": "2026-11-16T10:00:00Z", "completedAt": null }),
+                json!({ "__typename": "CheckRun", "name": "lint", "status": "COMPLETED", "conclusion": "FAILURE", "detailsUrl": "http://inseguro/3", "startedAt": "2026-11-16T10:05:00Z", "completedAt": "2026-11-16T10:00:00Z" }),
+                json!({ "__typename": "StatusContext", "context": "deploy", "state": "SUCCESS", "targetUrl": "https://ci/4" }),
+                json!({ "__typename": "CheckRun", "name": "", "status": "COMPLETED", "conclusion": "NEUTRAL" }),
+            ],
+            None,
+        );
+        let d = |name: &str, url: Option<&str>, state, duration_ms| CheckDetalle { name: name.into(), url: url.map(String::from), state, duration_ms };
+        assert_eq!(
+            r.lista,
+            vec![
+                d("build", Some("https://ci/1"), EstadoCheck::Ok, Some(125_000)),
+                d("test", Some("https://ci/2"), EstadoCheck::Pending, None),
+                d("lint", None, EstadoCheck::Fail, None),
+                d("deploy", Some("https://ci/4"), EstadoCheck::Ok, None),
+                d("check", None, EstadoCheck::Ok, None),
+            ]
+        );
+        assert_eq!(r.failing, vec![CheckPr { name: "lint".into(), url: None }]);
+        assert_eq!(r.counts, ConteoChecks { ok: 3, fail: 1, pending: 1 });
+    }
+
+    #[test]
+    fn la_lista_de_checks_se_corta_en_cincuenta_pero_el_conteo_sigue_completo() {
+        let c = |i: usize| json!({ "__typename": "CheckRun", "name": format!("c{i}"), "status": "COMPLETED", "conclusion": "SUCCESS" });
+        let todos: Vec<Value> = (0..60).map(c).collect();
+        let r = resumir_checks(&todos, None);
+        assert_eq!((r.lista.len(), r.counts.ok), (50, 60));
+        assert_eq!(r.lista[49].name, "c49");
+    }
+
+    #[test]
+    fn el_nombre_del_check_se_limpia_antes_de_listarlo() {
+        let r = resumir_checks(&[json!({ "__typename": "CheckRun", "name": "a\u{202E}b\nc", "status": "COMPLETED", "conclusion": "SUCCESS" })], None);
+        assert_eq!(r.lista[0].name, "ab c");
+    }
+
+    #[test]
+    fn un_prs_json_viejo_sin_los_campos_nuevos_sigue_leyendose() {
+        let nueva = serde_json::to_value(fila(1, "staging", "fix/a")).unwrap();
+        let mut vieja = nueva.clone();
+        for k in ["additions", "deletions", "changedFiles", "checkList"] {
+            vieja.as_object_mut().unwrap().remove(k);
+        }
+        let f: FilaPr = serde_json::from_value(vieja).unwrap();
+        assert_eq!((f.additions, f.deletions, f.changed_files, f.check_list.len()), (0, 0, 0, 0));
+        assert_eq!(nueva["additions"], 12);
+        let v = json!({ "version": 2, "snapshot": { "problem": null, "login": "yo", "at": 9, "repos": [
+            { "repo": "o/r", "prs": [serde_json::to_value(f).unwrap()], "repoPaths": ["C:\\r"], "defaultBranch": null, "mergeMethods": [], "error": null }
+        ] }, "ids": {} });
+        assert_eq!(guardado_desde_json(&v).unwrap().instantanea.repos[0].prs.len(), 1);
     }
 
     #[test]
@@ -1170,6 +1626,8 @@ mod tests {
         f.failing = vec![CheckPr { name: "build".into(), url: Some("https://ci/1".into()) }, CheckPr { name: "x".into(), url: None }];
         assert_eq!(url_permitida(&f, &json!("https://github.com/o/r/pull/1")).unwrap(), "https://github.com/o/r/pull/1");
         assert_eq!(url_permitida(&f, &json!("https://ci/1")).unwrap(), "https://ci/1");
+        f.check_list = vec![CheckDetalle { name: "lint".into(), url: Some("https://ci/9".into()), state: EstadoCheck::Ok, duration_ms: None }];
+        assert_eq!(url_permitida(&f, &json!("https://ci/9")).unwrap(), "https://ci/9");
         assert_eq!(url_permitida(&f, &json!("https://evil.com")).unwrap_err(), "Ese link no es de este PR.");
         assert_eq!(url_permitida(&f, &Value::Null).unwrap_err(), "Ese link no es de este PR.");
         f.url = "http://github.com/o/r/pull/1".into();
@@ -1181,10 +1639,17 @@ mod tests {
         let f = fila(1, "staging", "fix/a");
         let r = repo_con(vec![f.clone()]);
         let t = PrTarget { repo: "o/r".into(), number: 1 };
-        let c = comando_de_merge(&r, &f, &t, &json!("squash"), &json!(SHA)).unwrap();
+        let c = comando_de_merge(&r, &f, &t, &json!("squash"), &json!(SHA), &Value::Null).unwrap();
         assert_eq!(c[0], "gh");
         assert_eq!(&c[1..3], ["pr", "merge"]);
-        assert!(comando_de_merge(&r, &f, &t, &json!("squash"), &json!(SHA2)).is_err());
+        assert!(comando_de_merge(&r, &f, &t, &json!("squash"), &json!(SHA2), &Value::Null).is_err());
+        assert!(!c.iter().any(|a| a == "--delete-branch"));
+        let con_borrar = comando_de_merge(&r, &f, &t, &json!("squash"), &json!(SHA), &json!({ "deleteBranch": true })).unwrap();
+        assert_eq!(con_borrar.last().map(String::as_str), Some("--delete-branch"));
+        let mut en_main = f.clone();
+        en_main.head = "main".into();
+        let e = comando_de_merge(&repo_con(vec![en_main.clone()]), &en_main, &t, &json!("squash"), &json!(SHA), &json!({ "deleteBranch": true })).unwrap_err();
+        assert!(e.starts_with("No borro esa rama"), "{e}");
     }
 
     #[test]

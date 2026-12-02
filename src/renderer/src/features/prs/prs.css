@@ -209,3 +209,35 @@
   font-size: var(--fs-12);
   overflow-wrap: anywhere;
 }
+.f-prs-diff {
+  font-family: var(--font-mono);
+}
+.f-prs-check {
+  flex-wrap: wrap;
+}
+.f-prs-check-state {
+  min-width: 72px;
+  color: var(--text-3);
+}
+.f-prs-check-state.is-ok {
+  color: var(--done);
+}
+.f-prs-check-state.is-fail {
+  color: var(--danger);
+}
+.f-prs-check-state.is-pending {
+  color: var(--waiting);
+}
+.f-prs-check-name {
+  overflow-wrap: anywhere;
+}
+.f-prs-check-time {
+  color: var(--text-3);
+}
+.f-prs-delete {
+  align-self: flex-start;
+}
+.f-prs-hint {
+  color: var(--text-3);
+  font-size: var(--fs-12);
+}

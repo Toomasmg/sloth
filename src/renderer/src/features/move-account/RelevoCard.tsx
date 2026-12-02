@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { cleanError } from '../../format'
 import { Button } from '../../ui/Button'
 import { useUi } from '../host'
+import { useSettings } from '../settings/store'
 import { parseRelevo, textoRelevo, type RelevoOffer } from './relevo'
 import type { MoveRes } from './state'
 
 export function RelevoCard({ paneId }: { paneId: string }): React.JSX.Element | null {
   const ui = useUi()
+  const activo = useSettings().settings.relevoCupo
   const ws = ui.workspaces.find((w) => w.id === paneId)
   const state = ui.agents[paneId]?.state
   const accountId = ws?.accountId
@@ -22,7 +24,7 @@ export function RelevoCard({ paneId }: { paneId: string }): React.JSX.Element | 
   const ocupado = useRef(false)
 
   useEffect(() => {
-    if (!accountId || paneId.startsWith('login:') || !libre) {
+    if (!activo || !accountId || paneId.startsWith('login:') || !libre) {
       setOffer(null)
       return
     }
@@ -39,9 +41,9 @@ export function RelevoCard({ paneId }: { paneId: string }): React.JSX.Element | 
     return () => {
       vigente = false
     }
-  }, [paneId, libre, accountId, statuses])
+  }, [paneId, libre, accountId, statuses, activo])
 
-  if (!ws || paneId.startsWith('login:') || !libre || !offer || descartada === accountId) return null
+  if (!activo || !ws || paneId.startsWith('login:') || !libre || !offer || descartada === accountId) return null
 
   const mover = async (): Promise<void> => {
     if (ocupado.current) return

@@ -872,6 +872,30 @@
   font-size: var(--fs-12);
   box-shadow: var(--e-2);
 }
+.f-tickets-activity {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.f-tickets-activity-item {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  font-size: var(--fs-12);
+}
+.f-tickets-activity-kind {
+  min-width: 72px;
+  color: var(--text-3);
+}
+.f-tickets-activity-text {
+  min-width: 0;
+  flex: 1 1 160px;
+  overflow-wrap: anywhere;
+}
 .f-tickets-comments {
   list-style: none;
   margin: 0 0 10px;
