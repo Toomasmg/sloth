@@ -7,7 +7,6 @@ import {
   type AccountStatus,
   type AccountUsage,
   type AgentStatus,
-  type PermissionAnswer,
   type PermissionPrompt,
   type RevealTarget,
   type Workspace,
@@ -28,6 +27,7 @@ import { comboLabel, isCapturingShortcut, keyTokenOf, matchShortcut } from './sh
 import type { ShortcutId } from '../../shared/settings-model'
 import { GlobalSlot, PaneBannerSlot, PaneHeaderSlot, TitlebarOnly } from './features/slots'
 import { openPermissionReview } from './features/permissions/store'
+import { toolLabel } from './features/permissions/cajon-core'
 import { PaletteBar } from './features/palette'
 import { TerminalView } from './TerminalView'
 import { NewWorkspaceDialog } from './NewWorkspaceDialog'
@@ -35,9 +35,7 @@ import { ConfirmDialog, type ConfirmRequest } from './ConfirmDialog'
 import { EmptyState } from './EmptyState'
 import { FirstRun } from './features/onboarding/FirstRun'
 import { StateIcon } from './StateIcon'
-import { PermissionCard, toolLabel } from './PermissionCard'
 import { LogoMark } from './Logo'
-import { decidePermission } from './features/permissions/api'
 import { useCupos } from './use-cupos'
 import { setPaneVisible, useDocumentVisible, useVisiblePolling } from './visibility'
 import {
@@ -273,8 +271,8 @@ export function App(): React.JSX.Element {
     }
   }, [])
 
-  // La cuenta regresiva la lleva cada PermissionCard; acá solo se despierta cuando vence el próximo
-  // permiso, así App no se vuelve a pintar entera cada segundo.
+  // La cuenta regresiva se pinta dentro del cajón (con su propio reloj); acá solo se despierta
+  // cuando vence el próximo permiso, así App no se vuelve a pintar entera cada segundo.
   useEffect(() => {
     if (perms.length === 0) return
     const next = Math.min(...perms.map((p) => p.expiresAt))
@@ -354,18 +352,6 @@ export function App(): React.JSX.Element {
     return m
   }, [livePerms])
   const announced = announceId ? livePerms.find((p) => p.id === announceId) : undefined
-
-  const answerPermission = async (p: PermissionPrompt, answer: PermissionAnswer, message?: string): Promise<void> => {
-    await decidePermission(p, answer, message)
-    setPerms((prev) => prev.filter((x) => x.id !== p.id))
-    // El botón que tenía el foco desaparece: pasarlo al próximo permiso del panel o a la terminal.
-    requestAnimationFrame(() => {
-      const pane = document.querySelector(`[data-pane-id="${CSS.escape(p.workspaceId)}"]`)
-      const next = pane?.querySelector<HTMLElement>('[data-perm-primary]')
-      const term = pane?.querySelector<HTMLElement>('.xterm-helper-textarea')
-      ;(next ?? term)?.focus()
-    })
-  }
 
   // Color de cuenta: el elegido en Configuración o el automático (se re-renderiza al cambiarlo).
   const appSettings = useSettings()
@@ -1024,7 +1010,7 @@ export function App(): React.JSX.Element {
           </div>
           <div className="sr-only" role="alert">
             {announced
-              ? `${wsById.get(announced.workspaceId)?.name ?? 'Un espacio'}: Claude quiere usar ${toolLabel(announced.tool)}. Respondé en su panel.`
+              ? `${wsById.get(announced.workspaceId)?.name ?? 'Un espacio'}: Claude quiere usar ${toolLabel(announced.tool)}. Respondé desde «Revisar pedido», en su panel.`
               : ''}
           </div>
         </header>
@@ -1238,7 +1224,7 @@ export function App(): React.JSX.Element {
                       {perm && (
                         <span className="pane-perm-ask">
                           <span className="pane-perm-text">{textoPermiso(typeof perm.input.command === 'string' ? perm.input.command : undefined)}</span>
-                          <button type="button" className="pane-perm-review" onClick={() => openPermissionReview()}>
+                          <button type="button" className="pane-perm-review" onClick={() => openPermissionReview(perm.id)}>
                             Revisar pedido
                           </button>
                         </span>
@@ -1261,16 +1247,6 @@ export function App(): React.JSX.Element {
                         <WorkspaceMenuButton name={title} actions={actionsFor(paneId, 'pane')} />
                       </span>
                     </header>
-                    {perm && (
-                      <PermissionCard
-                        key={perm.id}
-                        prompt={perm}
-                        queued={(paneQueue?.length ?? 1) - 1}
-                        spaceName={wsById.get(paneId)?.name}
-                        accountLabel={accountById.get(wsById.get(paneId)?.accountId ?? '')?.label}
-                        onAnswer={(answer, message) => answerPermission(perm, answer, message)}
-                      />
-                    )}
                     <PaneBannerSlot paneId={paneId} />
                     {agents[paneId]?.state === 'sleeping' ? (
                       <SleepingCard paneId={paneId} name={title} onError={onTermError} />

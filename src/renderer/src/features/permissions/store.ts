@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
-import { listPermissions, type PermissionsList } from './api'
+import { chatSendAlways, listPermissions, type PermissionsList } from './api'
 import { cleanError } from '../../format'
 
-/** Qué se muestra encima de la app: la revisión de pedidos (con un id inicial) o el panel de decisiones. */
+export type PermissionTab = 'pedidos' | 'reglas' | 'decisiones'
+
+/** Estado del cajón de Permisos: si está abierto, en qué pestaña y con qué pedido (solo en «pedidos»). */
 export interface PermissionUiState {
-  review: { id: string | null } | null
-  decisions: boolean
+  open: boolean
+  tab: PermissionTab
+  id: string | null
+  /** Sube con cada pedido de abrir el cajón, aunque ya esté abierto: así el cajón reacciona al mismo id dos veces. */
+  seq: number
 }
 
-let uiState: PermissionUiState = { review: null, decisions: false }
+let uiState: PermissionUiState = { open: false, tab: 'pedidos', id: null, seq: 0 }
 const uiListeners = new Set<() => void>()
 
 const setUi = (next: PermissionUiState): void => {
@@ -16,10 +21,11 @@ const setUi = (next: PermissionUiState): void => {
   uiListeners.forEach((l) => l())
 }
 
-/** Abre la revisión de pedidos. Con `id`, arranca en ese pedido. */
-export const openPermissionReview = (id?: string | null): void => setUi({ review: { id: id ?? null }, decisions: false })
-export const openPermissionDecisions = (): void => setUi({ review: null, decisions: true })
-export const closePermissionUi = (): void => setUi({ review: null, decisions: false })
+export const openPermissionDrawer = (tab: PermissionTab, id?: string | null): void => setUi({ open: true, tab, id: id ?? null, seq: uiState.seq + 1 })
+export const openPermissionReview = (id?: string | null): void => openPermissionDrawer('pedidos', id)
+export const openPermissionDecisions = (): void => openPermissionDrawer('decisiones')
+export const setPermissionTab = (tab: PermissionTab): void => setUi({ ...uiState, tab })
+export const closePermissionUi = (): void => setUi({ open: false, tab: 'pedidos', id: null, seq: uiState.seq })
 
 export function usePermissionUi(): PermissionUiState {
   return useSyncExternalStore(
@@ -51,6 +57,24 @@ export function usePermissionsList(): { data: PermissionsList | null; refresh: (
     return window.sloth.feat.on('feat:permissions:changed', refresh)
   }, [refresh])
   return { data, refresh, error }
+}
+
+/** Si el chat manda sin preguntar. main avisa cuando cambia la config; la sesión del chat no avisa, por eso también se relee con el snapshot. */
+export function useChatSendAlways(): { on: boolean; refresh: () => void } {
+  const [on, setOn] = useState(false)
+  const refresh = useCallback(() => {
+    chatSendAlways().then(setOn, () => setOn(false))
+  }, [])
+  useEffect(() => {
+    refresh()
+    const offCfg = window.sloth.feat.on('feat:chat:mcpConfig', (v: { sendAlways?: boolean }) => setOn(v.sendAlways === true))
+    const offSnap = window.sloth.feat.on('feat:chat:snapshot', refresh)
+    return () => {
+      offCfg()
+      offSnap()
+    }
+  }, [refresh])
+  return { on, refresh }
 }
 
 /** Hora HH:MM en español (local). */
