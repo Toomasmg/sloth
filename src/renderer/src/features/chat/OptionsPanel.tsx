@@ -203,7 +203,11 @@ function Retention({ team, editable }: { team: ChatTeam; editable: boolean }): R
   const [err, setErr] = useState<string>()
   const label = OPTIONS.find((o) => o.value === current)?.label
 
-  const change = async (next: string): Promise<void> => {
+  const [pending, setPending] = useState<string>()
+  const confirmId = useId()
+
+  const apply = async (next: string): Promise<void> => {
+    setPending(undefined)
     setValue(next)
     setBusy(true)
     setErr(undefined)
@@ -216,18 +220,33 @@ function Retention({ team, editable }: { team: ChatTeam; editable: boolean }): R
       setBusy(false)
     }
   }
+  const choose = (next: string): void => {
+    setErr(undefined)
+    setPending(next === current ? undefined : next)
+  }
+  const pendingLabel = OPTIONS.find((o) => o.value === pending)?.label
 
   return (
     <section className="f-chat-opts-sec" aria-label="Borrar mensajes automáticamente">
       <h4 id={`${selectId}-t`}>Borrar mensajes automáticamente</h4>
       {editable ? (
-        <Select id={selectId} aria-labelledby={`${selectId}-t`} options={OPTIONS} value={value} disabled={busy} onChange={(e) => void change(e.target.value)} />
+        <Select id={selectId} aria-labelledby={`${selectId}-t`} options={OPTIONS} value={pending ?? value} disabled={busy} onChange={(e) => choose(e.target.value)} />
       ) : (
         <p id={selectId}>{label}</p>
       )}
       <p className="field-help">
-        {editable ? 'Aplica a todo el equipo: los mensajes más viejos que el plazo desaparecen para todos.' : 'Solo owner o admin del equipo pueden cambiarlo.'}
+        {editable ? 'Aplica a todo el equipo: los mensajes más viejos que el plazo desaparecen para todos y no se pueden recuperar.' : 'Solo owner o admin del equipo pueden cambiarlo.'}
       </p>
+      {pending !== undefined && (
+        <ConfirmInline
+          id={confirmId}
+          message={`Con «${pendingLabel}», los mensajes más viejos se borran para todo el equipo y no se pueden recuperar. ¿Aplicarlo?`}
+          confirmLabel="Sí, aplicar"
+          busy={busy}
+          onConfirm={() => void apply(pending)}
+          onCancel={() => setPending(undefined)}
+        />
+      )}
       {err && (
         <p className="f-chat-err" role="alert">
           {err}
