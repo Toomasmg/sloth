@@ -157,6 +157,7 @@ button:focus-visible { outline: 2px solid #d0d3d8; outline-offset: 2px; }
   .lista li { flex: none; background: none; border: 0; padding: 0; min-height: 26px; gap: 8px; }
   .lista li.del-pedido { display: none; }
   .lista .punto { width: 8px; height: 8px; }
+  .lista .avatar { display: none; }
   .lista .s-detalle { display: none; }
   .lista .s-nombre { font-size: 13px; font-weight: 400; color: var(--texto); }
   .lista .s-lado { flex-direction: row; align-items: center; gap: 8px; }
