@@ -31,7 +31,7 @@ export function SleepingCard({ paneId, name, onError }: { paneId: string; name: 
         </p>
       )}
       <Button look="classic" variant="primary" onClick={wake} disabled={waking} aria-label={waking || err ? undefined : `Despertar ${name}`}>
-        {waking ? 'Despertando…' : err ? 'Reintentar' : 'Despertar'}
+        {waking ? 'Despertando…' : err ? 'Reintentar' : `Despertar ${name}`}
       </Button>
     </div>
   )

@@ -15,6 +15,7 @@ export interface PaneAction {
   hint?: string
   shortcut?: string
   danger?: boolean
+  disabled?: boolean
   run(): void
 }
 
