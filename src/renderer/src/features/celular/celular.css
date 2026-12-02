@@ -368,3 +368,14 @@
 .f-cel-ayuda > .f-cel-nota {
   margin-top: var(--s-2);
 }
+
+@container ui-view (max-width: 480px) {
+  .f-cel-qrbox {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+  .f-cel-qrtexto {
+    align-items: center;
+    text-align: center;
+  }
+}

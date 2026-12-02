@@ -41,13 +41,7 @@ export function prioRank(p?: string): number {
 }
 
 /** Las cinco tintas del diseño para avatares (fondo y texto). */
-const AVATAR_TINTS: { fg: string; bg: string }[] = [
-  { fg: '#a9c7ff', bg: 'rgba(138,180,255,0.18)' },
-  { fg: '#c9b8ff', bg: 'rgba(181,156,255,0.18)' },
-  { fg: '#7fe0b9', bg: 'rgba(95,212,166,0.16)' },
-  { fg: '#f5c77e', bg: 'rgba(240,180,90,0.16)' },
-  { fg: '#c9cdd6', bg: '#262b37' }
-]
+const AVATAR_TINTS: { fg: string; bg: string }[] = Array.from({ length: 5 }, (_, i) => ({ fg: `var(--tint-${i + 1}-fg)`, bg: `var(--tint-${i + 1}-bg)` }))
 
 /** Color estable por persona: hash del nombre a una de las cinco tintas. */
 export function tintFor(name: string): { fg: string; bg: string } {

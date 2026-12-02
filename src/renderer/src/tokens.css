@@ -165,6 +165,44 @@
   --term-cursor: #8ab4ff;
   --term-selection: rgba(138, 180, 255, 0.3);
   /* Logo (Logo.tsx). */
+
+  /* ---------- Paletas de identidad (cuentas, personas, avatares, plantillas, secciones) ---------- */
+  --acc-1: #9FEAF9;
+  --acc-2: #C4A7FF;
+  --acc-3: #F9A8D4;
+  --acc-4: #86EFAC;
+  --acc-5: #FCD34D;
+  --acc-6: #7DD3FC;
+  --acc-7: #FDBA74;
+  --acc-8: #BEF264;
+  --hue-1: #9FEAF9;
+  --hue-2: #C4A7FF;
+  --hue-3: #F9A8D4;
+  --hue-4: #86EFAC;
+  --hue-5: #FCD34D;
+  --hue-6: #7DD3FC;
+  --hue-7: #FDBA74;
+  --hue-8: #BEF264;
+  --hue-9: #F0ABFC;
+  --hue-10: #A5B4FC;
+  --tint-1-fg: #a9c7ff;
+  --tint-1-bg: rgba(138, 180, 255, 0.18);
+  --tint-2-fg: #c9b8ff;
+  --tint-2-bg: rgba(181, 156, 255, 0.18);
+  --tint-3-fg: #7fe0b9;
+  --tint-3-bg: rgba(95, 212, 166, 0.16);
+  --tint-4-fg: #f5c77e;
+  --tint-4-bg: rgba(240, 180, 90, 0.16);
+  --tint-5-fg: #c9cdd6;
+  --tint-5-bg: #262b37;
+  --tpl-cielo: #8ab4ff;
+  --tpl-hoja: #5fd4a6;
+  --tpl-lila: #b59cff;
+  --tpl-ambar: #f0b45a;
+  --tpl-coral: #ff7a7a;
+  --tile-gris: #a6abb8;
+  --tile-plata: #c9cdd6;
+  --tile-agua: #7fc8e8;
 }
 
 /* ---------- Densidad «cómoda»: más aire y controles más altos ---------- */
@@ -261,6 +299,47 @@ html[data-theme='light'] {
   --knob-shadow: 0 1px 2px rgba(16, 22, 34, 0.25);
   --e-side: -16px 0 48px rgba(16, 22, 34, 0.16);
   --pane-ring-focus: 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent);
+
+  /* Ícono sobre los tiles de color: en claro los tiles son oscuros, así que el ícono es blanco. */
+  --ink: #ffffff;
+
+  /* ---------- Paletas de identidad: más oscuras para dar ≥3:1 sobre el fondo claro ---------- */
+  --acc-1: #0c7e95;
+  --acc-2: #844ff1;
+  --acc-3: #da127f;
+  --acc-4: #12853c;
+  --acc-5: #8e6f0b;
+  --acc-6: #0e7bae;
+  --acc-7: #ab5e0e;
+  --acc-8: #557f0b;
+  --hue-1: #0c7e95;
+  --hue-2: #844ff1;
+  --hue-3: #da127f;
+  --hue-4: #12853c;
+  --hue-5: #8e6f0b;
+  --hue-6: #0e7bae;
+  --hue-7: #ab5e0e;
+  --hue-8: #557f0b;
+  --hue-9: #c112e0;
+  --hue-10: #4865f0;
+  --tint-1-fg: #1d4fb0;
+  --tint-1-bg: rgba(40, 98, 208, 0.14);
+  --tint-2-fg: #5a3cc0;
+  --tint-2-bg: rgba(111, 79, 214, 0.14);
+  --tint-3-fg: #0d6a47;
+  --tint-3-bg: rgba(24, 119, 82, 0.14);
+  --tint-4-fg: #8a4f00;
+  --tint-4-bg: rgba(158, 87, 0, 0.14);
+  --tint-5-fg: #3d4352;
+  --tint-5-bg: #e3e6ec;
+  --tpl-cielo: #2862d0;
+  --tpl-hoja: #187752;
+  --tpl-lila: #6f4fd6;
+  --tpl-ambar: #9e5700;
+  --tpl-coral: #c42f2f;
+  --tile-gris: #5b6170;
+  --tile-plata: #656b7a;
+  --tile-agua: #1d7ba4;
 
   --term-bg: #ffffff;
   --term-fg: #1f2430;

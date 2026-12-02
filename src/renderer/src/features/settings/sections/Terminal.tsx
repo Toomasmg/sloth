@@ -116,8 +116,6 @@ export function TerminalSection(): React.JSX.Element {
 
 /** Colores de xterm para la vista previa: los mismos que usa la terminal real. */
 function termTheme(p: ReturnType<typeof useSettings>): { background: string; foreground: string; cursor: string; blue: string; green: string; brightBlack: string } {
-  const dark = p.dark
-  return dark
-    ? { background: '#12141a', foreground: '#c9cdd6', cursor: '#8ab4ff', blue: '#8ab4ff', green: '#5fd4a6', brightBlack: '#6f7480' }
-    : { background: '#ffffff', foreground: '#1f2430', cursor: '#2f6fe0', blue: '#2f6fe0', green: '#1a7f57', brightBlack: '#6b7280' }
+  const ansi = p.dark ? { green: '#5fd4a6', brightBlack: '#6f7480' } : { green: '#1a7f57', brightBlack: '#6b7280' }
+  return { background: 'var(--term-bg)', foreground: 'var(--term-fg)', cursor: 'var(--accent)', blue: 'var(--accent)', ...ansi }
 }

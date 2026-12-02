@@ -11,18 +11,17 @@ const TH: { id: ThemeChoice; name: string; bg: string; side: string; line: strin
   { id: 'sistema', name: 'Según Windows', bg: 'linear-gradient(135deg, #0c0e13 50%, #f6f6f4 50%)', side: '#1a1d26', line: '#3a4152' }
 ]
 
-const ACCENT_HEX: Record<AccentChoice, { name: string; hex: string }> = {
-  cielo: { name: 'Cielo', hex: '#8ab4ff' },
-  hoja: { name: 'Hoja', hex: '#5fd4a6' },
-  lila: { name: 'Lila', hex: '#b59cff' },
-  ambar: { name: 'Ámbar', hex: '#f0b45a' }
+const ACCENT_HEX: Record<AccentChoice, { name: string; css: string }> = {
+  cielo: { name: 'Cielo', css: 'var(--tpl-cielo)' },
+  hoja: { name: 'Hoja', css: 'var(--tpl-hoja)' },
+  lila: { name: 'Lila', css: 'var(--tpl-lila)' },
+  ambar: { name: 'Ámbar', css: 'var(--tpl-ambar)' }
 }
 
 export function AppearanceSection(): React.JSX.Element {
   const p = useSettings()
   const s = p.settings
   const save = useSave()
-  const accent = ACCENT_HEX[s.accent].hex
   return (
     <>
       <section className="f-set-group" aria-labelledby="a-te">
@@ -37,7 +36,7 @@ export function AppearanceSection(): React.JSX.Element {
                 <span className="f-set-pv" style={{ background: t.bg }}>
                   <span className="f-set-pv-side" style={{ background: t.side }} />
                   <span className="f-set-pv-main">
-                    <i style={{ background: t.id === 'claro' ? ACCENT_HEX[s.accent].hex : accent, width: '60%' }} />
+                    <i style={{ background: 'var(--accent)', width: '60%' }} />
                     <i style={{ background: t.line, width: '80%' }} />
                     <i style={{ background: t.line, width: '50%' }} />
                   </span>
@@ -56,7 +55,7 @@ export function AppearanceSection(): React.JSX.Element {
             const on = s.accent === a
             return (
               <button key={a} type="button" role="radio" aria-checked={on} className={`f-set-accent ${on ? 'on' : ''}`} onClick={() => save({ accent: a })}>
-                <span className="f-set-accent-dot" style={{ background: ACCENT_HEX[a].hex, boxShadow: on ? `0 0 0 2px var(--raised), 0 0 0 4px ${ACCENT_HEX[a].hex}` : undefined }} aria-hidden="true" />
+                <span className="f-set-accent-dot" style={{ background: on ? 'var(--accent)' : ACCENT_HEX[a].css, boxShadow: on ? '0 0 0 2px var(--raised), 0 0 0 4px var(--accent)' : undefined }} aria-hidden="true" />
                 {ACCENT_HEX[a].name}
               </button>
             )
