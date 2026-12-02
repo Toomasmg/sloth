@@ -1,5 +1,6 @@
 import { useRef, useState, type DragEvent } from 'react'
 import type { UiCtx } from '../host'
+import { Segmented } from '../../ui'
 import { Ico, P } from './ico'
 import {
   errText,
@@ -440,16 +441,18 @@ export function ImportTab({ ui, onClose }: { ui: UiCtx; onClose: () => void }): 
                       {st === 'conflicto' && (
                         <div className="f-ei-fix f-ei-conflict">
                           <span className="f-ei-grow">Ya tenés un espacio «{s.existente ?? s.nombre}». ¿Qué hacemos?</span>
-                          <select
+                          <Segmented<Conflicto>
                             aria-label={`Qué hacer con el espacio ${s.nombre}`}
+                            size="sm"
                             value={c}
-                            onChange={(e) => setConflict(s.index, e.target.value as Conflicto)}
+                            onChange={(v) => setConflict(s.index, v)}
                             disabled={importing}
-                          >
-                            <option value="reemplazar">Reemplazar</option>
-                            <option value="dos">Mantener los dos</option>
-                            <option value="saltear">Saltear</option>
-                          </select>
+                            options={[
+                              { value: 'reemplazar', label: 'Reemplazar' },
+                              { value: 'dos', label: 'Mantener los dos' },
+                              { value: 'saltear', label: 'Saltear' }
+                            ]}
+                          />
                         </div>
                       )}
                     </div>

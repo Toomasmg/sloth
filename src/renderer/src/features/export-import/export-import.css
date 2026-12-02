@@ -592,19 +592,6 @@ html[data-theme='light'] .f-ei-pwform input {
   color: var(--text-2);
   line-height: 1.5;
 }
-.f-ei-conflict select {
-  height: 30px;
-  padding: 0 28px 0 10px;
-  border: 0;
-  border-radius: var(--r-md);
-  background: var(--input-bg);
-  color: var(--text);
-  font: inherit;
-  box-shadow: inset 0 0 0 1px var(--divider-strong);
-}
-html[data-theme='light'] .f-ei-conflict select {
-  box-shadow: inset 0 0 0 1px var(--divider-strong);
-}
 
 /* Chips de cada espacio */
 .f-ei-badge {
