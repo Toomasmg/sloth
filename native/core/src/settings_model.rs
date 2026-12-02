@@ -81,6 +81,7 @@ pub fn por_defecto() -> Objeto {
         "notify": { "done": true, "perm": true, "team": true, "soundIn": true, "soundOut": true, "volume": 70 },
         "ui": { "reduceMotion": false, "workingAnim": true, "contrast": "normal", "intensity": "normal", "corners": "suaves", "uiFont": "inter", "listWidth": 336, "labels": true, "watermark": true, "chips": "texto", "branch": true },
         "updateChannel": "estable",
+        "installOnQuit": false,
         "lightMode": false,
         "shortcuts": {},
         "rendimiento": { "enchufada": { "ramMB": 0, "nucleos": 0 }, "bateria": { "ramMB": 0, "nucleos": 0 }, "bateriaDistinta": false }
@@ -272,7 +273,7 @@ pub fn aplicar_cambio(actual: &Objeto, patch: &Value, existe_cuenta: Option<&dyn
         p,
         &[
             "theme", "density", "uiFontSize", "accent", "terminal", "accountColors", "accountPlans", "accountCupos", "openAtLogin", "confirmClosePanes", "reopenSpaces", "keepTerminalsAlive", "confirmQuit", "sleepAfterMin", "editor",
-            "projectsDir", "sounds", "soundName", "noMolestar", "noMolestarNoche", "notify", "ui", "updateChannel", "lightMode", "shortcuts", "rendimiento",
+            "projectsDir", "sounds", "soundName", "noMolestar", "noMolestarNoche", "notify", "ui", "updateChannel", "installOnQuit", "lightMode", "shortcuts", "rendimiento",
         ],
         "",
     )?;
@@ -330,6 +331,9 @@ pub fn aplicar_cambio(actual: &Objeto, patch: &Value, existe_cuenta: Option<&dyn
     }
     if let Some(v) = p.get("updateChannel") {
         poner(&mut next, "updateChannel", Value::String(uno_de(v, &UPDATE_CHANNELS, "El canal de actualizaciones")?));
+    }
+    if let Some(v) = p.get("installOnQuit") {
+        poner(&mut next, "installOnQuit", booleano(v, "«Instalar al cerrar Sloth»")?);
     }
     if let Some(v) = p.get("lightMode") {
         poner(&mut next, "lightMode", booleano(v, "«Modo liviano»")?);
@@ -519,7 +523,7 @@ pub fn normalizar(raw: &Value) -> Objeto {
         }
     };
     for k in [
-        "theme", "density", "uiFontSize", "accent", "openAtLogin", "confirmClosePanes", "reopenSpaces", "keepTerminalsAlive", "confirmQuit", "sleepAfterMin", "editor", "projectsDir", "sounds", "soundName", "noMolestar", "noMolestarNoche", "updateChannel",
+        "theme", "density", "uiFontSize", "accent", "openAtLogin", "confirmClosePanes", "reopenSpaces", "keepTerminalsAlive", "confirmQuit", "sleepAfterMin", "editor", "projectsDir", "sounds", "soundName", "noMolestar", "noMolestarNoche", "updateChannel", "installOnQuit",
         "lightMode",
     ] {
         if let Some(v) = src.get(k) {
@@ -586,7 +590,7 @@ pub fn restaurar_seccion(actual: &Objeto, seccion: &Value) -> Result<Objeto, Str
         Some("general") => copiar(&mut next, &["reopenSpaces", "keepTerminalsAlive", "confirmQuit", "sleepAfterMin", "openAtLogin", "confirmClosePanes", "editor", "projectsDir"]),
         Some("notif") => copiar(&mut next, &["notify", "noMolestar", "noMolestarNoche", "sounds", "soundName"]),
         Some("atajos") => copiar(&mut next, &["shortcuts"]),
-        Some("updates") => copiar(&mut next, &["updateChannel"]),
+        Some("updates") => copiar(&mut next, &["updateChannel", "installOnQuit"]),
         Some("rendimiento") => copiar(&mut next, &["rendimiento"]),
         _ => return Err("Sección desconocida.".into()),
     }

@@ -507,3 +507,33 @@ fn avisos_silenciados_suma_la_noche_a_no_molestar_sin_aflojarlo() {
     assert!(!avisos_silenciados(&d(), 23 * 60));
     assert!(!avisos_silenciados(&Objeto::new(), 23 * 60));
 }
+
+#[test]
+fn instalar_al_cerrar_arranca_apagado() {
+    assert_eq!(d()["installOnQuit"], json!(false));
+}
+
+#[test]
+fn instalar_al_cerrar_es_booleano_estricto() {
+    for b in [true, false] {
+        assert_eq!(ok(json!({ "installOnQuit": b }))["installOnQuit"], json!(b));
+    }
+    for x in [json!("sí"), json!(1), json!(0), json!("true"), json!(null)] {
+        assert!(falla(json!({ "installOnQuit": x })).contains("Instalar al cerrar"));
+    }
+}
+
+#[test]
+fn un_archivo_v1_sin_instalar_al_cerrar_normaliza_a_apagado() {
+    let s = normalizar(&json!({ "version": 1, "updateChannel": "beta", "futura": 7 }));
+    assert_eq!((s["installOnQuit"].clone(), s["updateChannel"].clone()), (json!(false), json!("beta")));
+    assert_eq!(normalizar(&json!({ "installOnQuit": true }))["installOnQuit"], json!(true));
+    assert_eq!(normalizar(&json!({ "installOnQuit": "sí" }))["installOnQuit"], json!(false));
+}
+
+#[test]
+fn restaurar_actualizaciones_apaga_instalar_al_cerrar() {
+    let s = ok(json!({ "installOnQuit": true, "updateChannel": "beta", "theme": "claro" }));
+    let r = restaurar_seccion(&s, &json!("updates")).unwrap();
+    assert_eq!((r["installOnQuit"].clone(), r["updateChannel"].clone(), r["theme"].clone()), (json!(false), json!("estable"), json!("claro")));
+}
