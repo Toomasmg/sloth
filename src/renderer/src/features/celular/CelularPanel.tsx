@@ -37,7 +37,6 @@ export function CelularPanel({ onClose }: { onClose: () => void }): React.JSX.El
   // El botón tocado desaparece con el pedido: el foco va a algo que sigue, o queda en el body y el panel no oye Escape.
   const srvRef = useRef<HTMLHeadingElement>(null)
   const accesoRef = useRef<HTMLHeadingElement>(null)
-  const permisosRef = useRef<HTMLDivElement>(null)
   const responder = async (id: string, si: boolean): Promise<void> => {
     // Antes de responder: el pedido puede irse (por el aviso de la PC) antes de que vuelva `hacer`.
     srvRef.current?.focus()
@@ -96,8 +95,6 @@ export function CelularPanel({ onClose }: { onClose: () => void }): React.JSX.El
     for (const paso of pasosPara(v, nivel)) {
       if (!(await hacer(paso.op, paso.on))) break
     }
-    // El grupo se deshabilita mientras guarda y el foco se iría al body.
-    requestAnimationFrame(() => permisosRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus())
   }
 
   const copiar = async (texto: string, que: string): Promise<void> => {
@@ -307,9 +304,7 @@ export function CelularPanel({ onClose }: { onClose: () => void }): React.JSX.El
 
           <section className="f-cel-sec" aria-labelledby="f-cel-perm">
             <h3 id="f-cel-perm" className="f-cel-h">Permisos</h3>
-            <div ref={permisosRef}>
-              <Segmented size="sm" aria-label="Qué pueden hacer los celus" options={PERMISOS} value={nivel} disabled={ocupado} onChange={(n) => void cambiarNivel(n)} />
-            </div>
+            <Segmented size="sm" aria-label="Qué pueden hacer los celus" options={PERMISOS} value={nivel} activacion="manual" bloqueado={ocupado} onChange={(n) => void cambiarNivel(n)} />
             {nivel === 'ver' && <p className="f-cel-nota">Los celus ven los pedidos; los respondés en la PC.</p>}
             {nivel === 'aprobar' && <p className="f-cel-aviso">Un celu con «aprobar» puede aprobar comandos de Claude. Solo en una red de confianza.</p>}
             {nivel === 'terminal' && (

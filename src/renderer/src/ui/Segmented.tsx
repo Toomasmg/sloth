@@ -1,5 +1,5 @@
 import { useRef, type KeyboardEvent, type ReactNode } from 'react'
-import { keyToMove, moveIndex } from './nav'
+import { teclaEnGrupo, type Activacion } from './nav'
 import './ui.css'
 
 export interface SegmentedOption<T extends string> {
@@ -18,20 +18,22 @@ export interface SegmentedProps<T extends string> {
   'aria-label': string
   size?: 'sm' | 'md'
   disabled?: boolean
+  /** Con `manual` las flechas solo mueven el foco; la opción se aplica con Enter, Espacio o clic. */
+  activacion?: Activacion
+  /** Como `disabled` pero sin perder el foco: marca el grupo aria-disabled y no cambia nada. */
+  bloqueado?: boolean
 }
 
-export function Segmented<T extends string>({ options, value, onChange, size = 'md', disabled, ...rest }: SegmentedProps<T>): React.JSX.Element {
+export function Segmented<T extends string>({ options, value, onChange, size = 'md', disabled, activacion = 'auto', bloqueado, ...rest }: SegmentedProps<T>): React.JSX.Element {
   const refs = useRef<(HTMLButtonElement | null)[]>([])
   const current = options.findIndex((o) => o.value === value)
 
   const onKeyDown = (e: KeyboardEvent): void => {
-    const move = keyToMove(e.key, 'horizontal') ?? keyToMove(e.key, 'vertical')
-    if (!move) return
-    const i = moveIndex(options.length, current, move, (k) => !!options[k].disabled)
-    if (i < 0) return
+    const t = teclaEnGrupo(e.key, options.length, current, activacion, (k) => !!options[k].disabled)
+    if (!t) return
     e.preventDefault()
-    onChange(options[i].value)
-    refs.current[i]?.focus()
+    if (t.activar && !bloqueado) onChange(options[t.foco].value)
+    refs.current[t.foco]?.focus()
   }
 
   return (
@@ -47,11 +49,14 @@ export function Segmented<T extends string>({ options, value, onChange, size = '
             type="button"
             role="radio"
             aria-checked={on}
+            aria-disabled={bloqueado || undefined}
             aria-label={o.ariaLabel}
             tabIndex={on || (current < 0 && i === 0) ? 0 : -1}
             disabled={disabled || o.disabled}
             className={`ui-seg-item${on ? ' is-on' : ''}`}
-            onClick={() => onChange(o.value)}
+            onClick={() => {
+              if (!bloqueado) onChange(o.value)
+            }}
           >
             {o.icon}
             {o.label}
