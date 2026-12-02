@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { textoEvento, type CelularVista, type NivelCelu } from '../../../../shared/celular'
 import { cleanError } from '../../format'
 import { SidePanel } from '../../ui/SidePanel'
-import { Button, InlineAlert, Input, Select, Switch, toast } from '../../ui'
+import { Button, InlineAlert, Input, Segmented, Select, Switch, toast } from '../../ui'
 import { useUi } from '../host'
+import { nivelDe, pasosPara, type NivelPermiso } from './nivel'
 import { Qr } from './Qr'
 import { RemotoSeccion } from './RemotoSeccion'
 import { TailscaleSeccion } from './TailscaleSeccion'
@@ -11,6 +12,11 @@ import { TailscaleSeccion } from './TailscaleSeccion'
 const canal = (op: string): string => `feat:celular:${op}`
 const hora = (ms: number): string => new Date(ms).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })
 const dia = (ms: number): string => new Date(ms).toLocaleDateString('es-AR', { day: 'numeric', month: 'numeric' })
+const PERMISOS: { value: NivelPermiso; label: string }[] = [
+  { value: 'ver', label: 'Ver' },
+  { value: 'aprobar', label: 'Aprobar' },
+  { value: 'terminal', label: 'Terminal' }
+]
 const NIVELES: { value: NivelCelu; label: string }[] = [
   { value: 'ver', label: 'Ver' },
   { value: 'aprobar', label: 'Ver y aprobar' },
@@ -31,6 +37,7 @@ export function CelularPanel({ onClose }: { onClose: () => void }): React.JSX.El
   // El botón tocado desaparece con el pedido: el foco va a algo que sigue, o queda en el body y el panel no oye Escape.
   const srvRef = useRef<HTMLHeadingElement>(null)
   const accesoRef = useRef<HTMLHeadingElement>(null)
+  const permisosRef = useRef<HTMLDivElement>(null)
   const responder = async (id: string, si: boolean): Promise<void> => {
     // Antes de responder: el pedido puede irse (por el aviso de la PC) antes de que vuelva `hacer`.
     srvRef.current?.focus()
@@ -84,6 +91,15 @@ export function CelularPanel({ onClose }: { onClose: () => void }): React.JSX.El
     }
   }
 
+  const cambiarNivel = async (nivel: NivelPermiso): Promise<void> => {
+    if (!v || ocupado || nivel === nivelDe(v)) return
+    for (const paso of pasosPara(v, nivel)) {
+      if (!(await hacer(paso.op, paso.on))) break
+    }
+    // El grupo se deshabilita mientras guarda y el foco se iría al body.
+    requestAnimationFrame(() => permisosRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus())
+  }
+
   const copiar = async (texto: string, que: string): Promise<void> => {
     try {
       await navigator.clipboard.writeText(texto)
@@ -103,6 +119,7 @@ export function CelularPanel({ onClose }: { onClose: () => void }): React.JSX.El
     }
   }
 
+  const nivel = v ? nivelDe(v) : 'ver'
   const puertoNum = Number(puerto)
   const puertoMal = !/^\d+$/.test(puerto) || puertoNum < 1024 || puertoNum > 65535
   const temaMal = !/^[A-Za-z0-9_-]{20,64}$/.test(tema)
@@ -144,7 +161,7 @@ export function CelularPanel({ onClose }: { onClose: () => void }): React.JSX.El
                 </div>
               </div>
             ) : (
-              !v.encendido && <p className="f-cel-nota">Apagado: nada se abre en la red hasta que lo prendas.</p>
+              !v.encendido && <p className="f-cel-nota">Apagado: nada se abre en la red. Prendelo para ver Sloth en el celu.</p>
             )}
             {v.encendido && (
               <details className="f-cel-ayuda">
@@ -176,30 +193,37 @@ export function CelularPanel({ onClose }: { onClose: () => void }): React.JSX.El
               </div>
             ))}
 
-            {v.conAcceso.length > 0 && (
-              <>
+            <details className="f-cel-plega" open>
+              <summary>
                 <h4 className="f-cel-h" ref={accesoRef} tabIndex={-1}>
-                  Celus con acceso
+                  Celus con acceso · {v.conAcceso.length}
                 </h4>
-                <ul className="f-cel-lista f-cel-acceso" aria-label="Celus con acceso">
-                  {v.conAcceso.map((c) => (
-                    <li key={c.id}>
-                      <div className="f-cel-cabeza">
-                        <span className="f-cel-quien">{c.nombre}</span>
-                        <span className="f-cel-desde">desde el {dia(c.creado)}</span>
-                      </div>
-                      <div className="f-cel-ctrl">
-                        <Select size="sm" aria-label={`Qué puede hacer ${c.nombre}`} options={NIVELES} value={c.nivel} onChange={(ev) => void hacer('nivel', { id: c.id, nivel: ev.target.value })} />
-                        <Button size="sm" variant="ghost" className="f-cel-sacar" aria-label={`Sacar a ${c.nombre}`} onClick={() => void hacer('sacar', c.id).then(() => requestAnimationFrame(() => (accesoRef.current ?? srvRef.current)?.focus()))}>
-                          Sacar
-                        </Button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-                <p className="f-cel-nota">Un celu sin uso en 30 días sale solo. Estos niveles no pasan por encima de «Permisos».</p>
-              </>
-            )}
+                {v.celus.length > 0 && <span className="f-cel-chip">{v.celus.length === 1 ? '1 conectado ahora' : `${v.celus.length} conectados ahora`}</span>}
+              </summary>
+              {v.conAcceso.length > 0 ? (
+                <>
+                  <ul className="f-cel-lista f-cel-acceso" aria-label="Celus con acceso">
+                    {v.conAcceso.map((c) => (
+                      <li key={c.id}>
+                        <div className="f-cel-cabeza">
+                          <span className="f-cel-quien">{c.nombre}</span>
+                          <span className="f-cel-desde">desde el {dia(c.creado)}</span>
+                        </div>
+                        <div className="f-cel-ctrl">
+                          <Select size="sm" aria-label={`Qué puede hacer ${c.nombre}`} options={NIVELES} value={c.nivel} onChange={(ev) => void hacer('nivel', { id: c.id, nivel: ev.target.value })} />
+                          <Button size="sm" variant="ghost" className="f-cel-sacar" aria-label={`Sacar a ${c.nombre}`} onClick={() => void hacer('sacar', c.id).then(() => requestAnimationFrame(() => (accesoRef.current ?? srvRef.current)?.focus()))}>
+                            Sacar
+                          </Button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="f-cel-nota">Un celu sin uso en 30 días sale solo. Estos niveles no pasan por encima de «Permisos».</p>
+                </>
+              ) : (
+                <p className="f-cel-nota">Todavía no hay celus con acceso</p>
+              )}
+            </details>
 
             <form
               className="f-cel-fila"
@@ -283,23 +307,19 @@ export function CelularPanel({ onClose }: { onClose: () => void }): React.JSX.El
 
           <section className="f-cel-sec" aria-labelledby="f-cel-perm">
             <h3 id="f-cel-perm" className="f-cel-h">Permisos</h3>
-            <Switch checked={v.aprobar} onChange={(on) => void hacer('aprobar', on)}>
-              Aprobar o rechazar desde el celu
-            </Switch>
-            <p className={v.aprobar ? 'f-cel-aviso' : 'f-cel-nota'}>
-              {v.aprobar ? 'Un celu con «aprobar» puede aprobar comandos de Claude. Solo en una red de confianza.' : 'Apagado: el celu muestra el pedido y lo respondés en la PC.'}
-            </p>
-            <Switch checked={v.terminal} onChange={(on) => void hacer('terminal', on)}>
-              Abrir las terminales desde el celu
-            </Switch>
-            {v.terminal && (
-              <p className="f-cel-ok" role="status">
-                {v.enlace ? 'Cada sesión muestra el botón «Terminal» en el celu (Wi-Fi o Tailscale, no «Desde cualquier red»).' : 'Prendido, pero «Ver Sloth en el celu» está apagado: no hay QR para abrirlas.'}
-              </p>
+            <div ref={permisosRef}>
+              <Segmented size="sm" aria-label="Qué pueden hacer los celus" options={PERMISOS} value={nivel} disabled={ocupado} onChange={(n) => void cambiarNivel(n)} />
+            </div>
+            {nivel === 'ver' && <p className="f-cel-nota">Los celus ven los pedidos; los respondés en la PC.</p>}
+            {nivel === 'aprobar' && <p className="f-cel-aviso">Un celu con «aprobar» puede aprobar comandos de Claude. Solo en una red de confianza.</p>}
+            {nivel === 'terminal' && (
+              <>
+                <p className="f-cel-aviso">Un celu con nivel «terminal» puede aprobar y correr cualquier comando en esta PC. Solo en redes de confianza.</p>
+                <p className="f-cel-ok" role="status">
+                  {v.enlace ? 'Cada sesión muestra el botón «Terminal» en el celu (Wi-Fi o Tailscale, no «Desde cualquier red»).' : 'Prendido, pero «Ver Sloth en el celu» está apagado: no hay QR para abrirlas.'}
+                </p>
+              </>
             )}
-            <p className={v.terminal ? 'f-cel-aviso' : 'f-cel-nota'}>
-              Un celu con nivel «terminal» puede correr cualquier comando en esta PC. Solo en redes de confianza.
-            </p>
             <details className="f-cel-ayuda">
               <summary>Cómo viaja y qué protege</summary>
               <p>

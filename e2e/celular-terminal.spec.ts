@@ -46,7 +46,7 @@ test('Celular: la terminal del espacio se abre desde el celu, se escribe y vuelv
   // Apagada en la PC, el celu no ofrece la terminal.
   await expect(celu.getByRole('button', { name: 'Abrir la terminal de web' })).toHaveCount(0)
 
-  await panel.getByRole('switch', { name: 'Abrir las terminales desde el celu' }).click()
+  await panel.getByRole('radio', { name: 'Terminal', exact: true }).click()
   await celu.getByRole('button', { name: 'Abrir la terminal de web' }).click()
   const term = celu.getByRole('dialog', { name: 'web' })
   await expect(term).toBeVisible()
@@ -99,6 +99,6 @@ test('Celular: la terminal del espacio se abre desde el celu, se escribe y vuelv
   await page.keyboard.press('Control+k')
   await page.getByRole('combobox').first().fill('Ver Sloth en el celular')
   await page.keyboard.press('Enter')
-  await panel.getByRole('switch', { name: 'Abrir las terminales desde el celu' }).click()
+  await panel.getByRole('radio', { name: 'Ver', exact: true }).click()
   await celu.getByRole('button', { name: 'Abrir la terminal de web' }).waitFor({ state: 'detached' })
 })

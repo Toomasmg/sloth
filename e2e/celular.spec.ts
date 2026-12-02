@@ -68,7 +68,7 @@ test('Celular: prende el servidor del Wi-Fi, muestra el QR y la API solo habla c
   expect((await llamar('/api/permiso', celu, { id: 'x', decision: 'allow' })).status).toBe(403)
 
   // Con nivel «Ver», el celu no ve la terminal aunque esté prendida en la PC.
-  await panel.getByRole('switch', { name: 'Abrir las terminales desde el celu' }).click()
+  await panel.getByRole('radio', { name: 'Terminal', exact: true }).click()
   expect(((await llamar('/api/estado', celu)).datos as { terminal: boolean }).terminal).toBe(true)
   await panel.getByRole('combobox', { name: /^Qué puede hacer/ }).selectOption('ver')
   await expect.poll(async () => ((await llamar('/api/estado', celu)).datos as { terminal: boolean }).terminal).toBe(false)

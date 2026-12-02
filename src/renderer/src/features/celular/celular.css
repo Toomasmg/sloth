@@ -284,6 +284,45 @@
   font-size: var(--fs-11);
   font-weight: 600;
 }
+.f-cel-plega {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.f-cel-plega > summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  min-height: var(--h-sm);
+  cursor: pointer;
+  list-style: none;
+}
+.f-cel-plega > summary::-webkit-details-marker {
+  display: none;
+}
+.f-cel-plega > summary::before {
+  content: '›';
+  color: var(--text-3);
+  transition: transform var(--t-fast) var(--ease);
+}
+.f-cel-plega[open] > summary::before {
+  transform: rotate(90deg);
+}
+.f-cel-plega > summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+.f-cel-chip {
+  padding: 1px var(--s-2);
+  border-radius: var(--r-full);
+  background: var(--hover);
+  color: var(--ok-fg);
+  font-size: var(--fs-11);
+  font-weight: 600;
+}
 .f-cel-ayuda {
   align-self: stretch;
   font-size: var(--fs-12);

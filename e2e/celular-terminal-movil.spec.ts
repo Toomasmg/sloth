@@ -81,7 +81,7 @@ test('Celular movil: la terminal anda en un Galaxy y un iPhone simulados, con sa
     await celSin.goto(url)
     await expect(celSin.getByText('web', { exact: true })).toBeVisible()
     await expect(celSin.getByRole('button', { name: /terminal de web/i })).toHaveCount(0)
-    await panel.getByRole('switch', { name: 'Abrir las terminales desde el celu' }).click()
+    await panel.getByRole('radio', { name: 'Terminal', exact: true }).click()
     await expect(celSin.getByRole('button', { name: 'Abrir la terminal de web' })).toBeVisible()
   } finally {
     await navegadorSin.close()
