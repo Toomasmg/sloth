@@ -39,13 +39,14 @@ interface State {
   list: TemplateDto[]
   defaultId: string | null
   loaded: boolean
+  loadError: string | null
   dialog: Dialog
   busy: string | null
   /** Plantilla que el próximo «Nuevo espacio» debe traer seleccionada (una sola vez). */
   preselect: string | null
 }
 
-let state: State = { list: [], defaultId: null, loaded: false, dialog: null, busy: null, preselect: null }
+let state: State = { list: [], defaultId: null, loaded: false, loadError: null, dialog: null, busy: null, preselect: null }
 const subs = new Set<() => void>()
 const set = (patch: Partial<State>): void => {
   state = { ...state, ...patch }
@@ -60,7 +61,7 @@ export const useTemplates = (): State => useSyncExternalStore(subscribe, () => s
 export const getTemplates = (): TemplateDto[] => state.list
 export const getDefaultId = (): string | null => state.defaultId
 export const setView = (v: TemplatesView): void =>
-  set({ list: Array.isArray(v?.list) ? v.list : [], defaultId: v?.defaultId ?? null, loaded: true })
+  set({ list: Array.isArray(v?.list) ? v.list : [], defaultId: v?.defaultId ?? null, loaded: true, loadError: null })
 export const openDialog = (dialog: Dialog): void => set({ dialog })
 export const setPreselect = (id: string | null): void => set({ preselect: id })
 /** Lee la preselección sin consumirla. */
@@ -74,10 +75,11 @@ export function takePreselect(): string | null {
 
 /** Carga la lista y el predeterminado desde main. */
 export async function loadTemplates(ctx: Pick<UiCtx, 'invoke'>): Promise<void> {
+  set({ loadError: null })
   try {
     setView(await ctx.invoke<TemplatesView>('feat:templates:list'))
   } catch {
-    /* sin datos: la lista queda vacía */
+    set({ loadError: 'No se pudieron cargar las plantillas.' })
   }
 }
 
