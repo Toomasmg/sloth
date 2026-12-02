@@ -24,6 +24,10 @@ const pr = (o: Partial<PrRow>): PrRow => ({
   mine: true,
   mergeable: 'yes',
   mergeState: 'CLEAN',
+  additions: 0,
+  deletions: 0,
+  changedFiles: 0,
+  checkList: [],
   ...o
 })
 

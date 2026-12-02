@@ -58,6 +58,9 @@ pub struct ConectorBase {
     /// Comando con el que arranca el espacio de un ticket (p. ej. /ticket).
     #[serde(rename = "comandoTicket", skip_serializing_if = "Option::is_none", default)]
     pub comando_ticket: Option<String>,
+    /// La herramienta de horas del conector acepta minutos negativos (la hora cargada de más se puede restar).
+    #[serde(rename = "permiteRestar", skip_serializing_if = "std::ops::Not::not", default)]
+    pub permite_restar: bool,
     pub ejemplo: Ejemplo,
     pub estados: Vec<Estado>,
     #[serde(rename = "faltaConector")]
@@ -434,7 +437,7 @@ fn en(xs: &[&str], v: &Value) -> bool {
 
 const R_: &str = "conector";
 const CLAVES_BASE: [&str; 9] = ["id", "nombre", "via", "verificado", "idRegex", "idMayusculas", "ejemplo", "estados", "faltaConector"];
-const OPCIONALES_BASE: [&str; 2] = ["personaId", "comandoTicket"];
+const OPCIONALES_BASE: [&str; 3] = ["personaId", "comandoTicket", "permiteRestar"];
 
 /// Valida lo común a toda vía y devuelve las claves de estado.
 fn validar_base<'a>(raw: &'a Value, extras: &[&str]) -> R<(&'a Obj, Vec<&'a str>)> {
@@ -447,6 +450,9 @@ fn validar_base<'a>(raw: &'a Value, extras: &[&str]) -> R<(&'a Obj, Vec<&'a str>
     let rx = id_regex_valida(&o["idRegex"], &format!("{R_}.idRegex"))?;
     if let Some(p) = o.get("personaId") {
         id_regex_valida(p, &format!("{R_}.personaId"))?;
+    }
+    if let Some(p) = o.get("permiteRestar") {
+        booleano(p, &format!("{R_}.permiteRestar"))?;
     }
     if let Some(c) = o.get("comandoTicket") {
         let c = campo(c, &format!("{R_}.comandoTicket"), 40, None)?;
@@ -931,6 +937,17 @@ mod tests {
         }
         assert_eq!(validar_conector(&con("comandoTicket", None)).unwrap().base().comando_ticket, None);
         assert_eq!(validar_conector(&crudo("github")).unwrap().base().comando_ticket, None);
+    }
+
+    #[test]
+    fn permite_restar_es_un_booleano_opcional_que_por_defecto_es_falso() {
+        assert!(validar_conector(&c("permiteRestar", json!(true))).unwrap().base().permite_restar);
+        assert!(!validar_conector(&c("permiteRestar", json!(false))).unwrap().base().permite_restar);
+        assert!(!validar_conector(&crudo("github")).unwrap().base().permite_restar);
+        assert!(!validar_conector(&con("permiteRestar", None)).unwrap().base().permite_restar);
+        for mal in [json!("si"), json!(1), json!(null), json!([true])] {
+            rechaza(&c("permiteRestar", mal), "permiteRestar");
+        }
     }
 
     #[test]

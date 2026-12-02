@@ -16,6 +16,7 @@ use sloth_core::features::proceso::{entorno_sin_preguntas, Ejecutor};
 use sloth_core::features::team_config::{clave_de_repo, leer_team_config_del_repo, Lectura};
 use sloth_core::features::team_github::repo_de_carpeta;
 use sloth_core::features::tickets::acciones::{aplicar_accion, ticket_id, Aplicar};
+use sloth_core::features::tickets::actividad::{anotar as anotar_actividad, armar as armar_actividad, cargar as cargar_actividad, evento_de_accion, guardar as guardar_actividad, Registro};
 use sloth_core::features::tickets::alcance::{alcance_a_pedir, filtro_de, iso_de_ms, leido_tras, mezclar, pendientes_de, sin_pendientes, AlcanceLista};
 use sloth_core::features::tickets::almacen::{Almacen, ConfigCruda, FsReal, OpcionesAlmacen};
 use sloth_core::features::tickets::archivos::{cargar_cuentas, guardar_archivo_propios, guardar_cuentas, leer_archivo_propios, leer_conectores_equipo, ConectoresEquipo};
@@ -34,7 +35,7 @@ use sloth_core::features::tickets::errores::{ErrorTickets, Res};
 use sloth_core::features::tickets::estado::{estado_vacio, ticket_de_obj, Buscar, Obj};
 use sloth_core::features::tickets::gh::{gh_accion, gh_detalle, gh_lista, gh_yo, repo_valido, GhConProceso};
 use sloth_core::features::tickets::mcp_ajenos::mcp_ajenos;
-use sloth_core::features::tickets::modelo::{Corrida, CuentaRevisada, Detalle, Disponibilidad, EstadoMcp, ResultadoPrueba, ServidorMcp, Ticket, Via, SIN_CONECTOR};
+use sloth_core::features::tickets::modelo::{Categoria, Corrida, CuentaRevisada, Detalle, Disponibilidad, EstadoMcp, ResultadoPrueba, ServidorMcp, Ticket, Via, SIN_CONECTOR};
 use sloth_core::features::tickets::motor::{
     acciones_soportadas, build_accion_prompt, build_detalle_prompt, build_personas_prompt, build_prompt, misma_herramienta, parse_accion, parse_claude_output, parse_detalle, parse_personas, Limites,
     ResultadoLista,
@@ -167,6 +168,20 @@ struct Datos {
     s: Servicio,
     /// tickets-conectores.json no se pudo leer ni respaldar, o es de una versión más nueva: no se pisa.
     propios_ilegible: bool,
+    /// Lo hecho desde Sloth sobre los tickets (tickets-actividad.json): las últimas 50 acciones.
+    actividad: Registro,
+}
+
+/// El detalle tal como lo ve la interfaz, con la ACTIVIDAD del ticket armada con lo que hay (sin red). Null si no hay detalle.
+fn detalle_a_valor(d: &Datos, env: &Env, id: &str, detalle: Option<&Detalle>) -> Value {
+    let Some(det) = detalle else { return Value::Null };
+    let Ok(Value::Object(mut o)) = serde_json::to_value(det) else { return Value::Null };
+    let ticket = d.s.estado.tickets.iter().find(|x| x.get("id").and_then(Value::as_str) == Some(id)).map(ticket_de_obj);
+    if let (Some(t), Ok(def)) = (ticket, d.s.activo(env)) {
+        let cerrado = def.estados().iter().any(|e| e.categoria == Categoria::Hecho && Some(e.clave.as_str()) == t.estado.as_deref());
+        o.insert("actividad".into(), json!(armar_actividad(&t, cerrado, def.id(), Some(det), &d.actividad.eventos)));
+    }
+    Value::Object(o)
 }
 
 /// Cómo se corre el agente de una cuenta para una consulta.
@@ -294,7 +309,8 @@ impl Tickets {
 
     fn cargar(&self, carpeta: PathBuf, env: &Env) -> Datos {
         let almacen = Almacen::nuevo(OpcionesAlmacen { fs: Box::new(FsReal), carpeta: carpeta.clone(), log: Box::new(anotar), ahora: Box::new(|| ahora_ms() as f64) });
-        let mut d = Datos { carpeta, s: Servicio::nuevo(almacen, estado_vacio(SIN_CONECTOR)), propios_ilegible: false };
+        let mut d = Datos { carpeta, s: Servicio::nuevo(almacen, estado_vacio(SIN_CONECTOR)), propios_ilegible: false, actividad: Registro::default() };
+        d.actividad = cargar_actividad(&d.carpeta.join("tickets-actividad.json"), sloth_core::avisos::Avisos::global());
         // Antes de cargar el estado: si el conector guardado es del equipo de un repo de los ajustes, tiene que estar en el registro.
         let cruda = d.s.almacen.config_cruda();
         self.recargar_propios(&mut d, env, cruda.as_ref());
@@ -1033,7 +1049,7 @@ impl Tickets {
             Ok((id, t, d.s.activo(env)?.clone(), cache, Self::marca_de_lista(&d.s)))
         })??;
         if let Some(c) = cache {
-            return serde_json::to_value(c).map_err(|e| otro(e.to_string()));
+            return self.con(|d, env| detalle_a_valor(d, env, &id, Some(&c)));
         }
         let guardar = |det: &Detalle| {
             let _ = self.con(|d, _| {
@@ -1075,11 +1091,11 @@ impl Tickets {
             }
         };
         guardar(&det);
-        serde_json::to_value(det).map_err(|e| otro(e.to_string()))
+        self.con(|d, env| detalle_a_valor(d, env, &id, Some(&det)))
     }
 
     fn detalle_de(&self, id: &str) -> Value {
-        self.con(|d, _| d.s.detalles.get(id).and_then(|x| serde_json::to_value(x).ok())).ok().flatten().unwrap_or(Value::Null)
+        self.con(|d, env| detalle_a_valor(d, env, id, d.s.detalles.get(id))).unwrap_or(Value::Null)
     }
 
     /// Una acción pedida con un clic sobre un ticket: UNA llamada que habilita solo la herramienta de esa acción, o gh. Devuelve
@@ -1136,13 +1152,20 @@ impl Tickets {
         let salida = match r {
             Ok(minutos_total) => {
                 let fecha = iso_de_ms(ahora_ms() as f64);
-                let detail = self.con(|d, _| {
+                let detail = self.con(|d, env| {
                     if let Some(obj) = d.s.estado.tickets.iter_mut().find(|o| o.get("id").and_then(Value::as_str) == Some(id.as_str())) {
                         let mut tk = ticket_de_obj(obj);
-                        aplicar_accion(a, &mut tk, &input, Aplicar { me: me.as_ref(), detalle: d.s.detalles.get_mut(&id), minutos_total, fecha });
+                        aplicar_accion(a, &mut tk, &input, Aplicar { me: me.as_ref(), detalle: d.s.detalles.get_mut(&id), minutos_total, fecha: fecha.clone() });
                         fundir_ticket(obj, &tk);
                     }
-                    d.s.detalles.get(&id).and_then(|x| serde_json::to_value(x).ok()).unwrap_or(Value::Null)
+                    let estado_nombre = input.estado.as_deref().and_then(|k| d.s.estados(&def).into_iter().find(|e| e.clave == k).map(|e| e.nombre).or_else(|| def.estados().iter().find(|e| e.clave == k).map(|e| e.nombre.clone())));
+                    if let Some(nota) = evento_de_accion(a, &input, def.id(), estado_nombre.as_deref(), me.as_ref().map(|m| m.nombre.as_str()), &fecha) {
+                        anotar_actividad(&mut d.actividad, nota);
+                        if let Err(e) = guardar_actividad(&d.carpeta.join("tickets-actividad.json"), &d.actividad) {
+                            anotar(&format!("tickets: no pude guardar la actividad: {e}"));
+                        }
+                    }
+                    detalle_a_valor(d, env, &id, d.s.detalles.get(&id))
                 })?;
                 anotar(&format!("tickets({}): accion {} en {id}: ok", def.id(), a.como_str()));
                 Ok(json!({ "detail": detail }))

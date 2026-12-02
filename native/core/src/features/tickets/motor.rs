@@ -293,6 +293,7 @@ pub fn info(def: Option<&ConectorDef>, id_pedido: &str, solo_lectura: bool) -> C
             id_regex: ID_LIBRE.into(),
             id_mayusculas: false,
             filtra_personas: false,
+            permite_restar: false,
         };
     };
     let b = def.base();
@@ -310,6 +311,7 @@ pub fn info(def: Option<&ConectorDef>, id_pedido: &str, solo_lectura: bool) -> C
         id_regex: b.id_regex.clone(),
         id_mayusculas: b.id_mayusculas,
         filtra_personas: filtra_personas(def),
+        permite_restar: b.permite_restar,
     }
 }
 

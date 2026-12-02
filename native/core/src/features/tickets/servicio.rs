@@ -304,7 +304,7 @@ impl Servicio {
             json!({
                 "id": i.id, "nombre": i.nombre, "verificado": i.verificado, "via": i.via, "disponible": i.disponible, "acciones": i.acciones.iter().map(|a| a.como_str()).collect::<Vec<_>>(),
                 "leeDetalle": i.lee_detalle, "ejemploId": i.ejemplo_id, "estados": estados_a_valor(&i.estados), "comandoTicket": i.comando_ticket, "idRegex": i.id_regex,
-                "idMayusculas": i.id_mayusculas, "filtraPersonas": i.filtra_personas
+                "idMayusculas": i.id_mayusculas, "filtraPersonas": i.filtra_personas, "permiteRestar": i.permite_restar
             }),
         );
         s.insert(
