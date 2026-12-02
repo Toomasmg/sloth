@@ -24,10 +24,8 @@ import { openHelp } from './features/help/bus'
 import { seAtiende } from './atajos-terminal'
 import { captureOpener } from './return-focus'
 import { comboLabel, isCapturingShortcut, keyTokenOf, matchShortcut } from './shortcuts'
-import { terminalesActivas } from './layout/status-model'
-import { CHANGELOG } from '../../shared/changelog'
 import type { ShortcutId } from '../../shared/settings-model'
-import { GlobalSlot, PaneBannerSlot, PaneHeaderSlot, StatusbarOnly, TitlebarOnly } from './features/slots'
+import { GlobalSlot, PaneBannerSlot, PaneHeaderSlot, TitlebarOnly } from './features/slots'
 import { openPermissionReview } from './features/permissions/store'
 import { toolLabel } from './features/permissions/cajon-core'
 import { PaletteBar } from './features/palette'
@@ -812,7 +810,6 @@ export function App(): React.JSX.Element {
   const waitingLabel = `${needsYou} ${needsYou === 1 ? 'sesión te espera' : 'sesiones te esperan'}`
   const workingLabel = `${working} trabajando`
   const doneLabel = `${done} ${done === 1 ? 'terminó' : 'terminaron'}`
-  const activeTerms = workspaces.filter((w) => agents[w.id] && agents[w.id].state !== 'exited' && agents[w.id].state !== 'sleeping').length
   /** Primer espacio con ese estado (para ir al tocar un resumen). */
   const firstWs = (s: AgentStatus['state']): Workspace | undefined => workspaces.find((w) => agents[w.id]?.state === s)
   const irAlQueEspera = (): void => {
@@ -1303,18 +1300,6 @@ export function App(): React.JSX.Element {
           {sideMode === 'hoja' && <div className="sl-scrim" aria-hidden="true" onClick={() => setSideNarrowOpen(false)} />}
           {sideMode === 'fijo' && <SideResizer width={sideWidth} max={sideMax(winW)} bodyRef={sideBodyRef} onChange={setSideWidth} />}
         </div>
-
-        <footer className="sl-status" aria-label="Estado">
-          <span className="sl-status-count">
-            <span className={`sl-status-dot${activeTerms === 0 ? ' is-idle' : ''}`} aria-hidden="true" />
-            {terminalesActivas(activeTerms)}
-          </span>
-          <span className="sl-status-persist">Siguen corriendo si cerrás la ventana</span>
-          <span className="sl-status-right">
-            <StatusbarOnly name="celular" />
-            <span className="sl-status-ver">v{CHANGELOG[0]?.version ?? ''}</span>
-          </span>
-        </footer>
 
         <GlobalSlot />
         <ToastHost />

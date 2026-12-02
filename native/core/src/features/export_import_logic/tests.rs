@@ -248,7 +248,7 @@ fn parse_import_en_apariencia_deja_pasar_solo_valores_conocidos() {
     let mala = parse(json!({ "apariencia": { "theme": "fucsia", "density": "enorme", "uiFontSize": 99, "accent": "coral", "lightMode": "sí" } }));
     assert_eq!(mala.apariencia, Some(ExportedAppearance::default()));
     assert_eq!(parse(json!({ "apariencia": { "uiFontSize": 14.5 } })).apariencia, Some(ExportedAppearance::default()));
-    assert_eq!(parse(json!({ "apariencia": { "uiFontSize": 11 } })).apariencia, Some(ExportedAppearance::default()));
+    assert_eq!(parse(json!({ "apariencia": { "uiFontSize": 9 } })).apariencia, Some(ExportedAppearance::default()));
     assert_eq!(parse(json!({ "apariencia": [] })).apariencia, None);
     assert_eq!(parse(json!({})).apariencia, None);
 }

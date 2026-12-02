@@ -43,7 +43,6 @@ test.describe('dos espacios abiertos', () => {
 
   test('se ven lado a lado con su terminal', async ({ sloth: { page } }) => {
     await expect(page.locator('.xterm')).toHaveCount(2)
-    await expect(page.getByText('2 terminales activas')).toBeVisible()
     // Lo de adentro de la terminal (versión de PowerShell, ruta, usuario) cambia de PC a PC: se tapa.
     await expect(page).toHaveScreenshot('dos-espacios.png', { mask: [page.locator('.terminal-host')] })
   })

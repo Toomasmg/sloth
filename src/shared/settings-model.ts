@@ -144,7 +144,7 @@ export const SOUND_NAMES: readonly SoundName[] = ['Gota', 'Campana suave', 'Clic
 export const UPDATE_CHANNELS: readonly UpdateChannel[] = ['estable', 'beta']
 export const SHORTCUT_IDS: readonly ShortcutId[] = ['palette', 'new', 'sidebar', 'layout', 'settings', 'chat', 'history', 'rename', 'help', 'focus1', 'focus2', 'focus3', 'focus4', 'dictado']
 
-export const UI_FONT = { min: 12, max: 16 } as const
+export const UI_FONT = { min: 10, max: 20 } as const
 export const TERM_FONT = { min: 11, max: 18 } as const
 export const LINE_HEIGHT = { min: 1, max: 1.4, step: 0.05 } as const
 export const SCROLLBACK = { min: 1000, max: 20000, step: 500, default: 5000 } as const
@@ -354,7 +354,7 @@ export function applyPatch(current: SlothSettings, patch: unknown, opts: PatchOp
   const next = cloneSettings(current)
   if ('theme' in patch) next.theme = oneOf(patch.theme, THEMES, 'El tema')
   if ('density' in patch) next.density = oneOf(patch.density, DENSITIES, 'La densidad')
-  if ('uiFontSize' in patch) next.uiFontSize = intIn(patch.uiFontSize, UI_FONT.min, UI_FONT.max, 'El tamaño de letra')
+  if ('uiFontSize' in patch) next.uiFontSize = intIn(patch.uiFontSize, UI_FONT.min, UI_FONT.max, 'El tamaño de la interfaz')
   if ('accent' in patch) next.accent = oneOf(patch.accent, ACCENTS, 'El color de acento')
   if ('relevoCupo' in patch) next.relevoCupo = bool(patch.relevoCupo, '«Pasar la sesión a otra cuenta»')
   if ('openAtLogin' in patch) next.openAtLogin = bool(patch.openAtLogin, '«Abrir al iniciar Windows»')

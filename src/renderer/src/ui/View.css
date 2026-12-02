@@ -4,7 +4,7 @@
 .ui-view {
   container: ui-view / inline-size;
   position: fixed;
-  inset: var(--top-h) var(--side-panel-w, 0px) var(--status-h) var(--rail-w);
+  inset: var(--top-h) var(--side-panel-w, 0px) 0 var(--rail-w);
   z-index: var(--z-panel);
   display: flex;
   flex-direction: column;

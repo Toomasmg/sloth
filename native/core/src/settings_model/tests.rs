@@ -93,9 +93,9 @@ fn aplicar_cambio_no_muta_el_original_ni_aplica_nada_a_medias() {
 
 #[test]
 fn aplicar_cambio_valida_enteros_en_rango() {
-    assert_eq!(ok(json!({ "uiFontSize": 12 }))["uiFontSize"], json!(12));
-    assert_eq!(ok(json!({ "uiFontSize": 16 }))["uiFontSize"], json!(16));
-    for x in [json!(11), json!(17), json!(13.5), json!("13"), json!(null)] {
+    assert_eq!(ok(json!({ "uiFontSize": 10 }))["uiFontSize"], json!(10));
+    assert_eq!(ok(json!({ "uiFontSize": 20 }))["uiFontSize"], json!(20));
+    for x in [json!(9), json!(21), json!(13.5), json!("13"), json!(null)] {
         assert!(ap(&d(), json!({ "uiFontSize": x })).is_err());
     }
     assert!(ap(&d(), json!({ "terminal": { "fontSize": 10 } })).is_err());

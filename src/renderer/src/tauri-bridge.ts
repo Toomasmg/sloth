@@ -29,15 +29,35 @@ function activarArrastre(): void {
   })
 }
 
+const UI_BASE = 13
+// El rediseño se midió en un board de 1920 px; al 100 % de la app se ve al 80 %, que es el tamaño de las versiones
+// anteriores y el que entra en una notebook con escala de Windows al 125 %. En los e2e (la ventana con
+// `__SLOTH_E2E__`, ver `crear_ventana` en src-tauri/src/lib.rs) va al 100 %: miden en px CSS lo que piden en px de ventana.
+const ESCALA_DISENO = '__SLOTH_E2E__' in window ? 1 : 0.8
+let zoomBase = 1
+let zoomNivel = 0
+
+function aplicarZoom(): void {
+  if (!('__TAURI_INTERNALS__' in window)) return
+  void import('@tauri-apps/api/webview').then(({ getCurrentWebview }) => getCurrentWebview().setZoom(zoomBase * 1.2 ** zoomNivel))
+}
+
+/** El ajuste «Tamaño de la interfaz» escala toda la webview (como el zoom del navegador); 13 es 100 %. Se combina con el zoom del teclado. */
+export function fijarTamanoInterfaz(px: number): void {
+  const base = (px / UI_BASE) * ESCALA_DISENO
+  if (base === zoomBase) return
+  zoomBase = base
+  aplicarZoom()
+}
+
 /** Ctrl + / Ctrl - / Ctrl 0: niveles de 1,2^n, los mismos de las versiones anteriores. */
 function activarZoom(): void {
-  let nivel = 0
   document.addEventListener('keydown', (e) => {
-    const siguiente = zoomFor({ type: 'keyDown', key: e.key, code: e.code, control: e.ctrlKey, alt: e.altKey, meta: e.metaKey }, nivel)
+    const siguiente = zoomFor({ type: 'keyDown', key: e.key, code: e.code, control: e.ctrlKey, alt: e.altKey, meta: e.metaKey }, zoomNivel)
     if (siguiente === null) return
     e.preventDefault()
-    nivel = siguiente
-    void import('@tauri-apps/api/webview').then(({ getCurrentWebview }) => getCurrentWebview().setZoom(1.2 ** nivel))
+    zoomNivel = siguiente
+    aplicarZoom()
   })
 }
 

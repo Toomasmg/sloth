@@ -95,5 +95,5 @@ test('Celular: prende el servidor del Wi-Fi, muestra el QR y la API solo habla c
 
   await page.keyboard.press('Escape')
   await expect(panel).toBeHidden()
-  await expect(page.getByRole('button', { name: /^Celular: / }), 'apagado, el chip se va').toBeHidden()
+  await expect(page.getByRole('button', { name: /^Celular: apagado/ }), 'apagado, el botón queda y lo dice').toBeVisible()
 })

@@ -2,7 +2,7 @@
    el resto del CSS usa var(--…) (lo verifica `npm run lint:css`). Se carga antes que styles.css.
    El contraste de los pares texto/fondo lo prueba tokens.test.ts.
    Atributos que pone features/settings/store.ts en <html>: data-theme="dark|light", data-density,
-   data-accent y --ui-font-size (12–15), que mueve toda la escala tipográfica. */
+   data-accent. El tamaño de la interfaz (10–16) no pasa por acá: escala toda la webview (tauri-bridge.ts). */
 
 :root {
   /* ---------- Tipografía: escala, toda relativos a --ui-font-size ---------- */
@@ -42,7 +42,6 @@
   /* Marco de la ventana: barra superior, riel de navegación y barra de estado. */
   --top-h: 56px;
   --rail-w: 64px;
-  --status-h: 28px;
 
   /* ---------- Radios ---------- */
   --r-sm: 4px;
