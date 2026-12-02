@@ -8,6 +8,16 @@ export interface PrCheck {
   url: string | null
 }
 
+export type CheckState = 'ok' | 'fail' | 'pending'
+
+/** Un check del último commit, con cuánto tardó (null si todavía corre o GitHub no dio las dos fechas). */
+export interface PrCheckDetail {
+  name: string
+  url: string | null
+  state: CheckState
+  durationMs: number | null
+}
+
 export interface PrRow {
   /** 'owner/name' */
   repo: string
@@ -33,6 +43,11 @@ export interface PrRow {
   mergeable: Mergeable
   /** mergeStateStatus de GitHub (CLEAN, BLOCKED, BEHIND, DIRTY…). */
   mergeState: string
+  additions: number
+  deletions: number
+  changedFiles: number
+  /** Hasta 50, en el orden de GitHub. */
+  checkList: PrCheckDetail[]
 }
 
 export interface RepoPrs {
@@ -68,11 +83,27 @@ export type OpenBranchResult =
   | { kind: 'opened'; id: string; created: boolean }
   | { kind: 'diverged'; branch: string; ahead: number; behind: number; copy: string }
 
+export interface MergeOptions {
+  /** Solo se manda en true si el usuario lo tildó. */
+  deleteBranch?: boolean
+}
+
+// Misma lista que RAMAS_PROTEGIDAS de native/core/src/features/prs.rs: si cambia una, cambia la otra.
 const PROTECTED_BRANCHES = new Set(['main', 'master', 'staging', 'develop', 'production', 'release'])
 
 /** Por qué no se ofrece el rebase en GitHub de este PR, o null si se puede. */
 export function rebaseBlocker(pr: PrRow, repo: Pick<RepoPrs, 'defaultBranch' | 'prs'>): string | null {
   if (pr.crossRepo) return pr.maintainerCanModify ? null : 'Es de un fork que no deja modificar su rama.'
+  if (!repo.defaultBranch) return 'No sé cuál es la rama por defecto del repo: refrescá.'
+  if (pr.head === repo.defaultBranch) return `${pr.head} es la rama por defecto del repo.`
+  if (PROTECTED_BRANCHES.has(pr.head)) return `${pr.head} es una rama protegida.`
+  if (repo.prs.some((p) => p.number !== pr.number && p.base === pr.head)) return `Otros PR salen de ${pr.head}.`
+  return null
+}
+
+/** Por qué no se ofrece borrar la rama al mergear este PR, o null si se puede. Rust vuelve a decidirlo con lo que dice GitHub. */
+export function deleteBranchBlocker(pr: PrRow, repo: Pick<RepoPrs, 'defaultBranch' | 'prs'>): string | null {
+  if (pr.crossRepo) return 'El PR viene de un fork.'
   if (!repo.defaultBranch) return 'No sé cuál es la rama por defecto del repo: refrescá.'
   if (pr.head === repo.defaultBranch) return `${pr.head} es la rama por defecto del repo.`
   if (PROTECTED_BRANCHES.has(pr.head)) return `${pr.head} es una rama protegida.`

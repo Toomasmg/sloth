@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Modal } from '../../Modal'
 import { Button, InlineAlert, Select, Tag, toast } from '../../ui'
 import { useUi } from '../host'
-import type { MergeMethod, OpenBranchMode, OpenBranchResult, PrRow, RepoPrs } from '../../../../shared/prs'
+import { deleteBranchBlocker } from '../../../../shared/prs'
+import type { MergeMethod, MergeOptions, OpenBranchMode, OpenBranchResult, PrRow, RepoPrs } from '../../../../shared/prs'
 import { mergeBlocker, methodLabel, samePath } from './model'
 
 const msg = (e: unknown): string => (e instanceof Error ? e.message : String(e))
@@ -57,13 +58,17 @@ export function MergeDialog({ repo, pr, live, onClose }: SeenProps): React.JSX.E
   const [command, setCommand] = useState<string[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Apagado por defecto: la rama se borra solo si la persona lo tilda y nada lo impide.
+  const [deleteBranch, setDeleteBranch] = useState(false)
   const blocker = mergeBlocker(seen)
+  const deleteBlocker = deleteBranchBlocker(seen, repo)
+  const options: MergeOptions | null = deleteBranch && !deleteBlocker ? { deleteBranch: true } : null
 
   useEffect(() => {
     let alive = true
     setCommand(null)
     setError(null)
-    ui.invoke<string[]>('feat:prs:mergeCommand', target, method, seen.headSha).then(
+    ui.invoke<string[]>('feat:prs:mergeCommand', target, method, seen.headSha, options).then(
       (c) => alive && setCommand(c),
       (e) => alive && setError(msg(e))
     )
@@ -71,13 +76,13 @@ export function MergeDialog({ repo, pr, live, onClose }: SeenProps): React.JSX.E
       alive = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [method, repo.repo, pr.number, seen.headSha])
+  }, [method, repo.repo, pr.number, seen.headSha, options?.deleteBranch])
 
   const submit = async (): Promise<void> => {
     setBusy(true)
     setError(null)
     try {
-      await ui.invoke('feat:prs:merge', target, method, seen.headSha)
+      await ui.invoke('feat:prs:merge', target, method, seen.headSha, options)
       toast({ tone: 'success', message: `#${pr.number} mergeado` })
       onClose()
     } catch (e) {
@@ -119,6 +124,11 @@ export function MergeDialog({ repo, pr, live, onClose }: SeenProps): React.JSX.E
           )}
         </label>
         <p>{methodHint(method)}</p>
+        <label className="check f-prs-delete">
+          <input type="checkbox" checked={deleteBranch && !deleteBlocker} disabled={!!deleteBlocker || busy} onChange={(e) => setDeleteBranch(e.target.checked)} />
+          Borrar la rama al terminar
+        </label>
+        {deleteBlocker && <p className="f-prs-hint">No se puede borrar: {deleteBlocker}</p>}
         <div className="f-prs-field">
           <span>Comando</span>
           <code className="f-prs-code">{command ? command.join(' ') : '…'}</code>

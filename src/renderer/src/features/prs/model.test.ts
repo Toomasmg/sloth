@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { ago, checksLabel, counts, filterPrs, mergeBlocker } from './model'
+import { ago, checkStateLabel, checksLabel, counts, diffLabel, filterPrs, formatDuration, mergeBlocker } from './model'
 import type { PrRow, RepoPrs } from '../../../../shared/prs'
 
 const row = (over: Partial<PrRow> = {}): PrRow => ({
@@ -24,6 +24,10 @@ const row = (over: Partial<PrRow> = {}): PrRow => ({
   mine: false,
   mergeable: 'yes',
   mergeState: 'CLEAN',
+  additions: 0,
+  deletions: 0,
+  changedFiles: 0,
+  checkList: [],
   ...over
 })
 
@@ -61,4 +65,24 @@ test('checksLabel con plurales', () => {
   assert.equal(checksLabel(row({ checks: 'pending', checkCounts: { ok: 0, fail: 0, pending: 3 } })), '3 checks pendientes')
   assert.equal(checksLabel(row({ checks: 'fail', checkCounts: { ok: 50, fail: 0, pending: 0 } })), 'Checks fallando')
   assert.equal(checksLabel(row({ checks: 'none' })), 'Sin checks')
+})
+
+test('formatDuration en segundos, minutos y horas', () => {
+  assert.equal(formatDuration(0), '0 s')
+  assert.equal(formatDuration(45_400), '45 s')
+  assert.equal(formatDuration(125_000), '2 min 05 s')
+  assert.equal(formatDuration(3_720_000), '1 h 02 min')
+  assert.equal(formatDuration(null), null)
+  assert.equal(formatDuration(-1), null)
+  assert.equal(formatDuration(Number.NaN), null)
+})
+
+test('diffLabel muestra más, menos y archivos, y nada si no hay datos', () => {
+  assert.equal(diffLabel(row({ additions: 12, deletions: 3, changedFiles: 2 })), '+12 −3 · 2 archivos')
+  assert.equal(diffLabel(row({ additions: 1, deletions: 0, changedFiles: 1 })), '+1 −0 · 1 archivo')
+  assert.equal(diffLabel(row()), null)
+})
+
+test('checkStateLabel', () => {
+  assert.deepEqual([checkStateLabel('ok'), checkStateLabel('fail'), checkStateLabel('pending')], ['Pasó', 'Falló', 'Corriendo'])
 })

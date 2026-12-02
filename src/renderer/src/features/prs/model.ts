@@ -1,4 +1,4 @@
-import type { MergeMethod, PrRow, RepoPrs, ReviewState } from '../../../../shared/prs'
+import type { CheckState, MergeMethod, PrRow, RepoPrs, ReviewState } from '../../../../shared/prs'
 
 export type PrFilter = 'mine' | 'review' | 'all'
 
@@ -60,4 +60,26 @@ export function methodLabel(m: MergeMethod): string {
 export function samePath(a: string, b: string): boolean {
   const n = (p: string): string => p.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
   return n(a) === n(b)
+}
+
+/** `45 s`, `2 min 05 s`, `1 h 02 min`; null si no hay duración. */
+export function formatDuration(ms: number | null): string | null {
+  if (ms === null || !Number.isFinite(ms) || ms < 0) return null
+  const total = Math.round(ms / 1000)
+  if (total < 60) return `${total} s`
+  const min = Math.floor(total / 60)
+  if (min < 60) return `${min} min ${String(total % 60).padStart(2, '0')} s`
+  return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`
+}
+
+export function diffLabel(r: Pick<PrRow, 'additions' | 'deletions' | 'changedFiles'>): string | null {
+  if (r.additions === 0 && r.deletions === 0 && r.changedFiles === 0) return null
+  const files = r.changedFiles === 1 ? '1 archivo' : `${r.changedFiles} archivos`
+  return `+${r.additions} −${r.deletions} · ${files}`
+}
+
+export function checkStateLabel(s: CheckState): string {
+  if (s === 'ok') return 'Pasó'
+  if (s === 'fail') return 'Falló'
+  return 'Corriendo'
 }

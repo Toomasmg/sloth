@@ -10,9 +10,10 @@ use crate::router::Router;
 use serde_json::{json, Value};
 use sloth_core::features::proceso::{legible, normalizar_ruta, Ejecutor, Real, Salida};
 use sloth_core::features::prs::{
-    abrir_rama, args_de_actualizar_rama, args_de_merge, bloqueo_de_rebase, cargar, comando_de_merge, fila_de, fusionar_ids, guardar, hace_falta_refrescar, head_visto, leer_repo,
-    metodo_de, modo_valido, remoto_de_github, url_permitida, EntornoPrs, EspacioPrs, FilaPr, Instantanea, NuevoEspacio, Ocupados, PrTarget, Problema, RepoLeido, RepoPrs,
-    AUTH_TTL_MS, PARALELO,
+    abrir_rama, archivos_en_conflicto, args_de_actualizar_rama, args_de_conflictos, args_de_merge, args_de_prs_sobre_rama, args_de_rama_protegida, args_de_review, bloqueo_de_rebase,
+    borrar_rama_pedido, cargar, comando_de_merge, fila_de, fusionar_ids, guardar, hace_falta_refrescar, hay_prs_sobre_rama, head_visto, leer_repo, login_valido, metodo_de,
+    modo_valido, puede_borrar_rama, rama_protegida, remoto_de_github, revisor_permitido, url_permitida, EntornoPrs, EspacioPrs, FilaPr, Instantanea, Mergeable, NuevoEspacio,
+    Ocupados, PrTarget, Problema, RepoLeido, RepoPrs, AUTH_TTL_MS, PARALELO,
 };
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -300,15 +301,21 @@ impl Prs {
         Ok(json!({ "ok": true }))
     }
 
-    fn merge(self: &Arc<Self>, x: &Value, metodo: &Value, sha: &Value) -> Result<Value, String> {
+    fn merge(self: &Arc<Self>, x: &Value, metodo: &Value, sha: &Value, opciones: &Value) -> Result<Value, String> {
         let f = self.fila(x)?;
         let m = metodo_de(&f.repo, &f.fila, metodo)?;
         let head = head_visto(&f.fila.head_sha, sha)?;
+        let borrar = borrar_rama_pedido(opciones)?;
         {
             let _reserva = self.ocupados.reservar(&f.target)?;
+            if borrar {
+                // Todo lo que impide borrar se mira antes de mergear: si algo no cierra, no se mergea.
+                puede_borrar_rama(&f.fila, &f.repo)?;
+                self.comprobar_rama_borrable(&f.target.repo, &f.fila.head)?;
+            }
             // Fuera del repo: así gh no toca ramas locales.
             let raiz = self.entorno.raiz();
-            let r = self.correr("gh", &args_de_merge(&f.target, m.como_texto(), &head)?, Some(&raiz), 120);
+            let r = self.correr("gh", &args_de_merge(&f.target, m.como_texto(), &head, borrar)?, Some(&raiz), 120);
             if r.code != 0 {
                 return Err(legible(&r, "gh pr merge"));
             }
@@ -317,9 +324,54 @@ impl Prs {
         Ok(json!({ "ok": true }))
     }
 
-    fn merge_command(&self, x: &Value, metodo: &Value, sha: &Value) -> Result<Value, String> {
+    /// Lo que la lista guardada puede no saber: reglas de protección de la rama y PR abiertos que salen de ella (la
+    /// consulta de PR trae solo los primeros 30). Ante cualquier duda, se rechaza.
+    fn comprobar_rama_borrable(&self, repo: &str, rama: &str) -> Result<(), String> {
+        let raiz = self.entorno.raiz();
+        let r = self.correr("gh", &args_de_rama_protegida(repo, rama)?, Some(&raiz), 20);
+        if r.code != 0 || rama_protegida(&r.stdout) {
+            return Err(format!("No borro esa rama: {rama} es una rama protegida o no pude comprobarlo."));
+        }
+        let r = self.correr("gh", &args_de_prs_sobre_rama(repo, rama)?, Some(&raiz), 20);
+        match (r.code, hay_prs_sobre_rama(&r.stdout)) {
+            (0, Some(false)) => Ok(()),
+            (0, Some(true)) => Err(format!("No borro esa rama: otros PR salen de {rama}.")),
+            _ => Err(format!("No borro esa rama: no pude comprobar si otros PR salen de {rama}.")),
+        }
+    }
+
+    fn merge_command(&self, x: &Value, metodo: &Value, sha: &Value, opciones: &Value) -> Result<Value, String> {
         let f = self.fila(x)?;
-        a_json(comando_de_merge(&f.repo, &f.fila, &f.target, metodo, sha))
+        a_json(comando_de_merge(&f.repo, &f.fila, &f.target, metodo, sha, opciones))
+    }
+
+    fn request_review(self: &Arc<Self>, x: &Value, login: &Value) -> Result<Value, String> {
+        let f = self.fila(x)?;
+        let login = login_valido(login)?;
+        revisor_permitido(&f.fila, &login)?;
+        {
+            let _reserva = self.ocupados.reservar(&f.target)?;
+            let raiz = self.entorno.raiz();
+            let r = self.correr("gh", &args_de_review(&f.target, &login)?, Some(&raiz), 30);
+            if r.code != 0 {
+                return Err(legible(&r, "gh pr edit"));
+            }
+        }
+        self.refrescar_tras_cambio();
+        Ok(json!({ "ok": true }))
+    }
+
+    /// Archivos en conflicto de un PR, leídos del clon local con `git merge-tree`; sin clon o sin git 2.38 da `[]`.
+    fn conflict_files(&self, x: &Value) -> Result<Value, String> {
+        let f = self.fila(x)?;
+        if f.fila.mergeable != Mergeable::Conflict {
+            return Ok(json!([]));
+        }
+        let Some(carpeta) = f.repo.repo_paths.iter().find(|p| es_dir(p)) else { return Ok(json!([])) };
+        let args = args_de_conflictos(&f.fila.base, &f.fila.head_sha)?;
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        let r = Prs::git_crudo(self, carpeta, &args);
+        Ok(json!(archivos_en_conflicto(r.code, &r.stdout)))
     }
 }
 
@@ -416,8 +468,10 @@ fn registrar_con(router: &mut Router, p: Arc<Prs>) -> Arc<dyn AlHook> {
     canal!("openUrl", |f, a| f.open_url(arg(&a, 0), arg(&a, 1)));
     canal!("openBranch", |f, a| f.open_branch(arg(&a, 0), arg(&a, 1)));
     canal!("rebase", |f, a| f.rebase(arg(&a, 0), arg(&a, 1)));
-    canal!("merge", |f, a| f.merge(arg(&a, 0), arg(&a, 1), arg(&a, 2)));
-    canal!("mergeCommand", |f, a| f.merge_command(arg(&a, 0), arg(&a, 1), arg(&a, 2)));
+    canal!("merge", |f, a| f.merge(arg(&a, 0), arg(&a, 1), arg(&a, 2), arg(&a, 3)));
+    canal!("mergeCommand", |f, a| f.merge_command(arg(&a, 0), arg(&a, 1), arg(&a, 2), arg(&a, 3)));
+    canal!("requestReview", |f, a| f.request_review(arg(&a, 0), arg(&a, 1)));
+    canal!("conflictFiles", |f, a| f.conflict_files(arg(&a, 0)));
     Arc::new(AlEnfocar(p))
 }
 
@@ -451,6 +505,10 @@ mod tests {
     }
 
     fn respuesta(head: &str) -> String {
+        respuesta_con(head, "yo", "MERGEABLE")
+    }
+
+    fn respuesta_con(head: &str, autor: &str, mergeable: &str) -> String {
         json!({ "data": {
             "viewer": { "login": "yo" },
             "repository": {
@@ -459,7 +517,7 @@ mod tests {
                 "pullRequests": { "nodes": [{
                     "id": "PR_kwABC", "number": 7, "title": "Arreglo", "url": "https://github.com/o/r/pull/7", "isDraft": false,
                     "baseRefName": "main", "headRefName": head, "isCrossRepository": false, "updatedAt": "2026-11-16T10:00:00Z",
-                    "author": { "login": "yo" }, "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN", "reviewDecision": "APPROVED",
+                    "author": { "login": autor }, "mergeable": mergeable, "mergeStateStatus": "CLEAN", "reviewDecision": "APPROVED",
                     "reviewRequests": { "nodes": [] },
                     "commits": { "nodes": [{ "commit": { "oid": SHA, "statusCheckRollup": { "state": "SUCCESS", "contexts": { "nodes": [] } } } }] }
                 }] }
@@ -477,7 +535,10 @@ mod tests {
                 "gh" if linea.starts_with("auth status") => Salida::ok(""),
                 "gh" if linea.starts_with("api graphql") && linea.contains("updatePullRequestBranch") => Salida::ok("{}"),
                 "gh" if linea.starts_with("api graphql") => Salida::ok(&respuesta("fix/algo")),
-                "gh" if linea.starts_with("pr merge") => Salida::ok(""),
+                "gh" if linea.starts_with("pr merge") || linea.starts_with("pr edit") => Salida::ok(""),
+                "gh" if linea.starts_with("api repos/") => Salida::ok(r#"{"protected":false}"#),
+                "gh" if linea.starts_with("pr list") => Salida::ok("[]"),
+                "git" if linea.contains("merge-tree") => Salida { code: 1, stdout: "4a5b6c\nsrc/a.rs\nREADME.md\n\nCONFLICT (content): src/a.rs\n".into(), ..Salida::default() },
                 "git" if linea.ends_with("remote get-url origin") => Salida::ok("https://github.com/o/r.git\n"),
                 "git" if linea.ends_with("worktree list --porcelain") => Salida::ok(&worktrees),
                 "git" if linea.contains("rev-parse --is-inside-work-tree") => Salida::ok("true\nC:/x\n"),
@@ -517,12 +578,12 @@ mod tests {
     }
 
     #[test]
-    fn registra_los_nueve_canales_de_prs() {
+    fn registra_los_once_canales_de_prs() {
         let p = armar_prueba("prs-canales", |_, _| Salida::ok(""));
-        for op in ["list", "peek", "refresh", "setOpen", "openUrl", "openBranch", "rebase", "merge", "mergeCommand"] {
+        for op in ["list", "peek", "refresh", "setOpen", "openUrl", "openBranch", "rebase", "merge", "mergeCommand", "requestReview", "conflictFiles"] {
             assert!(p.router.atiende(&format!("feat:prs:{op}")), "{op}");
         }
-        assert_eq!(p.router.canales().len(), 9);
+        assert_eq!(p.router.canales().len(), 11);
     }
 
     #[tokio::test]
@@ -591,6 +652,134 @@ mod tests {
         let (_, args, cwd) = llamadas.iter().find(|(c, a, _)| c == "gh" && a[0] == "pr").unwrap();
         assert_eq!(args[..], cmd.as_array().unwrap()[1..].iter().map(|x| x.as_str().unwrap().to_string()).collect::<Vec<_>>()[..]);
         assert_eq!(cwd.as_deref(), Some(p.t.carpeta.as_path()));
+    }
+
+    #[tokio::test]
+    async fn el_merge_no_borra_la_rama_si_el_usuario_no_lo_pidio() {
+        let p = armar_prueba("prs-sin-borrar", mundo_normal(String::new()));
+        refrescada(&p).await;
+        for opciones in [vec![], vec![Value::Null], vec![json!({ "deleteBranch": false })]] {
+            let mut a = vec![pr7(), json!("squash"), json!(SHA)];
+            a.extend(opciones);
+            p.router.invocar("feat:prs:merge".into(), a).await.unwrap();
+        }
+        assert!(!p.sim.llamo("--delete-branch"));
+        assert!(!p.sim.llamo("api repos/"));
+        assert!(!p.sim.llamo("--admin") && !p.sim.llamo("--auto"));
+    }
+
+    #[tokio::test]
+    async fn el_merge_con_borrar_rama_comprueba_en_github_y_suma_el_flag_solo_en_una_rama_libre() {
+        let p = armar_prueba("prs-borrar", mundo_normal(String::new()));
+        refrescada(&p).await;
+        let opciones = json!({ "deleteBranch": true });
+        let cmd = p.router.invocar("feat:prs:mergeCommand".into(), vec![pr7(), json!("squash"), json!(SHA), opciones.clone()]).await.unwrap();
+        assert_eq!(cmd.as_array().unwrap().last().unwrap(), "--delete-branch");
+        p.router.invocar("feat:prs:merge".into(), vec![pr7(), json!("squash"), json!(SHA), opciones]).await.unwrap();
+        assert!(p.sim.llamo("api repos/o/r/branches/fix/algo"));
+        assert!(p.sim.llamo("pr list --repo o/r --base fix/algo"));
+        assert!(p.sim.llamo(&format!("--match-head-commit {SHA} --delete-branch")));
+    }
+
+    #[tokio::test]
+    async fn el_merge_con_borrar_rama_no_mergea_si_la_rama_esta_protegida_tiene_otro_pr_o_gh_no_contesta() {
+        type Cambio = fn(&str) -> Option<Salida>;
+        let casos: [(&str, Cambio); 3] = [
+            ("protegida", |l| l.starts_with("api repos/").then(|| Salida::ok(r#"{"protected":true}"#))),
+            ("otro-pr", |l| l.starts_with("pr list").then(|| Salida::ok(r#"[{"number":9}]"#))),
+            ("sin-respuesta", |l| l.starts_with("api repos/").then(|| Salida::error(1, "HTTP 502"))),
+        ];
+        for (nombre, cambio) in casos {
+            let base = mundo_normal(String::new());
+            let p = armar_prueba(&format!("prs-borrar-{nombre}"), move |cmd, args| cambio(&args.join(" ")).filter(|_| cmd == "gh").unwrap_or_else(|| base(cmd, args)));
+            refrescada(&p).await;
+            let e = p.router.invocar("feat:prs:merge".into(), vec![pr7(), json!("squash"), json!(SHA), json!({ "deleteBranch": true })]).await.unwrap_err();
+            assert!(e.starts_with("No borro esa rama"), "{nombre}: {e}");
+            assert!(!p.sim.llamo("pr merge"), "{nombre}");
+        }
+    }
+
+    #[tokio::test]
+    async fn el_merge_con_borrar_rama_no_mergea_en_la_rama_por_defecto_ni_con_opciones_raras() {
+        let base = mundo_normal(String::new());
+        let p = armar_prueba("prs-borrar-main", move |cmd, args| {
+            if cmd == "gh" && args[0] == "api" && args[1] == "graphql" && !args.join(" ").contains("updatePullRequestBranch") {
+                return Salida::ok(&respuesta("main"));
+            }
+            base(cmd, args)
+        });
+        refrescada(&p).await;
+        let e = p.router.invocar("feat:prs:merge".into(), vec![pr7(), json!("squash"), json!(SHA), json!({ "deleteBranch": true })]).await.unwrap_err();
+        assert_eq!(e, "No borro esa rama: main es la rama por defecto del repo.");
+        let e = p.router.invocar("feat:prs:merge".into(), vec![pr7(), json!("squash"), json!(SHA), json!({ "deleteBranch": "si" })]).await.unwrap_err();
+        assert_eq!(e, "Opción inválida.");
+        assert!(!p.sim.llamo("pr merge"));
+    }
+
+    #[tokio::test]
+    async fn pedir_review_corre_gh_pr_edit_fuera_del_repo_con_el_login_validado() {
+        let p = armar_prueba("prs-review", mundo_normal(String::new()));
+        refrescada(&p).await;
+        assert_eq!(p.router.invocar("feat:prs:requestReview".into(), vec![pr7(), json!("ana-perez")]).await.unwrap(), json!({ "ok": true }));
+        let llamadas = p.sim.llamadas.lock().unwrap().clone();
+        let (_, args, cwd) = llamadas.iter().find(|(c, a, _)| c == "gh" && a[0] == "pr" && a[1] == "edit").unwrap();
+        assert_eq!(args[..], ["pr", "edit", "7", "--repo", "o/r", "--add-reviewer", "ana-perez"]);
+        assert_eq!(cwd.as_deref(), Some(p.t.carpeta.as_path()));
+    }
+
+    #[tokio::test]
+    async fn pedir_review_rechaza_logins_raros_al_autor_y_prs_que_no_existen_sin_correr_gh() {
+        let p = armar_prueba("prs-review-malo", mundo_normal(String::new()));
+        refrescada(&p).await;
+        let err = |a: Vec<Value>| {
+            let r = &p.router;
+            async move { r.invocar("feat:prs:requestReview".into(), a).await.unwrap_err() }
+        };
+        for login in [json!("--help"), json!("ana;rm -rf"), json!("a b"), json!(""), json!(null), json!(5), json!("-x")] {
+            assert_eq!(err(vec![pr7(), login]).await, "Usuario de GitHub inválido.");
+        }
+        assert_eq!(err(vec![pr7(), json!("YO")]).await, "No se le puede pedir review a quien abrió el PR.");
+        assert_eq!(err(vec![json!({ "repo": "o/r", "number": 99 }), json!("ana")]).await, "Ese PR ya no está en la lista. Refrescá.");
+        assert_eq!(err(vec![json!({ "repo": "o/r;x", "number": 7 }), json!("ana")]).await, "Repo inválido.");
+        assert!(!p.sim.llamo("pr edit"));
+    }
+
+    #[tokio::test]
+    async fn pedir_review_sobre_un_pr_ajeno_se_rechaza() {
+        let base = mundo_normal(String::new());
+        let p = armar_prueba("prs-review-ajeno", move |cmd, args| {
+            if cmd == "gh" && args[0] == "api" && args[1] == "graphql" {
+                return Salida::ok(&respuesta_con("fix/algo", "otra", "MERGEABLE"));
+            }
+            base(cmd, args)
+        });
+        refrescada(&p).await;
+        let e = p.router.invocar("feat:prs:requestReview".into(), vec![pr7(), json!("ana")]).await.unwrap_err();
+        assert_eq!(e, "Solo se pide review sobre un PR tuyo.");
+        assert!(!p.sim.llamo("pr edit"));
+    }
+
+    #[tokio::test]
+    async fn los_archivos_en_conflicto_salen_de_merge_tree_y_solo_si_el_pr_esta_en_conflicto() {
+        let sin_conflicto = armar_prueba("prs-conf-no", mundo_normal(String::new()));
+        refrescada(&sin_conflicto).await;
+        assert_eq!(sin_conflicto.router.invocar("feat:prs:conflictFiles".into(), vec![pr7()]).await.unwrap(), json!([]));
+        assert!(!sin_conflicto.sim.llamo("merge-tree"));
+
+        let base = mundo_normal(String::new());
+        let p = armar_prueba("prs-conf-si", move |cmd, args| {
+            if cmd == "gh" && args[0] == "api" && args[1] == "graphql" {
+                return Salida::ok(&respuesta_con("fix/algo", "yo", "CONFLICTING"));
+            }
+            base(cmd, args)
+        });
+        refrescada(&p).await;
+        assert_eq!(p.router.invocar("feat:prs:conflictFiles".into(), vec![pr7()]).await.unwrap(), json!(["src/a.rs", "README.md"]));
+        let llamadas = p.sim.llamadas.lock().unwrap().clone();
+        let (_, args, _) = llamadas.iter().find(|(c, a, _)| c == "git" && a.iter().any(|x| x == "merge-tree")).unwrap();
+        assert_eq!(args[args.len() - 5..], ["merge-tree", "--write-tree", "--name-only", "origin/main", SHA]);
+        assert!(!p.sim.llamo("fetch"));
+        assert_eq!(p.router.invocar("feat:prs:conflictFiles".into(), vec![json!({ "repo": "o/r", "number": 99 })]).await.unwrap_err(), "Ese PR ya no está en la lista. Refrescá.");
     }
 
     #[tokio::test]
