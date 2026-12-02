@@ -434,3 +434,66 @@ fn restaurar_apariencia_vuelve_ui_a_sus_defectos_y_terminal_restaura_la_paleta()
     assert_eq!(a["terminal"]["palette"], json!("clasica"));
     assert_eq!(restaurar_seccion(&s, &json!("terminal")).unwrap()["terminal"]["palette"], json!("sloth"));
 }
+
+#[test]
+fn los_avisos_nuevos_arrancan_con_volumen_70_y_noche_apagada() {
+    assert_eq!(d()["notify"]["volume"], json!(70));
+    assert_eq!(d()["noMolestarNoche"], json!(false));
+}
+
+#[test]
+fn el_volumen_acepta_de_0_a_100_enteros() {
+    for n in [0, 50, 100] {
+        assert_eq!(ok(json!({ "notify": { "volume": n } }))["notify"]["volume"], json!(n));
+    }
+    for x in [json!(-1), json!(101), json!(50.5), json!("70"), json!(null)] {
+        assert!(falla(json!({ "notify": { "volume": x } })).contains("volumen"));
+    }
+}
+
+#[test]
+fn el_volumen_se_fusiona_sin_pisar_los_otros_avisos() {
+    let s = ok(json!({ "notify": { "done": false, "perm": false } }));
+    let t = ap(&s, json!({ "notify": { "volume": 20 } })).unwrap();
+    assert_eq!(t["notify"]["volume"], json!(20));
+    assert_eq!(t["notify"]["done"], json!(false));
+    assert_eq!(t["notify"]["perm"], json!(false));
+}
+
+#[test]
+fn no_molestar_de_noche_es_booleano_estricto() {
+    assert_eq!(ok(json!({ "noMolestarNoche": true }))["noMolestarNoche"], json!(true));
+    for x in [json!("true"), json!(1), json!(null)] {
+        assert!(falla(json!({ "noMolestarNoche": x })).contains("No molestar de noche"));
+    }
+}
+
+#[test]
+fn un_archivo_viejo_sin_las_claves_de_avisos_normaliza_a_los_defectos() {
+    let s = normalizar(&json!({ "version": 1, "sounds": true, "notify": { "done": false, "perm": true, "team": true, "soundIn": true, "soundOut": true } }));
+    assert_eq!(s["notify"]["volume"], json!(70));
+    assert_eq!(s["notify"]["done"], json!(false));
+    assert_eq!(s["noMolestarNoche"], json!(false));
+    let con = normalizar(&json!({ "noMolestarNoche": true, "notify": { "volume": 30 } }));
+    assert_eq!((con["noMolestarNoche"].clone(), con["notify"]["volume"].clone()), (json!(true), json!(30)));
+    assert_eq!(normalizar(&json!({ "notify": { "volume": 500 } }))["notify"]["volume"], json!(70));
+}
+
+#[test]
+fn restaurar_notificaciones_vuelve_el_volumen_y_la_noche() {
+    let s = ok(json!({ "noMolestarNoche": true, "notify": { "volume": 5 } }));
+    let r = restaurar_seccion(&s, &json!("notif")).unwrap();
+    assert_eq!(r, d());
+}
+
+#[test]
+fn el_silencio_nocturno_cruza_la_medianoche() {
+    let hm = |h: u32, m: u32| h * 60 + m;
+    assert!(!en_silencio_nocturno(hm(21, 59)));
+    assert!(en_silencio_nocturno(hm(22, 0)));
+    assert!(en_silencio_nocturno(hm(23, 59)));
+    assert!(en_silencio_nocturno(0));
+    assert!(en_silencio_nocturno(hm(7, 59)));
+    assert!(!en_silencio_nocturno(hm(8, 0)));
+    assert!(!en_silencio_nocturno(hm(12, 0)));
+}

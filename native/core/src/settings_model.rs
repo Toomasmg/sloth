@@ -29,6 +29,7 @@ pub const SLEEP_MINUTES: [f64; 5] = [0.0, 15.0, 30.0, 60.0, 120.0];
 pub const SECTIONS: [&str; 8] = ["apariencia", "terminal", "cuentas", "general", "notif", "atajos", "updates", "rendimiento"];
 
 pub const UI_FONT: (f64, f64) = (12.0, 16.0);
+pub const VOLUME: (f64, f64) = (0.0, 100.0);
 pub const LIST_WIDTH: (f64, f64) = (280.0, 440.0);
 pub const TERM_FONT: (f64, f64) = (11.0, 18.0);
 pub const LINE_HEIGHT: (f64, f64, f64) = (1.0, 1.4, 0.05);
@@ -76,7 +77,8 @@ pub fn por_defecto() -> Objeto {
         "sounds": false,
         "soundName": "Gota",
         "noMolestar": false,
-        "notify": { "done": true, "perm": true, "team": true, "soundIn": true, "soundOut": true },
+        "noMolestarNoche": false,
+        "notify": { "done": true, "perm": true, "team": true, "soundIn": true, "soundOut": true, "volume": 70 },
         "ui": { "reduceMotion": false, "workingAnim": true, "contrast": "normal", "intensity": "normal", "corners": "suaves", "uiFont": "inter", "listWidth": 336, "labels": true, "watermark": true, "chips": "texto", "branch": true },
         "updateChannel": "estable",
         "lightMode": false,
@@ -270,7 +272,7 @@ pub fn aplicar_cambio(actual: &Objeto, patch: &Value, existe_cuenta: Option<&dyn
         p,
         &[
             "theme", "density", "uiFontSize", "accent", "terminal", "accountColors", "accountPlans", "accountCupos", "openAtLogin", "confirmClosePanes", "reopenSpaces", "keepTerminalsAlive", "confirmQuit", "sleepAfterMin", "editor",
-            "projectsDir", "sounds", "soundName", "noMolestar", "notify", "ui", "updateChannel", "lightMode", "shortcuts", "rendimiento",
+            "projectsDir", "sounds", "soundName", "noMolestar", "noMolestarNoche", "notify", "ui", "updateChannel", "lightMode", "shortcuts", "rendimiento",
         ],
         "",
     )?;
@@ -323,6 +325,9 @@ pub fn aplicar_cambio(actual: &Objeto, patch: &Value, existe_cuenta: Option<&dyn
     if let Some(v) = p.get("noMolestar") {
         poner(&mut next, "noMolestar", booleano(v, "«No molestar»")?);
     }
+    if let Some(v) = p.get("noMolestarNoche") {
+        poner(&mut next, "noMolestarNoche", booleano(v, "«No molestar de noche»")?);
+    }
     if let Some(v) = p.get("updateChannel") {
         poner(&mut next, "updateChannel", Value::String(uno_de(v, &UPDATE_CHANNELS, "El canal de actualizaciones")?));
     }
@@ -366,8 +371,11 @@ pub fn aplicar_cambio(actual: &Objeto, patch: &Value, existe_cuenta: Option<&dyn
     }
     if let Some(n) = p.get("notify") {
         let n = n.as_object().ok_or("notify tiene que ser un objeto.")?;
-        revisar_claves(n, &["done", "perm", "team", "soundIn", "soundOut"], "notify.")?;
+        revisar_claves(n, &["done", "perm", "team", "soundIn", "soundOut", "volume"], "notify.")?;
         let notify = sub(&mut next, "notify");
+        if let Some(v) = n.get("volume") {
+            notify.insert("volume".into(), entero_en(v, VOLUME.0, VOLUME.1, "El volumen")?);
+        }
         for (k, etiqueta) in [("done", "«Claude termina una tarea»"), ("perm", "«Claude pide permiso»"), ("team", "«Mensajes del equipo»"), ("soundIn", "«Sonido al recibir mensajes»"), ("soundOut", "«Sonido al enviar mensajes»")] {
             if let Some(v) = n.get(k) {
                 notify.insert(k.into(), booleano(v, etiqueta)?);
@@ -511,7 +519,7 @@ pub fn normalizar(raw: &Value) -> Objeto {
         }
     };
     for k in [
-        "theme", "density", "uiFontSize", "accent", "openAtLogin", "confirmClosePanes", "reopenSpaces", "keepTerminalsAlive", "confirmQuit", "sleepAfterMin", "editor", "projectsDir", "sounds", "soundName", "noMolestar", "updateChannel",
+        "theme", "density", "uiFontSize", "accent", "openAtLogin", "confirmClosePanes", "reopenSpaces", "keepTerminalsAlive", "confirmQuit", "sleepAfterMin", "editor", "projectsDir", "sounds", "soundName", "noMolestar", "noMolestarNoche", "updateChannel",
         "lightMode",
     ] {
         if let Some(v) = src.get(k) {
@@ -547,6 +555,14 @@ pub fn normalizar(raw: &Value) -> Objeto {
     out
 }
 
+pub const NOCHE_DESDE_MIN: u32 = 22 * 60;
+pub const NOCHE_HASTA_MIN: u32 = 8 * 60;
+
+/// «No molestar de noche»: de 22:00 a 08:00, así que el tramo cruza la medianoche y no alcanza con un solo rango.
+pub fn en_silencio_nocturno(minutos_del_dia: u32) -> bool {
+    minutos_del_dia >= NOCHE_DESDE_MIN || minutos_del_dia < NOCHE_HASTA_MIN
+}
+
 /// Vuelve una sección a sus valores por defecto (lo demás queda igual).
 pub fn restaurar_seccion(actual: &Objeto, seccion: &Value) -> Result<Objeto, String> {
     let mut next = actual.clone();
@@ -561,7 +577,7 @@ pub fn restaurar_seccion(actual: &Objeto, seccion: &Value) -> Result<Objeto, Str
         Some("terminal") => copiar(&mut next, &["terminal"]),
         Some("cuentas") => copiar(&mut next, &["accountColors", "accountPlans", "accountCupos"]),
         Some("general") => copiar(&mut next, &["reopenSpaces", "keepTerminalsAlive", "confirmQuit", "sleepAfterMin", "openAtLogin", "confirmClosePanes", "editor", "projectsDir"]),
-        Some("notif") => copiar(&mut next, &["notify", "noMolestar", "sounds", "soundName"]),
+        Some("notif") => copiar(&mut next, &["notify", "noMolestar", "noMolestarNoche", "sounds", "soundName"]),
         Some("atajos") => copiar(&mut next, &["shortcuts"]),
         Some("updates") => copiar(&mut next, &["updateChannel"]),
         Some("rendimiento") => copiar(&mut next, &["rendimiento"]),
