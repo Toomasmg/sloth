@@ -500,3 +500,41 @@ html[data-night='true']:not([data-theme='light']) {
     --t-exit: 0ms;
   }
 }
+
+/* ---------- Contraste alto (Configuración › Apariencia): texto secundario, bordes y controles más marcados ---------- */
+html[data-contrast='alto']:not([data-theme='light']) {
+  --text-2: #d3d6df;
+  --text-3: #c2c6d1;
+  --placeholder: #aab0c0;
+  --divider: rgba(255, 255, 255, 0.2);
+  --divider-strong: rgba(255, 255, 255, 0.34);
+  --control-border: #9aa1b2;
+}
+html[data-contrast='alto'][data-theme='light'] {
+  --text-2: #2c313e;
+  --text-3: #3a4050;
+  --placeholder: #474d5c;
+  --divider: rgba(16, 22, 34, 0.24);
+  --divider-strong: rgba(16, 22, 34, 0.38);
+  --control-border: #5c6270;
+}
+
+/* ---------- Intensidad del acento: cuánto color llevan los fondos de estado («normal» deja los valores de arriba) ---------- */
+:root[data-intensity='suave'][data-theme] {
+  --accent-soft: color-mix(in srgb, var(--accent) 8%, transparent);
+  --working-soft: color-mix(in srgb, var(--working) 8%, transparent);
+  --waiting-soft: color-mix(in srgb, var(--waiting) 8%, transparent);
+  --done-soft: color-mix(in srgb, var(--done) 8%, transparent);
+  --danger-soft: color-mix(in srgb, var(--danger) 8%, transparent);
+  --team-soft: color-mix(in srgb, var(--team) 8%, transparent);
+  --info-soft: color-mix(in srgb, var(--info) 8%, transparent);
+}
+:root[data-intensity='fuerte'][data-theme] {
+  --accent-soft: color-mix(in srgb, var(--accent) 24%, transparent);
+  --working-soft: color-mix(in srgb, var(--working) 24%, transparent);
+  --waiting-soft: color-mix(in srgb, var(--waiting) 24%, transparent);
+  --done-soft: color-mix(in srgb, var(--done) 24%, transparent);
+  --danger-soft: color-mix(in srgb, var(--danger) 24%, transparent);
+  --team-soft: color-mix(in srgb, var(--team) 24%, transparent);
+  --info-soft: color-mix(in srgb, var(--info) 24%, transparent);
+}
