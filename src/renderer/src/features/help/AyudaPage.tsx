@@ -3,6 +3,7 @@ import { SHORTCUTS, shortcutKeys, type Shortcut } from '../../shortcuts'
 import { SearchIcon } from '../../icons/SlothIcons'
 import { openSettings } from '../settings/bus'
 import { openReport } from '../report/bus'
+import { requestRecorrido } from '../onboarding/bus'
 import { View } from '../../ui/View'
 import { Button } from '../../ui'
 import { useUi } from '../host'
@@ -322,6 +323,16 @@ export function AyudaPage({ onClose }: { onClose: () => void }): React.JSX.Eleme
             {cards.length > 0 && (
               <section id="ay-primeros" className="ay-sec" aria-labelledby="ay-h-primeros">
                 <h2 id="ay-h-primeros">Primeros pasos</h2>
+                <button
+                  type="button"
+                  className="ay-btn ay-btn-secondary"
+                  onClick={() => {
+                    onClose()
+                    requestRecorrido()
+                  }}
+                >
+                  Ver el recorrido de bienvenida
+                </button>
                 <div className="ay-cards">
                   {cards.map((c) => {
                     const on = !!open[c.id]
