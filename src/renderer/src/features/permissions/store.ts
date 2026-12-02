@@ -9,9 +9,11 @@ export interface PermissionUiState {
   open: boolean
   tab: PermissionTab
   id: string | null
+  /** Sube con cada pedido de abrir el cajón, aunque ya esté abierto: así el cajón reacciona al mismo id dos veces. */
+  seq: number
 }
 
-let uiState: PermissionUiState = { open: false, tab: 'pedidos', id: null }
+let uiState: PermissionUiState = { open: false, tab: 'pedidos', id: null, seq: 0 }
 const uiListeners = new Set<() => void>()
 
 const setUi = (next: PermissionUiState): void => {
@@ -19,11 +21,11 @@ const setUi = (next: PermissionUiState): void => {
   uiListeners.forEach((l) => l())
 }
 
-export const openPermissionDrawer = (tab: PermissionTab, id?: string | null): void => setUi({ open: true, tab, id: id ?? null })
+export const openPermissionDrawer = (tab: PermissionTab, id?: string | null): void => setUi({ open: true, tab, id: id ?? null, seq: uiState.seq + 1 })
 export const openPermissionReview = (id?: string | null): void => openPermissionDrawer('pedidos', id)
 export const openPermissionDecisions = (): void => openPermissionDrawer('decisiones')
 export const setPermissionTab = (tab: PermissionTab): void => setUi({ ...uiState, tab })
-export const closePermissionUi = (): void => setUi({ open: false, tab: 'pedidos', id: null })
+export const closePermissionUi = (): void => setUi({ open: false, tab: 'pedidos', id: null, seq: uiState.seq })
 
 export function usePermissionUi(): PermissionUiState {
   return useSyncExternalStore(

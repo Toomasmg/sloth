@@ -53,6 +53,7 @@ const Global = (): React.JSX.Element | null => {
             accounts={ui.accounts}
             tab={open.tab}
             initialId={open.id}
+            seq={open.seq}
             onTab={setPermissionTab}
             onClose={closePermissionUi}
           />

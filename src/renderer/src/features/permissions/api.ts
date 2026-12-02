@@ -21,16 +21,6 @@ export function decidePermission(p: PermissionPrompt, answer: PermissionAnswer, 
   return invoke<void>('decide', { id: p.id, answer, message })
 }
 
-/**
- * «Rechazar y decirle algo a Claude»: rechaza y escribe el texto en la terminal de ese espacio,
- * para que Claude lo lea como si el usuario lo hubiera escrito ahí.
- */
-export async function rejectAndTell(p: PermissionPrompt, text: string): Promise<void> {
-  const t = text.trim()
-  await decidePermission(p, 'deny')
-  if (t) window.sloth.ptyWrite(p.workspaceId, `${t}\r`)
-}
-
 export const listPermissions = (): Promise<PermissionsList> => invoke<PermissionsList>('list')
 export const setRule = (id: string, on: boolean): Promise<void> => invoke<void>('rule:set', id, on)
 export const removeRule = (id: string): Promise<void> => invoke<void>('rule:remove', id)

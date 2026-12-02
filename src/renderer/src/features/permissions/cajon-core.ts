@@ -18,10 +18,55 @@ export function comandoDe(tool: string, input: Record<string, unknown>): string 
   return otherName(tool)
 }
 
-/** Índice del pedido a mostrar: el actual si sigue vivo, si no el primero. */
-export const elegirPedido = (ids: string[], actual: string | null): number => {
-  const i = actual === null ? -1 : ids.indexOf(actual)
-  return i >= 0 ? i : 0
+export interface Seleccion {
+  /** -1 si no hay pedido a la vista. */
+  idx: number
+  /** El pedido elegido ya no está: hay que elegir otro a mano, no se salta solo. */
+  perdido: boolean
+}
+
+export interface Avance {
+  de: string
+  a: string
+}
+
+/**
+ * Pedido a la vista. Sin elección se toma el primero; si el elegido desapareció solo se pasa al
+ * siguiente cuando fue el propio usuario quien lo respondió (`avance`); en cualquier otro caso queda
+ * `perdido`, para que ningún botón actúe sobre un pedido que nadie miró.
+ */
+export function seleccionar(ids: string[], elegido: string | null, avance: Avance | null = null): Seleccion {
+  if (ids.length === 0) return { idx: -1, perdido: false }
+  if (elegido === null) return { idx: 0, perdido: false }
+  const i = ids.indexOf(elegido)
+  if (i >= 0) return { idx: i, perdido: false }
+  const j = avance && avance.de === elegido ? ids.indexOf(avance.a) : -1
+  return j >= 0 ? { idx: j, perdido: false } : { idx: -1, perdido: true }
+}
+
+/** Pedido que sigue al respondido: el de abajo, o el de arriba si era el último. */
+export function siguienteTrasResponder(ids: string[], respondido: string): string | null {
+  const i = ids.indexOf(respondido)
+  if (i < 0) return null
+  return ids[i + 1] ?? ids[i - 1] ?? null
+}
+
+export const segundosRestantes = (expiresAt: number, now: number): number => Math.max(0, Math.ceil((expiresAt - now) / 1000))
+
+export const esUrgente = (secs: number): boolean => secs <= 15
+
+export const MAX_DETALLE = 2000
+
+/** Argumentos de un pedido de otra herramienta (MCP, etc.) en JSON legible; `error` avisa si no se pudo armar. */
+export function detalleDe(input: Record<string, unknown>): { texto: string; error: boolean } {
+  let json: string
+  try {
+    json = JSON.stringify(input, null, 2) ?? ''
+  } catch {
+    return { texto: 'No se pudo mostrar los argumentos de este pedido.', error: true }
+  }
+  if (json === '{}') return { texto: '', error: false }
+  return { texto: json.length > MAX_DETALLE ? `${json.slice(0, MAX_DETALLE)}\n…` : json, error: false }
 }
 
 export const siguiente = (n: number, idx: number, delta: number): number => (n <= 0 ? 0 : (((idx + delta) % n) + n) % n)
@@ -43,6 +88,8 @@ export const etiquetaDe = (tag: DecisionEntry['tag']): { label: string; cls: 'ok
       return { label: 'Rechazado', cls: 'coral' }
     case 'terminal':
       return { label: 'Terminal', cls: 'muted' }
+    default:
+      return { label: 'Decisión', cls: 'muted' }
   }
 }
 

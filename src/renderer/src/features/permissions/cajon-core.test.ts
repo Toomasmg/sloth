@@ -1,7 +1,22 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { PermissionRule } from '../../../../shared/permissions-core'
-import { comandoDe, elegirPedido, etiquetaDe, filasDeReglas, riesgoDe, siguiente, textoEtiquetaPendientes, toolLabel } from './cajon-core'
+import {
+  MAX_DETALLE,
+  comandoDe,
+  detalleDe,
+  esUrgente,
+  etiquetaDe,
+  filasDeReglas,
+  riesgoDe,
+  seleccionar,
+  segundosRestantes,
+  siguiente,
+  siguienteTrasResponder,
+  textoEtiquetaPendientes,
+  toolLabel
+} from './cajon-core'
+import type { DecisionEntry } from '../../../../shared/permissions-core'
 
 test('riesgoDe distingue lo destructivo', () => {
   assert.deepEqual(riesgoDe(null), { cls: 'ok', label: 'Riesgo bajo' })
@@ -17,11 +32,47 @@ test('comandoDe según el tipo de pedido', () => {
   assert.equal(comandoDe('mcp__srv__hacer', {}), 'hacer')
 })
 
-test('elegirPedido cae al primero si el actual no está', () => {
-  assert.equal(elegirPedido(['a', 'b', 'c'], 'b'), 1)
-  assert.equal(elegirPedido(['a', 'b'], 'x'), 0)
-  assert.equal(elegirPedido(['a', 'b'], null), 0)
-  assert.equal(elegirPedido([], 'a'), 0)
+test('seleccionar toma el primero solo si no hay elección', () => {
+  assert.deepEqual(seleccionar(['a', 'b', 'c'], 'b'), { idx: 1, perdido: false })
+  assert.deepEqual(seleccionar(['a', 'b'], null), { idx: 0, perdido: false })
+  assert.deepEqual(seleccionar([], 'a'), { idx: -1, perdido: false })
+})
+
+test('seleccionar no salta a otro pedido si el elegido desapareció', () => {
+  assert.deepEqual(seleccionar(['b', 'c'], 'a'), { idx: -1, perdido: true })
+  assert.deepEqual(seleccionar(['b', 'c'], 'a', { de: 'x', a: 'b' }), { idx: -1, perdido: true })
+})
+
+test('seleccionar sigue el avance de un pedido que respondió el usuario', () => {
+  assert.deepEqual(seleccionar(['b', 'c'], 'a', { de: 'a', a: 'b' }), { idx: 0, perdido: false })
+  assert.deepEqual(seleccionar(['c'], 'a', { de: 'a', a: 'b' }), { idx: -1, perdido: true })
+  assert.deepEqual(seleccionar(['a', 'b'], 'a', { de: 'a', a: 'b' }), { idx: 0, perdido: false })
+})
+
+test('siguienteTrasResponder da el de abajo, o el de arriba si era el último', () => {
+  assert.equal(siguienteTrasResponder(['a', 'b', 'c'], 'a'), 'b')
+  assert.equal(siguienteTrasResponder(['a', 'b', 'c'], 'c'), 'b')
+  assert.equal(siguienteTrasResponder(['a'], 'a'), null)
+  assert.equal(siguienteTrasResponder(['a', 'b'], 'z'), null)
+})
+
+test('segundosRestantes redondea para arriba y no baja de cero', () => {
+  assert.equal(segundosRestantes(10_500, 10_000), 1)
+  assert.equal(segundosRestantes(10_000, 20_000), 0)
+  assert.equal(esUrgente(15), true)
+  assert.equal(esUrgente(16), false)
+})
+
+test('detalleDe muestra los argumentos, recortados, y avisa si no puede', () => {
+  assert.deepEqual(detalleDe({}), { texto: '', error: false })
+  assert.deepEqual(detalleDe({ repo: 'a/b' }), { texto: JSON.stringify({ repo: 'a/b' }, null, 2), error: false })
+  const largo = detalleDe({ texto: 'x'.repeat(5000) })
+  assert.equal(largo.texto.length, MAX_DETALLE + 2)
+  assert.ok(largo.texto.endsWith('\n…'))
+  const ciclico: Record<string, unknown> = {}
+  ciclico.yo = ciclico
+  assert.equal(detalleDe(ciclico).error, true)
+  assert.equal(detalleDe({ n: 1n }).error, true)
 })
 
 test('siguiente da la vuelta en los dos sentidos', () => {
@@ -42,6 +93,10 @@ test('etiquetaDe cubre los cinco tags', () => {
   assert.deepEqual(etiquetaDe('rule'), { label: 'Regla', cls: 'lila' })
   assert.deepEqual(etiquetaDe('deny'), { label: 'Rechazado', cls: 'coral' })
   assert.deepEqual(etiquetaDe('terminal'), { label: 'Terminal', cls: 'muted' })
+})
+
+test('etiquetaDe no se rompe con una etiqueta desconocida', () => {
+  assert.deepEqual(etiquetaDe('nueva' as DecisionEntry['tag']), { label: 'Decisión', cls: 'muted' })
 })
 
 test('toolLabel saca el prefijo de MCP', () => {
