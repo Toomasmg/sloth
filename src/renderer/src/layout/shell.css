@@ -17,14 +17,12 @@
   /* La lista de la paleta vive acá adentro: tiene que tapar Vistas y paneles laterales (--z-panel). */
   z-index: var(--z-menu);
   min-width: 0;
-  /* Los estados son lo más importante: la derecha nunca baja de su contenido. La ubicación guarda
-     240 px para leerse y el buscador (hasta 640 px, corrido a la izquierda del centro) cede antes que ella. */
+  /* Celda del logo con el ancho del riel; la derecha nunca baja de su contenido y el buscador cede primero. */
   display: grid;
-  grid-template-columns: minmax(240px, auto) minmax(200px, 1fr) minmax(max-content, auto);
+  grid-template-columns: var(--rail-w) minmax(200px, 1fr) minmax(max-content, auto);
   container: sl-top / inline-size;
   align-items: center;
-  gap: var(--s-2);
-  background: var(--surface);
+  background: var(--sunken);
   box-shadow: inset 0 -1px 0 var(--divider);
   -webkit-app-region: drag;
   user-select: none;
@@ -40,66 +38,67 @@
 .sl-top-left {
   display: flex;
   align-items: center;
-  gap: var(--s-2);
-  min-width: 0;
-  padding-left: var(--s-2);
+  justify-content: center;
+  height: 100%;
+  border-right: 1px solid var(--divider);
 }
-.sl-top-left .logo-mark {
-  margin: 0 var(--s-2);
-  border-radius: var(--r-lg);
+.sl-top-left .logo-app {
+  width: 36px; /* lint-css-ok: medida del board */
+  height: 36px; /* lint-css-ok: medida del board */
+  border-radius: var(--r-9);
 }
-/* Ubicación corta: el destino, o «cuenta › espacio» del panel enfocado. */
-.sl-where {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  min-width: 0;
-  white-space: nowrap;
-  color: var(--text-3);
-  font-size: var(--fs-13);
-}
-.sl-where-acc {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.sl-where strong {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--text);
-  font-weight: 600;
-}
-/* Estados, aviso de actualización y chat a la derecha; Windows dibuja sus botones (~140 px) ahí. */
 .sl-top-right {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--s-2);
+  gap: var(--s-4);
   min-width: 0;
-  padding-right: 148px;
+  padding-left: 24px; /* lint-css-ok: medida del board */
+  /* Windows dibuja sus botones (3 × 46 px) y la ventana sin marco deja 8 px de aire. */
+  padding-right: calc(3 * 46px + 8px); /* lint-css-ok: medida del board */
+}
+@container sl-top (max-width: 1279px) {
+  .sl-top-right {
+    gap: var(--s-2);
+    padding-left: 12px; /* lint-css-ok: medida del board */
+  }
+}
+@container sl-top (max-width: 899px) {
+  .sl-top-right {
+    gap: var(--s-1);
+    padding-left: var(--s-2);
+  }
 }
 .sl-top-search {
   min-width: 0;
   display: flex;
   justify-content: flex-start;
-  padding-left: clamp(0px, 17.4vw, 334px);
+  padding-left: calc(24px + clamp(0px, 17.4vw, 334px)); /* lint-css-ok: medida del board */
 }
 @media (max-width: 1100px) {
   .sl-top-search {
-    padding-left: 0;
+    padding-left: 24px; /* lint-css-ok: medida del board */
   }
 }
+.sl-top-sep {
+  flex: none;
+  width: 1px;
+  height: 20px; /* lint-css-ok: medida del board */
+  background: var(--divider-strong);
+}
+.sl-top-status:not(:has(*)) + .sl-top-sep {
+  display: none;
+}
+/* Los estados van en un solo grupo con divisores entre segmentos. */
 .sl-top-status {
   display: flex;
-  align-items: center;
-  gap: var(--s-1);
+  align-items: stretch;
   flex: none;
-  height: var(--h-md);
-  padding: 0 var(--s-1);
+  height: 36px; /* lint-css-ok: medida del board */
+  overflow: hidden;
   border: 1px solid var(--divider-strong);
-  border-radius: var(--r-full);
-  background: var(--raised);
+  border-radius: var(--r-lg);
+  background: var(--surface);
 }
 .sl-top-status:not(:has(*)) {
   display: none;
@@ -109,17 +108,18 @@
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: var(--s-1);
-  height: var(--h-xs);
-  padding: 0 var(--s-2);
+  gap: var(--s-2);
+  padding: 0 18px; /* lint-css-ok: medida del board */
   border: 0;
-  border-radius: var(--r-full);
+  border-radius: 0;
   background: transparent;
   font: inherit;
   font-size: var(--fs-12);
-  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
+}
+.sl-sum + .sl-sum {
+  border-left: 1px solid var(--divider);
 }
 .sl-sum.is-waiting {
   color: var(--waiting);
@@ -136,13 +136,22 @@
 .sl-sum .ic {
   color: currentColor;
 }
+.sl-sum-n {
+  font-family: var(--font-mono);
+  font-size: var(--fs-13);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.sl-sum-t {
+  color: var(--text-2);
+}
 .sl-sum:hover {
   background: var(--hover);
 }
 .sl-sum:focus-visible,
 .sl-chat:focus-visible {
   outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 /* Aviso de actualización: píldora verde (solo aparece si hay versión disponible). */
 .sl-upd:empty {
@@ -156,25 +165,29 @@
 .sl-upd:has(.is-flash) {
   flex: 0 1 auto;
 }
+@container sl-top (max-width: 1279px) {
+  .sl-sum {
+    padding: 0 12px; /* lint-css-ok: medida del board */
+  }
+}
 /* Sin lugar para el texto, el resumen queda en ícono + número (el texto completo va en aria-label y title). */
 @container sl-top (max-width: 1099px) {
   .sl-sum-t {
     display: none;
   }
   .sl-sum {
-    padding: 0 var(--s-2);
-    font-variant-numeric: tabular-nums;
+    padding: 0 10px; /* lint-css-ok: medida del board */
   }
 }
 .sl-chat {
   position: relative;
-  width: var(--h-md);
-  height: var(--h-md);
+  width: 40px; /* lint-css-ok: medida del board */
+  height: 40px; /* lint-css-ok: medida del board */
   flex: none;
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: var(--r-md);
+  border-radius: var(--r-8);
   background: transparent;
   color: var(--text-2);
   cursor: pointer;
@@ -185,22 +198,19 @@
 }
 .sl-chat-badge {
   position: absolute;
-  top: 1px;
-  right: 0;
-  min-width: var(--s-4);
-  height: var(--s-4);
-  padding: 0 var(--s-1);
-  border-radius: var(--r-full);
+  top: 3px; /* lint-css-ok: medida del board */
+  right: 3px; /* lint-css-ok: medida del board */
+  min-width: 16px; /* lint-css-ok: medida del board */
+  height: 16px; /* lint-css-ok: medida del board */
+  padding: 0 4px; /* lint-css-ok: medida del board */
+  border-radius: var(--r-8);
   display: grid;
   place-items: center;
-  font-size: var(--fs-11);
+  font-size: var(--fs-10);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  box-shadow: 0 0 0 2px var(--surface);
-}
-.sl-chat-badge {
-  background: var(--team);
-  color: var(--team-on);
+  background: var(--waiting);
+  color: var(--on-waiting);
 }
 .sl-chat-badge .ui-badge {
   min-width: 0;

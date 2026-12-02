@@ -55,6 +55,14 @@ test('chipPrRojo', () => {
   assert.equal(chipPrRojo(con({ piden: 5 })), null)
   assert.equal(chipPrRojo(con({ propiosRojos: 1, piden: 0 }))?.texto, '1 PR rojo')
   assert.equal(chipPrRojo(con({ propiosRojos: 2, piden: 0 }))?.texto, '2 PRs rojos')
+  assert.deepEqual(
+    [chipPrRojo(con({ propiosRojos: 1 }))?.n, chipPrRojo(con({ propiosRojos: 1 }))?.etiqueta],
+    [1, 'PR en rojo']
+  )
+  assert.deepEqual(
+    [chipPrRojo(con({ propiosRojos: 2 }))?.n, chipPrRojo(con({ propiosRojos: 2 }))?.etiqueta],
+    [2, 'PRs en rojo']
+  )
   assert.match(chipPrRojo(con({ propiosRojos: 2, piden: 0 }))?.label ?? '', /2 PRs tuyos con CI fallando/)
 })
 

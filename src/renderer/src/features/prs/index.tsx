@@ -3,7 +3,7 @@ import type { FeatureUi } from '../host'
 import { useUi } from '../host'
 import type { PrsSnapshot } from '../../../../shared/prs'
 import { chipPrRojo } from '../../layout/pendientes'
-import { ErrorIcon, PullRequestIcon } from '../../icons/SlothIcons'
+import { PullRequestIcon } from '../../icons/SlothIcons'
 import { openPrs, setPrsSnapshot, usePrs, usePrsPendientes } from './store'
 import './prs.css'
 
@@ -35,8 +35,9 @@ function PrRojoChip(): React.JSX.Element | null {
   if (!chip) return null
   return (
     <button type="button" className="sl-sum is-danger" onClick={openPrs} aria-label={chip.label} title={chip.label}>
-      <ErrorIcon size={12} />
-      <span>{chip.texto}</span>
+      <PullRequestIcon size={18} strokeWidth={1.6} />
+      <b className="sl-sum-n">{chip.n}</b>
+      <span className="sl-sum-t">{chip.etiqueta}</span>
     </button>
   )
 }
