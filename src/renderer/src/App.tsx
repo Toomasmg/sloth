@@ -271,8 +271,8 @@ export function App(): React.JSX.Element {
     }
   }, [])
 
-  // La cuenta regresiva la lleva el cajón; acá solo se despierta cuando vence el próximo
-  // permiso, así App no se vuelve a pintar entera cada segundo.
+  // La cuenta regresiva se pinta dentro del cajón (con su propio reloj); acá solo se despierta
+  // cuando vence el próximo permiso, así App no se vuelve a pintar entera cada segundo.
   useEffect(() => {
     if (perms.length === 0) return
     const next = Math.min(...perms.map((p) => p.expiresAt))
@@ -1010,7 +1010,7 @@ export function App(): React.JSX.Element {
           </div>
           <div className="sr-only" role="alert">
             {announced
-              ? `${wsById.get(announced.workspaceId)?.name ?? 'Un espacio'}: Claude quiere usar ${toolLabel(announced.tool)}. Respondé en Permisos.`
+              ? `${wsById.get(announced.workspaceId)?.name ?? 'Un espacio'}: Claude quiere usar ${toolLabel(announced.tool)}. Respondé desde «Revisar pedido», en su panel.`
               : ''}
           </div>
         </header>
@@ -1224,7 +1224,7 @@ export function App(): React.JSX.Element {
                       {perm && (
                         <span className="pane-perm-ask">
                           <span className="pane-perm-text">{textoPermiso(typeof perm.input.command === 'string' ? perm.input.command : undefined)}</span>
-                          <button type="button" className="pane-perm-review" onClick={() => openPermissionReview()}>
+                          <button type="button" className="pane-perm-review" onClick={() => openPermissionReview(perm.id)}>
                             Revisar pedido
                           </button>
                         </span>
