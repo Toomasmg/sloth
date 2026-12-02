@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useUi } from '../host'
 import { SearchIcon } from '../../icons/SlothIcons'
+import { Skeleton } from '../../ui/Skeleton'
 import { errText, norm, plural, relTime, splitPath, type CommitFile, type GitShared, type LogEntry } from './util'
 
 /** Pestaña Historial: commits de la rama actual, con archivos al expandir y búsqueda sin tildes. */
@@ -85,7 +86,7 @@ export function Historial({ g, rev }: { g: GitShared; rev: number }): React.JSX.
               </button>
               {isOpen && (
                 <div className="g-commit-files">
-                  {list === undefined && <div className="hint">Cargando archivos…</div>}
+                  {list === undefined && <Skeleton rows={2} label="Cargando archivos…" />}
                   {list === 'error' && <div className="form-error">No se pudieron leer los archivos de este commit.</div>}
                   {Array.isArray(list) && list.length === 0 && <div className="hint">Este commit no cambia archivos.</div>}
                   {Array.isArray(list) &&

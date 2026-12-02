@@ -2,7 +2,7 @@ import { ArrowsClockwise, CheckCircle, CircleNotch, GithubLogo, Key, Plus, SignI
 import type { ChatConnection, ChatSnapshot, ChatTeam } from '../../../../shared/chat'
 import type { UiCtx } from '../host'
 import { openSettings } from '../settings/bus'
-import { Button } from '../../ui'
+import { Button, Skeleton } from '../../ui'
 import { InvitesList } from './teams'
 import { closeChat, errText, openChat, openJoinInvite } from './store'
 import { Av, dayLabel, sameDay, timeLabel } from './view-utils'
@@ -59,7 +59,7 @@ export function ConvList({
         {unread && <span className="f-chat-unread-tag">{unread}</span>}
       </div>
       <div className="f-chat-body">
-        {!snap && <p className="hint">Cargando…</p>}
+        {!snap && <Skeleton rows={4} />}
         {snap && <ListBody snap={snap} activeKey={activeKey} ui={ui} />}
       </div>
 

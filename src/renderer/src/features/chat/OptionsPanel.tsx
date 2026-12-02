@@ -3,7 +3,7 @@ import { ArrowsClockwise, Broom, Check, Copy, SignOut, Ticket, X } from '@phosph
 import type { ChatConvRef, ChatMember, ChatRole, ChatTeam } from '../../../../shared/chat'
 import { parseRetention } from '../../../../shared/chat-retention'
 import { useUi } from '../host'
-import { Button, IconButton, Select } from '../../ui'
+import { Button, IconButton, Select, Skeleton } from '../../ui'
 import { NEVER, OPTIONS } from './ConvSettings'
 import { optionsFor, type ChatModalKind } from './options-model'
 import { errText, setRetention } from './store'
@@ -98,7 +98,7 @@ function People({ team, onAll }: { team: ChatTeam; onAll(): void }): React.JSX.E
     <section className="f-chat-opts-sec" aria-label="Personas">
       <h4>Personas</h4>
       {failed && <p className="f-chat-err">No se pudieron cargar las personas.</p>}
-      {!failed && members === null && <p className="hint">Cargando…</p>}
+      {!failed && members === null && <Skeleton rows={3} />}
       {members && (
         <ul className="f-chat-opts-people">
           {members.slice(0, SHORT_LIST).map((m) => (

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ArrowLeft, ChatsCircle, DotsThree, MagnifyingGlass, SidebarSimple } from '@phosphor-icons/react'
 import { type ChatConvRef, type ChatMessage, type ChatRole, type ChatTeam } from '../../../../shared/chat'
 import { dropExpired, noticeText } from '../../../../shared/chat-retention'
-import { Button, EmptyState, IconButton } from '../../ui'
+import { Button, EmptyState, IconButton, Skeleton } from '../../ui'
 import { Composer, type ComposerHandle } from './Composer'
 import { MessageItem } from './MessageItem'
 import { OptionsPanel } from './OptionsPanel'
@@ -336,7 +336,7 @@ export function Conversation({
             </Button>
           </div>
         )}
-        {!info && <p className="hint f-chat-empty">Cargando mensajes…</p>}
+        {!info && <Skeleton rows={5} label="Cargando mensajes…" />}
         {info && list.length === 0 && (
           <EmptyState
             size="sm"

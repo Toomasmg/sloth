@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { ChatCircle, Crown, ShieldCheck, SignOut, Users, UserMinus } from '@phosphor-icons/react'
 import type { ChatMember, ChatRemoveResult, ChatSnapshot, ChatTeam, ChatThread } from '../../../../../shared/chat'
-import { Button, InlineAlert } from '../../../ui'
+import { Button, InlineAlert, Skeleton } from '../../../ui'
 import { useUi } from '../../host'
 import { cleanError } from '../../../format'
 import { Avatar, canManage, ConfirmInline, roleLabel, TeamModal } from './shared'
@@ -94,9 +94,7 @@ export function MembersPanel({
   return (
     <TeamModal titleId={titleId} title={`Miembros de ${team.name}`} icon={<Users size={18} weight="duotone" />} busy={busyKey !== null} onClose={onClose}>
       {members === null ? (
-        <p className="field-help" role="status">
-          Cargando miembros…
-        </p>
+        <Skeleton rows={3} label="Cargando miembros…" />
       ) : (
         <ul className="f-chat-team-list" aria-label={`Miembros de ${team.name}`}>
           {members.map((m) => {
