@@ -20,6 +20,8 @@ export type ShortcutId = 'palette' | 'new' | 'sidebar' | 'layout' | 'settings' |
 export interface TerminalSettings {
   fontSize: number
   fontFamily: TermFont
+  /** Fuente instalada en Windows que va antes de `fontFamily` (por ejemplo «Monocraft»). Vacío: solo `fontFamily`. */
+  fuentePropia: string
   lineHeight: number
   cursorStyle: CursorShape
   cursorBlink: boolean
@@ -128,6 +130,7 @@ export const THEMES: readonly ThemeChoice[] = ['oscuro', 'noche', 'claro', 'sist
 /** Sugerencias para el plan de cuenta (etiqueta manual, texto libre). */
 export const PLAN_SUGGESTIONS: readonly string[] = ['Pro', 'Max', 'Team']
 export const MAX_PLAN = 20
+export const MAX_FUENTE_PROPIA = 64
 export const DENSITIES: readonly Density[] = ['compacta', 'cómoda']
 export const TERM_FONTS: readonly TermFont[] = ['JetBrains Mono', 'Cascadia Code', 'Consolas']
 export const CURSORS: readonly CursorShape[] = ['barra', 'bloque', 'subrayado']
@@ -175,6 +178,7 @@ export const DEFAULT_SETTINGS: SlothSettings = {
   terminal: {
     fontSize: 12.5,
     fontFamily: 'JetBrains Mono',
+    fuentePropia: '',
     lineHeight: 1,
     cursorStyle: 'barra',
     cursorBlink: true,
@@ -308,6 +312,14 @@ function perfilRendimiento(cur: PerfilRendimiento, v: unknown, where: string): P
   return out
 }
 
+/** Va entre comillas en el `font-family` de la terminal: solo letras, números, espacios, guiones, guiones bajos y puntos. */
+function fuentePropia(v: unknown): string {
+  if (typeof v !== 'string') throw new Error('La fuente propia tiene que ser texto.')
+  const t = v.trim()
+  if (t.length > MAX_FUENTE_PROPIA || !/^[\p{L}\p{N} ._-]*$/u.test(t)) throw new Error(`La fuente propia puede tener hasta ${MAX_FUENTE_PROPIA} letras, números, espacios, guiones o puntos.`)
+  return t
+}
+
 function planText(v: unknown): string {
   if (typeof v !== 'string') throw new Error('El plan tiene que ser texto.')
   const t = v.trim()
@@ -367,9 +379,10 @@ export function applyPatch(current: SlothSettings, patch: unknown, opts: PatchOp
   if ('terminal' in patch) {
     const t = patch.terminal
     if (!isObj(t)) throw new Error('terminal tiene que ser un objeto.')
-    checkKeys(t, ['fontSize', 'fontFamily', 'lineHeight', 'cursorStyle', 'cursorBlink', 'shell', 'scrollback', 'dictadoPreciso'], 'terminal.')
+    checkKeys(t, ['fontSize', 'fontFamily', 'fuentePropia', 'lineHeight', 'cursorStyle', 'cursorBlink', 'shell', 'scrollback', 'dictadoPreciso'], 'terminal.')
     if ('fontSize' in t) next.terminal.fontSize = intIn(t.fontSize, TERM_FONT.min, TERM_FONT.max, 'El tamaño de la terminal')
     if ('fontFamily' in t) next.terminal.fontFamily = oneOf(t.fontFamily, TERM_FONTS, 'La fuente')
+    if ('fuentePropia' in t) next.terminal.fuentePropia = fuentePropia(t.fuentePropia)
     if ('lineHeight' in t) next.terminal.lineHeight = lineHeight(t.lineHeight)
     if ('cursorStyle' in t) next.terminal.cursorStyle = oneOf(t.cursorStyle, CURSORS, 'El cursor')
     if ('cursorBlink' in t) next.terminal.cursorBlink = bool(t.cursorBlink, 'El parpadeo')

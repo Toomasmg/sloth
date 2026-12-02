@@ -193,7 +193,19 @@ export function hayFuenteNerd(): boolean {
   const bases = ['monospace', 'serif'].map((b) => ancho(b))
   return NERD_FONTS.some((f) => ['monospace', 'serif'].some((b, i) => ancho(`"${f}", ${b}`) !== bases[i]))
 }
-export const termFontStack = (f: TerminalSettings['fontFamily']): string => FONT_STACK[f]
+/** Si una fuente está instalada: el ancho de un texto cambia contra al menos una de dos bases. */
+export function fuenteInstalada(nombre: string): boolean {
+  const ctx = document.createElement('canvas').getContext('2d')
+  if (!ctx) return true
+  const ancho = (fam: string): number => {
+    ctx.font = `32px ${fam}`
+    return ctx.measureText('mmmmmmlli0O@#').width
+  }
+  return ['monospace', 'serif'].some((b) => ancho(`"${nombre}", ${b}`) !== ancho(b))
+}
+
+/** Con fuente propia, va primero; si no está instalada, el navegador sigue con las de `f`. */
+export const termFontStack = (f: TerminalSettings['fontFamily'], propia = ''): string => (propia ? `"${propia}", ${FONT_STACK[f]}` : FONT_STACK[f])
 
 const CURSOR = { barra: 'bar', bloque: 'block', subrayado: 'underline' } as const
 
@@ -295,7 +307,7 @@ function termTheme(dark: boolean): ITheme {
 export function termOptions(p: SettingsPayload = state): TermOptions {
   const t = p.settings.terminal
   return {
-    fontFamily: termFontStack(t.fontFamily),
+    fontFamily: termFontStack(t.fontFamily, t.fuentePropia),
     fontSize: t.fontSize,
     lineHeight: t.lineHeight,
     cursorStyle: CURSOR[t.cursorStyle],

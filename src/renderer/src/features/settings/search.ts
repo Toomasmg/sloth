@@ -95,6 +95,7 @@ const INDEX: readonly [string, SectionId][] = [
   ['Densidad de las listas', 'apariencia'],
   ['Tamaño del texto', 'apariencia'],
   ['Fuente de la terminal', 'terminal'],
+  ['Fuente propia de la terminal', 'terminal'],
   ['Tamaño de letra de la terminal', 'terminal'],
   ['Cursor', 'terminal'],
   ['Altura de línea', 'terminal'],

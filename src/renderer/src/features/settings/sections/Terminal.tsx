@@ -1,6 +1,6 @@
-import { useMemo } from 'react'
-import { hayFuenteNerd, termFontStack, useSettings } from '../store'
-import { LINE_HEIGHT, SCROLLBACK, SHELLS, TERM_FONTS, TERM_FONT, type CursorShape, type ShellChoice, type TermFont } from '../../../../../shared/settings-model'
+import { useMemo, useState } from 'react'
+import { fuenteInstalada, hayFuenteNerd, termFontStack, useSettings } from '../store'
+import { LINE_HEIGHT, MAX_FUENTE_PROPIA, SCROLLBACK, SHELLS, TERM_FONTS, TERM_FONT, type CursorShape, type ShellChoice, type TermFont } from '../../../../../shared/settings-model'
 import { Group, Row, Slider, ToggleRow, useSave } from '../ui'
 import { Segmented, Select } from '../../../ui'
 /* ---------- Terminal ---------- */
@@ -28,7 +28,7 @@ export function TerminalSection(): React.JSX.Element {
       <pre
         className="f-set-term"
         aria-label="Vista previa de la terminal"
-        style={{ fontFamily: termFontStack(t.fontFamily), fontSize: `${t.fontSize}px`, lineHeight: t.lineHeight, background: th.background, color: th.foreground }}
+        style={{ fontFamily: termFontStack(t.fontFamily, t.fuentePropia), fontSize: `${t.fontSize}px`, lineHeight: t.lineHeight, background: th.background, color: th.foreground }}
       >
         <span style={{ color: th.brightBlack }}>~/mi-app/front</span>
         {'\n'}
@@ -59,6 +59,7 @@ export function TerminalSection(): React.JSX.Element {
             ))}
           </Select>
         </Row>
+        <FuentePropiaRow value={t.fuentePropia} onCommit={(fuentePropia) => save({ terminal: { fuentePropia } })} />
         <Row title={<label htmlFor="f-set-tsize">Tamaño de letra</label>}>
           <Slider id="f-set-tsize" label="Tamaño de letra de la terminal" value={t.fontSize} min={TERM_FONT.min} max={TERM_FONT.max} format={(v) => `${String(v).replace('.', ',')} px`} onChange={(fontSize) => save({ terminal: { fontSize } })} />
         </Row>
@@ -118,4 +119,43 @@ export function TerminalSection(): React.JSX.Element {
 function termTheme(p: ReturnType<typeof useSettings>): { background: string; foreground: string; cursor: string; blue: string; green: string; brightBlack: string } {
   const ansi = p.dark ? { green: '#5fd4a6', brightBlack: '#6f7480' } : { green: '#1a7f57', brightBlack: '#6b7280' }
   return { background: 'var(--term-bg)', foreground: 'var(--term-fg)', cursor: 'var(--accent)', blue: 'var(--accent)', ...ansi }
+}
+
+/** Una fuente instalada en Windows, por nombre, que va antes de la elegida arriba. Se guarda al salir del campo o al Enter. */
+function FuentePropiaRow({ value, onCommit }: { value: string; onCommit(fuente: string): void }): React.JSX.Element {
+  const [draft, setDraft] = useState(value)
+  const [error, setError] = useState(false)
+  const commit = (): void => {
+    const t = draft.trim()
+    const ok = /^[\p{L}\p{N} ._-]*$/u.test(t)
+    setError(!ok)
+    if (ok && t !== value) onCommit(t)
+  }
+  const falta = useMemo(() => value !== '' && !fuenteInstalada(value), [value])
+  const hint = error
+    ? 'Solo letras, números, espacios, guiones y puntos.'
+    : falta
+      ? `«${value}» no está instalada en Windows: la terminal usa la fuente de arriba.`
+      : 'Una fuente instalada en Windows, por ejemplo «Monocraft». Vacío: la de arriba.'
+  return (
+    <Row title={<label htmlFor="f-set-tfont-propia">Fuente propia</label>} hint={hint}>
+      <input
+        id="f-set-tfont-propia"
+        className="f-set-input"
+        value={draft}
+        maxLength={MAX_FUENTE_PROPIA}
+        placeholder="Ninguna"
+        spellCheck={false}
+        aria-invalid={error || falta}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            commit()
+          }
+        }}
+      />
+    </Row>
+  )
 }
