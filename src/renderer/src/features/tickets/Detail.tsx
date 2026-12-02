@@ -7,6 +7,7 @@ import type { Workspace } from '../../../../shared/types'
 import { fmtHoras, tintFor, type Accion, type ConectorInfo, type Detalle, type DetView, type Estado, type EstadoBase, type Ticket, type WriteOpt } from './model'
 import { Av, ExternalGlyph, PrioGlyph, prioTone } from './parts'
 import { textoDescripcion } from './descripcion'
+import { aplicaMinutos, PASOS_HORAS } from './tiempo'
 import { Button, Select } from '../../ui'
 
 /** Lo que no se puede hacer desde la app: se dice en voz clara al lado del control. */
@@ -100,6 +101,11 @@ export function Detail(props: DetailProps): React.JSX.Element {
     if (!ok) setDraft(cuerpo)
   }
 
+  const cargarHoras = async (h: number): Promise<boolean> =>
+    props.onWrite('horas', { horas: h }, {
+      det: (d) => ({ ...d, minutos: aplicaMinutos(d.minutos ?? null, Math.round(h * 60)) })
+    })
+
   const submitHoras = async (): Promise<void> => {
     const h = Number(horas.trim().replace(',', '.'))
     if (!Number.isFinite(h) || h <= 0 || h > 12) {
@@ -107,10 +113,7 @@ export function Detail(props: DetailProps): React.JSX.Element {
       return
     }
     setHorasErr(null)
-    const ok = await props.onWrite('horas', { horas: h }, {
-      det: (d) => ({ ...d, minutos: (d.minutos ?? 0) + Math.round(h * 60) })
-    })
-    if (ok) setHoras('')
+    if (await cargarHoras(h)) setHoras('')
   }
 
   const takeWhy = why('tomar')
@@ -254,7 +257,7 @@ export function Detail(props: DetailProps): React.JSX.Element {
       {conector.leeDetalle && (
         <section className="f-tickets-sec" aria-labelledby="f-tickets-c-t">
           <div className="f-tickets-sec-head">
-            <h3 id="f-tickets-c-t">Criterios de aceptación</h3>
+            <h3 id="f-tickets-c-t">Criterios cumplidos</h3>
             {det && crit.length > 0 && (
               <span className="f-tickets-prog-label">
                 {done} de {crit.length}
@@ -304,47 +307,28 @@ export function Detail(props: DetailProps): React.JSX.Element {
         </section>
       )}
 
-      {(conector.leeDetalle || can('comentar')) && (
-        <section className="f-tickets-sec" aria-labelledby="f-tickets-co-t">
-          <h3 id="f-tickets-co-t">Comentarios</h3>
-          {conector.leeDetalle && <CommentList det={det} loading={view?.loading} />}
-          {can('comentar') && (
-            <>
-              <div className="f-tickets-inline">
-                <input
-                  className="f-tickets-input"
-                  value={draft}
-                  maxLength={2000}
-                  disabled={Boolean(why('comentar')) || anyBusy}
-                  placeholder="Escribí un comentario"
-                  aria-label={`Comentar en ${t.id}`}
-                  aria-describedby="f-tickets-w-com"
-                  onChange={(e) => setDraft(e.target.value)}
-                  onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
-                    if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-                      e.preventDefault()
-                      void submitComment()
-                    }
-                  }}
-                />
-                <Button disabled={!draft.trim() || Boolean(why('comentar')) || anyBusy} onClick={() => void submitComment()}>
-                  {busy('comentar') ? 'Guardando…' : 'Publicar'}
-                </Button>
-              </div>
-              <span id="f-tickets-w-com" className="f-tickets-why" role={busy('comentar') ? 'status' : undefined}>
-                {busy('comentar') ? 'Guardando…' : why('comentar') ?? ''}
-              </span>
-            </>
-          )}
-        </section>
-      )}
-
       {(conector.leeDetalle || can('horas')) && (
         <section className="f-tickets-sec" aria-labelledby="f-tickets-h-t">
-          <h3 id="f-tickets-h-t">Horas cargadas</h3>
+          <h3 id="f-tickets-h-t">Horas</h3>
           {conector.leeDetalle && <p className="f-tickets-strong">{det ? fmtHoras(det.minutos ?? 0) : view?.loading ? 'Cargando…' : '—'}</p>}
           {can('horas') && (
             <>
+              <div className="f-tickets-hours-quick" role="group" aria-label={`Sumar horas rápido en ${t.id}`}>
+                {PASOS_HORAS.map((min) => {
+                  const resta = min < 0
+                  const bloqueo = Boolean(why('horas')) || anyBusy
+                  return (
+                    <Button
+                      key={min}
+                      disabled={resta || bloqueo}
+                      title={resta ? 'Este conector no permite restar horas' : undefined}
+                      onClick={() => void cargarHoras(min / 60)}
+                    >
+                      {resta ? '−' : '+'} {Math.abs(min) === 60 ? '1 h' : `${Math.abs(min)} min`}
+                    </Button>
+                  )
+                })}
+              </div>
               <div className="f-tickets-hours">
                 <label className="f-tickets-hours-field">
                   <span>Horas a sumar</span>
@@ -381,6 +365,41 @@ export function Detail(props: DetailProps): React.JSX.Element {
               <p className="f-tickets-muted f-tickets-hours-help">Más de 0 y hasta 12 horas por carga. Podés usar coma o punto.</p>
               <span id="f-tickets-w-hr" className="f-tickets-why" role={busy('horas') ? 'status' : undefined}>
                 {busy('horas') ? 'Guardando…' : why('horas') ?? ''}
+              </span>
+            </>
+          )}
+        </section>
+      )}
+
+      {(conector.leeDetalle || can('comentar')) && (
+        <section className="f-tickets-sec" aria-labelledby="f-tickets-co-t">
+          <h3 id="f-tickets-co-t">Comentarios</h3>
+          {conector.leeDetalle && <CommentList det={det} loading={view?.loading} />}
+          {can('comentar') && (
+            <>
+              <div className="f-tickets-inline">
+                <input
+                  className="f-tickets-input"
+                  value={draft}
+                  maxLength={2000}
+                  disabled={Boolean(why('comentar')) || anyBusy}
+                  placeholder="Escribí un comentario"
+                  aria-label={`Comentar en ${t.id}`}
+                  aria-describedby="f-tickets-w-com"
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
+                    if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                      e.preventDefault()
+                      void submitComment()
+                    }
+                  }}
+                />
+                <Button disabled={!draft.trim() || Boolean(why('comentar')) || anyBusy} onClick={() => void submitComment()}>
+                  {busy('comentar') ? 'Guardando…' : 'Publicar'}
+                </Button>
+              </div>
+              <span id="f-tickets-w-com" className="f-tickets-why" role={busy('comentar') ? 'status' : undefined}>
+                {busy('comentar') ? 'Guardando…' : why('comentar') ?? ''}
               </span>
             </>
           )}
