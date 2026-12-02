@@ -21,7 +21,7 @@ export function JoinByCode({ onClose, onJoined }: { onClose(): void; onJoined(te
     if (busy) return
     const c = code.trim().toLowerCase()
     if (!CODE_RE.test(c)) {
-      setErr('El código tiene 16 letras y números.')
+      setErr('El código tiene 16 caracteres: números y letras de la a a la f.')
       return
     }
     setErr(null)
@@ -45,7 +45,7 @@ export function JoinByCode({ onClose, onJoined }: { onClose(): void; onJoined(te
           void join()
         }}
       >
-        <p className="hint">Pegá el código que te pasaron. Tiene 16 letras y números.</p>
+        <p className="hint">Pegá el código que te pasaron. Tiene 16 caracteres: números y letras de la a a la f.</p>
         <div className="field">
           <label htmlFor={inputId}>Código de invitación</label>
           <input
