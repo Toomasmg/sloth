@@ -84,6 +84,7 @@ import { Sidebar } from './layout/Sidebar'
 import { readStorage, writeStorage } from './layout/storage'
 import { TabBar, type TabInfo } from './layout/TabBar'
 import { SOLTAR_MS, direccionDe, pasoSwipe, soltarSwipe, swipeInicial } from './layout/swipe'
+import { zoomActual } from './tauri-bridge'
 import { IconButton, Tag, ToastHost, Tooltip, toast } from './ui'
 import './layout/layout.css'
 import './layout/shell.css'
@@ -650,7 +651,9 @@ export function App(): React.JSX.Element {
     const onWheel = (e: WheelEvent): void => {
       // Ctrl = pellizco (zoom) y Shift = rueda del mouse puesta de costado: no son el gesto.
       if (e.ctrlKey || e.shiftKey) return
-      const r = pasoSwipe(swipe.current, e.deltaX, e.deltaY, e.timeStamp)
+      // Los umbrales del gesto están en px de pantalla: con el zoom de la interfaz el mismo movimiento llega más grande.
+      const z = zoomActual()
+      const r = pasoSwipe(swipe.current, e.deltaX * z, e.deltaY * z, e.timeStamp)
       swipe.current = r.estado
       if (r.cambio) {
         quieto()

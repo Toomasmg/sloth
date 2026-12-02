@@ -23,6 +23,9 @@
   background: var(--hover);
   color: var(--text);
 }
+.wc-btn:active {
+  background: var(--hv-13);
+}
 .wc-close:hover {
   background: var(--danger-strong);
   color: var(--danger);

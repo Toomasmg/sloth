@@ -95,6 +95,9 @@ body.is-resizing-row * {
 .pane-tab-wrap:hover {
   background: var(--hv-5);
 }
+.pane-tab-wrap:not(.is-active):active {
+  background: var(--hv-10);
+}
 /* La activa se funde con la cabecera del panel; la barra de arriba lleva el color del estado. */
 .pane-tab-wrap.is-active {
   height: 44px;
@@ -192,6 +195,9 @@ body.is-resizing-row * {
   background: var(--hover);
   color: var(--text);
 }
+.pane-tab-x:active {
+  background: var(--hv-13);
+}
 .pane-tab-new {
   flex: none;
   display: inline-flex;
@@ -210,6 +216,9 @@ body.is-resizing-row * {
 .pane-tab-new:hover {
   background: var(--hv-7);
   color: var(--text);
+}
+.pane-tab-new:active {
+  background: var(--hv-13);
 }
 .pane-tab-new:focus-visible,
 .pane-tab-x:focus-visible {

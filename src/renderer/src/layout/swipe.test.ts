@@ -110,3 +110,8 @@ test('soltar después de un cambio no cambia de nuevo', () => {
   assert.deepEqual(r.cambios, [1])
   assert.equal(soltarSwipe(r.estado, 3000).cambio, null)
 })
+
+test('el rebote al revés con la inercia todavía fuerte no devuelve el panel', () => {
+  const rebote: [number, number][] = [[18, 0], [-9, 0], [-12, 0], [16, 0], ...Array(10).fill([-14, 0])]
+  assert.deepEqual(gesto([...Array(8).fill([20, 0]), ...rebote]).cambios, [1])
+})

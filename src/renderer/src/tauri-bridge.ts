@@ -50,6 +50,11 @@ export function fijarTamanoInterfaz(px: number): void {
   aplicarZoom()
 }
 
+/** El zoom que tiene la webview ahora: la rueda y el touchpad llegan en px CSS, o sea divididos por este factor. */
+export function zoomActual(): number {
+  return zoomBase * 1.2 ** zoomNivel
+}
+
 /** Ctrl + / Ctrl - / Ctrl 0: niveles de 1,2^n, los mismos de las versiones anteriores. */
 function activarZoom(): void {
   document.addEventListener('keydown', (e) => {

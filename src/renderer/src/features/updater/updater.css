@@ -232,7 +232,7 @@
   height: 100%;
   border-radius: var(--r-sm);
   background: var(--info);
-  transition: width var(--t-med) var(--ease);
+  transition: width 300ms ease;
 }
 .f-updater-nums {
   display: flex;

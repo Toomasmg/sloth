@@ -12,17 +12,17 @@
   font-family: var(--font-ui);
   font-size: var(--fs-13);
   box-shadow: inset 1px 0 0 var(--divider-strong);
-  animation: ui-side-in var(--t-med) var(--ease);
+  animation: ui-side-in var(--t-panel) var(--ease);
 }
 @keyframes ui-side-in {
   from {
-    transform: translateX(var(--s-5));
+    transform: translateX(var(--slide-x));
     opacity: 0;
   }
 }
 @keyframes ui-side-out {
   to {
-    transform: translateX(var(--s-5));
+    transform: translateX(var(--slide-x));
     opacity: 0;
   }
 }
