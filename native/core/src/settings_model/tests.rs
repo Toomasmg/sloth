@@ -327,7 +327,7 @@ fn el_orden_de_las_claves_es_el_del_archivo_de_siempre() {
     let claves: Vec<String> = d().keys().cloned().collect();
     assert_eq!(claves[..5], ["theme", "density", "uiFontSize", "accent", "terminal"]);
     let t: Vec<String> = d()["terminal"].as_object().unwrap().keys().cloned().collect();
-    assert_eq!(t, ["fontSize", "fontFamily", "lineHeight", "cursorStyle", "cursorBlink", "shell", "scrollback", "dictadoPreciso"]);
+    assert_eq!(t, ["fontSize", "fontFamily", "lineHeight", "cursorStyle", "cursorBlink", "shell", "scrollback", "dictadoPreciso", "palette", "copyOnSelect"]);
     assert_eq!(serde_json::to_string(&v(&ok(json!({ "theme": "claro" })))).unwrap().find("\"theme\":\"claro\""), Some(1));
 }
 
@@ -339,4 +339,98 @@ fn dictado_preciso_apagado_por_defecto_se_prende_con_un_parche_y_sobrevive_a_nor
     assert_eq!(normalizar(&v(&s))["terminal"]["dictadoPreciso"], json!(true));
     assert_eq!(normalizar(&json!({ "terminal": { "fontSize": 14 } }))["terminal"]["dictadoPreciso"], json!(false));
     assert!(ap(&d(), json!({ "terminal": { "dictadoPreciso": "sí" } })).is_err());
+}
+
+#[test]
+fn ui_y_paleta_de_terminal_traen_sus_defectos() {
+    assert_eq!(
+        d()["ui"],
+        json!({ "reduceMotion": false, "workingAnim": true, "contrast": "normal", "intensity": "normal", "corners": "suaves", "uiFont": "inter", "listWidth": 336, "labels": true, "watermark": true, "chips": "texto", "branch": true })
+    );
+    assert_eq!(d()["terminal"]["palette"], json!("sloth"));
+    assert_eq!(d()["terminal"]["copyOnSelect"], json!(false));
+}
+
+#[test]
+fn aplicar_cambio_ui_fusiona_campo_por_campo() {
+    let s = ok(json!({ "ui": { "corners": "redondas" } }));
+    assert_eq!(s["ui"]["corners"], json!("redondas"));
+    let mut esperado = d()["ui"].clone();
+    esperado["corners"] = json!("redondas");
+    assert_eq!(s["ui"], esperado);
+    let t = ap(&s, json!({ "ui": { "listWidth": 440, "chips": "numeros", "reduceMotion": true } })).unwrap();
+    assert_eq!((t["ui"]["corners"].clone(), t["ui"]["listWidth"].clone(), t["ui"]["chips"].clone(), t["ui"]["reduceMotion"].clone()), (json!("redondas"), json!(440), json!("numeros"), json!(true)));
+}
+
+#[test]
+fn aplicar_cambio_rechaza_ui_y_terminal_nuevos_fuera_de_lista_o_de_rango() {
+    let original = d();
+    for p in [
+        json!({ "ui": { "contrast": "x" } }),
+        json!({ "ui": { "contrast": "suave" } }),
+        json!({ "ui": { "intensity": 1 } }),
+        json!({ "ui": { "uiFont": "Comic Sans" } }),
+        json!({ "ui": { "chips": true } }),
+        json!({ "ui": { "listWidth": 279 } }),
+        json!({ "ui": { "listWidth": 441 } }),
+        json!({ "ui": { "listWidth": 300.5 } }),
+        json!({ "ui": { "listWidth": "300" } }),
+        json!({ "ui": { "labels": "sí" } }),
+        json!({ "ui": { "foo": 1 } }),
+        json!({ "ui": 1 }),
+        json!({ "ui": [] }),
+        json!({ "terminal": { "palette": "x" } }),
+        json!({ "terminal": { "copyOnSelect": "sí" } }),
+        json!({ "ui": { "corners": "redondas", "listWidth": 100 } }),
+    ] {
+        assert!(ap(&original, p.clone()).is_err(), "{p}");
+    }
+    assert!(falla(json!({ "ui": { "foo": 1 } })).contains("ui.foo"));
+    assert!(falla(json!({ "ui": { "listWidth": 100 } })).contains("280"));
+    assert_eq!(original, d());
+}
+
+#[test]
+fn el_acento_hielo_es_valido() {
+    assert_eq!(ok(json!({ "accent": "hielo" }))["accent"], json!("hielo"));
+    assert!(ACCENTS.contains(&"hielo"));
+    assert!(ap(&d(), json!({ "accent": "rosa" })).is_err());
+}
+
+#[test]
+fn terminal_acepta_paleta_y_copiar_al_seleccionar() {
+    let s = ok(json!({ "terminal": { "palette": "contraste", "copyOnSelect": true } }));
+    assert_eq!((s["terminal"]["palette"].clone(), s["terminal"]["copyOnSelect"].clone()), (json!("contraste"), json!(true)));
+    assert_eq!(s["terminal"]["fontSize"], d()["terminal"]["fontSize"]);
+}
+
+#[test]
+fn normalizar_un_archivo_viejo_sin_ui_completa_los_defectos_y_conserva_lo_valido() {
+    let viejo = json!({ "version": 1, "theme": "claro", "accent": "lila", "terminal": { "fontSize": 14, "shell": "Git Bash" }, "notify": { "done": false } });
+    let s = normalizar(&viejo);
+    assert_eq!(s["ui"], d()["ui"]);
+    assert_eq!(s["terminal"]["palette"], json!("sloth"));
+    assert_eq!(s["terminal"]["copyOnSelect"], json!(false));
+    assert_eq!((s["theme"].clone(), s["accent"].clone(), s["terminal"]["fontSize"].clone(), s["notify"]["done"].clone()), (json!("claro"), json!("lila"), json!(14), json!(false)));
+}
+
+#[test]
+fn normalizar_ui_descarta_solo_el_campo_invalido() {
+    let s = normalizar(&json!({ "ui": { "corners": "redondas", "contrast": "x", "listWidth": 9999, "branch": false, "futura": 1 }, "terminal": { "palette": "clasica", "copyOnSelect": 3 } }));
+    assert_eq!(s["ui"]["corners"], json!("redondas"));
+    assert_eq!(s["ui"]["contrast"], json!("normal"));
+    assert_eq!(s["ui"]["listWidth"], json!(336));
+    assert_eq!(s["ui"]["branch"], json!(false));
+    assert!(!s["ui"].as_object().unwrap().contains_key("futura"));
+    assert_eq!(s["terminal"]["palette"], json!("clasica"));
+    assert_eq!(s["terminal"]["copyOnSelect"], json!(false));
+}
+
+#[test]
+fn restaurar_apariencia_vuelve_ui_a_sus_defectos_y_terminal_restaura_la_paleta() {
+    let s = ok(json!({ "ui": { "corners": "redondas", "reduceMotion": true }, "terminal": { "palette": "clasica" }, "accent": "hielo" }));
+    let a = restaurar_seccion(&s, &json!("apariencia")).unwrap();
+    assert_eq!((a["ui"].clone(), a["accent"].clone()), (d()["ui"].clone(), json!("cielo")));
+    assert_eq!(a["terminal"]["palette"], json!("clasica"));
+    assert_eq!(restaurar_seccion(&s, &json!("terminal")).unwrap()["terminal"]["palette"], json!("sloth"));
 }
