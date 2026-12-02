@@ -9,6 +9,21 @@
   width: calc(var(--w, 1) * 100% - 12px); /* lint-css-ok: medida del board */
   height: calc(var(--h, 1) * 100% - 12px); /* lint-css-ok: medida del board */
 }
+/* En ventanas angostas el aire del board le saca columnas a la terminal: se achica a 8 entre paneles. */
+@media (max-width: 1100px) {
+  :root .panes-area > .pane {
+    left: calc(var(--x, 0) * 100% + 4px); /* lint-css-ok: angosto */
+    top: calc(var(--y, 0) * 100% + 4px); /* lint-css-ok: angosto */
+    width: calc(var(--w, 1) * 100% - 8px); /* lint-css-ok: angosto */
+    height: calc(var(--h, 1) * 100% - 8px); /* lint-css-ok: angosto */
+  }
+  :root .panes {
+    padding: 0 4px 4px; /* lint-css-ok: angosto */
+  }
+  :root .panes-area {
+    margin-top: -4px; /* lint-css-ok: angosto */
+  }
+}
 .panes-area > .pane.dragging {
   opacity: 0.45;
 }

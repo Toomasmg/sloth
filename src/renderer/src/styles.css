@@ -680,7 +680,7 @@ textarea:disabled {
 
 /* ---------- Paneles ---------- */
 /* Columna: barra de vista/pestañas + área donde cada panel se ubica por fracciones
-   (ver layout/layout.css). 4px de padding + 4px de margen por panel = 8px entre paneles. */
+   (ver layout/layout.css). */
 .panes {
   display: flex;
   flex-direction: column;
