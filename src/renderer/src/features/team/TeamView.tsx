@@ -17,7 +17,7 @@ import {
 import { useUi } from '../host'
 import { PrChips } from '../PrChips'
 import { View } from '../../ui/View'
-import { Button, EmptyState, Select, Skeleton } from '../../ui'
+import { Button, EmptyState, ErrorState, Select, Skeleton } from '../../ui'
 import { TeamIcon } from '../../icons/SlothIcons'
 import { cleanError, fmtTok } from '../../format'
 import { pedirFiltroPersonas } from '../tickets/model'
@@ -152,12 +152,9 @@ export function TeamView(): React.JSX.Element {
       <View labelId="f-team-title" title="Equipo" onClose={close} className="f-team-view" flush>
         <div className="f-team-drawer">
           {tarde ? (
-            <p className="form-error f-team-pad" role="alert">
-              No se pudo leer el equipo.{' '}
-              <Button look="classic" size="sm" onClick={reintentar}>
-                Reintentar
-              </Button>
-            </p>
+            <div className="f-team-pad">
+              <ErrorState size="md" title="No se pudo leer el equipo" cause={err ?? undefined} onRetry={reintentar} />
+            </div>
           ) : (
             <div className="f-team-pad">
               <Skeleton rows={5} label="Cargando…" />

@@ -6,6 +6,7 @@ export { Segmented, type SegmentedProps, type SegmentedOption } from './Segmente
 export { Tabs, tabPanelProps, type TabsProps, type TabItem } from './Tabs'
 export { Badge, Tag, Chip, StatusGlyph, type ChipProps, type Tone } from './Badge'
 export { EmptyState, type EmptyStateProps } from './EmptyState'
+export { ErrorState, type ErrorStateProps } from './ErrorState'
 export { PageHead, type PageHeadProps } from './PageHead'
 export { Skeleton, type SkeletonProps } from './Skeleton'
 export { toast, dismissToastById, ToastHost, InlineAlert } from './Toast'
