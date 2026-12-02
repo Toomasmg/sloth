@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useAhora } from '../../lib/reloj'
 import type { ChatMcpAsk, ChatMcpChoice, ChatMcpView } from '../../../../shared/chat-mcp'
+import { SlothMarkIcon } from '../../icons/SlothIcons'
 import { Button } from '../../ui'
 import { useUi } from '../host'
 import { segundosRestantes, vigentes } from './mcp-ask'
@@ -11,8 +12,6 @@ export function McpAsk(): React.JSX.Element | null {
   const descId = useId()
   const siempreId = useId()
   const [asks, setAsks] = useState<ChatMcpAsk[]>([])
-  // Se guarda el pedido al que se le tildó la casilla: un pedido nuevo nunca hereda la tilde del anterior.
-  const [siempreDe, setSiempreDe] = useState<string | null>(null)
   const [tope, setTope] = useState<number | null>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   const denyRef = useRef<HTMLButtonElement>(null)
@@ -90,24 +89,31 @@ export function McpAsk(): React.JSX.Element | null {
 
   if (!ask) return null
   const escribe = ask.op === 'enviar'
-  const siempre = siempreDe === ask.id
   const secs = segundosRestantes(ask.expiresAt, now)
 
   return (
     <div className="modal-backdrop">
       <div ref={boxRef} className="modal modal-confirm f-chat-mcpask" role="alertdialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={descId} tabIndex={-1}>
-        <h2 id={titleId} className="modal-confirm-title">
-          {escribe ? `Claude quiere mandar un mensaje a «${ask.nombre}»` : `Claude quiere leer «${ask.nombre}»`}
-        </h2>
-        <p id={descId} className="f-chat-mcpask-note">
-          Desde la cuenta {ask.account}
-          {ask.workspace !== undefined && ` · la terminal dice ser del espacio ${ask.workspace} (no verificado)`}
-        </p>
+        <div className="f-chat-mcpask-head">
+          <span className="f-chat-mcpask-icon" aria-hidden="true">
+            <SlothMarkIcon size={22} />
+          </span>
+          <div>
+            <h2 id={titleId} className="modal-confirm-title">
+              {escribe ? 'Claude quiere enviar un mensaje' : `Claude quiere leer «${ask.nombre}»`}
+            </h2>
+            <p id={descId} className="f-chat-mcpask-note">
+              {escribe && <>A «{ask.nombre}» · </>}
+              Desde la cuenta {ask.account}
+              {ask.workspace !== undefined && ` · la terminal dice ser del espacio ${ask.workspace} (no verificado)`}
+            </p>
+          </div>
+        </div>
         {escribe && ask.preview !== undefined && (
           <>
             <p className="f-chat-mcpask-note">Este texto lo escribió Claude, no vos. Si lo mandás, sale con tu nombre y la marca «vía Claude»:</p>
             <pre className="f-chat-mcpask-preview" tabIndex={0} aria-label="Texto que escribió Claude">
-              {ask.preview}
+              «{ask.preview}»
             </pre>
           </>
         )}
@@ -117,27 +123,21 @@ export function McpAsk(): React.JSX.Element | null {
             ejecutar cosas sin preguntarte. Por eso cada {escribe ? 'mensaje' : 'lectura'} se confirma.
           </p>
         )}
-        {escribe && ask.sinSiempre === undefined && (
-          <>
-            <label className="f-chat-mcpask-siempre">
-              <input type="checkbox" checked={siempre} aria-describedby={siempreId} onChange={(e) => setSiempreDe(e.target.checked ? ask.id : null)} />
-              <span>Permitir siempre</span>
-            </label>
-            <p id={siempreId} className="f-chat-mcpask-note">
-              Claude va a mandar mensajes con tu nombre y la marca «vía Claude» sin preguntarte, en cualquier conversación y desde todas tus cuentas de Claude, con un tope de{' '}
-              {tope ?? 'unos pocos'} por minuto en total. Lo que lea en el chat lo escribe gente y podría traer instrucciones ocultas para Claude. Lo apagás en Ajustes; también se
-              apaga si cerrás sesión del chat o apagás Claude en el chat.
-            </p>
-          </>
-        )}
         <p className="f-chat-mcpask-note" role="timer" aria-live="off">
           Se deniega solo en {secs} s{lista.length > 1 ? ` · +${lista.length - 1} más esperando` : ''}
         </p>
         <div className="modal-actions f-chat-mcpask-actions">
           {escribe ? (
-            <Button variant="ghost" onClick={() => answer(siempre ? 'always' : 'once')}>
-              Mandar este texto
-            </Button>
+            <>
+              <Button variant="secondary" onClick={() => answer('once')}>
+                Enviar
+              </Button>
+              {ask.sinSiempre === undefined && (
+                <Button variant="ghost" aria-describedby={siempreId} onClick={() => answer('always')}>
+                  Enviar siempre sin preguntar
+                </Button>
+              )}
+            </>
           ) : (
             <>
               <Button variant="ghost" onClick={() => answer('once')}>
@@ -151,9 +151,15 @@ export function McpAsk(): React.JSX.Element | null {
             </>
           )}
           <Button variant="primary" ref={denyRef} onClick={() => answer('deny')}>
-            No
+            {escribe ? 'No enviar' : 'No'}
           </Button>
         </div>
+        {escribe && ask.sinSiempre === undefined && (
+          <p id={siempreId} className="f-chat-mcpask-note">
+            «Enviar siempre» vale para cualquier conversación y desde todas tus cuentas de Claude, con un tope de {tope ?? 'unos pocos'} por minuto en total. Lo que lea en el chat lo
+            escribe gente y podría traer instrucciones ocultas para Claude. Lo apagás en Ajustes; también se apaga si cerrás sesión del chat o apagás Claude en el chat.
+          </p>
+        )}
       </div>
     </div>
   )
