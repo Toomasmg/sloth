@@ -129,6 +129,7 @@ const INDEX: readonly [string, SectionId][] = [
   ['Sesión de GitHub', 'equipo'],
   ['Buscar actualizaciones', 'updates'],
   ['Canal de actualizaciones', 'updates'],
+  ['Instalar las actualizaciones al cerrar Sloth', 'updates'],
   ['Novedades', 'updates'],
   ['Versión instalada', 'about'],
   ['Repositorio', 'about'],

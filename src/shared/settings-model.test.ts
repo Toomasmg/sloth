@@ -413,3 +413,22 @@ test('enSilencioNocturno: de 22:00 a 08:00 cruzando la medianoche', () => {
     [false, true, true, true, true, false, false]
   )
 })
+
+test('installOnQuit: arranca apagado y es booleano estricto', () => {
+  assert.equal(D.installOnQuit, false)
+  for (const b of [true, false]) assert.equal(applyPatch(D, { installOnQuit: b }).installOnQuit, b)
+  for (const x of ['sí', 1, 0, 'true', null]) assert.throws(() => applyPatch(D, { installOnQuit: x }), /Instalar al cerrar/)
+})
+
+test('normalize: un archivo v1 sin installOnQuit queda apagado y conserva el resto', () => {
+  const s = normalize({ version: 1, updateChannel: 'beta' })
+  assert.deepEqual([s.installOnQuit, s.updateChannel], [false, 'beta'])
+  assert.equal(normalize({ installOnQuit: true }).installOnQuit, true)
+  assert.equal(normalize({ installOnQuit: 'sí' }).installOnQuit, false)
+})
+
+test('resetSection: updates apaga installOnQuit y vuelve el canal', () => {
+  const s = applyPatch(D, { installOnQuit: true, updateChannel: 'beta', theme: 'claro' })
+  const r = resetSection(s, 'updates')
+  assert.deepEqual([r.installOnQuit, r.updateChannel, r.theme], [false, 'estable', 'claro'])
+})
