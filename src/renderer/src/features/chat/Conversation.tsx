@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, Broom, ChatsCircle, DotsThree, MagnifyingGlass, PencilSimple, Timer, UserPlus, UsersThree } from '@phosphor-icons/react'
-import { type ChatConvRef, type ChatMessage, type ChatRetentionHours, type ChatRole } from '../../../../shared/chat'
-import { canManageConv, dropExpired, noticeText, retentionLabel } from '../../../../shared/chat-retention'
-import { Button, EmptyState, IconButton, Menu, type MenuItem } from '../../ui'
+import { ArrowLeft, ChatsCircle, DotsThree, MagnifyingGlass, SidebarSimple } from '@phosphor-icons/react'
+import { type ChatConvRef, type ChatMessage, type ChatRole, type ChatTeam } from '../../../../shared/chat'
+import { dropExpired, noticeText } from '../../../../shared/chat-retention'
+import { Button, EmptyState, IconButton } from '../../ui'
 import { Composer, type ComposerHandle } from './Composer'
 import { MessageItem } from './MessageItem'
-import { activeReduce, scrolledFar } from './active-msg'
+import { OptionsPanel } from './OptionsPanel'
+import type { ChatModalKind } from './options-model'
 import { vigilarVencimiento } from './expiracion'
 import { SearchBar } from './SearchBar'
 import { proximoVencimiento, seenUpTo, startsGroup, typingText } from './message-ops'
-import { Av, dayLabel, sameDay } from './view-utils'
+import { Av, CloseChatButton, dayLabel, sameDay } from './view-utils'
 import {
   loadMessages,
   markRead,
@@ -24,11 +25,13 @@ import {
   useTyping
 } from './store'
 
-export type ChatModalKind = 'members' | 'invite' | 'editTeam' | 'retention' | 'clear'
+export type { ChatModalKind }
 
 interface Props {
   conv: ChatConvRef
   title: string
+  /** Línea de abajo del título: «N personas» en equipos, el nombre en directos. */
+  subtitle: string
   /** Foto (team) o avatar (dm) y la inicial para el avatar de la cabecera. */
   photo?: string
   initial: string
@@ -37,9 +40,14 @@ interface Props {
   me?: { id: string; login: string }
   /** Solo directos: hasta cuándo leyó el otro. */
   otherReadAt?: number
-  /** Solo equipos: borrado automático, en horas. */
-  retentionHours?: ChatRetentionHours
+  /** Solo equipos. */
+  team?: ChatTeam
+  /** Ventana angosta: una sola vista, con botón para volver a la lista en vez del botón de panel. */
+  narrow: boolean
+  listOpen: boolean
+  onToggleList(): void
   onBack(): void
+  onClose(): void
   onModal(kind: ChatModalKind): void
 }
 
@@ -54,13 +62,29 @@ let updateHintShown = false
  * Una conversación (equipo o DM). Se monta con `key` por conversación, así el borrador y la carga
  * inicial son por conversación. Los mensajes nuevos llegan por el store.
  */
-export function Conversation({ conv, title, photo, initial, role, me, otherReadAt, retentionHours, onBack, onModal }: Props): React.JSX.Element {
+export function Conversation({
+  conv,
+  title,
+  subtitle,
+  photo,
+  initial,
+  role,
+  me,
+  otherReadAt,
+  team,
+  narrow,
+  listOpen,
+  onToggleList,
+  onBack,
+  onClose,
+  onModal
+}: Props): React.JSX.Element {
   const stored = useConvMessages(conv)
   const isTeam = conv.kind === 'team'
   // La RLS ya no devuelve los vencidos; esto saca los que vencen con la conversación abierta. Un solo
   // timer al próximo vencimiento sube `venc`: la conversación solo se vuelve a renderizar cuando algo vence.
   const [venc, setVenc] = useState(0)
-  const retention = isTeam ? retentionHours : undefined
+  const retention = team?.retentionHours
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const list = useMemo(() => dropExpired(stored, retention, Date.now()), [stored, retention, venc])
   const meId = me?.id
@@ -75,17 +99,17 @@ export function Conversation({ conv, title, photo, initial, role, me, otherReadA
   const [notice, setNotice] = useState<string>()
   const [loadingOlder, setLoadingOlder] = useState(false)
   const [searching, setSearching] = useState(false)
+  const [optionsOpen, setOptionsOpen] = useState(false)
   const [flashId, setFlashId] = useState<string>()
-  const [activeId, setActiveId] = useState<string | null>(null)
-  const openTop = useRef(0)
+  const [said, setSaid] = useState('')
   const scrollRef = useRef<HTMLDivElement>(null)
   const composerRef = useRef<ComposerHandle>(null)
   const searchBtnRef = useRef<HTMLButtonElement>(null)
+  const optionsBtnRef = useRef<HTMLButtonElement>(null)
   const pinRef = useRef(true)
   const prependRef = useRef<number | null>(null)
   const aliveRef = useRef(true)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
-  const canManage = isTeam && (role === 'owner' || role === 'admin')
 
   // Al abrir: pedir los mensajes y marcar leído. Cada conversación tiene su propio montaje (key).
   useEffect(() => {
@@ -130,12 +154,10 @@ export function Conversation({ conv, title, photo, initial, role, me, otherReadA
     if (prependRef.current !== null) {
       el.scrollTop = el.scrollHeight - prependRef.current
       prependRef.current = null
-      openTop.current = el.scrollTop
       return
     }
     if (pinRef.current) {
       el.scrollTop = el.scrollHeight
-      openTop.current = el.scrollTop
     }
   }, [stored])
 
@@ -147,36 +169,10 @@ export function Conversation({ conv, title, photo, initial, role, me, otherReadA
     const el = scrollRef.current
     if (!el) return
     pinRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
-    if (activeId && scrolledFar(openTop.current, el.scrollTop)) setActiveId(null)
   }
 
-  const toggleBar = useCallback((id: string): void => {
-    openTop.current = scrollRef.current?.scrollTop ?? 0
-    setActiveId((cur) => activeReduce(cur, { type: 'toggle', id }))
-  }, [])
-  const closeBar = useCallback((): void => setActiveId(null), [])
   const startReply = useCallback((m: ChatMessage): void => composerRef.current?.startReply(m), [])
   const startEdit = useCallback((m: ChatMessage): void => composerRef.current?.startEdit(m), [])
-
-  useEffect(() => {
-    if (!activeId) return
-    const onDown = (e: PointerEvent): void => {
-      if (!(e.target as Element).closest('.f-chat-bar, .f-chat-bubble, [role="menu"]')) setActiveId(null)
-    }
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return
-      e.preventDefault()
-      const li = scrollRef.current?.querySelector<HTMLElement>(`[data-mid="${CSS.escape(activeId)}"]`)
-      if (li?.contains(document.activeElement)) li.focus()
-      setActiveId(null)
-    }
-    document.addEventListener('pointerdown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('pointerdown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [activeId])
 
   const older = async (): Promise<void> => {
     const el = scrollRef.current
@@ -227,30 +223,15 @@ export function Conversation({ conv, title, photo, initial, role, me, otherReadA
     requestAnimationFrame(() => searchBtnRef.current?.focus())
   }
 
-  const allowedClear = canManageConv(conv.kind, role)
-  const menuItems: MenuItem[] = [
-    ...(isTeam
-      ? [
-          {
-            id: 'retention',
-            label: 'Borrar mensajes automáticamente…',
-            icon: <Timer size={14} />,
-            hint: retentionLabel(retentionHours),
-            onSelect: () => onModal('retention')
-          },
-          { type: 'separator' as const }
-        ]
-      : []),
-    {
-      id: 'clear',
-      label: 'Vaciar conversación…',
-      icon: <Broom size={14} />,
-      danger: true,
-      disabled: !allowedClear,
-      hint: allowedClear ? undefined : 'Solo owner o admin',
-      onSelect: () => onModal('clear')
-    }
-  ]
+  const retry = (): void => {
+    setLoadErr(undefined)
+    void loadMessages(conv).then((e) => e && aliveRef.current && setLoadErr(e))
+  }
+
+  const closeOptions = (): void => {
+    setOptionsOpen(false)
+    requestAnimationFrame(() => optionsBtnRef.current?.focus())
+  }
 
   const items: React.ReactNode[] = []
   const now = Date.now()
@@ -282,9 +263,6 @@ export function Conversation({ conv, title, photo, initial, role, me, otherReadA
         extras={extras}
         seen={msg.id === seenId}
         flash={msg.id === flashId}
-        active={msg.id === activeId}
-        onToggle={toggleBar}
-        onCloseBar={closeBar}
         onReply={startReply}
         onEdit={startEdit}
         onJump={onJump}
@@ -295,11 +273,25 @@ export function Conversation({ conv, title, photo, initial, role, me, otherReadA
   return (
     <>
       <header className="f-chat-head">
-        <IconButton label="Volver a la lista" size="sm" icon={<ArrowLeft size={16} />} onClick={onBack} />
-        <Av src={photo} initial={initial} size={28} />
-        <h3 className="f-chat-title" title={title}>
-          {title}
-        </h3>
+        {narrow ? (
+          <IconButton label="Volver a la lista" size="sm" icon={<ArrowLeft size={16} />} onClick={onBack} />
+        ) : (
+          <IconButton
+            label={listOpen ? 'Ocultar conversaciones' : 'Mostrar conversaciones'}
+            size="sm"
+            icon={<SidebarSimple size={16} />}
+            pressed={listOpen}
+            aria-expanded={listOpen}
+            onClick={onToggleList}
+          />
+        )}
+        <Av src={photo} initial={initial} size={36} />
+        <div className="f-chat-title-wrap">
+          <h3 className="f-chat-title" title={title}>
+            {title}
+          </h3>
+          <span className="f-chat-subtitle">{subtitle}</span>
+        </div>
         <IconButton
           ref={searchBtnRef}
           label="Buscar en la conversación"
@@ -308,48 +300,27 @@ export function Conversation({ conv, title, photo, initial, role, me, otherReadA
           pressed={searching}
           onClick={() => (searching ? closeSearch() : setSearching(true))}
         />
-        {extras && (
-          <Menu
-            aria-label="Opciones de la conversación"
-            align="end"
-            items={menuItems}
-            trigger={(p) => <IconButton {...p} label="Opciones de la conversación" size="sm" icon={<DotsThree size={16} weight="bold" />} />}
-          />
-        )}
+        <IconButton
+          ref={optionsBtnRef}
+          label="Personas y opciones"
+          size="sm"
+          icon={<DotsThree size={16} weight="bold" />}
+          pressed={optionsOpen}
+          aria-haspopup="dialog"
+          aria-expanded={optionsOpen}
+          onClick={() => (optionsOpen ? closeOptions() : setOptionsOpen(true))}
+        />
+        <CloseChatButton onClick={onClose} />
       </header>
-      {isTeam && (
-        <div className="f-chat-subbar">
-          <Button look="classic" size="sm" variant="ghost" onClick={() => onModal('members')}>
-            <UsersThree size={14} aria-hidden="true" />
-            Miembros
-          </Button>
-          {canManage && (
-            <Button look="classic" size="sm" variant="ghost" onClick={() => onModal('invite')}>
-              <UserPlus size={14} aria-hidden="true" />
-              Invitar
-            </Button>
-          )}
-          {canManage && (
-            <Button look="classic" size="sm" variant="ghost" onClick={() => onModal('editTeam')}>
-              <PencilSimple size={14} aria-hidden="true" />
-              Editar
-            </Button>
-          )}
-          {extras && retentionHours !== undefined && (
-            <span className="f-chat-retention">
-              <Timer size={14} aria-hidden="true" />
-              Los mensajes se borran a los {retentionLabel(retentionHours)}
-            </span>
-          )}
-        </div>
-      )}
-
       {searching && <SearchBar conv={conv} onJump={onJump} onClose={closeSearch} />}
 
       {loadErr && (
-        <p className="f-chat-err f-chat-banner" role="alert">
-          {loadErr}
-        </p>
+        <div className="f-chat-err f-chat-banner f-chat-banner-err" role="alert">
+          <span>{loadErr}</span>
+          <Button look="classic" size="sm" onClick={retry}>
+            Reintentar
+          </Button>
+        </div>
       )}
       {notice && (
         <p className="hint f-chat-banner" role="status">
@@ -381,6 +352,7 @@ export function Conversation({ conv, title, photo, initial, role, me, otherReadA
       {/* Mensajes nuevos de otros: se anuncian sin mover el foco. */}
       <div className="sr-only" role="status" aria-live="polite">
         {announce}
+        {said}
       </div>
       <p className="f-chat-typing">{extras ? typingText(typing) : ''}</p>
 
@@ -390,11 +362,30 @@ export function Conversation({ conv, title, photo, initial, role, me, otherReadA
         meId={me?.id}
         list={list}
         extras={extras}
+        onNotice={(t) => {
+          setSaid(t)
+          later(() => setSaid(''), 3000)
+        }}
         onSent={() => {
           pinRef.current = true
         }}
         onEscape={() => scrollRef.current?.focus()}
       />
+
+      {optionsOpen && (
+        <OptionsPanel
+          conv={conv}
+          team={team}
+          title={title}
+          subtitle={subtitle}
+          photo={photo}
+          initial={initial}
+          role={role}
+          extras={extras}
+          onClose={closeOptions}
+          onModal={onModal}
+        />
+      )}
     </>
   )
 }

@@ -1,10 +1,10 @@
-import { memo, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
-import { ArrowBendUpLeft, ArrowClockwise, CircleNotch, Copy, DotsThree, PencilSimple, Smiley, Trash, WarningCircle } from '@phosphor-icons/react'
+import { memo, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { ArrowBendUpLeft, ArrowClockwise, CircleNotch, Copy, DotsThree, PencilSimple, Trash, WarningCircle } from '@phosphor-icons/react'
 import { CHAT_REACTIONS, type ChatMessage, type ChatReactionEmoji } from '../../../../shared/chat'
-import { ContextMenu, IconButton, Menu, Tooltip, toast, type MenuItem } from '../../ui'
+import { IconButton, Tooltip, toast } from '../../ui'
 import { Av, LinkedText, timeLabel } from './view-utils'
 import { ConfirmInline } from './teams/shared'
-import { barPlacement, opensBar } from './active-msg'
+import { menuActions, menuPlacement, menuSide, type MsgAction } from './message-menu'
 import { removeMessage, retrySend, errText, toggleReaction } from './store'
 
 const REACTION_NAMES: Record<ChatReactionEmoji, string> = {
@@ -29,28 +29,39 @@ interface Props {
   /** «Visto» va debajo de este mensaje (solo en directos). */
   seen: boolean
   flash: boolean
-  /** La barra de acciones de este mensaje está abierta (a lo sumo una en toda la conversación). */
-  active: boolean
-  onToggle(id: string): void
-  onCloseBar(): void
   onReply(m: ChatMessage): void
   onEdit(m: ChatMessage): void
   onJump(id: string): void
 }
 
-const emojiIcon = (e: string): React.JSX.Element => <span className="f-chat-emoji">{e}</span>
+const MENU_EMOJIS = CHAT_REACTIONS.slice(0, 6)
 
-export const MessageItem = memo(function MessageItem({ msg, mine, me, head, extras, seen, flash, active, onToggle, onCloseBar, onReply, onEdit, onJump }: Props): React.JSX.Element {
-  const [ctx, setCtx] = useState<{ x: number; y: number } | null>(null)
+const ACTION_LABEL: Record<MsgAction, string> = {
+  reply: 'Responder',
+  copy: 'Copiar texto',
+  edit: 'Editar mensaje',
+  delete: 'Eliminar mensaje'
+}
+
+const ACTION_ICON: Record<MsgAction, React.JSX.Element> = {
+  reply: <ArrowBendUpLeft size={14} />,
+  copy: <Copy size={14} />,
+  edit: <PencilSimple size={14} />,
+  delete: <Trash size={14} />
+}
+
+export const MessageItem = memo(function MessageItem({ msg, mine, me, head, extras, seen, flash, onReply, onEdit, onJump }: Props): React.JSX.Element {
+  const [open, setOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [below, setBelow] = useState(false)
   const liRef = useRef<HTMLLIElement>(null)
-  const bubbleRef = useRef<HTMLDivElement>(null)
-  const barRef = useRef<HTMLDivElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const moreRef = useRef<HTMLButtonElement>(null)
+  const menuId = useId()
   const deleted = msg.deletedAt !== undefined
   const sent = msg.status === 'sent'
   const name = msg.author.login === 'ex-miembro' ? 'Ex miembro' : msg.author.login
-  const barOpen = active && !deleted && !confirming
+  const menuOpen = open && !deleted
   const canAct = extras && sent && !deleted && !!me
   const quote = deleted ? undefined : msg.replyTo
 
@@ -68,103 +79,74 @@ export const MessageItem = memo(function MessageItem({ msg, mine, me, head, extr
     removeMessage(msg).catch((e: unknown) => toast({ tone: 'danger', message: errText(e) }))
   }
 
+  const actions = menuActions({ mine, canAct, failed: msg.status === 'failed' })
+  const side = menuSide(mine)
+
   useLayoutEffect(() => {
-    if (!barOpen) return
-    const view = liRef.current?.closest('.f-chat-scroll')?.getBoundingClientRect().top ?? 0
-    const bubble = bubbleRef.current?.getBoundingClientRect().top ?? 0
-    setBelow(barPlacement(bubble, view, barRef.current?.offsetHeight ?? 32) === 'below')
-  }, [barOpen])
+    if (!menuOpen) return
+    const view = liRef.current?.closest('.f-chat-scroll')?.getBoundingClientRect()
+    const anchor = moreRef.current?.getBoundingClientRect()
+    if (view && anchor) setBelow(menuPlacement(anchor.top, anchor.bottom, view.top, view.bottom, menuRef.current?.offsetHeight ?? 160) === 'below')
+    menuRef.current?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus()
+  }, [menuOpen])
 
-  const closeBar = (): void => {
-    liRef.current?.focus()
-    onCloseBar()
+  useEffect(() => {
+    if (!menuOpen) return
+    const onDown = (e: PointerEvent): void => {
+      if (!(e.target as Element).closest(`[data-menu="${CSS.escape(menuId)}"]`)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', onDown)
+    return () => document.removeEventListener('pointerdown', onDown)
+  }, [menuOpen, menuId])
+
+  const closeMenu = (back: boolean): void => {
+    setOpen(false)
+    if (back) moreRef.current?.focus()
   }
 
-  const closing = (items: MenuItem[]): MenuItem[] =>
-    items.map((it) =>
-      it.type === 'separator'
-        ? it
-        : {
-            ...it,
-            onSelect: () => {
-              closeBar()
-              it.onSelect()
-            }
-          }
-    )
-
-  const reactItems = (long: boolean): MenuItem[] =>
-    CHAT_REACTIONS.map((e) => ({
-      id: `react-${e}`,
-      label: long ? `Reaccionar con «${REACTION_NAMES[e]}»` : REACTION_NAMES[e],
-      icon: emojiIcon(e),
-      onSelect: () => react(e)
-    }))
-
-  const moreItems = (withReactions: boolean): MenuItem[] => {
-    const items: MenuItem[] = []
-    if (canAct) {
-      items.push({
-        id: 'reply',
-        label: 'Responder',
-        icon: <ArrowBendUpLeft size={14} />,
-        onSelect: () => onReply(msg)
-      })
-      if (withReactions)
-        items.push({ type: 'separator' }, ...reactItems(true), {
-          type: 'separator'
-        })
-    }
-    items.push({
-      id: 'copy',
-      label: 'Copiar texto',
-      icon: <Copy size={14} />,
-      onSelect: copy
-    })
-    if (canAct && mine)
-      items.push({
-        id: 'edit',
-        label: 'Editar',
-        icon: <PencilSimple size={14} />,
-        onSelect: () => onEdit(msg)
-      })
-    // Mientras dice «Enviando…» no se ofrece: el envío ya salió y el mensaje llegaría igual a todos.
-    if (mine && (canAct || msg.status === 'failed')) {
-      items.push({
-        id: 'delete',
-        label: 'Eliminar',
-        icon: <Trash size={14} />,
-        danger: true,
-        onSelect: () => setConfirming(true)
-      })
-    }
-    return items
+  const run = (a: MsgAction): void => {
+    closeMenu(a === 'copy')
+    if (a === 'reply') onReply(msg)
+    else if (a === 'copy') copy()
+    else if (a === 'edit') onEdit(msg)
+    else setConfirming(true)
   }
 
-  const openCtx = (e: MouseEvent): void => {
+  const onMenuKey = (e: KeyboardEvent): void => {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      e.stopPropagation()
+      closeMenu(true)
+      return
+    }
+    if (e.key === 'Tab') {
+      closeMenu(true)
+      return
+    }
+    const keys: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }
+    const items = [...(menuRef.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])]
+    if (e.key === 'Home' || e.key === 'End' || e.key in keys) {
+      e.preventDefault()
+      const at = items.indexOf(document.activeElement as HTMLElement)
+      const to = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (at + keys[e.key] + items.length) % items.length
+      items[to]?.focus()
+    }
+  }
+
+  const openMenu = (e: MouseEvent): void => {
     if (deleted) return
     e.preventDefault()
-    setCtx({ x: e.clientX, y: e.clientY })
-  }
-  const onBubbleClick = (e: MouseEvent): void => {
-    if (deleted) return
-    const interactive = !!(e.target as HTMLElement).closest('a, button')
-    if (opensBar({ interactive }, !window.getSelection()?.isCollapsed)) onToggle(msg.id)
+    setOpen(true)
   }
   const onKeyDown = (e: KeyboardEvent<HTMLLIElement>): void => {
     if (e.target !== e.currentTarget || deleted) return
-    if (e.key === 'Enter' || e.key === ' ') {
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
       e.preventDefault()
-      onToggle(msg.id)
-      return
+      setOpen(true)
     }
-    if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return
-    e.preventDefault()
-    const r = e.currentTarget.getBoundingClientRect()
-    setCtx({ x: r.left + 24, y: r.top + 24 })
   }
 
-  const cls = ['f-chat-msg', mine && 'mine', head && 'head', flash && 'flash', msg.status === 'failed' && 'failed', deleted && 'deleted']
+  const cls = ['f-chat-msg', mine && 'mine', menuOpen && 'menu-open', head && 'head', flash && 'flash', msg.status === 'failed' && 'failed', deleted && 'deleted']
     .filter(Boolean)
     .join(' ')
 
@@ -174,9 +156,10 @@ export const MessageItem = memo(function MessageItem({ msg, mine, me, head, extr
       data-mid={msg.id}
       ref={liRef}
       tabIndex={0}
-      aria-expanded={deleted ? undefined : barOpen}
-      aria-controls={barOpen ? `bar-${msg.id}` : undefined}
-      onContextMenu={openCtx}
+      aria-haspopup={deleted ? undefined : 'menu'}
+      aria-expanded={deleted ? undefined : menuOpen}
+      aria-controls={menuOpen ? menuId : undefined}
+      onContextMenu={openMenu}
       onKeyDown={onKeyDown}
     >
       {!mine && (head ? <Av src={msg.author.avatarUrl} initial={msg.author.login} size={28} /> : <span className="f-chat-av-gap" aria-hidden="true" />)}
@@ -193,7 +176,7 @@ export const MessageItem = memo(function MessageItem({ msg, mine, me, head, extr
           </div>
         )}
         <div className="f-chat-bubble-wrap">
-          <div className="f-chat-bubble" ref={bubbleRef} onClick={onBubbleClick}>
+          <div className="f-chat-bubble">
             {(!head || mine) && <span className="sr-only">{name}: </span>}
             {quote && (
               <button type="button" className="f-chat-quote" onClick={() => onJump(quote.id)} aria-label={`Ir al mensaje citado de ${quote.authorLogin}`}>
@@ -215,31 +198,58 @@ export const MessageItem = memo(function MessageItem({ msg, mine, me, head, extr
               </p>
             )}
           </div>
-          {barOpen && (
-            <div className={`f-chat-bar${below ? ' below' : ''}`} id={`bar-${msg.id}`} ref={barRef} role="group" aria-label="Acciones del mensaje">
-              {canAct && (
-                <Menu
-                  aria-label="Reaccionar"
-                  items={closing(reactItems(false))}
-                  trigger={(p) => <IconButton {...p} label="Reaccionar" size="sm" icon={<Smiley size={14} />} />}
-                />
-              )}
-              {canAct && (
-                <IconButton
-                  label="Responder"
-                  size="sm"
-                  icon={<ArrowBendUpLeft size={14} />}
-                  onClick={() => {
-                    closeBar()
-                    onReply(msg)
-                  }}
-                />
-              )}
-              <Menu
-                aria-label="Más acciones"
-                items={closing(moreItems(false))}
-                trigger={(p) => <IconButton {...p} label="Más acciones" size="sm" icon={<DotsThree size={14} weight="bold" />} />}
+          {!deleted && (
+            <div className={`f-chat-msg-more ${side}`} data-menu={menuId}>
+              <IconButton
+                ref={moreRef}
+                label="Acciones del mensaje"
+                size="sm"
+                icon={<DotsThree size={14} weight="bold" />}
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                aria-controls={menuOpen ? menuId : undefined}
+                onClick={() => setOpen((v) => !v)}
               />
+              {menuOpen && (
+                <div
+                  className={`f-chat-menu ${side}${below ? ' below' : ''}`}
+                  id={menuId}
+                  ref={menuRef}
+                  role="menu"
+                  aria-label="Acciones del mensaje"
+                  onKeyDown={onMenuKey}
+                >
+                  {canAct && (
+                    <div className="f-chat-menu-emojis" role="group" aria-label="Reaccionar">
+                      {MENU_EMOJIS.map((e) => {
+                        const own = !!me && !!msg.reactions?.find((r) => r.emoji === e)?.userIds.includes(me.id)
+                        return (
+                          <button
+                            key={e}
+                            type="button"
+                            role="menuitemcheckbox"
+                            aria-checked={own}
+                            aria-label={REACTION_NAMES[e]}
+                            className="f-chat-menu-emoji"
+                            onClick={() => {
+                              closeMenu(false)
+                              react(e)
+                            }}
+                          >
+                            {e}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                  {actions.map((a) => (
+                    <button key={a} type="button" role="menuitem" className={`f-chat-menu-item${a === 'delete' ? ' danger' : ''}`} onClick={() => run(a)}>
+                      {ACTION_ICON[a]}
+                      {ACTION_LABEL[a]}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -297,18 +307,6 @@ export const MessageItem = memo(function MessageItem({ msg, mine, me, head, extr
         )}
       </div>
 
-      {ctx && (
-        <ContextMenu
-          x={ctx.x}
-          y={ctx.y}
-          aria-label="Acciones del mensaje"
-          items={moreItems(true)}
-          onClose={(back) => {
-            setCtx(null)
-            if (back) liRef.current?.focus()
-          }}
-        />
-      )}
     </li>
   )
 })
