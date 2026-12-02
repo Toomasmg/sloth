@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { CelularVista } from '../../../../shared/celular'
-import { Button, InlineAlert, Input, Switch } from '../../ui'
-import { Qr } from './Qr'
+import { Button, InlineAlert, Input } from '../../ui'
+import { FilaSwitch, QrCaja } from './Qr'
 
 interface Props {
   v: CelularVista
@@ -9,80 +9,72 @@ interface Props {
   copiar: (texto: string, que: string) => Promise<void>
 }
 
-/** La misma página por Tailscale: fuera de casa sin abrir nada a internet y, con `tailscale serve`, por HTTPS para instalarla. */
-export function TailscaleSeccion({ v, hacer, copiar }: Props): React.JSX.Element | null {
+/** «Fuera de casa»: la misma página por Tailscale, sin abrir nada a internet. Necesita el servidor prendido. */
+export function FueraDeCasa({ v, hacer, copiar }: Props): React.JSX.Element {
+  const t = v.tailscale
+  return (
+    <section className="f-cel-sec" aria-labelledby="f-cel-fuera">
+      <h3 id="f-cel-fuera" className="f-cel-h">
+        Fuera de casa
+      </h3>
+      <FilaSwitch
+        titulo="Usar Sloth desde cualquier red"
+        detalle={
+          v.encendido
+            ? 'Con Tailscale en la PC y en el celu, con la misma cuenta. Va cifrado de punta a punta y nunca viaja lo que pasa en las terminales.'
+            : 'Primero prendé «Ver Sloth en el celu».'
+        }
+        checked={t.encendido}
+        disabled={!v.encendido}
+        onChange={(on) => void hacer('tailscale', on)}
+      />
+      {v.encendido && t.encendido && t.error && <InlineAlert tone="warning">{t.error}</InlineAlert>}
+      {v.encendido && t.encendido && t.enlace && (
+        <QrCaja texto={t.enlace} titulo="Escaneá con el celu conectado a Tailscale" direccion={`${t.ip}:${v.puerto}`} onCopiar={() => void copiar(t.enlace as string, 'Enlace')} />
+      )}
+    </section>
+  )
+}
+
+/** Con `tailscale serve` la página sale por HTTPS y el celu deja instalarla como app. */
+export function TailscaleInstalar({ v, hacer, copiar }: Props): React.JSX.Element | null {
   const t = v.tailscale
   const [https, setHttps] = useState(t.https ?? '')
   useEffect(() => setHttps(t.https ?? ''), [t.https])
-  if (!v.encendido) return null
+  if (!v.encendido || !t.encendido) return null
   const comando = `tailscale serve --bg ${v.puerto}`
 
   return (
-    <section className="f-cel-sec" aria-labelledby="f-cel-ts">
-      <h3 id="f-cel-ts" className="f-cel-h">
-        Fuera de casa, con Tailscale
-      </h3>
-      <Switch checked={t.encendido} onChange={(on) => void hacer('tailscale', on)}>
-        También por Tailscale
-      </Switch>
+    <div className="f-cel-sub">
+      <h4 className="f-cel-h">Instalarla como app por Tailscale</h4>
       <p className="f-cel-nota">
-        Si tenés Tailscale en la PC y en el celu, con la misma cuenta, la página se abre desde cualquier lado sin exponer nada a internet: solo la ven tus equipos. Igual que en el Wi-Fi, cada celu tiene que pedir entrar y lo dejás desde acá.
+        Por http el celu no deja instalarla. En la PC corré <span className="f-cel-mono">{comando}</span> y pegá acá la dirección https que muestra.
       </p>
-      {t.encendido && (
-        <>
-          {t.error && <InlineAlert tone="warning">{t.error}</InlineAlert>}
-          {t.enlace && (
-            <div className="f-cel-qrbox">
-              <Qr texto={t.enlace} />
-              <div className="f-cel-qrtexto">
-                <p className="f-cel-ok">
-                  Abierto en <span className="f-cel-mono">{`${t.ip}:${v.puerto}`}</span>
-                </p>
-                <p className="f-cel-nota">Escaneá este QR con el celu conectado a Tailscale.</p>
-                <Button size="sm" variant="secondary" onClick={() => void copiar(t.enlace as string, 'Enlace')}>
-                  Copiar enlace
-                </Button>
-              </div>
-            </div>
-          )}
-
-          <h4 className="f-cel-h">Para instalarla como app</h4>
-          <p className="f-cel-nota">
-            Por http el celu no deja instalarla. Con HTTPS sí: en la PC, abrí una terminal y corré <span className="f-cel-mono">{comando}</span> (queda andando aunque reinicies). Pegá acá la dirección https que te muestra.
-          </p>
-          <div className="f-cel-acciones f-cel-izq">
-            <Button size="sm" variant="secondary" onClick={() => void copiar(comando, 'Comando')}>
-              Copiar comando
-            </Button>
-          </div>
-          <form
-            className="f-cel-fila"
-            onSubmit={(e) => {
-              e.preventDefault()
-              void hacer('tailscale-https', https.trim())
-            }}
-          >
-            <label htmlFor="f-cel-ts-https" className="f-cel-label">
-              Dirección
-            </label>
-            <Input id="f-cel-ts-https" size="sm" mono placeholder="https://tu-pc.tu-tailnet.ts.net" value={https} onChange={(e) => setHttps(e.target.value)} />
-            <Button size="sm" variant="secondary" type="submit">
-              Guardar
-            </Button>
-          </form>
-          {t.enlaceHttps && (
-            <div className="f-cel-qrbox">
-              <Qr texto={t.enlaceHttps} />
-              <div className="f-cel-qrtexto">
-                <p className="f-cel-nota">Escaneá este QR y, en el navegador del celu, «Instalar app» o «Agregar a pantalla de inicio».</p>
-                <Button size="sm" variant="secondary" onClick={() => void copiar(t.enlaceHttps as string, 'Enlace')}>
-                  Copiar enlace
-                </Button>
-              </div>
-            </div>
-          )}
-        </>
+      <div className="f-cel-acciones f-cel-izq">
+        <Button size="sm" variant="secondary" onClick={() => void copiar(comando, 'Comando')}>
+          Copiar comando
+        </Button>
+      </div>
+      <form
+        className="f-cel-fila"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void hacer('tailscale-https', https.trim())
+        }}
+      >
+        <label htmlFor="f-cel-ts-https" className="f-cel-label">
+          Dirección
+        </label>
+        <Input id="f-cel-ts-https" size="sm" mono placeholder="https://tu-pc.tu-tailnet.ts.net" value={https} onChange={(e) => setHttps(e.target.value)} />
+        <Button size="sm" variant="secondary" type="submit">
+          Guardar
+        </Button>
+      </form>
+      {t.enlaceHttps && (
+        <QrCaja texto={t.enlaceHttps} titulo="Escaneá para instalarla" onCopiar={() => void copiar(t.enlaceHttps as string, 'Enlace')}>
+          <p className="f-cel-nota">En el navegador del celu: «Instalar app» o «Agregar a pantalla de inicio».</p>
+        </QrCaja>
       )}
-    </section>
+    </div>
   )
 }
