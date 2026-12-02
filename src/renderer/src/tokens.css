@@ -165,22 +165,6 @@
   --term-cursor: #8ab4ff;
   --term-selection: rgba(138, 180, 255, 0.3);
   /* Logo (Logo.tsx). */
-}
-
-/* ---------- Densidad «cómoda»: más aire y controles más altos ---------- */
-html[data-density='comfortable'] {
-  --s-1: 5px;
-  --s-2: 10px;
-  --s-3: 14px;
-  --s-4: 18px;
-  --s-5: 26px;
-  --s-6: 36px;
-  --h-xs: 26px;
-  --h-sm: 30px;
-  --h-md: 36px;
-  --h-lg: 44px;
-  --pane-head-h: 64px;
-  --row-min-h: 54px;
 
   /* ---------- Paletas de identidad (cuentas, personas, avatares, plantillas, secciones) ---------- */
   --acc-1: #9FEAF9;
@@ -219,6 +203,22 @@ html[data-density='comfortable'] {
   --tile-gris: #a6abb8;
   --tile-plata: #c9cdd6;
   --tile-agua: #7fc8e8;
+}
+
+/* ---------- Densidad «cómoda»: más aire y controles más altos ---------- */
+html[data-density='comfortable'] {
+  --s-1: 5px;
+  --s-2: 10px;
+  --s-3: 14px;
+  --s-4: 18px;
+  --s-5: 26px;
+  --s-6: 36px;
+  --h-xs: 26px;
+  --h-sm: 30px;
+  --h-md: 36px;
+  --h-lg: 44px;
+  --pane-head-h: 64px;
+  --row-min-h: 54px;
 }
 
 /* ---------- Tema claro: misma estructura que el oscuro ---------- */
