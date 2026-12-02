@@ -166,6 +166,7 @@ button:focus-visible { outline: 2px solid #d0d3d8; outline-offset: 2px; }
   .lista .s-term { min-height: 36px; min-width: 44px; padding: 0 10px; justify-content: center; }
   .lista .s-term span:not(.s-term-ico) { display: none; }
   .lista { flex: 0 1 auto; min-height: 0; overflow: hidden; }
+  .contadores { flex: none; }
   .hoy { flex: none; }
   .hoy { margin-top: auto; }
 }
