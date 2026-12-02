@@ -36,6 +36,41 @@
   gap: var(--s-4);
 }
 
+/* Tarjetas de resumen y tiles del detalle */
+.hist-sum,
+.hd-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--s-3);
+  margin: 0;
+}
+.hist-sum-card,
+.hd-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: var(--r-lg);
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--divider);
+}
+.hist-sum dt,
+.hd-tiles dt {
+  font-size: var(--fs-12);
+  color: var(--text-3);
+}
+.hist-sum dd,
+.hd-tiles dd {
+  margin: 0;
+  font-size: var(--fs-18);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.hd-tiles dd {
+  font-size: var(--fs-15);
+}
+
 .hist-grow {
   flex: 1;
 }

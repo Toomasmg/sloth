@@ -17,6 +17,7 @@ import {
   groupRows,
   plural,
   RANGES,
+  resumenDe,
   rowKey,
   spaceColor,
   spaceOptions,
@@ -139,6 +140,7 @@ export function HistoryPage({ onClose, initialSpace }: { onClose: () => void; in
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [rows, q, space, acc, range, showHidden, hidden, textKeys]
   )
+  const resumen = useMemo(() => resumenDe(visible, pinned, livePerm), [visible, pinned, livePerm])
   const filas = useMemo(() => filasDeGrupos(groupRows(visible, pinned)), [visible, pinned])
   const ids = useMemo(() => filas.map((f) => rowKey(f.row)), [filas])
   const spaces = useMemo(() => spaceOptions(all, { acc, range, showHidden }, hidden), [all, acc, range, showHidden, hidden])
@@ -204,7 +206,7 @@ export function HistoryPage({ onClose, initialSpace }: { onClose: () => void; in
         <EmptyState
           size="sm"
           title="No hay sesiones con estos filtros"
-          description="Probá con otra palabra o ampliá el rango de fechas."
+          description="Probá con otro rango o con «Todas» las cuentas."
           action={
             filtersOn ? (
               <Button variant="primary" onClick={clearFilters}>
@@ -253,6 +255,22 @@ export function HistoryPage({ onClose, initialSpace }: { onClose: () => void; in
     >
       <div className="hist-wrap">
         <PageHead titleId="hist-title" title="Historial de sesiones" description="Cada vez que trabajaste con Claude en un espacio queda una sesión. Retomala cuando quieras." />
+
+        {rows && (
+          <dl className="hist-sum" aria-label="Resumen">
+            {[
+              ['Sesiones', resumen.sesiones],
+              ['Uso total', resumen.usoTotal],
+              ['Completadas', resumen.completadas],
+              ['Fijadas', resumen.fijadas]
+            ].map(([rotulo, valor]) => (
+              <div key={rotulo} className="hist-sum-card">
+                <dt>{rotulo}</dt>
+                <dd>{valor}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
 
         <div className="hist-cols">
           <aside className="hist-aside" aria-label="Filtros">
@@ -334,7 +352,7 @@ export function HistoryPage({ onClose, initialSpace }: { onClose: () => void; in
               <span className="hist-grow" />
               {hidden.size > 0 && (
                 <Button look="classic" size="sm" variant="ghost" aria-pressed={showHidden} onClick={() => setShowHidden((v) => !v)}>
-                  {showHidden ? 'Ocultar las ocultas' : `Mostrar ocultas (${hidden.size})`}
+                  {showHidden ? 'Ocultar las ocultas' : `Mostrar las ocultas (${hidden.size})`}
                 </Button>
               )}
               <Button look="classic" size="sm" variant="ghost" onClick={() => void load()}>

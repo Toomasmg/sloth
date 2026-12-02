@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { filasDeGrupos, groupRows } from './model'
+import { filasDeGrupos, groupRows, resumenDe, tilesDe } from './model'
 import type { SessionRow } from './types'
 
 const DIA = 86_400_000
@@ -53,4 +53,27 @@ test('filasDeGrupos: mantiene todas las filas y en el orden de los grupos', () =
     [...g.pins, ...g.days.flatMap((d) => d.items)].map((r) => r.key)
   )
   assert.equal(filas.filter((f) => f.cabecera).length, 1 + g.days.length)
+})
+
+test('resumenDe: sin filas, todo en cero', () => {
+  assert.deepEqual(resumenDe([], new Set(), new Set()), { sesiones: 0, usoTotal: '—', completadas: 0, fijadas: 0 })
+})
+
+test('resumenDe: cuenta fijadas y no cuenta como completada la interrumpida ni la que espera permiso', () => {
+  const rows = [fila('a', AHORA), { ...fila('b', AHORA), status: 'int' as const }, { ...fila('c', AHORA), spaceId: 'w1' }]
+  const r = resumenDe(rows, new Set(['a:a']), new Set(['w1']))
+  assert.equal(r.sesiones, 3)
+  assert.equal(r.completadas, 1)
+  assert.equal(r.fijadas, 1)
+})
+
+test('tilesDe: sin rama muestra «—» y sin archivos cambios en cero', () => {
+  const t = tilesDe({ files: [] }, fila('a', AHORA))
+  assert.deepEqual(t.map((x) => x.valor), ['1 min', '—', '+0 −0', '—'])
+})
+
+test('tilesDe: suma lo agregado y lo borrado de los archivos', () => {
+  const files = [{ path: 'x', add: 3, del: 1 }, { path: 'y', add: 2, del: 4 }]
+  const t = tilesDe({ files }, { ...fila('a', AHORA), branch: 'feat/x', end: AHORA + 5 * 60_000 })
+  assert.deepEqual(t.map((x) => x.valor), ['5 min', '—', '+5 −5', 'feat/x'])
 })

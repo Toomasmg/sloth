@@ -90,6 +90,14 @@
   background: var(--seg-on);
   color: var(--text);
 }
+@media (max-width: 1100px) {
+  .g-tab-aparte .g-tab-txt {
+    display: none;
+  }
+  .g-tab-aparte {
+    padding: 0 8px;
+  }
+}
 .g-tab-n {
   font-family: var(--font-mono);
   font-size: var(--fs-11);

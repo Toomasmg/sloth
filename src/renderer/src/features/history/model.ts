@@ -137,3 +137,33 @@ export function statusOf(r: SessionRow, livePermissionSpaces: Set<string>): 'per
 }
 
 export const STATUS_LABEL = { perm: 'Esperando permiso', ok: 'Terminada', int: 'Interrumpida' } as const
+
+export interface Resumen {
+  sesiones: number
+  usoTotal: string
+  completadas: number
+  fijadas: number
+}
+
+/** Main todavía no manda tokens ni costo por sesión: el uso queda en «—» hasta que exista el dato. */
+const SIN_USO = '—'
+
+export function resumenDe(rows: SessionRow[], pinned: Set<string>, livePerm: Set<string>): Resumen {
+  return {
+    sesiones: rows.length,
+    usoTotal: SIN_USO,
+    completadas: rows.filter((r) => statusOf(r, livePerm) === 'ok').length,
+    fijadas: rows.filter((r) => pinned.has(rowKey(r))).length
+  }
+}
+
+export function tilesDe(info: Pick<SessionInfo, 'files'>, row: Pick<SessionRow, 'start' | 'end' | 'branch'>): { rotulo: string; valor: string }[] {
+  const add = info.files.reduce((a, f) => a + f.add, 0)
+  const del = info.files.reduce((a, f) => a + f.del, 0)
+  return [
+    { rotulo: 'Duración', valor: durLabel(row.start, row.end) },
+    { rotulo: 'Uso', valor: SIN_USO },
+    { rotulo: 'Cambios', valor: `+${add} −${del}` },
+    { rotulo: 'Rama', valor: row.branch || '—' }
+  ]
+}
