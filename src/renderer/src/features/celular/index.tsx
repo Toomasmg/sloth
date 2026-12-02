@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { DeviceMobileIcon } from '@phosphor-icons/react'
+import { PhoneIcon } from '../../icons/SlothIcons'
 import { toast } from '../../ui'
 import { useUi, type FeatureUi } from '../host'
 import { onOpenCelular, openCelular } from './bus'
@@ -42,7 +42,7 @@ function Chip(): React.JSX.Element | null {
   const quien = n === 0 ? 'ningún celu conectado' : n === 1 ? '1 celu conectado' : `${n} celus conectados`
   return (
     <button type="button" className="f-cel-chip" onClick={openCelular} aria-haspopup="dialog" aria-label={`Celular: abierto ${donde}, ${quien}`} title={`Celular abierto ${donde} · ${quien}`}>
-      <DeviceMobileIcon size={17} aria-hidden="true" />
+      <PhoneIcon size={17} />
       {n > 0 && (
         <span className="f-cel-chip-n" aria-hidden="true">
           {n}
@@ -63,7 +63,7 @@ const ui: FeatureUi = {
       subtitle: 'QR para mirar tus sesiones y límites desde el celu',
       group: 'Sloth',
       keywords: 'celular celu teléfono móvil qr wifi visor límites uso ntfy avisos',
-      icon: <DeviceMobileIcon size={16} aria-hidden="true" />,
+      icon: <PhoneIcon size={16} />,
       run: () => openCelular()
     }
   ]

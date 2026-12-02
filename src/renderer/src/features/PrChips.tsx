@@ -1,16 +1,20 @@
-import { ChatCircleDots, CheckCircle, CircleDashed, CircleNotch, GitMerge, PencilSimpleLine, XCircle } from '@phosphor-icons/react'
+import type { ComponentType } from 'react'
+import { CircleDashed, GitMerge, XCircle } from '@phosphor-icons/react'
+import { ChatIcon, CheckCircleIcon, SpinnerIcon, PencilIcon } from '../icons/SlothIcons'
 import { checkQueFalla, chipsDePr, type EstadoPr, type IconoChip } from './pr-chips'
 import './pr-chips.css'
 
-const ICONO: Record<IconoChip, typeof CheckCircle> = {
-  ok: CheckCircle,
+type Icono = ComponentType<{ size?: number; className?: string; weight?: 'bold' }>
+
+const ICONO: Record<IconoChip, Icono> = {
+  ok: CheckCircleIcon,
   fail: XCircle,
-  run: CircleNotch,
+  run: SpinnerIcon,
   none: CircleDashed,
   review: CircleDashed,
-  changes: ChatCircleDots,
+  changes: ChatIcon,
   conflict: GitMerge,
-  draft: PencilSimpleLine
+  draft: PencilIcon
 }
 
 /** Los mismos chips con texto para un PR en Equipo y en PRs. El color acompaña, no es lo único que dice. */
