@@ -28,6 +28,7 @@ export interface SidebarProps {
   agents: Readonly<Record<string, AgentStatus>>
   /** Plan de cada cuenta tal como lo escribió el usuario en Configuración. */
   plans: Readonly<Record<string, string>>
+  categorias?: Readonly<Record<string, CategoriaCuenta>>
   /** Cupo estimado de la ventana de 5 h por cuenta; sin entrada, la cuenta no lleva cuenta de uso. */
   cupos: Readonly<Record<string, Cupo>>
   ahora: number
@@ -181,7 +182,7 @@ export function Sidebar(p: SidebarProps): React.JSX.Element {
                   <span className={`sl-acc-id${loggedOut ? ' is-off' : ''}`}>
                     <span className="sl-acc-name">{acc.label}</span>
                     <span className="sl-acc-meta">
-                      <span className="sl-acc-cat">{categoriaCuenta(plan)}</span>
+                      <span className="sl-acc-cat">{categoriaCuenta(plan, p.categorias?.[acc.id])}</span>
                       {plan && <span className="sl-acc-dot" aria-hidden="true" />}
                       {plan && <span className="sl-acc-plan">{plan}</span>}
                       {loggedOut && <span className="sl-acc-warn">Sin sesión</span>}

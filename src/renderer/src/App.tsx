@@ -1035,6 +1035,7 @@ export function App(): React.JSX.Element {
             statuses={statuses}
             agents={agents}
             plans={appSettings.settings.accountPlans}
+            categorias={appSettings.settings.accountCategorias}
             cupos={cupos}
             ahora={ahora}
             openIds={openPanes}
