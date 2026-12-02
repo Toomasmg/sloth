@@ -656,7 +656,7 @@ export function TemplatesScreen({ initialId, onClose }: Props): React.JSX.Elemen
                             aria-label={TEMPLATE_COLORS[k].name}
                             title={TEMPLATE_COLORS[k].name}
                             className={`tp-color-pick${on ? ' on' : ''}`}
-                            style={{ background: TEMPLATE_COLORS[k].hex, color: TEMPLATE_COLORS[k].hex }}
+                            style={{ background: TEMPLATE_COLORS[k].css, color: TEMPLATE_COLORS[k].css }}
                             onClick={() => setField('color', k)}
                           />
                         )

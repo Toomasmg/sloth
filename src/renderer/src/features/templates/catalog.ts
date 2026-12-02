@@ -1,12 +1,12 @@
 import { TEMPLATE_COLOR_KEYS, TEMPLATE_ICON_KEYS } from '../../../../shared/templates-shared'
 
 /** Colores de plantillas y de espacios (mismas claves que main). */
-export const TEMPLATE_COLORS: Record<(typeof TEMPLATE_COLOR_KEYS)[number], { name: string; hex: string }> = {
-  cielo: { name: 'Cielo', hex: '#8ab4ff' },
-  hoja: { name: 'Hoja', hex: '#5fd4a6' },
-  lila: { name: 'Lila', hex: '#b59cff' },
-  ambar: { name: 'Ámbar', hex: '#f0b45a' },
-  coral: { name: 'Coral', hex: '#ff7a7a' }
+export const TEMPLATE_COLORS: Record<(typeof TEMPLATE_COLOR_KEYS)[number], { name: string; css: string }> = {
+  cielo: { name: 'Cielo', css: 'var(--tpl-cielo)' },
+  hoja: { name: 'Hoja', css: 'var(--tpl-hoja)' },
+  lila: { name: 'Lila', css: 'var(--tpl-lila)' },
+  ambar: { name: 'Ámbar', css: 'var(--tpl-ambar)' },
+  coral: { name: 'Coral', css: 'var(--tpl-coral)' }
 }
 
 /** Íconos de plantilla: trazo de 24 px, sin relleno (dibujos del diseño de Plantillas). */
@@ -34,7 +34,7 @@ export const TEMPLATE_ICONS: Record<(typeof TEMPLATE_ICON_KEYS)[number], { label
   }
 }
 
-export const colorHex = (k: string | undefined): string => TEMPLATE_COLORS[k as keyof typeof TEMPLATE_COLORS]?.hex ?? TEMPLATE_COLORS.cielo.hex
+export const colorHex = (k: string | undefined): string => TEMPLATE_COLORS[k as keyof typeof TEMPLATE_COLORS]?.css ?? TEMPLATE_COLORS.cielo.css
 export const iconPath = (k: string | undefined): string => (TEMPLATE_ICONS[k as keyof typeof TEMPLATE_ICONS] ?? TEMPLATE_ICONS.rama).path
 
 /** Chips para insertar en el primer mensaje. */

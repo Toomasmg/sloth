@@ -318,7 +318,7 @@ export function NewWorkspaceDialog(props: Props): React.JSX.Element {
   const canCreate = accounts.length > 0
 
   const colorSwatch = (k: (typeof TEMPLATE_COLOR_KEYS)[number], on: boolean): React.JSX.Element => {
-    const hex = TEMPLATE_COLORS[k].hex
+    const css = TEMPLATE_COLORS[k].css
     return (
       <button
         key={k}
@@ -328,7 +328,7 @@ export function NewWorkspaceDialog(props: Props): React.JSX.Element {
         aria-label={TEMPLATE_COLORS[k].name}
         title={TEMPLATE_COLORS[k].name}
         className={`nw-color${on ? ' on' : ''}`}
-        style={{ background: `${hex}2e`, color: hex }}
+        style={{ background: `color-mix(in srgb, ${css} 18%, transparent)`, color: css }}
         onClick={() => setColorKey(k)}
       >
         {(name.trim().charAt(0) || '?').toUpperCase()}
