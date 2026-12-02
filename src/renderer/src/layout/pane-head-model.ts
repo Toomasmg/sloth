@@ -14,11 +14,15 @@ export function lineaCuenta(cuenta: string | undefined, plan: string | undefined
   return plan ? `${cuenta} · ${plan}` : cuenta
 }
 
-export function textoPermiso(comando: string | undefined, max = 48): string {
+export function textoPermiso(comando: string | undefined, max = 48): { texto: string; comando: string | null } {
   const limpio = (comando ?? '').replace(/\s+/g, ' ').trim()
-  if (!limpio) return 'Pide permiso'
+  if (!limpio) return { texto: 'Pide permiso', comando: null }
   const corto = limpio.length > max ? `${limpio.slice(0, max - 1).trimEnd()}…` : limpio
-  return `Pide permiso para correr ${corto}`
+  return { texto: 'Pide permiso para correr', comando: corto }
+}
+
+export function colorTab(state: AgentState | undefined, permisos: number): 'waiting' | 'working' | 'done' | 'idle' {
+  return pildora(state, permisos)?.tono ?? 'idle'
 }
 
 export function tokensCorto(n: number): string {

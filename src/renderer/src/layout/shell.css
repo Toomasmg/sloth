@@ -488,25 +488,19 @@ body.is-resizing-side .panes {
   flex: none;
   container: sl-tabbar / inline-size;
   display: flex;
-  align-items: center;
-  gap: var(--s-2);
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
   height: 52px;
   min-width: 0;
-  padding: 0 var(--s-2) 0 var(--s-1);
-  box-shadow: inset 0 -1px 0 var(--divider);
+  padding: 0 var(--s-1);
 }
 .sl-tabbar-tools {
   flex: none;
   display: flex;
   align-items: center;
+  align-self: center;
   gap: var(--s-2);
-}
-/* Un separador entre las pestañas y las herramientas de la grilla. */
-.sl-tabbar-tools::before {
-  content: '';
-  width: 1px;
-  height: var(--s-4);
-  background: var(--divider-strong);
 }
 .sl-layout > button:focus-visible {
   outline: 2px solid var(--focus);
@@ -537,35 +531,33 @@ body.is-resizing-side .panes {
 .sl-layout {
   display: inline-flex;
   align-items: center;
-  height: var(--h-md);
   box-sizing: border-box;
   gap: 2px;
-  padding: 0 3px;
-  border-radius: var(--r-lg);
-  background: var(--sunken);
-  box-shadow: inset 0 0 0 1px var(--divider);
+  padding: 3px;
+  border-radius: var(--r-9);
+  background: var(--surface);
+  border: 1px solid var(--divider);
 }
 .sl-layout > button {
-  min-width: var(--h-xs);
-  height: var(--h-sm);
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 28px;
   transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
-  padding: 0 var(--s-2);
+  padding: 0;
   border: 0;
   border-radius: var(--r-md);
   background: transparent;
   color: var(--text-3);
-  font: inherit;
-  font-size: var(--fs-12);
-  font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
 .sl-layout > button:hover {
+  background: var(--hover);
   color: var(--text);
 }
 .sl-layout > button[aria-pressed='true'] {
-  background: var(--surface-2);
-  color: var(--text);
-  font-weight: 600;
+  background: var(--muted);
+  color: var(--text-hi);
 }
 /* Sin paneles: estado vacío centrado sobre el fondo de la grilla. */
 .sl-empty {
@@ -630,44 +622,29 @@ body.is-resizing-side .panes {
 }
 
 /* ---------- Cabecera del panel ---------- */
-/* Dos líneas (nombre con rama o ticket, y cuenta · plan), píldora de estado, pedido de permiso, chips, maximizar y «…».
+/* Una fila: nombre con rama, cuenta debajo, píldora de estado, pedido de permiso a continuación y métricas a la derecha.
    El nombre es lo último que se recorta: primero se van la rama, el ticket y el texto del estado. */
 .sl-main .pane-head {
   position: relative;
   height: var(--pane-head-h);
-  gap: var(--s-2);
-  padding: 0 var(--s-1) 0 var(--s-3);
+  gap: var(--s-4);
+  padding: 0 var(--s-3) 0 var(--s-4);
   background: var(--surface);
   border-bottom: 1px solid var(--divider);
 }
-.sl-main .pane-head::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: var(--s-2);
-  bottom: var(--s-2);
-  width: 3px;
-  border-radius: 0 var(--r-full) var(--r-full) 0;
-  background: var(--acc);
-  transition: opacity var(--t-med) var(--ease);
-}
-/* El color de la cuenta sigue a la vista en todos, pero el panel con foco es el que se lee primero. */
-.pane:not(.focused) > .pane-head::before {
-  opacity: 0.55;
-}
 .sl-main .pane-id {
   align-items: center;
-  gap: var(--s-2);
+  gap: 10px;
 }
 .pane-id-col {
   flex: 0 1 auto;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 .pane-account {
-  font-size: var(--fs-12);
+  font-size: var(--fs-11-5);
   color: var(--text-3);
   white-space: nowrap;
   overflow: hidden;
@@ -679,7 +656,7 @@ body.is-resizing-side .panes {
   height: 100%;
   display: flex;
   align-items: center;
-  gap: var(--s-2);
+  gap: 10px;
   padding: 0;
   background: transparent;
   border: 0;
@@ -698,26 +675,26 @@ body.is-resizing-side .panes {
 }
 .pane-avatar {
   flex: none;
-  width: var(--s-5);
-  height: var(--s-5);
+  width: 28px;
+  height: 28px;
   display: grid;
   place-items: center;
-  border-radius: var(--r-md);
-  font-size: var(--fs-12);
+  border-radius: var(--r-8);
+  font-size: var(--fs-13);
   font-weight: 700;
-  color: var(--on-accent);
+  color: var(--accent-fg);
   background: var(--acc);
 }
 .pane-emoji {
   flex: none;
-  font-size: var(--fs-13);
+  font-size: var(--fs-15);
   line-height: 1;
 }
 .sl-main .pane-title {
   flex: 0 1 auto;
   min-width: min(8ch, 100%);
   font-family: var(--font-ui);
-  font-size: var(--fs-15);
+  font-size: var(--fs-16);
   font-weight: 600;
   letter-spacing: 0;
   color: var(--text);
@@ -725,15 +702,18 @@ body.is-resizing-side .panes {
 .pane-branch {
   display: inline-flex;
   align-items: center;
-  gap: var(--s-1);
+  gap: var(--s-2);
   min-width: 0;
+  height: 22px;
+  padding: 0 var(--s-2);
+  border-radius: var(--r-md);
+  background: var(--chip-bg);
   /* Cede su lugar mucho antes que el nombre. */
   flex: 0 1000 auto;
   font-family: var(--font-mono);
-  font-size: var(--fs-11);
-  color: var(--text-3);
+  font-size: var(--fs-11-5);
+  color: var(--text-2);
   white-space: nowrap;
-  overflow: hidden;
 }
 .pane-branch svg {
   flex: none;
@@ -747,13 +727,13 @@ body.is-resizing-side .panes {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: var(--s-1);
-  height: var(--s-5);
-  padding: 0 var(--s-2);
+  gap: var(--s-2);
+  height: var(--pane-pill-h, 30px);
+  padding: 0 var(--s-3);
   border-radius: var(--r-full);
   background: var(--chip-bg);
-  font-size: var(--fs-12);
-  font-weight: 500;
+  font-size: var(--fs-12-5);
+  font-weight: 600;
   white-space: nowrap;
 }
 .pane-state .ic {
@@ -780,68 +760,141 @@ body.is-resizing-side .panes {
 }
 .sl-main .pane-actions {
   gap: var(--s-1);
+  margin-left: auto;
 }
-.pane-chip {
+/* Métricas de la cabecera («3 cambios», «3,6M hoy»): sin fondo, con ícono. */
+.pane-chip,
+.pane-actions .f-git-badge,
+.pane-actions .costo-chip {
   flex: none;
-  height: var(--s-5);
-  padding: 0 var(--s-2);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 36px;
+  padding: 0 10px;
   border: 0;
-  border-radius: var(--r-full);
-  background: var(--chip-bg);
-  color: var(--text-2);
-  font-family: var(--font-mono);
-  font-size: var(--fs-12);
+  border-radius: var(--r-8);
+  background: transparent;
+  color: var(--text-body);
+  font: inherit;
+  font-size: var(--fs-12-5);
   white-space: nowrap;
   cursor: pointer;
 }
-.pane-chip:hover {
+.pane-chip .mono,
+.pane-actions .f-git-badge .mono {
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+.pane-chip > svg {
+  color: var(--ice);
+}
+.pane-chip:hover,
+.pane-actions .f-git-badge:hover,
+.pane-actions .costo-chip:hover {
+  background: var(--hover);
   color: var(--text);
 }
+/* El orden visual no depende de cómo los pinta cada función. */
+.pane-actions .f-git-badge {
+  order: 1;
+}
+.pane-chip,
+.pane-actions .costo-chip {
+  order: 2;
+}
+.pane-actions .dictado-estado {
+  order: 4;
+}
+.pane-actions .dictado-btn {
+  order: 5;
+  position: relative;
+  margin-left: 17px;
+}
+.pane-actions .dictado-btn::before {
+  content: '';
+  position: absolute;
+  left: -9px;
+  top: 6px;
+  bottom: 6px;
+  width: 1px;
+  background: var(--divider-strong);
+}
+.pane-actions .pane-max {
+  order: 6;
+}
+.pane-actions .pane-more {
+  order: 7;
+}
+.pane-actions .ui-icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-8);
+}
+.pane-actions .dictado-btn:is([aria-pressed='true'], [data-estado='escuchando']) {
+  background: var(--accent-soft);
+}
 .pane-perm-ask {
-  flex: 1 1 0;
+  flex: 0 1 auto;
   min-width: 0;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: var(--s-2);
+  justify-content: flex-start;
+  gap: var(--s-3);
 }
 .pane-perm-text {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--fs-12);
+  font-size: var(--fs-13);
+  color: var(--text-body);
+}
+.pane-perm-cmd {
+  margin-left: var(--s-2);
+  padding: 2px 7px;
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--waiting) 10%, transparent);
   color: var(--waiting);
+  font-family: var(--font-mono);
+  font-size: var(--fs-12);
 }
 .pane-perm-review {
   flex: none;
-  height: var(--s-5);
-  padding: 0 var(--s-3);
+  height: 36px;
+  padding: 0 var(--s-4);
   border: 0;
-  border-radius: var(--r-md);
+  border-radius: var(--r-8);
   background: var(--text);
-  color: var(--surface);
-  font-size: var(--fs-12);
+  color: var(--ink);
+  font-size: var(--fs-13);
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 .pane-perm-review:hover {
   opacity: 0.9;
 }
-.sl-main .pane.focused {
-  box-shadow: 0 0 0 1px var(--accent);
+/* Cabecera compacta (2 o más paneles a la vista): más baja y sin el ícono del estado. */
+.pane-head.is-compact {
+  --pane-pill-h: 24px;
+  height: 52px;
+  gap: 10px;
+  padding: 0 14px;
 }
-/* Maximizar y «…» más discretos en reposo; plenos con el mouse en la cabecera, con foco adentro o en el panel enfocado. */
-@media (hover: hover) {
-  .pane-actions {
-    opacity: 0.7;
-    transition: opacity var(--t-fast) var(--ease);
-  }
-  .pane-head:hover .pane-actions,
-  .pane-actions:focus-within,
-  .pane.focused .pane-actions {
-    opacity: 1;
-  }
+.pane-head.is-compact .pane-title {
+  font-size: var(--fs-14);
+}
+.pane-head.is-compact .pane-account {
+  font-size: var(--fs-11);
+}
+.pane-head.is-compact .pane-state {
+  padding: 0 9px;
+  border-radius: var(--r-7);
+  font-size: var(--fs-12);
+}
+.pane-head.is-compact .pane-state .ic {
+  display: none;
 }
 @container (max-width: 560px) {
   .pane-branch,

@@ -118,14 +118,11 @@
 
 /* ---------- Paneles ---------- */
 .panes {
-  padding: 2px 4px 4px;
+  padding: 0 12px 12px;
   background: var(--bg);
 }
-.pane::after {
-  height: 1px;
-}
 .terminal-host {
-  padding: 10px 6px 0 14px;
+  padding: 20px var(--s-4) 0 24px;
 }
 .xterm .xterm-scrollable-element {
   background-color: var(--term-bg) !important;
@@ -221,10 +218,7 @@ html[data-theme='light'] .wordmark-name span {
   background-clip: text;
 }
 html[data-theme='light'] .pane {
-  box-shadow: 0 0 0 1px var(--divider-strong), var(--e-1);
-}
-html[data-theme='light'] .pane.focused {
-  box-shadow: var(--pane-ring-focus), var(--e-1);
+  box-shadow: var(--e-1);
 }
 html[data-theme='light'] .btn {
   background: var(--btn-2);
@@ -365,7 +359,7 @@ html[data-theme='light'] .xterm .xterm-dim {
   }
 }
 
-/* Terminal de cada panel (diseño Espacios): padding 10 arriba y 14 a los lados; gana a theme-a.css. */
+/* Terminal de cada panel (diseño): 20 arriba y 24 a la izquierda; los 16 de la derecha dejan lugar a la barra de scroll. Gana a theme-a.css. */
 .terminal-host {
-  padding: 10px 14px 0;
+  padding: 20px var(--s-4) 0 24px;
 }
