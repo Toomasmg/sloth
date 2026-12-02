@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Person, TeamPr, TeamTicket } from './model'
-import { contarFiltros, cosasParaAtender, filtrarPersonas } from './filtro'
+import { actividad, contarFiltros, cosasParaAtender, filtrarPersonas } from './filtro'
 
 const pr = (o: Partial<TeamPr> = {}): TeamPr => ({
   repo: 'o/r',
@@ -51,4 +51,10 @@ test('cada filtro deja a quien corresponde', () => {
 test('cuenta personas por filtro', () => {
   assert.deepEqual(contarFiltros(todos), { todas: 4, atender: 3, ci: 1, review: 1 })
   assert.deepEqual(contarFiltros([]), { todas: 0, atender: 0, ci: 0, review: 0 })
+})
+
+test('la actividad prefiere el ticket en curso, después la rama, si no hay nada lo dice', () => {
+  assert.equal(actividad(persona('x', { tickets: [ticket({ categoria: 'bloqueado' }), ticket({ id: 'B-2', titulo: 'Hacer' })] })), 'B-2 Hacer')
+  assert.equal(actividad(persona('x', { prs: [pr({ isDraft: true, branch: 'a' }), pr({ branch: 'feat/x' })] })), 'Rama feat/x')
+  assert.equal(actividad(libre), 'Sin actividad')
 })

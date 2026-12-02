@@ -25,3 +25,10 @@ export function contarFiltros(ps: Person[]): Record<FiltroEquipo, number> {
     review: filtrarPersonas(ps, 'review').length
   }
 }
+
+export function actividad(p: Person): string {
+  const t = p.tickets.find((x) => x.categoria === 'en_curso')
+  if (t) return `${t.id} ${t.titulo}`
+  const r = p.prs.find((x) => !x.isDraft) ?? p.prs[0]
+  return r ? `Rama ${r.branch}` : 'Sin actividad'
+}
