@@ -243,15 +243,6 @@ function Highlight({ text, pos }: { text: string; pos?: number[] }): React.JSX.E
   )
 }
 
-/** Atajo como una tecla con el texto de siempre («Ctrl+K»). */
-function Keys({ shortcut }: { shortcut: string }): React.JSX.Element {
-  return (
-    <span className="pal-keys" aria-label={`Atajo ${shortcut}`}>
-      <kbd>{shortcut}</kbd>
-    </span>
-  )
-}
-
 /**
  * Buscador de la barra superior (siempre montado). Maneja Ctrl+K y Ctrl+Shift+P y la lista desplegable.
  */
@@ -521,12 +512,7 @@ export function PaletteBar(): React.JSX.Element {
                         )}
                       </span>
                       {it.meta && <span className={`pal-meta s-${it.meta.cls}`}>{it.meta.label}</span>}
-                      {it.shortcut && !on && <Keys shortcut={it.shortcut} />}
-                      {on && (
-                        <span className="pal-enter">
-                          {it.disabled ? 'No disponible' : it.spaceId && !scoped ? 'Abrir · Tab acciones' : 'Ejecutar'}
-                        </span>
-                      )}
+                      {it.disabled && <span className="pal-enter">No disponible</span>}
                     </div>
                   )
                 })}
@@ -534,9 +520,7 @@ export function PaletteBar(): React.JSX.Element {
             ))}
             {all.length === 0 && (
               <div className="pal-empty">
-                <span className="pal-empty-title">
-                  Nada coincide con «{nq}»
-                </span>
+                <span className="pal-empty-title">{nq ? `No encontramos «${nq}»` : 'No hay nada para mostrar'}</span>
                 {nq && !scoped && (
                   <>
                     <span className="pal-empty-sub">Probá con otra palabra o creá un espacio con ese nombre.</span>
@@ -558,22 +542,8 @@ export function PaletteBar(): React.JSX.Element {
             )}
           </div>
 
-          <div className="pal-foot">
-            <span>
-              <kbd>↑</kbd> <kbd>↓</kbd> moverse
-            </span>
-            <span>
-              <kbd>Enter</kbd> abrir
-            </span>
-            {!scoped && (
-              <span>
-                <kbd>Tab</kbd> acciones del espacio
-              </span>
-            )}
-            <span>
-              <kbd>Esc</kbd> cerrar
-            </span>
-            <span className="pal-foot-n">{count}</span>
+          <div className="sr-only" role="status" aria-live="polite">
+            {count}
           </div>
         </div>
       )}

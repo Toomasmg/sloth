@@ -4,6 +4,7 @@ import type { AppState } from '../../../../shared/types'
 import { InlineAlert, toast } from '../../ui'
 import { useUi, type FeatureUi } from '../host'
 import { cleanError } from '../../format'
+import { claveAviso } from './clave'
 import './avisos.css'
 
 type SoloLectura = NonNullable<AppState['soloLectura']>
@@ -11,6 +12,7 @@ type SoloLectura = NonNullable<AppState['soloLectura']>
 function Global(): React.JSX.Element | null {
   const ui = useUi()
   const [soloLectura, setSoloLectura] = useState<SoloLectura | undefined>()
+  const [cerrado, setCerrado] = useState<string | null>(null)
   useEffect(() => {
     let vivo = true
     const mostrar = (): void => {
@@ -36,9 +38,18 @@ function Global(): React.JSX.Element | null {
     }
   }, [ui.invoke, ui.on])
   if (!soloLectura) return null
+  const clave = claveAviso(soloLectura)
+  if (cerrado === clave) return null
   return (
     <div className="f-avisos-solo-lectura">
-      <InlineAlert tone="danger">
+      <InlineAlert
+        tone="danger"
+        action={
+          <button type="button" className="f-avisos-cerrar" onClick={() => setCerrado(clave)}>
+            Cerrar aviso
+          </button>
+        }
+      >
         <strong>Sloth no está guardando cambios.</strong> Motivo: {soloLectura.motivo}. El archivo quedó como estaba en{' '}
         <span className="f-avisos-ruta">{soloLectura.archivo}</span>. Las cuentas y espacios que crees ahora se perderían, así que
         no te dejo crearlos:{' '}
