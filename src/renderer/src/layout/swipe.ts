@@ -45,7 +45,9 @@ export const swipeInicial = (): EstadoSwipe => ({ acumulado: 0, usado: false, ul
  */
 function dedosNuevos(s: EstadoSwipe, dx: number, ahora: number): boolean {
   const m = Math.abs(dx)
-  if (m >= 4 && Math.sign(dx) !== s.signo) return true
+  // Al revés vale como dedos nuevos recién cuando la inercia ya se frenó: el rebote que manda Windows al final de
+  // un deslizamiento llega para el otro lado y, tomado como gesto, devolvía el panel al de antes.
+  if (m >= 4 && Math.sign(dx) !== s.signo) return s.piso < s.pico * 0.25
   return ahora - s.cambioEn >= ENTRE_CAMBIOS_MS && s.piso < s.pico * 0.25 && m > s.piso * 2 + 4
 }
 

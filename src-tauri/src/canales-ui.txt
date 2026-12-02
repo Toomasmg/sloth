@@ -63,6 +63,7 @@ feat:chat:updateTeam
 feat:chat:validate
 feat:diagnostico:crashPrevio
 feat:diagnostico:errorRenderer
+feat:diagnostico:resumen
 feat:diagnostico:texto
 feat:dictado:ajustes
 feat:dictado:transcribir
@@ -126,6 +127,7 @@ feat:perfiles:actividad
 feat:perfiles:borrar
 feat:perfiles:cambiar
 feat:perfiles:cerrarAjenas
+feat:perfiles:colorear
 feat:perfiles:crear
 feat:perfiles:estado
 feat:perfiles:foto
@@ -138,6 +140,7 @@ feat:permissions:list
 feat:permissions:rule:remove
 feat:permissions:rule:set
 feat:permissions:undo
+feat:prs:conflictFiles
 feat:prs:list
 feat:prs:merge
 feat:prs:mergeCommand
@@ -146,6 +149,7 @@ feat:prs:openUrl
 feat:prs:peek
 feat:prs:rebase
 feat:prs:refresh
+feat:prs:requestReview
 feat:prs:setOpen
 feat:rendimiento:estado
 feat:rendimiento:reaplicar
@@ -182,6 +186,7 @@ feat:templates:recent
 feat:templates:remove
 feat:templates:save
 feat:templates:setDefault
+feat:templates:suggestion
 feat:templates:used
 feat:tickets:accion
 feat:tickets:aceptar

@@ -280,7 +280,7 @@ fn migrar(r: &RutasPerfiles, ahora: u64, omitidos: &mut BTreeSet<PathBuf>) -> Re
     let nombres = listar(&r.raiz).map_err(|e| e.to_string())?;
     let entradas = a_copiar(&nombres.iter().map(String::as_str).collect::<Vec<_>>());
     respaldar_raiz(r, &entradas, ahora, omitidos)?;
-    let meta = Perfil { id: PERFIL_INICIAL_ID.into(), nombre: NOMBRE_INICIAL.into(), creado: ahora as f64, gh_login: None };
+    let meta = Perfil { id: PERFIL_INICIAL_ID.into(), nombre: NOMBRE_INICIAL.into(), creado: ahora as f64, gh_login: None, color: None };
     fs::create_dir_all(&r.carpeta).map_err(|e| e.to_string())?;
     let tmp = r.carpeta.join(TMP_PRINCIPAL);
     let _ = fs::remove_dir_all(&tmp);
@@ -317,7 +317,7 @@ fn apartar_indice(raiz: &Path) {
 }
 
 fn indice_vacio(ahora: u64) -> IndicePerfiles {
-    IndicePerfiles { activo: PERFIL_INICIAL_ID.into(), perfiles: vec![Perfil { id: PERFIL_INICIAL_ID.into(), nombre: NOMBRE_INICIAL.into(), creado: ahora as f64, gh_login: None }] }
+    IndicePerfiles { activo: PERFIL_INICIAL_ID.into(), perfiles: vec![Perfil { id: PERFIL_INICIAL_ID.into(), nombre: NOMBRE_INICIAL.into(), creado: ahora as f64, gh_login: None, color: None }] }
 }
 
 fn resultado(indice: IndicePerfiles) -> ResultadoArranque {
@@ -512,7 +512,7 @@ pub fn crear_perfil_fs(raiz: &Path, nombre: &str, ahora: u64, azar: impl FnMut()
     let mut existentes: Vec<String> = indice.perfiles.iter().map(|p| p.id.clone()).collect();
     existentes.extend(listar(&r.carpeta).map_err(|e| e.to_string())?);
     let id = nuevo_id_perfil(&existentes, azar);
-    let perfil = Perfil { id: id.clone(), nombre: n, creado: ahora as f64, gh_login: None };
+    let perfil = Perfil { id: id.clone(), nombre: n, creado: ahora as f64, gh_login: None, color: None };
     let tmp = r.carpeta.join(format!(".tmp-{id}"));
     let destino = r.carpeta.join(&id);
     let _ = fs::remove_dir_all(&tmp);
@@ -555,6 +555,18 @@ pub fn guardar_gh_login(raiz: &Path, id: &str, login: &str) -> Result<Perfil, St
     let indice = indice_vigente(raiz)?;
     let (perfil, dir) = carpeta_de(raiz, id, &indice)?;
     let nuevo = Perfil { gh_login: Some(login.to_string()), ..perfil };
+    reemplazar_perfil(raiz, &indice, &dir, nuevo.clone())?;
+    Ok(nuevo)
+}
+
+pub fn guardar_color(raiz: &Path, id: &str, color: Option<&str>) -> Result<Perfil, String> {
+    let color = match color {
+        None => None,
+        Some(c) => Some(color_perfil_valido(c).ok_or("Ese color no está en la lista.")?),
+    };
+    let indice = indice_vigente(raiz)?;
+    let (perfil, dir) = carpeta_de(raiz, id, &indice)?;
+    let nuevo = Perfil { color, ..perfil };
     reemplazar_perfil(raiz, &indice, &dir, nuevo.clone())?;
     Ok(nuevo)
 }

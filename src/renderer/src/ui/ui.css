@@ -88,6 +88,9 @@
 }
 .ui-btn--primary:active:not(:disabled) {
   background: color-mix(in srgb, var(--primary) 80%, var(--text));
+}
+/* Al apretar, todo botón se achica apenas (hoja «Estados»). */
+.ui-btn:active:not(:disabled) {
   transform: scale(0.98);
 }
 .ui-btn--secondary {
@@ -896,7 +899,7 @@ kbd,
 @media (prefers-reduced-motion: no-preference) {
   .ui-skel-bar {
     background: linear-gradient(90deg, var(--shimmer-a), var(--shimmer-b), var(--shimmer-a)) 0 0 / 200% 100%;
-    animation: ui-shimmer 1.4s linear 3;
+    animation: ui-shimmer 1.6s linear 3;
   }
 }
 @keyframes ui-shimmer {

@@ -70,6 +70,9 @@
   border-radius: 50%;
   background: var(--danger-fg);
 }
+.dictado-estado[data-estado='escuchando'] .dictado-dot {
+  animation: latido var(--t-pulse) ease-in-out infinite;
+}
 .dictado-estado[data-estado='transcribiendo'] .dictado-dot {
   background: var(--text-3);
   animation: dictado-titila 1s steps(2) infinite;

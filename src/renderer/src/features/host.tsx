@@ -92,8 +92,6 @@ export interface FeatureUi {
   name: string
   /** Chip o botón en la barra de título (lado derecho, antes del estado del daemon). */
   Titlebar?: React.FC
-  /** Dato a la derecha de la barra de estado (abajo), antes de la versión. */
-  Statusbar?: React.FC
   /** Sección al final del sidebar. */
   Sidebar?: React.FC
   /**

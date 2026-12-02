@@ -9,6 +9,7 @@ use serde_json::Value;
 
 pub const MAX_HORAS: f64 = 12.0;
 const MOTIVO_HORAS: &str = "Horas cargadas desde Sloth";
+const MOTIVO_HORAS_RESTADAS: &str = "Horas descontadas desde Sloth";
 
 pub fn es_accion(v: &Value) -> Option<Accion> {
     v.as_str().and_then(Accion::de_str)
@@ -104,12 +105,24 @@ pub fn entrada_de_accion(def: &ConectorDef, a: Accion, t: &Ticket, raw: &Value, 
         Accion::Horas => {
             let h = campo("horas").as_f64().unwrap_or(f64::NAN);
             let minutos = (h * 60.0).round();
-            if !h.is_finite() || h <= 0.0 || h > MAX_HORAS || minutos < 1.0 {
-                return Err(ErrorTickets::otro(format!("Las horas tienen que ser más de 0 y hasta {}.", MAX_HORAS)));
+            let restar = def.base().permite_restar;
+            let rango = if restar { format!("Las horas tienen que ser distintas de 0 y hasta {MAX_HORAS} en más o en menos.") } else { format!("Las horas tienen que ser más de 0 y hasta {MAX_HORAS}.") };
+            if !h.is_finite() || h.abs() > MAX_HORAS || minutos == 0.0 {
+                return Err(ErrorTickets::otro(rango));
+            }
+            if minutos < 0.0 {
+                if !restar {
+                    return Err(ErrorTickets::otro("Este conector no permite restar horas."));
+                }
+                // Sin el total no se sabe si alcanza: el detalle tiene que estar cargado.
+                let cargados = c.detalle.as_ref().and_then(|d| d.minutos).unwrap_or(0);
+                if cargados + (minutos as i64) < 0 {
+                    return Err(ErrorTickets::otro("No hay tantas horas cargadas."));
+                }
             }
             let mut i = AccionInput::nuevo(ticket);
             i.minutos = Some(minutos as i64);
-            i.motivo = Some(MOTIVO_HORAS.to_string());
+            i.motivo = Some(if minutos < 0.0 { MOTIVO_HORAS_RESTADAS } else { MOTIVO_HORAS }.to_string());
             Ok(Some(i))
         }
     }
@@ -155,7 +168,7 @@ pub fn aplicar_accion(a: Accion, t: &mut Ticket, i: &AccionInput, c: Aplicar) {
         }
         Accion::Horas => {
             if let (Some(d), Some(m)) = (c.detalle, i.minutos.filter(|m| *m != 0)) {
-                d.minutos = Some(c.minutos_total.unwrap_or(d.minutos.unwrap_or(0) + m));
+                d.minutos = Some(c.minutos_total.unwrap_or((d.minutos.unwrap_or(0) + m).max(0)));
             }
         }
     }
@@ -310,9 +323,66 @@ mod tests {
                 i.motivo = Some("Horas cargadas desde Sloth".into())
             })
         );
-        for horas in [json!(0), json!(-1), json!(MAX_HORAS + 0.1), json!(0.001), Value::Null, json!("2")] {
+        for horas in [json!(0), json!(MAX_HORAS + 0.1), json!(0.001), Value::Null, json!("2")] {
             falla(ent(gruv(), Accion::Horas, &libre(), json!({ "horas": horas }), &c), "Las horas tienen que ser más de 0 y hasta 12.");
         }
+        for horas in [json!(0), json!(MAX_HORAS + 0.1), json!(-MAX_HORAS - 0.1), json!(0.001), json!(-0.001), Value::Null, json!("2")] {
+            falla(
+                ent(&gruv_restando(), Accion::Horas, &libre(), json!({ "horas": horas }), &c),
+                "Las horas tienen que ser distintas de 0 y hasta 12 en más o en menos.",
+            );
+        }
+    }
+
+    fn gruv_restando() -> ConectorDef {
+        let mut crudo = crate::features::tickets::conectores::crudo("gruv");
+        crudo.as_object_mut().unwrap().insert("permiteRestar".into(), json!(true));
+        crate::features::tickets::conector::validar_conector(&crudo).unwrap()
+    }
+
+    #[test]
+    fn restar_horas_pide_que_el_conector_lo_declare() {
+        assert!(gruv_restando().base().permite_restar);
+        let sin = gruv();
+        assert!(!sin.base().permite_restar, "Gruv no tiene confirmado que acepte negativos");
+        falla(ent(sin, Accion::Horas, &libre(), json!({ "horas": -0.5 }), &ctx()), "Este conector no permite restar horas.");
+        for horas in [json!(0), json!(MAX_HORAS + 0.1), json!(0.001)] {
+            falla(ent(sin, Accion::Horas, &libre(), json!({ "horas": horas }), &ctx()), "Las horas tienen que ser más de 0 y hasta 12.");
+        }
+        assert_eq!(ent(sin, Accion::Horas, &libre(), json!({ "horas": 0.5 }), &ctx()).unwrap().unwrap().minutos, Some(30));
+    }
+
+    #[test]
+    fn restar_horas_con_permiso_manda_minutos_negativos_sin_pasarse_del_total() {
+        let c = ctx();
+        let restado = |h: f64, c: &Contexto| ent(&gruv_restando(), Accion::Horas, &libre(), json!({ "horas": h }), c);
+        assert_eq!(restado(-0.5, &c).unwrap().unwrap().minutos, Some(-30));
+        assert_eq!(restado(-0.5, &c).unwrap().unwrap().motivo.as_deref(), Some("Horas descontadas desde Sloth"));
+        falla(restado(-0.51, &c), "No hay tantas horas cargadas.");
+        falla(restado(-1.0, &c), "No hay tantas horas cargadas.");
+        let sin_registro = Contexto { detalle: Some(Detalle { minutos: None, ..detalle() }), ..ctx() };
+        falla(restado(-0.5, &sin_registro), "No hay tantas horas cargadas.");
+        let sin_detalle = Contexto { detalle: None, ..ctx() };
+        falla(restado(-0.5, &sin_detalle), "No hay tantas horas cargadas.");
+        assert_eq!(restado(0.5, &sin_detalle).unwrap().unwrap().minutos, Some(30));
+        let mucho = Contexto { detalle: Some(Detalle { minutos: Some(900), ..detalle() }), ..ctx() };
+        assert_eq!(restado(-MAX_HORAS, &mucho).unwrap().unwrap().minutos, Some(-720));
+        for malo in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            assert!(restado(malo, &mucho).is_err(), "{malo}");
+        }
+    }
+
+    #[test]
+    fn al_restar_el_total_local_no_baja_de_cero() {
+        let mut t = libre();
+        let mut d = detalle();
+        let mut i = AccionInput::nuevo("TCK-1");
+        i.minutos = Some(-45);
+        aplicar_accion(Accion::Horas, &mut t, &i, aplicar(None, Some(&mut d), None));
+        assert_eq!(d.minutos, Some(0));
+        i.minutos = Some(-10);
+        aplicar_accion(Accion::Horas, &mut t, &i, aplicar(None, Some(&mut d), Some(20)));
+        assert_eq!(d.minutos, Some(20));
     }
 
     fn aplicar<'a>(me: Option<&'a Yo>, d: Option<&'a mut Detalle>, total: Option<i64>) -> Aplicar<'a> {

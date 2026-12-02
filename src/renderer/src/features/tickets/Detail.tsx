@@ -7,7 +7,8 @@ import type { Workspace } from '../../../../shared/types'
 import { fmtHoras, tintFor, type Accion, type ConectorInfo, type Detalle, type DetView, type Estado, type EstadoBase, type Ticket, type WriteOpt } from './model'
 import { Av, ExternalGlyph, PrioGlyph, prioTone } from './parts'
 import { textoDescripcion } from './descripcion'
-import { aplicaMinutos, PASOS_HORAS } from './tiempo'
+import { aplicaMinutos, motivoPasoHoras, PASOS_HORAS } from './tiempo'
+import { etiquetaActividad } from './actividad'
 import { Button, Select } from '../../ui'
 
 /** Lo que no se puede hacer desde la app: se dice en voz clara al lado del control. */
@@ -317,11 +318,12 @@ export function Detail(props: DetailProps): React.JSX.Element {
                 {PASOS_HORAS.map((min) => {
                   const resta = min < 0
                   const bloqueo = Boolean(why('horas')) || anyBusy
+                  const motivo = motivoPasoHoras(min, det?.minutos ?? null, conector.permiteRestar)
                   return (
                     <Button
                       key={min}
-                      disabled={resta || bloqueo}
-                      title={resta ? 'Este conector no permite restar horas' : undefined}
+                      disabled={Boolean(motivo) || bloqueo}
+                      title={motivo ?? undefined}
                       onClick={() => void cargarHoras(min / 60)}
                     >
                       {resta ? '−' : '+'} {Math.abs(min) === 60 ? '1 h' : `${Math.abs(min)} min`}
@@ -368,6 +370,24 @@ export function Detail(props: DetailProps): React.JSX.Element {
               </span>
             </>
           )}
+        </section>
+      )}
+
+      {det?.actividad && det.actividad.length > 0 && (
+        <section className="f-tickets-sec" aria-labelledby="f-tickets-ac-t">
+          <h3 id="f-tickets-ac-t">Actividad</h3>
+          <ul className="f-tickets-activity">
+            {det.actividad.map((e, i) => (
+              <li key={i} className="f-tickets-activity-item">
+                <span className="f-tickets-activity-kind">{etiquetaActividad(e.tipo)}</span>
+                <span className="f-tickets-activity-text">
+                  {e.autor ? `${e.autor}: ` : ''}
+                  {e.texto}
+                </span>
+                {e.fecha && <span className="f-tickets-muted">{fechaCorta(e.fecha)}</span>}
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

@@ -331,14 +331,6 @@ button.f-set-toggle:disabled {
   padding: 0 0 4px;
   color: var(--text-3);
 }
-.f-set-preview {
-  margin: 0 16px 16px;
-  padding: 12px 14px;
-  border-radius: var(--r-lg);
-  background: var(--input-bg);
-  box-shadow: inset 0 0 0 1px var(--divider);
-  line-height: 1.5;
-}
 .f-set-ok {
   margin: 0 4px;
   color: var(--ok-fg);
@@ -738,7 +730,7 @@ button.f-set-toggle:disabled {
   overflow: hidden;
 }
 .f-set-cursor.blink {
-  animation: f-set-blink 1.1s steps(1) infinite;
+  animation: f-set-blink 1s steps(1) infinite;
 }
 @keyframes f-set-blink {
   50% {

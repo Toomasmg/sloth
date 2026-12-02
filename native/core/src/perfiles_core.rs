@@ -10,6 +10,7 @@ pub struct Perfil {
     pub nombre: String,
     pub creado: f64,
     pub gh_login: Option<String>,
+    pub color: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -22,6 +23,8 @@ pub const PERFIL_INICIAL_ID: &str = "principal";
 pub const NOMBRE_INICIAL: &str = "Mi perfil";
 /// Entradas de la raíz de userData que pasan a ser del perfil. Todo lo demás es común a la app.
 pub const ENTRADAS_DE_PERFIL: [&str; 2] = ["sloth-state.json", "features"];
+/// Los 11 colores de `ACCOUNT_PALETTE`; un test los compara para que no se separen.
+pub const COLORES_PERFIL: [&str; 11] = ["#3b82f6", "#6366f1", "#8b5cf6", "#d946ef", "#e11d74", "#ef4444", "#ea580c", "#b07d10", "#159a46", "#0d9488", "#0891b2"];
 pub const MAX_PERFILES: usize = 50;
 const MAX_NOMBRE: usize = 40;
 
@@ -49,7 +52,7 @@ fn numero(n: f64) -> Value {
 }
 
 impl Perfil {
-    /// `{id, nombre, creado[, ghLogin]}`, en ese orden.
+    /// `{id, nombre, creado[, ghLogin][, color]}`, en ese orden.
     pub fn a_json(&self) -> Value {
         let mut m = serde_json::Map::new();
         m.insert("id".into(), Value::String(self.id.clone()));
@@ -57,6 +60,9 @@ impl Perfil {
         m.insert("creado".into(), numero(self.creado));
         if let Some(g) = &self.gh_login {
             m.insert("ghLogin".into(), Value::String(g.clone()));
+        }
+        if let Some(c) = &self.color {
+            m.insert("color".into(), Value::String(c.clone()));
         }
         Value::Object(m)
     }
@@ -71,6 +77,12 @@ impl IndicePerfiles {
         m.insert("perfiles".into(), Value::Array(self.perfiles.iter().map(Perfil::a_json).collect()));
         Value::Object(m)
     }
+}
+
+/// El color en minúscula si está en la paleta de perfiles.
+pub fn color_perfil_valido(c: &str) -> Option<String> {
+    let c = c.to_lowercase();
+    COLORES_PERFIL.contains(&c.as_str()).then_some(c)
 }
 
 pub fn login_gh_valido(s: &str) -> bool {
@@ -127,7 +139,9 @@ pub fn validar_meta(raw: &Value) -> Option<Perfil> {
         None => None,
         Some(v) => Some(v.as_str().filter(|l| login_gh_valido(l))?.to_string()),
     };
-    Some(Perfil { id, nombre, creado, gh_login })
+    // Un color que no está en la paleta se descarta; el perfil sigue valiendo.
+    let color = o.get("color").and_then(Value::as_str).and_then(color_perfil_valido);
+    Some(Perfil { id, nombre, creado, gh_login, color })
 }
 
 pub fn validar_indice(raw: &Value) -> Option<IndicePerfiles> {
@@ -256,7 +270,7 @@ mod tests {
     use serde_json::json;
 
     fn p(id: &str, nombre: &str, creado: f64) -> Perfil {
-        Perfil { id: id.into(), nombre: nombre.into(), creado, gh_login: None }
+        Perfil { id: id.into(), nombre: nombre.into(), creado, gh_login: None, color: None }
     }
 
     #[test]
@@ -300,6 +314,45 @@ mod tests {
     fn nuevo_id_reintenta_hasta_no_chocar() {
         let mut salidas = vec!["abc", "abc", "def"].into_iter();
         assert_eq!(nuevo_id_perfil(&["p-abc".to_string()], || salidas.next().unwrap_or("zzz").to_string()), "p-def");
+    }
+
+    #[test]
+    fn el_color_de_perfil_acepta_ausente_o_de_la_paleta_y_si_no_se_descarta_sin_perder_el_perfil() {
+        let meta = |c: Value| validar_meta(&json!({ "id": "p-1", "nombre": "A", "creado": 1, "color": c })).unwrap();
+        assert_eq!(meta(json!("#3B82F6")).color.as_deref(), Some("#3b82f6"));
+        for mal in [json!("#123456"), json!("azul"), json!(7), json!(null)] {
+            assert_eq!(meta(mal).color, None);
+        }
+        assert_eq!(validar_meta(&json!({ "id": "p-1", "nombre": "A", "creado": 1 })).unwrap().color, None);
+    }
+
+    #[test]
+    fn a_json_pone_el_color_despues_de_gh_login_y_solo_si_existe() {
+        let mut perfil = p("p-1", "A", 1.0);
+        let claves = |p: &Perfil| p.a_json().as_object().unwrap().keys().cloned().collect::<Vec<_>>();
+        assert_eq!(claves(&perfil), ["id", "nombre", "creado"]);
+        perfil.color = Some("#159a46".into());
+        perfil.gh_login = Some("octo".into());
+        assert_eq!(claves(&perfil), ["id", "nombre", "creado", "ghLogin", "color"]);
+    }
+
+    #[test]
+    fn los_colores_de_perfil_son_los_de_la_paleta_de_cuentas() {
+        let paleta: Vec<&str> = crate::settings_model::ACCOUNT_PALETTE.iter().map(|(h, _)| *h).collect();
+        assert_eq!(COLORES_PERFIL.to_vec(), paleta);
+    }
+
+    #[test]
+    fn un_indice_viejo_sin_color_y_otro_con_color_se_leen_y_el_invalido_se_descarta() {
+        let viejo: Value = serde_json::from_str(include_str!("../fixtures/perfiles/indice-v1-sin-color.json")).unwrap();
+        let v = validar_indice(&viejo).unwrap();
+        assert!(v.perfiles.iter().all(|p| p.color.is_none()));
+        assert_eq!(v.a_json(), viejo);
+        let nuevo: Value = serde_json::from_str(include_str!("../fixtures/perfiles/indice-v1-con-color.json")).unwrap();
+        let n = validar_indice(&nuevo).unwrap();
+        let colores: Vec<_> = n.perfiles.iter().map(|p| p.color.as_deref()).collect();
+        assert_eq!(colores, vec![Some("#3b82f6"), Some("#159a46"), None]);
+        assert_eq!(n.perfiles[1].gh_login.as_deref(), Some("octo-cat"));
     }
 
     #[test]

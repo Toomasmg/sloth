@@ -101,6 +101,8 @@ export const NUCLEOS_MAX = 64
 export const SLEEP_MINUTES = [0, 15, 30, 60, 120] as const
 export type SleepMinutes = (typeof SLEEP_MINUTES)[number]
 
+export type CategoriaCuenta = 'TRABAJO' | 'PERSONAL'
+
 export interface SlothSettings {
   theme: ThemeChoice
   density: Density
@@ -111,8 +113,12 @@ export interface SlothSettings {
   accountColors: Record<string, string>
   /** accountId → plan escrito a mano («Pro», «Max»…). Es una etiqueta: Sloth nunca la lee de credenciales. */
   accountPlans: Record<string, string>
+  /** accountId → etiqueta propia TRABAJO/PERSONAL. Sin entrada se deduce del plan (ver cuenta-categoria.ts). */
+  accountCategorias: Record<string, CategoriaCuenta>
   /** accountId → tope propio de la ventana de 5 h, en tokens (ver cupo.ts). Sin entrada: el del plan. */
   accountCupos: Record<string, number>
+  /** Ofrecer pasar la sesión a otra cuenta cuando a la suya se le acaba el cupo. Siempre pregunta antes. */
+  relevoCupo: boolean
   openAtLogin: boolean
   confirmClosePanes: boolean
   /** Reabrir los espacios que estaban abiertos al iniciar (lo aplica la app al arrancar). */
@@ -182,7 +188,7 @@ export const UI_CHIPS: readonly UiChips[] = ['texto', 'numeros']
 export const TERM_PALETTES: readonly TermPalette[] = ['sloth', 'clasica', 'contraste']
 export const SHORTCUT_IDS: readonly ShortcutId[] = ['palette', 'new', 'sidebar', 'layout', 'settings', 'chat', 'history', 'rename', 'help', 'focus1', 'focus2', 'focus3', 'focus4', 'dictado']
 
-export const UI_FONT = { min: 12, max: 16 } as const
+export const UI_FONT = { min: 10, max: 20 } as const
 export const VOLUME = { min: 0, max: 100, default: 100 } as const
 export const LIST_WIDTH = { min: 280, max: 440, step: 10, default: 336 } as const
 export const TERM_FONT = { min: 11, max: 18 } as const
@@ -232,7 +238,9 @@ export const DEFAULT_SETTINGS: SlothSettings = {
   },
   accountColors: {},
   accountPlans: {},
+  accountCategorias: {},
   accountCupos: {},
+  relevoCupo: true,
   openAtLogin: false,
   confirmClosePanes: true,
   reopenSpaces: true,
@@ -275,6 +283,7 @@ export const cloneSettings = (s: SlothSettings): SlothSettings => ({
   terminal: { ...s.terminal },
   accountColors: { ...s.accountColors },
   accountPlans: { ...s.accountPlans },
+  accountCategorias: { ...s.accountCategorias },
   accountCupos: { ...s.accountCupos },
   notify: { ...s.notify },
   ui: { ...s.ui },
@@ -401,7 +410,7 @@ export function applyPatch(current: SlothSettings, patch: unknown, opts: PatchOp
   checkKeys(
     patch,
     [
-      'theme', 'density', 'uiFontSize', 'accent', 'terminal', 'accountColors', 'accountPlans', 'accountCupos', 'openAtLogin', 'confirmClosePanes',
+      'theme', 'density', 'uiFontSize', 'accent', 'terminal', 'accountColors', 'accountPlans', 'accountCategorias', 'accountCupos', 'relevoCupo', 'openAtLogin', 'confirmClosePanes',
       'reopenSpaces', 'keepTerminalsAlive', 'confirmQuit', 'sleepAfterMin', 'editor', 'projectsDir', 'sounds', 'soundName', 'noMolestar', 'noMolestarNoche', 'notify', 'ui', 'updateChannel', 'installOnQuit', 'lightMode', 'shortcuts', 'rendimiento'
     ],
     ''
@@ -409,8 +418,9 @@ export function applyPatch(current: SlothSettings, patch: unknown, opts: PatchOp
   const next = cloneSettings(current)
   if ('theme' in patch) next.theme = oneOf(patch.theme, THEMES, 'El tema')
   if ('density' in patch) next.density = oneOf(patch.density, DENSITIES, 'La densidad')
-  if ('uiFontSize' in patch) next.uiFontSize = intIn(patch.uiFontSize, UI_FONT.min, UI_FONT.max, 'El tamaño de letra')
+  if ('uiFontSize' in patch) next.uiFontSize = intIn(patch.uiFontSize, UI_FONT.min, UI_FONT.max, 'El tamaño de la interfaz')
   if ('accent' in patch) next.accent = oneOf(patch.accent, ACCENTS, 'El color de acento')
+  if ('relevoCupo' in patch) next.relevoCupo = bool(patch.relevoCupo, '«Pasar la sesión a otra cuenta»')
   if ('openAtLogin' in patch) next.openAtLogin = bool(patch.openAtLogin, '«Abrir al iniciar Windows»')
   if ('confirmClosePanes' in patch) next.confirmClosePanes = bool(patch.confirmClosePanes, '«Confirmar al cerrar»')
   if ('reopenSpaces' in patch) next.reopenSpaces = bool(patch.reopenSpaces, '«Reabrir los espacios»')
@@ -509,6 +519,21 @@ export function applyPatch(current: SlothSettings, patch: unknown, opts: PatchOp
     }
     if (Object.keys(next.accountPlans).length > MAX_ACCOUNT_COLORS) throw new Error('Demasiados planes de cuenta.')
   }
+  if ('accountCategorias' in patch) {
+    const ca = patch.accountCategorias
+    if (!isObj(ca)) throw new Error('accountCategorias tiene que ser un objeto.')
+    for (const [id, cat] of Object.entries(ca)) {
+      if (!ACCOUNT_ID.test(id)) throw new Error('Id de cuenta inválido.')
+      if (cat === null || cat === '') {
+        delete next.accountCategorias[id]
+        continue
+      }
+      if (cat !== 'TRABAJO' && cat !== 'PERSONAL') throw new Error('La categoría tiene que ser TRABAJO o PERSONAL.')
+      if (opts.accountExists && !opts.accountExists(id)) throw new Error('Esa cuenta no existe.')
+      next.accountCategorias[id] = cat
+    }
+    if (Object.keys(next.accountCategorias).length > MAX_ACCOUNT_COLORS) throw new Error('Demasiadas categorías de cuenta.')
+  }
   if ('accountCupos' in patch) {
     const cu = patch.accountCupos
     if (!isObj(cu)) throw new Error('accountCupos tiene que ser un objeto.')
@@ -555,7 +580,7 @@ export function normalize(raw: unknown): SlothSettings {
     }
   }
   const scalars = [
-    'theme', 'density', 'uiFontSize', 'accent', 'openAtLogin', 'confirmClosePanes', 'reopenSpaces', 'keepTerminalsAlive',
+    'theme', 'density', 'uiFontSize', 'accent', 'relevoCupo', 'openAtLogin', 'confirmClosePanes', 'reopenSpaces', 'keepTerminalsAlive',
     'confirmQuit', 'sleepAfterMin', 'editor', 'projectsDir', 'sounds', 'soundName', 'noMolestar', 'noMolestarNoche', 'updateChannel', 'installOnQuit', 'lightMode'
   ] as const
   for (const k of scalars) if (k in src) tryPatch({ [k]: src[k] })
@@ -572,6 +597,8 @@ export function normalize(raw: unknown): SlothSettings {
     for (const [id, v] of Object.entries(src.accountColors).slice(0, MAX_ACCOUNT_COLORS)) tryPatch({ accountColors: { [id]: v } })
   if (isObj(src.accountPlans))
     for (const [id, v] of Object.entries(src.accountPlans).slice(0, MAX_ACCOUNT_COLORS)) tryPatch({ accountPlans: { [id]: v } })
+  if (isObj(src.accountCategorias))
+    for (const [id, v] of Object.entries(src.accountCategorias).slice(0, MAX_ACCOUNT_COLORS)) tryPatch({ accountCategorias: { [id]: v } })
   if (isObj(src.accountCupos))
     for (const [id, v] of Object.entries(src.accountCupos).slice(0, MAX_ACCOUNT_COLORS)) tryPatch({ accountCupos: { [id]: v } })
   if (isObj(src.shortcuts))
@@ -598,7 +625,9 @@ export function resetSection(current: SlothSettings, section: unknown): SlothSet
     case 'cuentas':
       next.accountColors = {}
       next.accountPlans = {}
+      next.accountCategorias = {}
       next.accountCupos = {}
+      next.relevoCupo = d.relevoCupo
       break
     case 'general':
       next.reopenSpaces = d.reopenSpaces

@@ -56,7 +56,7 @@
 /* Cupo de la tarjeta de cuenta (Sidebar): debajo de la fila, alineado con el nombre. */
 .cupo-cuenta {
   --cupo-color: var(--acc, var(--accent));
-  margin: 14px 0 0 56px; /* lint-css-ok: 44 del avatar más 12 de hueco */
+  margin: 14px 0 0 46px; /* lint-css-ok: 34 del avatar más 12 de hueco */
   min-width: 0;
 }
 .cupo-cuenta.is-alto {

@@ -15,7 +15,8 @@ import {
   type SlothSettings,
   type TerminalSettings,
   type NotifySettings,
-  type UiSettings
+  type UiSettings,
+  type CategoriaCuenta
 } from '../../../../shared/settings-model'
 
 /**
@@ -65,7 +66,7 @@ export const useSettings = (): SettingsPayload => useSyncExternalStore(subscribe
 
 let switchTimer: ReturnType<typeof setTimeout> | undefined
 
-/** Atributos que usan los temas: data-theme, data-accent, data-night, data-density y --ui-font-size. */
+/** Atributos que usan los temas: data-theme, data-accent, data-night, data-density. */
 export function applyToDocument(p: SettingsPayload): void {
   const el = document.documentElement
   const theme = p.dark ? 'dark' : 'light'
@@ -83,8 +84,8 @@ export function applyToDocument(p: SettingsPayload): void {
   // Modo liviano: CSS apaga animaciones, sombras y fotos (styles.css). Ver lightMode en el modelo.
   if (p.settings.lightMode) el.dataset.lite = 'true'
   else delete el.dataset.lite
-  el.style.setProperty('--ui-font-size', `${p.settings.uiFontSize}px`)
   aplicarUi(el, p.settings.ui)
+  void import('../../tauri-bridge').then((m) => m.fijarTamanoInterfaz(p.settings.uiFontSize))
   el.style.colorScheme = p.dark ? 'dark' : 'light'
 }
 
@@ -136,11 +137,12 @@ export async function initSettings(): Promise<void> {
 }
 
 /** Cambio parcial. Los mapas (terminal, notify, ui) se fusionan; accountColors y shortcuts: null quita. */
-export type SettingsPatch = Partial<Omit<SlothSettings, 'terminal' | 'accountColors' | 'accountPlans' | 'accountCupos' | 'notify' | 'ui' | 'shortcuts'>> & {
+export type SettingsPatch = Partial<Omit<SlothSettings, 'terminal' | 'accountColors' | 'accountPlans' | 'accountCategorias' | 'accountCupos' | 'notify' | 'ui' | 'shortcuts'>> & {
   terminal?: Partial<TerminalSettings>
   notify?: Partial<NotifySettings>
   ui?: Partial<UiSettings>
   accountPlans?: Record<string, string | null>
+  accountCategorias?: Record<string, CategoriaCuenta | null>
   accountCupos?: Record<string, number | null>
   accountColors?: Record<string, string | null>
   shortcuts?: Partial<Record<ShortcutId, string | null>>
@@ -150,7 +152,7 @@ export type SettingsPatch = Partial<Omit<SlothSettings, 'terminal' | 'accountCol
 export async function updateSettings(patch: SettingsPatch): Promise<void> {
   const prev = state
   const s = cloneSettings(prev.settings)
-  const { terminal, accountColors, accountPlans, accountCupos, notify, ui, shortcuts, ...rest } = patch
+  const { terminal, accountColors, accountPlans, accountCategorias, accountCupos, notify, ui, shortcuts, ...rest } = patch
   Object.assign(s, rest)
   if (terminal) Object.assign(s.terminal, terminal)
   if (notify) Object.assign(s.notify, notify)
@@ -164,6 +166,11 @@ export async function updateSettings(patch: SettingsPatch): Promise<void> {
     for (const [id, c] of Object.entries(accountPlans)) {
       if (c === null) delete s.accountPlans[id]
       else s.accountPlans[id] = c
+    }
+  if (accountCategorias)
+    for (const [id, c] of Object.entries(accountCategorias)) {
+      if (c === null) delete s.accountCategorias[id]
+      else s.accountCategorias[id] = c
     }
   if (accountCupos)
     for (const [id, c] of Object.entries(accountCupos)) {

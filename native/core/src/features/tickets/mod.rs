@@ -36,6 +36,7 @@ pub mod propios;
 #[cfg(test)]
 mod propios_tests;
 pub mod acciones;
+pub mod actividad;
 pub mod archivos;
 pub mod servicio;
 #[cfg(test)]

@@ -20,6 +20,9 @@ import {
 } from '../../../../../shared/settings-model'
 import { Group, Row, Slider, ToggleRow, useSave, SectionHint } from '../ui'
 import { Segmented } from '../../../ui'
+
+const TAMANOS = Array.from({ length: UI_FONT.max - UI_FONT.min + 1 }, (_, i) => UI_FONT.min + i)
+
 /* ---------- Apariencia ---------- */
 
 const TH: { id: ThemeChoice; name: string; bg: string; side: string; line: string }[] = [
@@ -105,15 +108,16 @@ export function AppearanceSection(): React.JSX.Element {
             onChange={(density) => save({ density })}
           />
         </Row>
-        <Row title={<label htmlFor="f-set-uifont">Tamaño del texto de la interfaz</label>} hint="Mueve toda la escala de letras.">
-          <Slider
-            id="f-set-uifont"
-            label="Tamaño del texto"
-            value={s.uiFontSize}
-            min={UI_FONT.min}
-            max={UI_FONT.max}
-            format={(v) => `${v} px`}
-            onChange={(uiFontSize) => save({ uiFontSize })}
+        {/* Botones y no un deslizador: el zoom cambia el tamaño del control mientras se arrastra y el puntero queda
+            en otro valor. Con «manual», las flechas solo mueven el foco y el zoom se aplica con Enter o clic. */}
+        <Row title="Tamaño de la interfaz" hint="Agranda o achica todo: letras, botones y paneles. 100 % es el tamaño de siempre.">
+          <Segmented<string>
+            aria-label="Tamaño de la interfaz"
+            size="sm"
+            activacion="manual"
+            value={String(s.uiFontSize)}
+            options={TAMANOS.map((px) => ({ value: String(px), label: `${Math.round((px / 13) * 100)} %` }))}
+            onChange={(v) => save({ uiFontSize: Number(v) })}
           />
         </Row>
         <Row title="Fuente de la interfaz">
@@ -122,9 +126,6 @@ export function AppearanceSection(): React.JSX.Element {
         <Row title="Esquinas" hint="Qué tan redondeados son botones y tarjetas.">
           <Segmented<UiCorners> aria-label="Esquinas" value={ui.corners} options={UI_CORNERS.map((v) => ({ value: v, label: CORNERS_LABEL[v] }))} onChange={(corners) => save({ ui: { corners } })} />
         </Row>
-        <div className="f-set-preview" style={{ fontSize: `${s.uiFontSize}px` }}>
-          Así se ve el texto: «Front · filtros de tickets» está trabajando.
-        </div>
       </Group>
 
       <Group id="g-pan" title="Paneles y barras">

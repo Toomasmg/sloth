@@ -24,10 +24,8 @@ import { openHelp } from './features/help/bus'
 import { seAtiende } from './atajos-terminal'
 import { captureOpener } from './return-focus'
 import { comboLabel, isCapturingShortcut, keyTokenOf, matchShortcut } from './shortcuts'
-import { terminalesActivas } from './layout/status-model'
-import { CHANGELOG } from '../../shared/changelog'
 import type { ShortcutId } from '../../shared/settings-model'
-import { GlobalSlot, PaneBannerSlot, PaneHeaderSlot, StatusbarOnly, TitlebarOnly } from './features/slots'
+import { GlobalSlot, PaneBannerSlot, PaneHeaderSlot, TitlebarOnly } from './features/slots'
 import { openPermissionReview } from './features/permissions/store'
 import { toolLabel } from './features/permissions/cajon-core'
 import { PaletteBar } from './features/palette'
@@ -86,6 +84,7 @@ import { Sidebar } from './layout/Sidebar'
 import { readStorage, writeStorage } from './layout/storage'
 import { TabBar, type TabInfo } from './layout/TabBar'
 import { SOLTAR_MS, direccionDe, pasoSwipe, soltarSwipe, swipeInicial } from './layout/swipe'
+import { zoomActual } from './tauri-bridge'
 import { IconButton, Tag, ToastHost, Tooltip, toast } from './ui'
 import './layout/layout.css'
 import './layout/shell.css'
@@ -660,7 +659,9 @@ export function App(): React.JSX.Element {
     const onWheel = (e: WheelEvent): void => {
       // Ctrl = pellizco (zoom) y Shift = rueda del mouse puesta de costado: no son el gesto.
       if (e.ctrlKey || e.shiftKey) return
-      const r = pasoSwipe(swipe.current, e.deltaX, e.deltaY, e.timeStamp)
+      // Los umbrales del gesto están en px de pantalla: con el zoom de la interfaz el mismo movimiento llega más grande.
+      const z = zoomActual()
+      const r = pasoSwipe(swipe.current, e.deltaX * z, e.deltaY * z, e.timeStamp)
       swipe.current = r.estado
       if (r.cambio) {
         quieto()
@@ -820,7 +821,6 @@ export function App(): React.JSX.Element {
   const waitingLabel = `${needsYou} ${needsYou === 1 ? 'sesión te espera' : 'sesiones te esperan'}`
   const workingLabel = `${working} trabajando`
   const doneLabel = `${done} ${done === 1 ? 'terminó' : 'terminaron'}`
-  const activeTerms = workspaces.filter((w) => agents[w.id] && agents[w.id].state !== 'exited' && agents[w.id].state !== 'sleeping').length
   /** Primer espacio con ese estado (para ir al tocar un resumen). */
   const firstWs = (s: AgentStatus['state']): Workspace | undefined => workspaces.find((w) => agents[w.id]?.state === s)
   const irAlQueEspera = (): void => {
@@ -1043,6 +1043,7 @@ export function App(): React.JSX.Element {
             statuses={statuses}
             agents={agents}
             plans={appSettings.settings.accountPlans}
+            categorias={appSettings.settings.accountCategorias}
             cupos={cupos}
             ahora={ahora}
             openIds={openPanes}
@@ -1310,18 +1311,6 @@ export function App(): React.JSX.Element {
           {sideMode === 'hoja' && <div className="sl-scrim" aria-hidden="true" onClick={() => setSideNarrowOpen(false)} />}
           {sideMode === 'fijo' && <SideResizer width={sideWidth} max={sideMax(winW)} bodyRef={sideBodyRef} onChange={setSideWidth} />}
         </div>
-
-        <footer className="sl-status" aria-label="Estado">
-          <span className="sl-status-count">
-            <span className={`sl-status-dot${activeTerms === 0 ? ' is-idle' : ''}`} aria-hidden="true" />
-            {terminalesActivas(activeTerms)}
-          </span>
-          <span className="sl-status-persist">Siguen corriendo si cerrás la ventana</span>
-          <span className="sl-status-right">
-            <StatusbarOnly name="celular" />
-            <span className="sl-status-ver">v{CHANGELOG[0]?.version ?? ''}</span>
-          </span>
-        </footer>
 
         <GlobalSlot />
         <ToastHost />
