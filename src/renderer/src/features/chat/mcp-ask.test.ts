@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { alternarCuenta, claveSesion, ordenarGrants, segundosRestantes, vigentes } from './mcp-ask'
+import { alternarCuenta, claveSesion, GRACIA_MS, ordenarGrants, respondible, segundosRestantes, vigentes } from './mcp-ask'
 import type { ChatAuth } from '../../../../shared/chat'
 import type { ChatMcpAsk, ChatMcpGrant } from '../../../../shared/chat-mcp'
 
@@ -38,4 +38,9 @@ test('claveSesion cambia con la persona y con el estado de la sesión, no con ot
   assert.notEqual(claveSesion(dentro('u1', 'ana')), claveSesion(dentro('u2', 'ana')))
   assert.notEqual(claveSesion(dentro('u1', 'ana')), claveSesion({ status: 'signedOut' }))
   assert.notEqual(claveSesion({ status: 'signedOut' }), claveSesion({ status: 'error', message: 'x' }))
+})
+
+test('un pedido recién mostrado no admite respuesta durante la gracia', () => {
+  assert.equal(respondible(1000, 1000 + GRACIA_MS - 1), false)
+  assert.equal(respondible(1000, 1000 + GRACIA_MS), true)
 })

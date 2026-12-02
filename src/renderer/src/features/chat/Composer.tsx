@@ -1,14 +1,15 @@
 import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { ArrowBendUpLeft, PaperPlaneRight, PencilSimple, X } from '@phosphor-icons/react'
-import { CHAT_LIMITS, type ChatConvRef, type ChatMessage, type ChatProfile } from '../../../../shared/chat'
+import { ArrowBendUpLeft, At, PaperPlaneRight, PencilSimple, Smiley, X } from '@phosphor-icons/react'
+import { CHAT_LIMITS, CHAT_REACTIONS, type ChatConvRef, type ChatMessage, type ChatProfile } from '../../../../shared/chat'
 import { applyMention, mentionQueryAt } from '../../../../shared/chat-text'
-import { Button, IconButton } from '../../ui'
+import { Button, IconButton, Menu, type MenuItem } from '../../ui'
 import { firstWords } from './alerts'
 import { composerKey, lastEditable, type ComposerMode } from './message-ops'
 import { ConfirmInline } from './teams/shared'
 import { editMessage, errText, getDraft, mentionCandidates, pingTyping, removeMessage, sendMessage, setDraft } from './store'
 
 const MAX_SUGGESTIONS = 6
+const PICKER_EMOJIS = CHAT_REACTIONS.slice(0, 6)
 
 export interface ComposerHandle {
   startReply(m: ChatMessage): void
@@ -23,11 +24,12 @@ interface Props {
   /** El servidor tiene la 0004: sin eso no hay editar ni responder. */
   extras: boolean
   onSent(): void
+  onNotice?(text: string): void
   /** Esc sin nada que cancelar: el foco sale de la caja. */
   onEscape(): void
 }
 
-export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ conv, meId, list, extras, onSent, onEscape }, ref) {
+export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ conv, meId, list, extras, onSent, onNotice, onEscape }, ref) {
   const [text, setText] = useState(() => getDraft(conv))
   const [mode, setMode] = useState<ComposerMode>({ kind: 'new' })
   const [err, setErr] = useState<string>()
@@ -43,6 +45,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ co
   const taId = useId()
   const countId = useId()
   const listId = useId()
+  const editing = mode.kind === 'edit'
   const over = text.length > CHAT_LIMITS.body
   const near = text.length > CHAT_LIMITS.body - 300
 
@@ -118,6 +121,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ co
       try {
         await editMessage(conv, mode.id, body)
         cancelMode()
+        onNotice?.('Mensaje editado')
       } catch (ex) {
         setErr(errText(ex))
       }
@@ -163,6 +167,29 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ co
     })
   }
 
+  const insertAtCaret = (piece: string): void => {
+    const ta = taRef.current
+    const from = ta?.selectionStart ?? text.length
+    const to = ta?.selectionEnd ?? from
+    const next = text.slice(0, from) + piece + text.slice(to)
+    const at = from + piece.length
+    setText(next)
+    setCaret(at)
+    setActive(0)
+    setDismissed(undefined)
+    if (!editing) setDraft(conv, next)
+    requestAnimationFrame(() => {
+      ta?.focus()
+      ta?.setSelectionRange(at, at)
+    })
+  }
+
+  const emojiItems: MenuItem[] = PICKER_EMOJIS.map((e) => ({
+    id: `emoji-${e}`,
+    label: e,
+    onSelect: () => insertAtCaret(e)
+  }))
+
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>): void => {
     const composing = e.nativeEvent.isComposing
     if (listOpen && !composing) {
@@ -201,8 +228,6 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ co
       onEscape()
     }
   }
-
-  const editing = mode.kind === 'edit'
 
   return (
     <form className="f-chat-composer" onSubmit={(e) => void submit(e)}>
@@ -289,12 +314,20 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ co
         />
       </div>
       <div className="f-chat-composer-foot">
+        <div className="f-chat-tools">
+          <Menu
+            aria-label="Insertar emoji"
+            items={emojiItems}
+            trigger={(p) => <IconButton {...p} label="Insertar emoji" size="sm" icon={<Smiley size={16} />} />}
+          />
+          <IconButton label="Mencionar a alguien" size="sm" icon={<At size={16} />} onClick={() => insertAtCaret('@')} />
+        </div>
         <span id={countId} className={over ? 'f-chat-count over' : 'f-chat-count'}>
           {over ? `Pasaste el límite: ${text.length}/${CHAT_LIMITS.body}` : near ? `${text.length}/${CHAT_LIMITS.body}` : ''}
         </span>
         <Button type="submit" look="classic" size="sm" variant="primary" disabled={(!text.trim() && !editing) || over}>
           <PaperPlaneRight size={14} aria-hidden="true" />
-          {editing ? 'Guardar' : 'Enviar'}
+          Enviar
         </Button>
       </div>
     </form>

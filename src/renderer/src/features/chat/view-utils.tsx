@@ -1,4 +1,5 @@
 import { Fragment } from 'react'
+import { X } from '@phosphor-icons/react'
 import { splitMentions } from '../../../../shared/chat-text'
 import { useSettings } from '../settings/store'
 
@@ -95,4 +96,12 @@ export function hostOf(url: string): string {
 /** Nombre corto de una carpeta (última parte de la ruta). */
 export function baseName(path: string): string {
   return path.split(/[\\/]/).filter(Boolean).pop() ?? path
+}
+
+export function CloseChatButton({ onClick }: { onClick(): void }): React.JSX.Element {
+  return (
+    <button type="button" className="ui-side-x" aria-label="Cerrar chat" title="Cerrar (Esc)" onClick={onClick}>
+      <X size={14} weight="bold" aria-hidden="true" />
+    </button>
+  )
 }

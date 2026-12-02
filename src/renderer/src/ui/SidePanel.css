@@ -76,6 +76,10 @@
   overflow: auto;
 }
 
+.ui-side-body.is-bare {
+  overflow: hidden;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ui-side {
     animation: none;

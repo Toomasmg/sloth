@@ -47,10 +47,10 @@ export function AppearanceSection(): React.JSX.Element {
             )
           })}
         </div>
-        {s.theme === 'sistema' && <SectionHint>Sigue a Windows: ahora está en {p.dark ? 'oscuro' : 'claro'}.</SectionHint>}
+        <SectionHint>Oscuro es el principal. «Según Windows» sigue al sistema (ahora: {p.dark ? 'oscuro' : 'claro'}).</SectionHint>
       </section>
 
-      <Group id="g-ac" title="Color de acento">
+      <Group id="g-ac" title="Color">
         <div className="f-set-accents" role="radiogroup" aria-label="Color de acento">
           {ACCENTS.map((a) => {
             const on = s.accent === a
@@ -62,10 +62,11 @@ export function AppearanceSection(): React.JSX.Element {
             )
           })}
         </div>
+        <SectionHint>Color de acento: se usa en botones, foco y selección.</SectionHint>
       </Group>
 
       <Group id="g-de" title="Densidad y tamaño">
-        <Row title="Densidad de las listas">
+        <Row title="Densidad de las listas" hint="Cuánto aire hay entre filas.">
           <Segmented<Density>
             aria-label="Densidad"
             value={s.density}
@@ -73,7 +74,7 @@ export function AppearanceSection(): React.JSX.Element {
             onChange={(density) => save({ density })}
           />
         </Row>
-        <Row title={<label htmlFor="f-set-uifont">Tamaño del texto de la interfaz</label>}>
+        <Row title={<label htmlFor="f-set-uifont">Tamaño del texto de la interfaz</label>} hint="Mueve toda la escala de letras.">
           <Slider
             id="f-set-uifont"
             label="Tamaño del texto"

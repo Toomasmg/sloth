@@ -169,7 +169,7 @@ export function CuentasConectores({ snap }: { snap: Snapshot }): React.JSX.Eleme
         )}
         <div className="f-tickets-cuentas-pie">
           <Button size="sm" onClick={() => revisar()} disabled={ocupado}>
-            Volver a revisar todas
+            Revisar los conectores
           </Button>
           <span className="f-tickets-cuentas-nota" role="status">
             {snap.revisando

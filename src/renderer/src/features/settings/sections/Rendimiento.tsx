@@ -19,7 +19,7 @@ function Perfil({ id, perfil, estado, onChange }: { id: string; perfil: PerfilRe
   const nucleos = perfil.nucleos > 0 ? Math.min(perfil.nucleos, estado.nucleosTotales) : estado.nucleosTotales
   return (
     <>
-      <Row title="RAM máxima" hint="Entre todas las terminales y lo que corre en ellas (Claude, npm, tests)." htmlFor={`${id}-ram`}>
+      <Row title="RAM máxima" hint="Tope de memoria para todas las terminales." htmlFor={`${id}-ram`}>
         <Slider
           id={`${id}-ram`}
           label="RAM máxima"
@@ -31,7 +31,7 @@ function Perfil({ id, perfil, estado, onChange }: { id: string; perfil: PerfilRe
           onChange={(v) => onChange({ ...perfil, ramMB: v >= maxGB ? 0 : v * GB })}
         />
       </Row>
-      <Row title="Núcleos" hint="Cuántos procesadores lógicos pueden usar. Menos núcleos: más fresca y más batería, pero más lenta." htmlFor={`${id}-cpu`}>
+      <Row title="Núcleos" hint="Cuántos núcleos puede usar Sloth. Con menos, la PC va más fresca y gasta menos batería." htmlFor={`${id}-cpu`}>
         <Slider
           id={`${id}-cpu`}
           label="Núcleos"
@@ -82,7 +82,7 @@ export function RendimientoSection(): React.JSX.Element {
   return (
     <>
       <Group id="g-rend-ahora" title="Ahora">
-        <Row title={estado.enBateria ? 'Con batería' : 'Enchufada'} hint={resumen(estado)}>
+        <Row title="Estado de la PC" hint={`${estado.enBateria ? 'Con batería' : 'Enchufada'} · ${resumen(estado)}`}>
           <Button size="sm" disabled={estado.aplicando} onClick={() => save(() => ui.invoke('feat:rendimiento:reaplicar'))}>
             Volver a aplicar
           </Button>
