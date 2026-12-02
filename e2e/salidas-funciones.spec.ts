@@ -42,7 +42,7 @@ const PANTALLAS: Pantalla[] = [
   { nombre: 'Invitar', abrir: (p) => porPaleta(p, 'Invitar a un compañero'), dialogo: 'Invitar a un compañero', salida: 'Cerrar' },
   { nombre: 'Unirme con una invitación', abrir: (p) => porPaleta(p, 'Unirme con una invitación'), dialogo: 'Unirme con una invitación', salida: 'Cancelar' },
   { nombre: 'Primeros pasos', abrir: (p) => porPaleta(p, 'Primeros pasos'), dialogo: 'Primeros pasos', salida: 'Volver a los espacios' },
-  { nombre: 'Exportar equipo', abrir: (p) => porPaleta(p, 'Exportar mi configuración como configuración del equipo'), dialogo: 'Exportar como configuración del equipo', salida: 'Cerrar' },
+  { nombre: 'Exportar equipo', abrir: (p) => porPaleta(p, 'Exportar mi configuración como configuración del equipo'), dialogo: 'Plantillas del equipo', salida: 'Cerrar' },
   {
     nombre: 'Chat',
     abrir: async (page) => {
