@@ -1,6 +1,7 @@
 import type { SlothIconName } from '../../icons/SlothIcons'
 import { SHORTCUT_ACTIONS } from '../../shortcuts'
 import type { SectionId } from './bus'
+import { visibles } from './sections/atajos-lista'
 
 /** Secciones del panel izquierdo, en el orden del diseño. */
 export interface NavItem {
@@ -101,7 +102,7 @@ const INDEX: readonly [string, SectionId][] = [
   ['RAM máxima de las terminales', 'rendimiento'],
   ['Núcleos del procesador', 'rendimiento'],
   ['Límite con batería (notebook)', 'rendimiento'],
-  ...SHORTCUT_ACTIONS.map((a): [string, SectionId] => ['Atajo: ' + a.name, 'atajos']),
+  ...visibles(SHORTCUT_ACTIONS).map((a): [string, SectionId] => ['Atajo: ' + a.name, 'atajos']),
   ['Avisar cuando Claude termina', 'notif'],
   ['Avisar cuando pide permiso', 'notif'],
   ['Avisar de mensajes del equipo', 'notif'],
