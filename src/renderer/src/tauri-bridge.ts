@@ -30,6 +30,9 @@ function activarArrastre(): void {
 }
 
 const UI_BASE = 13
+// El rediseño se midió en un board de 1920 px; al 100 % de la app se ve al 80 %, que es el tamaño de las versiones
+// anteriores y el que entra en una notebook con escala de Windows al 125 %.
+const ESCALA_DISENO = 0.8
 let zoomBase = 1
 let zoomNivel = 0
 
@@ -40,7 +43,7 @@ function aplicarZoom(): void {
 
 /** El ajuste «Tamaño de la interfaz» escala toda la webview (como el zoom del navegador); 13 es 100 %. Se combina con el zoom del teclado. */
 export function fijarTamanoInterfaz(px: number): void {
-  const base = px / UI_BASE
+  const base = (px / UI_BASE) * ESCALA_DISENO
   if (base === zoomBase) return
   zoomBase = base
   aplicarZoom()

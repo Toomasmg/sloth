@@ -22,7 +22,7 @@ pub const SHORTCUT_IDS: [&str; 14] = [
 pub const SLEEP_MINUTES: [f64; 5] = [0.0, 15.0, 30.0, 60.0, 120.0];
 pub const SECTIONS: [&str; 8] = ["apariencia", "terminal", "cuentas", "general", "notif", "atajos", "updates", "rendimiento"];
 
-pub const UI_FONT: (f64, f64) = (10.0, 16.0);
+pub const UI_FONT: (f64, f64) = (10.0, 20.0);
 pub const TERM_FONT: (f64, f64) = (11.0, 18.0);
 pub const LINE_HEIGHT: (f64, f64, f64) = (1.0, 1.4, 0.05);
 pub const SCROLLBACK: (f64, f64) = (1000.0, 20000.0);

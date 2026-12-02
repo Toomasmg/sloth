@@ -87,8 +87,8 @@ test('applyPatch no muta el original y no aplica nada a medias', () => {
 
 test('applyPatch valida enteros en rango', () => {
   assert.equal(applyPatch(D, { uiFontSize: 10 }).uiFontSize, 10)
-  assert.equal(applyPatch(D, { uiFontSize: 16 }).uiFontSize, 16)
-  for (const v of [9, 17, 13.5, '13', NaN, Infinity, null]) assert.throws(() => applyPatch(D, { uiFontSize: v }))
+  assert.equal(applyPatch(D, { uiFontSize: 20 }).uiFontSize, 20)
+  for (const v of [9, 21, 13.5, '13', NaN, Infinity, null]) assert.throws(() => applyPatch(D, { uiFontSize: v }))
   assert.throws(() => applyPatch(D, { terminal: { fontSize: 10 } }))
   assert.throws(() => applyPatch(D, { terminal: { scrollback: 999 } }))
   assert.equal(applyPatch(D, { terminal: { scrollback: 20000 } }).terminal.scrollback, 20000)
