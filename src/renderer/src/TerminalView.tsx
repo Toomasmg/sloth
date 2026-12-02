@@ -243,6 +243,18 @@ export const TerminalView = memo(function TerminalView({ id, label, generation, 
       else pasteClipboard()
     }
     el.addEventListener('contextmenu', onContext)
+    // «Copiar al seleccionar»: al soltar el mouse, no mientras se arrastra (si no, pisaría el portapapeles en cada pixel).
+    // A diferencia de Ctrl+C no limpia la selección: se sigue viendo lo que se copió.
+    const onSelectUp = (): void => {
+      if (!termOptions().copyOnSelect) return
+      const sel = term.getSelection()
+      if (sel) api.clipboardWrite(sel).catch((e: unknown) => onErrorRef.current(`No pude copiar: ${cleanError(e)}`))
+    }
+    // El mouse se suelta en la ventana: arrastrar hasta fuera del panel es lo normal al seleccionar.
+    const onSelectDown = (ev: MouseEvent): void => {
+      if (ev.button === 0) window.addEventListener('mouseup', onSelectUp, { once: true })
+    }
+    el.addEventListener('mousedown', onSelectDown)
 
     // El dictado de Windows (Win+H) escribe en el textarea oculto de xterm y Chromium corre en horizontal
     // lo que lo contiene para mostrarlo: la terminal quedaba cortada a la izquierda. Nada acá se desplaza
@@ -382,6 +394,8 @@ export const TerminalView = memo(function TerminalView({ id, label, generation, 
       document.removeEventListener('visibilitychange', onVis)
       offSettings()
       el.removeEventListener('contextmenu', onContext)
+      el.removeEventListener('mousedown', onSelectDown)
+      window.removeEventListener('mouseup', onSelectUp)
       el.removeEventListener('scroll', onScroll, true)
       el.removeEventListener('wheel', onWheel, { capture: true })
       cancelAnimationFrame(cuadro)

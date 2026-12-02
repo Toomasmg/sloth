@@ -8,7 +8,7 @@ use crate::entorno::Entorno;
 use crate::router::Router;
 use serde_json::Value;
 use sloth_core::features::updater::{
-    amigable, canal_de_ajustes, cuerpo_del_release, latest_json_beta, pospuesta_el, proximo_chequeo_ms, tags_de, Canal, Encontrada, Estado, Fase, Pospuesta,
+    amigable, canal_de_ajustes, cuerpo_del_release, instalar_al_cerrar, latest_json_beta, pospuesta_el, proximo_chequeo_ms, tags_de, Canal, Encontrada, Estado, Fase, Pospuesta,
     BUSCA_PRIMERO, EN_DESARROLLO_CHEQUEO, EN_DESARROLLO_DESCARGA, PRIMER_CHEQUEO_MS, REINTENTO_MS, SIN_CONEXION, SIN_DESCARGAR,
 };
 use sloth_core::features::updater_notas::agrupar_notas;
@@ -24,6 +24,8 @@ pub const NOMBRE: &str = "updater";
 
 const API_GITHUB: &str = "https://api.github.com/repos/Toomasmg/sloth";
 const ESPERA_GITHUB: Duration = Duration::from_secs(8);
+/// Al salir no se espera de más al daemon: el proceso queda vivo sin ventana mientras tanto.
+const ESPERA_AL_SALIR: Duration = Duration::from_secs(2);
 
 /// De dónde salen las versiones: el updater de Tauri en la app, uno simulado en las pruebas.
 pub trait Fuente: Send + Sync {
@@ -44,6 +46,8 @@ pub struct Actualizador {
     /// Identifica la última descarga: una cancelada o reemplazada no cambia el estado al terminar.
     descarga: AtomicU64,
     instalar_al_salir: AtomicBool,
+    /// Lo que decidió `al_salir` (antes de tocar las terminales) para que `al_salir_final` lo ejecute.
+    instalar_al_final: AtomicBool,
     /// Cierra la app por el camino de siempre (el instalador corre al salir).
     salir: Arc<dyn Fn() + Send + Sync>,
 }
@@ -51,7 +55,7 @@ pub struct Actualizador {
 impl Actualizador {
     pub fn nuevo(entorno: Arc<Entorno>, fuente: Arc<dyn Fuente>, habilitado: bool, salir: Arc<dyn Fn() + Send + Sync>) -> Arc<Actualizador> {
         let estado = Estado::nuevo(&entorno.plataforma.version(), habilitado, Canal::Estable);
-        Arc::new(Actualizador { entorno, fuente, habilitado, estado: Mutex::new(estado), descarga: AtomicU64::new(0), instalar_al_salir: AtomicBool::new(false), salir })
+        Arc::new(Actualizador { entorno, fuente, habilitado, estado: Mutex::new(estado), descarga: AtomicU64::new(0), instalar_al_salir: AtomicBool::new(false), instalar_al_final: AtomicBool::new(false), salir })
     }
 
     fn con_estado<T>(&self, f: impl FnOnce(&mut Estado) -> T) -> T {
@@ -253,15 +257,40 @@ impl Actualizador {
     }
 }
 
+impl Actualizador {
+    /// «Instalar al cerrar Sloth»: se lee el ajuste recién al salir, solo con una versión ya bajada, y nada se baja ni se
+    /// verifica acá (eso ya pasó en `bajar`). Se cuenta antes de que el núcleo resuelva las terminales, que es cuando todavía
+    /// se puede preguntar al daemon.
+    fn instalar_por_ajuste(&self, descargada: bool) -> bool {
+        let clave = comun::ajuste(&self.entorno, "installOnQuit").and_then(|v| v.as_bool()).unwrap_or(false);
+        let e = &self.entorno;
+        instalar_al_cerrar(clave, descargada, comun::sistema_apagandose(), e.es_cierre_de_la_persona(), || {
+            let info = e.pedir("daemon:info", vec![], ESPERA_AL_SALIR).ok()?;
+            info.get("sessions").and_then(Value::as_u64).map(|n| n as usize)
+        })
+    }
+}
+
 impl AlHook for Actualizador {
     fn al_hook(&self, _: &str, _: Option<&str>) {}
 
+    /// Solo decide. Instalar puede terminar el proceso (el instalador de Windows lo cierra), y eso tiene que pasar después de
+    /// que el núcleo resuelva las terminales según «Terminales vivas»: ver `al_salir_final`.
     fn al_salir(&self) {
         let (fase, encolada) = self.con_estado(|s| (s.state, s.queued == Some(true)));
-        if fase == Fase::Ready && (encolada || self.instalar_al_salir.load(Ordering::SeqCst)) {
-            if let Err(e) = self.fuente.instalar() {
-                sloth_core::logger_global::aviso(NOMBRE, &format!("no se pudo instalar la actualización: {e}"));
-            }
+        let lista = fase == Fase::Ready;
+        let pedida = encolada || self.instalar_al_salir.load(Ordering::SeqCst);
+        let instalar = lista && !comun::sistema_apagandose() && (pedida || self.instalar_por_ajuste(lista));
+        self.instalar_al_final.store(instalar, Ordering::SeqCst);
+    }
+
+    /// Un cambio de perfil reinicia la app: el instalador no puede cortar ese reinicio.
+    fn al_salir_final(&self, reiniciando: bool) {
+        if reiniciando || !self.instalar_al_final.swap(false, Ordering::SeqCst) {
+            return;
+        }
+        if let Err(e) = self.fuente.instalar() {
+            sloth_core::logger_global::aviso(NOMBRE, &format!("no se pudo instalar la actualización: {e}"));
         }
     }
 }
@@ -372,7 +401,7 @@ fn instalada(app: &AppHandle) -> bool {
 pub fn armar_en_tauri(entorno: Arc<Entorno>, app: AppHandle) -> Arc<Actualizador> {
     let fuente = Arc::new(FuenteTauri::nueva(app.clone(), API_GITHUB));
     let app_salir = app.clone();
-    // Sale como el menú «Salir» de la bandeja; el instalador corre en `al_salir`.
+    // Sale como el menú «Salir» de la bandeja; el instalador corre en `al_salir_final`.
     let a = Actualizador::nuevo(entorno, fuente, instalada(&app), Arc::new(move || super::tray::salir_de_la_app(&app_salir)));
     let app_v = app.clone();
     a.programar(move || {
@@ -552,10 +581,24 @@ mod tests {
         salidas: Arc<Mutex<u32>>,
     }
 
+    /// Como el núcleo: primero los hooks deciden, y recién con las terminales resueltas se instala.
+    fn salir(a: &Actualizador, reiniciando: bool) {
+        a.al_salir();
+        a.al_salir_final(reiniciando);
+    }
+
     fn armar(nombre: &str, habilitado: bool, ajustes: Value) -> Prueba {
+        armar_con_terminales(nombre, habilitado, ajustes, 0)
+    }
+
+    fn armar_con_terminales(nombre: &str, habilitado: bool, ajustes: Value, terminales: u64) -> Prueba {
         let t = EntornoDePrueba::nuevo(nombre);
         t.plataforma.fijar_version("0.8.0");
-        t.fijar_dueno(move |canal, _| if canal == "feat:settings:get" { Ok(json!({ "settings": ajustes })) } else { Ok(Value::Null) });
+        t.fijar_dueno(move |canal, _| match canal {
+            "feat:settings:get" => Ok(json!({ "settings": ajustes })),
+            "daemon:info" => Ok(json!({ "sessions": terminales })),
+            _ => Ok(Value::Null),
+        });
         let fuente = Arc::new(FuenteSimulada::default());
         let salidas = Arc::new(Mutex::new(0));
         let s = salidas.clone();
@@ -695,7 +738,89 @@ mod tests {
         assert_eq!((v["queued"].clone(), v["later"].clone()), (json!(true), json!(false)));
         hasta(&p, "ready").await;
         assert_eq!(p.a.estado()["queued"], json!(true));
+        salir(&p.a, false);
+        assert_eq!(*p.fuente.instaladas.lock().unwrap(), 1);
+    }
+
+    async fn dejar_lista(p: &Prueba) {
+        encontrar(p, "0.9.0", "");
+        p.a.buscar(true);
+        p.a.bajar().unwrap();
+        hasta(p, "ready").await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn con_instalar_al_cerrar_apagado_una_descarga_lista_no_se_instala_al_salir() {
+        let p = armar("upd-cierre-apagado", true, json!({ "installOnQuit": false }));
+        dejar_lista(&p).await;
+        p.t.entorno.marcar_cierre_de_la_persona();
+        salir(&p.a, false);
+        assert_eq!(*p.fuente.instaladas.lock().unwrap(), 0);
+        let sin_clave = armar("upd-cierre-sin-clave", true, json!({}));
+        dejar_lista(&sin_clave).await;
+        sin_clave.t.entorno.marcar_cierre_de_la_persona();
+        salir(&sin_clave.a, false);
+        assert_eq!(*sin_clave.fuente.instaladas.lock().unwrap(), 0);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn con_instalar_al_cerrar_prendido_solo_se_instala_lo_ya_descargado() {
+        let p = armar("upd-cierre-sin-bajar", true, json!({ "installOnQuit": true }));
+        encontrar(&p, "0.9.0", "");
+        p.a.buscar(true);
+        p.t.entorno.marcar_cierre_de_la_persona();
+        salir(&p.a, false);
+        assert_eq!(*p.fuente.instaladas.lock().unwrap(), 0);
+        dejar_lista(&p).await;
+        salir(&p.a, false);
+        assert_eq!(*p.fuente.instaladas.lock().unwrap(), 1);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn el_cierre_desde_la_bandeja_con_terminales_vivas_no_instala() {
+        let p = armar_con_terminales("upd-cierre-bandeja", true, json!({ "installOnQuit": true }), 2);
+        dejar_lista(&p).await;
+        salir(&p.a, false);
+        assert_eq!(*p.fuente.instaladas.lock().unwrap(), 0);
+        p.t.entorno.marcar_cierre_de_la_persona();
+        salir(&p.a, false);
+        assert_eq!(*p.fuente.instaladas.lock().unwrap(), 1);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn no_instala_hasta_que_el_nucleo_resolvio_las_terminales() {
+        let p = armar("upd-cierre-orden", true, json!({ "installOnQuit": true }));
+        dejar_lista(&p).await;
+        p.t.entorno.marcar_cierre_de_la_persona();
         p.a.al_salir();
+        assert_eq!(*p.fuente.instaladas.lock().unwrap(), 0, "decidir no es instalar: el instalador puede terminar el proceso");
+        p.a.al_salir_final(false);
+        assert_eq!(*p.fuente.instaladas.lock().unwrap(), 1);
+        p.a.al_salir_final(false);
+        assert_eq!(*p.fuente.instaladas.lock().unwrap(), 1, "una decisión se usa una sola vez");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn un_cambio_de_perfil_no_instala_ni_con_la_clave_ni_con_la_descarga_encolada() {
+        let p = armar("upd-cierre-perfil", true, json!({ "installOnQuit": true }));
+        dejar_lista(&p).await;
+        p.t.entorno.marcar_cierre_de_la_persona();
+        salir(&p.a, true);
+        assert_eq!(*p.fuente.instaladas.lock().unwrap(), 0);
+        let q = armar("upd-cierre-perfil-encolada", true, json!({}));
+        encontrar(&q, "0.9.0", "");
+        q.a.buscar(true);
+        q.a.encolar().unwrap();
+        hasta(&q, "ready").await;
+        salir(&q.a, true);
+        assert_eq!(*q.fuente.instaladas.lock().unwrap(), 0);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn el_cierre_desde_la_bandeja_sin_terminales_si_instala() {
+        let p = armar_con_terminales("upd-cierre-bandeja-libre", true, json!({ "installOnQuit": true }), 0);
+        dejar_lista(&p).await;
+        salir(&p.a, false);
         assert_eq!(*p.fuente.instaladas.lock().unwrap(), 1);
     }
 
@@ -703,7 +828,7 @@ mod tests {
     async fn instalar_exige_una_version_lista_y_sale_por_el_camino_de_siempre() {
         let p = armar("upd-instalar", true, json!({}));
         assert_eq!(p.a.instalar(), Err(SIN_DESCARGAR.into()));
-        p.a.al_salir();
+        salir(&p.a, false);
         assert_eq!(*p.fuente.instaladas.lock().unwrap(), 0);
         encontrar(&p, "0.9.0", "");
         p.a.buscar(true);
@@ -711,7 +836,7 @@ mod tests {
         hasta(&p, "ready").await;
         assert_eq!(p.a.instalar(), Ok(Value::Bool(true)));
         assert_eq!(*p.salidas.lock().unwrap(), 1);
-        p.a.al_salir();
+        salir(&p.a, false);
         assert_eq!(*p.fuente.instaladas.lock().unwrap(), 1);
     }
 

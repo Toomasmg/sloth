@@ -91,7 +91,7 @@ for (const [tema, base, prefijo] of [
   ['oscuro', OSCURO, 'html'],
   ['claro', CLARO, "html[data-theme='light']"]
 ] as const) {
-  for (const nombre of ['cielo', 'hoja', 'lila', 'ambar']) {
+  for (const nombre of ['cielo', 'hoja', 'lila', 'ambar', 'hielo']) {
     test(`contraste AA del acento ${nombre} (${tema})`, () => {
       const t = new Map([...base, ...bloque(`${prefijo}[data-accent='${nombre}']`)])
       const a = resolver(t, '--accent')
@@ -172,3 +172,21 @@ test('avatares de tickets en claro: texto 4,5:1 sobre su tinta mezclada con el f
   }
   assert.deepEqual(fallas, [])
 })
+
+// Contraste alto: tiene que cumplir lo mismo que el normal, en oscuro, claro y «más oscuro».
+for (const [nombre, base, selector] of [
+  ['oscuro', OSCURO, "html[data-contrast='alto']:not([data-theme='light'])"],
+  ['claro', CLARO, "html[data-contrast='alto'][data-theme='light']"],
+  ['más oscuro', NOCHE, "html[data-contrast='alto']:not([data-theme='light'])"]
+] as const) {
+  test(`contraste AA con contraste alto (${nombre})`, () => {
+    const tema = new Map([...base, ...bloque(selector)])
+    const fallas: string[] = []
+    for (const [f, b, min] of [...PARES, ...paresDeEstado(4.5)]) {
+      const r = contraste(resolver(tema, f), resolver(tema, b))
+      if (r < min) fallas.push(`${f} sobre ${b}: ${r.toFixed(2)} (mínimo ${min})`)
+      if (['--text-2', '--text-3'].includes(f) && r < 7) fallas.push(`${f} sobre ${b}: ${r.toFixed(2)} (alto pide 7)`)
+    }
+    assert.deepEqual(fallas, [])
+  })
+}

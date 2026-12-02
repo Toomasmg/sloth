@@ -4,7 +4,7 @@
  * - Se cierra (ctx.close) IDLE_CLOSE_MS después de que termina el último sonido, para no dejar vivo el audio.
  * - El timer solo existe mientras hay un sonido reciente: no hay timers permanentes.
  */
-import { SOUND_VARIANTS, chatChimeSpec, type ChatChime, type Chime, type ChimeSpec, type SoundName } from './logic'
+import { SOUND_VARIANTS, chatChimeSpec, conVolumen, type ChatChime, type Chime, type ChimeSpec, type SoundName } from './logic'
 
 /** Tiempo sin sonar (desde que termina el último sonido) antes de cerrar el AudioContext. */
 export const IDLE_CLOSE_MS = 3000
@@ -40,13 +40,13 @@ function closeContext(): void {
 }
 
 /** Suena «done» o «attention» con el sonido elegido. No comprueba el ajuste ni el intervalo mínimo (eso lo decide quien llama). */
-export function playChime(kind: Chime, name: SoundName = 'Gota'): void {
-  playSpec(SOUND_VARIANTS[name][kind])
+export function playChime(kind: Chime, name: SoundName = 'Gota', volume = 100): void {
+  playSpec(conVolumen(SOUND_VARIANTS[name][kind], volume))
 }
 
 /** Sonido de un mensaje del chat: «receive» al llegar uno ajeno, «send» (más suave y corto) al mandar el propio. */
-export function playChatChime(kind: ChatChime, name: SoundName = 'Gota'): void {
-  playSpec(chatChimeSpec(name, kind))
+export function playChatChime(kind: ChatChime, name: SoundName = 'Gota', volume = 100): void {
+  playSpec(conVolumen(chatChimeSpec(name, kind), volume))
 }
 
 function playSpec(spec: ChimeSpec): void {

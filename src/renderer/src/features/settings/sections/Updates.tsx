@@ -5,7 +5,7 @@ import { setPhase } from '../../updater/phase'
 import { useUpdateDot } from '../../updater/useUpdateStatus'
 import { useSettings } from '../store'
 import { UPDATE_CHANNELS, type UpdateChannel } from '../../../../../shared/settings-model'
-import { Group, Row, Seg, useSave } from '../ui'
+import { Group, Row, Seg, ToggleRow, useSave } from '../ui'
 import { Button } from '../../../ui'
 import { goAfterClose } from './comunes'
 import { faseDeEstado, textoBusqueda, type FaseBusqueda } from './updates-estado'
@@ -75,6 +75,12 @@ export function UpdatesSection({ onClose }: { onClose(): void }): React.JSX.Elem
             onPick={(updateChannel) => save({ updateChannel })}
           />
         </Row>
+        <ToggleRow
+          title="Instalar las actualizaciones al cerrar Sloth"
+          hint="Si hay una versión ya descargada, se instala sola al salir, cuando tus terminales ya están resueltas. Con «Salir» de la bandeja solo si no queda ninguna abierta. No instala al cambiar de perfil ni al apagar la PC, y al terminar el instalador Sloth se vuelve a abrir."
+          checked={p.settings.installOnQuit}
+          onChange={(installOnQuit) => save({ installOnQuit })}
+        />
         <Row
           title="Buscar actualizaciones"
           hint={

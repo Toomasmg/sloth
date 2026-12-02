@@ -51,6 +51,7 @@ pub struct Entorno {
     pedidos: RwLock<Option<Pedidos>>,
     runtime: RwLock<Option<tokio::runtime::Handle>>,
     foco: AtomicBool,
+    cierre_de_la_persona: AtomicBool,
     notificador: RwLock<Option<Notificador>>,
     fuente: OnceLock<FuenteDelEstado>,
 }
@@ -63,6 +64,7 @@ impl Entorno {
             pedidos: RwLock::new(None),
             runtime: RwLock::new(None),
             foco: AtomicBool::new(false),
+            cierre_de_la_persona: AtomicBool::new(false),
             notificador: RwLock::new(None),
             fuente: OnceLock::new(),
         })
@@ -79,6 +81,15 @@ impl Entorno {
 
     pub fn con_foco(&self) -> bool {
         self.foco.load(Ordering::SeqCst)
+    }
+
+    /// La persona decidió cerrar Sloth (la X o «Apagar y salir», con sus avisos): el menú de la bandeja no lo marca.
+    pub fn marcar_cierre_de_la_persona(&self) {
+        self.cierre_de_la_persona.store(true, Ordering::SeqCst);
+    }
+
+    pub fn es_cierre_de_la_persona(&self) -> bool {
+        self.cierre_de_la_persona.load(Ordering::SeqCst)
     }
 
     pub fn fijar_notificador(&self, n: Notificador) {

@@ -13,7 +13,8 @@ import { TITULO_LIMITES, filasLimites, formularioCuenta, textoSinLimites } from 
 import type { LecturaLimitesCodex } from '../../../../../shared/celular'
 import { resolveAccountColor, updateSettings, useSettings } from '../store'
 import { ACCOUNT_PALETTE, PLAN_SUGGESTIONS, type CategoriaCuenta } from '../../../../../shared/settings-model'
-import { Group, Row, ToggleRow, useSave, SectionHint } from '../ui'
+import { Group, Row, Seg, ToggleRow, useSave, SectionHint } from '../ui'
+import { PREAJUSTES, preajusteDe, topeDePreajuste, type PreajusteActual } from '../cupo-preajuste'
 import { Button, IconButton, Input, Select, Tag } from '../../../ui'
 /* ---------- Cuentas ---------- */
 
@@ -262,6 +263,12 @@ export function AccountsSection({ onClose, adding, setAdding }: { onClose(): voi
                   {u && cupos[a.id] && (
                     <>
                       <CupoMedidor cupo={cupos[a.id]} ahora={ahora} className="f-set-cupo" />
+                      <TopePreajuste
+                        label={a.label}
+                        value={p.settings.accountCupos[a.id]}
+                        topePlan={topeDePlan(p.settings.accountPlans[a.id])}
+                        onPick={(tope) => save({ accountCupos: { [a.id]: tope } })}
+                      />
                       <TopeField
                         key={`${a.id}-${p.settings.accountCupos[a.id] ?? ''}`}
                         label={a.label}
@@ -452,6 +459,24 @@ function PlanField({ label, value, onCommit }: { label: string; value: string; o
         }}
       />
     </label>
+  )
+}
+
+/** Atajos sobre el tope propio: no guardan nada nuevo, solo escriben `accountCupos` con un múltiplo del tope del plan. */
+function TopePreajuste({ label, value, topePlan, onPick }: { label: string; value: number | undefined; topePlan: number | undefined; onPick(tope: number | null): void }): React.JSX.Element {
+  const actual = preajusteDe(value, topePlan)
+  const options = PREAJUSTES.map((o) => ({ ...o, disabled: o.value !== 'auto' && topePlan === undefined }))
+  return (
+    <Seg<PreajusteActual>
+      label={`Tope de ${label}`}
+      value={actual}
+      options={actual === 'personalizado' ? [...options, { value: 'personalizado', label: 'Personalizado' }] : options}
+      onPick={(p) => {
+        if (p === 'personalizado') return
+        const tope = topeDePreajuste(p, topePlan)
+        if (tope !== undefined) onPick(tope)
+      }}
+    />
   )
 }
 

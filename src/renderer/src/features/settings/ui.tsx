@@ -89,7 +89,7 @@ export function Seg<T extends string>({
 }: {
   label: string
   value: T
-  options: readonly { value: T; label: string; style?: React.CSSProperties }[]
+  options: readonly { value: T; label: string; style?: React.CSSProperties; disabled?: boolean }[]
   onPick(v: T): void
 }): React.JSX.Element {
   return (
@@ -97,7 +97,7 @@ export function Seg<T extends string>({
       {options.map((o) => {
         const on = o.value === value
         return (
-          <button key={o.value} type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1} className={on ? 'on' : ''} style={o.style} onClick={() => onPick(o.value)}>
+          <button key={o.value} type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1} className={on ? 'on' : ''} style={o.style} disabled={o.disabled} onClick={() => onPick(o.value)}>
             {o.label}
           </button>
         )
@@ -116,7 +116,8 @@ export function Slider({
   step = 1,
   format,
   onChange,
-  wide
+  wide,
+  disabled
 }: {
   id: string
   label: string
@@ -128,6 +129,7 @@ export function Slider({
   onChange(v: number): void
   /** Valor con texto («Sin límite», «8 de 14»): más ancho para que no se parta. */
   wide?: boolean
+  disabled?: boolean
 }): React.JSX.Element {
   return (
     <div className={`f-set-slider ${wide ? 'wide' : ''}`}>
@@ -138,6 +140,7 @@ export function Slider({
         max={max}
         step={step}
         value={value}
+        disabled={disabled}
         aria-label={label}
         aria-valuetext={format(value)}
         onChange={(e) => onChange(Number(e.target.value))}

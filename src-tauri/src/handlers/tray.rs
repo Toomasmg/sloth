@@ -162,6 +162,7 @@ impl Bandeja {
         if let Err(e) = self.entorno.pedir("daemon:shutdown", vec![], Duration::from_secs(5)) {
             sloth_core::logger_global::aviso(NOMBRE, &format!("no se pudo apagar el daemon: {e}"));
         }
+        self.entorno.marcar_cierre_de_la_persona();
         self.escritorio.salir();
     }
 
@@ -188,7 +189,13 @@ impl Bandeja {
         let corriendo = || *corriendo.get_or_init(|| self.terminales_corriendo(estado()));
         match decidir_cierre(a_la_bandeja, hay_bandeja, !falso("confirmQuit"), corriendo) {
             Cierre::Ocultar => self.ocultar(),
-            Cierre::Cerrar => self.escritorio.salir(),
+            Cierre::Cerrar => {
+                // Sin «Preguntar antes de cerrar» la X sale sin avisos aunque queden terminales: ahí no hubo una decisión.
+                if !falso("confirmQuit") {
+                    self.entorno.marcar_cierre_de_la_persona();
+                }
+                self.escritorio.salir();
+            }
             Cierre::Preguntar => {
                 let ocupados = resumir(estado(), &Value::Null).trabajando;
                 let respuesta = self.escritorio.preguntar(&dialogo_de_cierre(corriendo(), ocupados, !falso("keepTerminalsAlive"), hay_bandeja));
@@ -198,7 +205,10 @@ impl Bandeja {
                     self.recordar(eleccion);
                 }
                 match eleccion {
-                    Eleccion::Cerrar => self.escritorio.salir(),
+                    Eleccion::Cerrar => {
+                        self.entorno.marcar_cierre_de_la_persona();
+                        self.escritorio.salir();
+                    }
                     Eleccion::Bandeja => self.ocultar(),
                     Eleccion::Cancelar => {}
                 }
@@ -570,6 +580,7 @@ mod tests {
         p.bandeja.al_menu(Accion::AbrirPendiente);
         p.bandeja.al_menu(Accion::Salir);
         assert_eq!(p.escritorio.acciones(), ["mostrar", "salir"]);
+        assert!(!p.t.entorno.es_cierre_de_la_persona(), "«Salir» del menú no pasa por los avisos de cierre");
         assert!(p.t.eventos().iter().any(|(c, a)| c == "ui:command" && a[0] == json!({ "type": "open-pane", "id": "b" })));
     }
 
@@ -584,6 +595,7 @@ mod tests {
         p.bandeja.apagar_y_salir();
         assert_eq!(pidio(&p, "daemon:shutdown").len(), 1);
         assert_eq!(p.escritorio.acciones(), ["salir"]);
+        assert!(p.t.entorno.es_cierre_de_la_persona());
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -592,6 +604,7 @@ mod tests {
         p.bandeja.decidir_cierre();
         assert!(p.escritorio.dialogos.lock().unwrap().is_empty());
         assert_eq!(p.escritorio.acciones(), ["salir"]);
+        assert!(p.t.entorno.es_cierre_de_la_persona());
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -602,6 +615,7 @@ mod tests {
         assert_eq!(d.detalle, "Tenés 1 terminal abierta. Claude está trabajando en 1 de ellas. Siguen corriendo en segundo plano y vuelven tal cual al abrir Sloth.");
         assert_eq!(d.botones, ["Cerrar Sloth", "Ocultar en la bandeja", "Cancelar"]);
         assert!(p.escritorio.acciones().is_empty());
+        assert!(!p.t.entorno.es_cierre_de_la_persona(), "cancelar no es cerrar");
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -634,6 +648,7 @@ mod tests {
         p.bandeja.decidir_cierre();
         assert!(pidio(&p, "pty:running").is_empty());
         assert_eq!(p.escritorio.acciones(), ["salir"]);
+        assert!(!p.t.entorno.es_cierre_de_la_persona(), "sin avisos no hubo una decisión de la persona: instalar mira las terminales");
     }
 
     #[tokio::test(flavor = "multi_thread")]

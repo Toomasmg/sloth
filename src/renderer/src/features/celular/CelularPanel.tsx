@@ -244,7 +244,7 @@ export function CelularPanel({ onClose }: { onClose: () => void }): React.JSX.El
             <h3 id="f-cel-ntfy" className="f-cel-h">
               Avisos con el celu bloqueado
             </h3>
-            <FilaSwitch titulo="Avisarme por ntfy" detalle="Cuando una sesión termina, te necesita o pide permiso y Sloth no está al frente." checked={v.ntfy.encendido} onChange={(on) => void hacer('ntfy', { encendido: on })} />
+            <FilaSwitch titulo="Avisarme por ntfy" detalle="Cuando una sesión termina, te necesita o pide permiso y Sloth no está al frente. Respeta «No molestar», también el de noche (de 22:00 a 08:00): ahí los permisos no te llegan hasta que abras Sloth." checked={v.ntfy.encendido} onChange={(on) => void hacer('ntfy', { encendido: on })} />
             {v.ntfy.temaRenovado && (
               <InlineAlert tone="warning">Tu tema era corto y cualquiera podía adivinarlo: generamos uno nuevo. Suscribite a este en la app ntfy y volvé a prender los avisos.</InlineAlert>
             )}
