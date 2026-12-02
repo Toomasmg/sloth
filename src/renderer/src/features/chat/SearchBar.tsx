@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
-import { MagnifyingGlass, X } from '@phosphor-icons/react'
+import { SearchIcon, CloseIcon } from '../../icons/SlothIcons'
 import { CHAT_LIMITS, type ChatConvRef, type ChatMessage } from '../../../../shared/chat'
 import { IconButton, Input } from '../../ui'
 import { matchParts, snippet } from './message-ops'
@@ -69,10 +69,10 @@ export function SearchBar({ conv, onJump, onClose }: Props): React.JSX.Element {
           placeholder="Buscar en esta conversación"
           aria-label="Buscar en esta conversación"
           aria-controls={listId}
-          prefix={<MagnifyingGlass size={14} />}
+          prefix={<SearchIcon size={14} />}
           onChange={(e) => setQ(e.target.value)}
         />
-        <IconButton label="Cerrar búsqueda" shortcut="Esc" size="sm" icon={<X size={14} />} onClick={onClose} />
+        <IconButton label="Cerrar búsqueda" shortcut="Esc" size="sm" icon={<CloseIcon size={14} />} onClick={onClose} />
       </div>
       <div id={listId} className="f-chat-results" role="region" aria-label="Resultados" aria-live="polite">
         {err && (

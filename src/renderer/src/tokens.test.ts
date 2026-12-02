@@ -62,6 +62,8 @@ const PARES: [string, string, number][] = [
   ...TEXTO_SOBRE.flatMap((f): [string, string, number][] => [['--text', f, 4.5], ['--text-2', f, 4.5], ['--text-3', f, 4.5]]),
   ...PLACEHOLDER_SOBRE.map((f): [string, string, number] => ['--placeholder', f, 4.5]),
   ['--on-accent', '--accent', 4.5],
+  ['--on-primary', '--primary', 4.5],
+  ...ESTADO_SOBRE.map((f): [string, string, number] => ['--primary', f, 4.5]),
   ['--accent', '--bg', 4.5],
   ['--accent', '--raised', 4.5],
   ...['--accent', '--team', '--info'].flatMap((t): [string, string, number][] => ESTADO_SOBRE.map((f) => [t, f, 4.5])),
@@ -98,3 +100,73 @@ for (const [tema, base, prefijo] of [
     })
   }
 }
+
+const ACC_ORIGINAL = ['#9FEAF9', '#C4A7FF', '#F9A8D4', '#86EFAC', '#FCD34D', '#7DD3FC', '#FDBA74', '#BEF264']
+const HUE_ORIGINAL = [...ACC_ORIGINAL, '#F0ABFC', '#A5B4FC']
+const TINT_ORIGINAL: [string, string][] = [
+  ['#a9c7ff', 'rgba(138, 180, 255, 0.18)'],
+  ['#c9b8ff', 'rgba(181, 156, 255, 0.18)'],
+  ['#7fe0b9', 'rgba(95, 212, 166, 0.16)'],
+  ['#f5c77e', 'rgba(240, 180, 90, 0.16)'],
+  ['#c9cdd6', '#262b37']
+]
+const TPL_ORIGINAL: Record<string, string> = { cielo: '#8ab4ff', hoja: '#5fd4a6', lila: '#b59cff', ambar: '#f0b45a', coral: '#ff7a7a' }
+const TILE_ORIGINAL: Record<string, string> = { gris: '#a6abb8', plata: '#c9cdd6', agua: '#7fc8e8' }
+
+const rango = (n: number): number[] => Array.from({ length: n }, (_, i) => i + 1)
+const IDENTIDAD = [
+  ...rango(8).map((n) => `--acc-${n}`),
+  ...rango(10).map((n) => `--hue-${n}`),
+  ...Object.keys(TPL_ORIGINAL).map((k) => `--tpl-${k}`),
+  ...Object.keys(TILE_ORIGINAL).map((k) => `--tile-${k}`)
+]
+const FONDOS_CLAROS = ['--bg', '--surface', '--raised']
+
+test('las paletas de identidad en oscuro conservan los hex de siempre', () => {
+  const esperado: [string, string][] = [
+    ...ACC_ORIGINAL.map((h, i): [string, string] => [`--acc-${i + 1}`, h]),
+    ...HUE_ORIGINAL.map((h, i): [string, string] => [`--hue-${i + 1}`, h]),
+    ...Object.entries(TPL_ORIGINAL).map(([k, h]): [string, string] => [`--tpl-${k}`, h]),
+    ...Object.entries(TILE_ORIGINAL).map(([k, h]): [string, string] => [`--tile-${k}`, h]),
+    ...TINT_ORIGINAL.flatMap(([fg, bg], i): [string, string][] => [[`--tint-${i + 1}-fg`, fg], [`--tint-${i + 1}-bg`, bg]])
+  ]
+  assert.deepEqual(
+    esperado.filter(([n, h]) => resolver(OSCURO, n).toLowerCase() !== h.toLowerCase()).map(([n]) => n),
+    []
+  )
+})
+
+test('colores de identidad en claro: 3:1 sobre los fondos y 4,5:1 con texto claro encima', () => {
+  const fallas: string[] = []
+  for (const n of IDENTIDAD) {
+    const c = resolver(CLARO, n)
+    for (const f of FONDOS_CLAROS) {
+      const r = contraste(c, resolver(CLARO, f))
+      if (r < 3) fallas.push(`${n} sobre ${f}: ${r.toFixed(2)}`)
+    }
+    const t = contraste(c, resolver(CLARO, '--ink'))
+    if (t < 4.5) fallas.push(`${n} con --ink: ${t.toFixed(2)}`)
+  }
+  assert.deepEqual(fallas, [])
+})
+
+function mezclar(color: string, fondo: string): string {
+  const m = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/.exec(color)
+  if (!m) return color
+  const a = Number(m[4])
+  const base = rgb(fondo)
+  const sobre = [Number(m[1]), Number(m[2]), Number(m[3])].map((v, i) => Math.round(v * a + base[i]! * (1 - a)))
+  return `#${sobre.map((v) => v.toString(16).padStart(2, '0')).join('')}`
+}
+
+test('avatares de tickets en claro: texto 4,5:1 sobre su tinta mezclada con el fondo', () => {
+  const fallas: string[] = []
+  for (const n of rango(5)) {
+    for (const f of ['--surface', '--bg']) {
+      const fondo = mezclar(resolver(CLARO, `--tint-${n}-bg`), resolver(CLARO, f))
+      const r = contraste(resolver(CLARO, `--tint-${n}-fg`), fondo)
+      if (r < 4.5) fallas.push(`--tint-${n} sobre ${f}: ${r.toFixed(2)}`)
+    }
+  }
+  assert.deepEqual(fallas, [])
+})

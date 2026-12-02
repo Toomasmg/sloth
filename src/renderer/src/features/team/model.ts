@@ -80,7 +80,7 @@ export const PR_URL_RE = /^https:\/\/github\.com\/[A-Za-z0-9_.-]{1,100}\/[A-Za-z
 /** GitHub es barato: al volver a la ventana se actualiza si pasaron más de 5 min. */
 export const STALE_MS = 5 * 60_000
 
-const HUES = ['#9FEAF9', '#C4A7FF', '#F9A8D4', '#86EFAC', '#FCD34D', '#7DD3FC', '#FDBA74', '#BEF264', '#F0ABFC', '#A5B4FC']
+const HUES = Array.from({ length: 10 }, (_, i) => `var(--hue-${i + 1})`)
 export function personColor(key: string): string {
   let h = 0
   for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0

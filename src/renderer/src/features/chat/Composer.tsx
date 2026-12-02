@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { ArrowBendUpLeft, At, PaperPlaneRight, PencilSimple, Smiley, X } from '@phosphor-icons/react'
+import { ArrowBendUpLeft, At, PaperPlaneRight, Smiley } from '@phosphor-icons/react'
+import { PencilIcon, CloseIcon } from '../../icons/SlothIcons'
 import { CHAT_LIMITS, CHAT_REACTIONS, type ChatConvRef, type ChatMessage, type ChatProfile } from '../../../../shared/chat'
 import { applyMention, mentionQueryAt } from '../../../../shared/chat-text'
 import { Button, IconButton, Menu, type MenuItem } from '../../ui'
@@ -238,7 +239,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ co
       )}
       {mode.kind !== 'new' && (
         <div className="f-chat-mode">
-          {editing ? <PencilSimple size={14} aria-hidden="true" /> : <ArrowBendUpLeft size={14} aria-hidden="true" />}
+          {editing ? <PencilIcon size={14} /> : <ArrowBendUpLeft size={14} aria-hidden="true" />}
           <span className="f-chat-mode-text">
             {mode.kind === 'reply' ? (
               <>
@@ -248,7 +249,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ co
               'Editando mensaje'
             )}
           </span>
-          <IconButton label={editing ? 'Cancelar edición' : 'Cancelar respuesta'} shortcut="Esc" size="sm" icon={<X size={12} />} onClick={cancelMode} />
+          <IconButton label={editing ? 'Cancelar edición' : 'Cancelar respuesta'} shortcut="Esc" size="sm" icon={<CloseIcon size={12} />} onClick={cancelMode} />
         </div>
       )}
       {confirmDelete && (

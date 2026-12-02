@@ -1,6 +1,6 @@
 import { SidePanel } from '../../ui/SidePanel'
 import { useEffect, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
-import { ChatsCircle } from '@phosphor-icons/react'
+import { ChatIcon } from '../../icons/SlothIcons'
 import type { ChatThread } from '../../../../shared/chat'
 import { convKey } from '../../../../shared/chat'
 import { useUi } from '../host'
@@ -115,7 +115,7 @@ export function ChatDrawer(): React.JSX.Element {
         <header className="f-chat-head f-chat-head-bare">
           <CloseChatButton onClick={closeChat} />
         </header>
-        <EmptyState size="sm" as="h3" icon={<ChatsCircle size={28} />} title="Elegí una conversación" />
+        <EmptyState size="sm" as="h3" icon={<ChatIcon size={28} />} title="Elegí una conversación" />
       </>
     )
 

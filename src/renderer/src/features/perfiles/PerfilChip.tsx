@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CaretDown, Check, UsersThree } from '@phosphor-icons/react'
+import { ChevronDownIcon, CheckIcon, TeamIcon } from '../../icons/SlothIcons'
 import { Menu, type MenuItem } from '../../ui'
 import { useUi } from '../host'
 import { openSettings } from '../settings/bus'
@@ -22,7 +22,7 @@ export function PerfilChip(): React.JSX.Element | null {
       (p): MenuItem => ({
         id: p.id,
         label: p.nombre,
-        icon: p.id === payload.activo ? <Check size={14} aria-hidden="true" /> : undefined,
+        icon: p.id === payload.activo ? <CheckIcon size={14} /> : undefined,
         hint: p.id === payload.activo ? 'Activo' : undefined,
         onSelect: () => {
           if (p.id !== payload.activo) setDestinoId(p.id)
@@ -30,7 +30,7 @@ export function PerfilChip(): React.JSX.Element | null {
       })
     ),
     { type: 'separator' },
-    { id: 'administrar', label: 'Administrar perfiles…', icon: <UsersThree size={14} aria-hidden="true" />, onSelect: () => openSettings('perfiles') }
+    { id: 'administrar', label: 'Administrar perfiles…', icon: <TeamIcon size={14} />, onSelect: () => openSettings('perfiles') }
   ]
 
   return (
@@ -43,7 +43,7 @@ export function PerfilChip(): React.JSX.Element | null {
           <button {...p} className="tb-chip f-perfil-chip" aria-label={`Perfil: ${activo.nombre}. Cambiar de perfil`} title="Cambiar de perfil">
             <Avatar perfil={activo} size={22} />
             <span className="f-perfil-chip-nombre">{activo.nombre}</span>
-            <CaretDown size={10} aria-hidden="true" />
+            <ChevronDownIcon size={10} />
           </button>
         )}
       />

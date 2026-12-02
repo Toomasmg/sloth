@@ -7,8 +7,7 @@ import './styles.css'
 import './themes.css'
 import { iniciarPuenteTauri } from './tauri-bridge'
 import { WindowControls } from './layout/WindowControls'
-import { Button } from './ui/Button'
-import { EmptyState } from './ui/EmptyState'
+import { ErrorState } from './ui/ErrorState'
 import { cleanError } from './format'
 
 const quitarSplash = (): void => {
@@ -23,16 +22,7 @@ function mostrarFalloDeArranque(e: unknown): void {
   createRoot(document.getElementById('root')!).render(
     <>
       <div role="alert" style={{ display: 'flex', height: '100vh', alignItems: 'center', justifyContent: 'center' }}>
-        <EmptyState
-          size="lg"
-          title="Sloth no pudo arrancar"
-          description={cleanError(e)}
-          action={
-            <Button variant="primary" onClick={() => location.reload()}>
-              Reintentar
-            </Button>
-          }
-        />
+        <ErrorState title="Sloth no pudo arrancar" cause={cleanError(e)} onRetry={() => location.reload()} />
       </div>
       {/* La ventana no tiene marco: sin esto no habría cómo cerrarla. */}
       <WindowControls />
