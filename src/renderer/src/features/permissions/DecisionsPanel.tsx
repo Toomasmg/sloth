@@ -1,10 +1,8 @@
 import { useState } from 'react'
 import type { DecisionEntry, PermissionRule } from '../../../../shared/permissions-core'
 import { cleanError } from '../../format'
-import { Modal } from '../../Modal'
-import { removeRule, setRule, undoDecision } from './api'
-import { hhmm, usePermissionsList } from './store'
-import { updateSettings, useSettings } from '../settings/store'
+import { removeRule, setRule, undoDecision, type PermissionsList } from './api'
+import { hhmm } from './store'
 import { Button } from '../../ui'
 
 const TAG: Record<DecisionEntry['tag'], { label: string; cls: string; text: (e: DecisionEntry) => string }> = {
@@ -15,17 +13,8 @@ const TAG: Record<DecisionEntry['tag'], { label: string; cls: string; text: (e: 
   terminal: { label: 'Terminal', cls: 'muted', text: (e) => `Respondido en la terminal · ${e.label}` }
 }
 
-type Tab = 'hist' | 'rules'
-
-/**
- * Panel «Decisiones»: lo decidido hoy (con Deshacer para «Permitir siempre») y las reglas guardadas
- * (interruptor y quitar). Todo se persiste en main.
- */
-export function DecisionsPanel({ onClose }: { onClose: () => void }): React.JSX.Element {
-  const { data, error: loadError } = usePermissionsList()
-  const [tab, setTab] = useState<Tab>('hist')
-  // «No molestar» tiene una sola fuente: el ajuste de la Configuración (settings.noMolestar).
-  const noMolestar = useSettings().settings.noMolestar
+/** Historial de hoy o reglas guardadas, según `view`. Los datos los lee el cajón para no pedirlos dos veces. */
+export function DecisionsPanelBody({ view, data, loadError }: { view: 'hist' | 'rules'; data: PermissionsList | null; loadError: string | null }): React.JSX.Element {
   const [err, setErr] = useState<string | null>(null)
   const act = async (fn: () => Promise<void>): Promise<void> => {
     setErr(null)
@@ -39,40 +28,14 @@ export function DecisionsPanel({ onClose }: { onClose: () => void }): React.JSX.
   const rules = data?.rules ?? []
 
   return (
-    <Modal title="Decisiones" onClose={onClose} backdropClose className="pd-modal" headClassName="pd-head" titlesClassName="pd-title">
-      <div className="pd-tabs">
-        <div className="seg" role="group" aria-label="Vista">
-          <button type="button" aria-pressed={tab === 'hist'} onClick={() => setTab('hist')}>
-            Historial
-          </button>
-          <button type="button" aria-pressed={tab === 'rules'} onClick={() => setTab('rules')}>
-            Permitidos siempre · {rules.length}
-          </button>
-        </div>
-      </div>
-
-      <label className="pd-dnd">
-        <span className="pd-dnd-text">
-          No molestar
-          {noMolestar && <span className="pd-dnd-on">No molestar activo</span>}
-        </span>
-        <span className="switch">
-          <input
-            type="checkbox"
-            checked={noMolestar}
-            onChange={(e) => void act(() => updateSettings({ noMolestar: e.target.checked }))}
-          />
-          <span className="switch-track" aria-hidden="true" />
-        </span>
-      </label>
-
+    <>
       {(err || loadError) && (
         <p className="pd-error" role="alert">
           {err ?? loadError}
         </p>
       )}
 
-      {tab === 'hist' ? (
+      {view === 'hist' ? (
         <ol className="pd-list" aria-label="Decisiones de hoy">
           {(data?.history ?? []).map((h) => {
             const t = TAG[h.tag] ?? TAG.once
@@ -126,6 +89,6 @@ export function DecisionsPanel({ onClose }: { onClose: () => void }): React.JSX.
           {data && rules.length === 0 && <p className="pd-empty">No hay comandos permitidos siempre.</p>}
         </div>
       )}
-    </Modal>
+    </>
   )
 }

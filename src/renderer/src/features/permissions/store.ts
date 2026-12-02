@@ -2,13 +2,16 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { listPermissions, type PermissionsList } from './api'
 import { cleanError } from '../../format'
 
-/** Qué se muestra encima de la app: la revisión de pedidos (con un id inicial) o el panel de decisiones. */
+export type PermissionTab = 'pedidos' | 'reglas' | 'decisiones'
+
+/** Estado del cajón de Permisos: si está abierto, en qué pestaña y con qué pedido (solo en «pedidos»). */
 export interface PermissionUiState {
-  review: { id: string | null } | null
-  decisions: boolean
+  open: boolean
+  tab: PermissionTab
+  id: string | null
 }
 
-let uiState: PermissionUiState = { review: null, decisions: false }
+let uiState: PermissionUiState = { open: false, tab: 'pedidos', id: null }
 const uiListeners = new Set<() => void>()
 
 const setUi = (next: PermissionUiState): void => {
@@ -16,10 +19,11 @@ const setUi = (next: PermissionUiState): void => {
   uiListeners.forEach((l) => l())
 }
 
-/** Abre la revisión de pedidos. Con `id`, arranca en ese pedido. */
-export const openPermissionReview = (id?: string | null): void => setUi({ review: { id: id ?? null }, decisions: false })
-export const openPermissionDecisions = (): void => setUi({ review: null, decisions: true })
-export const closePermissionUi = (): void => setUi({ review: null, decisions: false })
+export const openPermissionDrawer = (tab: PermissionTab, id?: string | null): void => setUi({ open: true, tab, id: id ?? null })
+export const openPermissionReview = (id?: string | null): void => openPermissionDrawer('pedidos', id)
+export const openPermissionDecisions = (): void => openPermissionDrawer('decisiones')
+export const setPermissionTab = (tab: PermissionTab): void => setUi({ ...uiState, tab })
+export const closePermissionUi = (): void => setUi({ open: false, tab: 'pedidos', id: null })
 
 export function usePermissionUi(): PermissionUiState {
   return useSyncExternalStore(

@@ -1,9 +1,8 @@
 import { useEffect, lazy, Suspense } from 'react'
 import { useUi, type Command, type FeatureUi } from '../host'
-const PermissionReview = lazy(() => import('./PermissionReview').then((m) => ({ default: m.PermissionReview })))
-const DecisionsPanel = lazy(() => import('./DecisionsPanel').then((m) => ({ default: m.DecisionsPanel })))
+const PermissionDrawer = lazy(() => import('./PermissionDrawer').then((m) => ({ default: m.PermissionDrawer })))
 import { setFocusedSpace } from './api'
-import { closePermissionUi, openPermissionDecisions, openPermissionReview, usePermissionUi } from './store'
+import { closePermissionUi, openPermissionDecisions, openPermissionReview, setPermissionTab, usePermissionUi } from './store'
 import { PermissionIcon } from '../../icons/SlothIcons'
 import './permissions.css'
 
@@ -14,7 +13,7 @@ function useLive(): ReturnType<typeof useUi>['permissions'] {
   return ui.permissions.filter((p) => p.expiresAt > now && ui.workspaces.some((w) => w.id === p.workspaceId))
 }
 
-/** Chip de la barra de estado: «N pide(n) permiso», abre la revisión de pedidos (es el único chip de permisos). */
+/** Chip de la barra de estado: «N pide(n) permiso», abre el cajón en Pedidos (es el único chip de permisos). */
 const Titlebar = (): React.JSX.Element | null => {
   const live = useLive()
   if (live.length === 0) return null
@@ -32,7 +31,7 @@ const Titlebar = (): React.JSX.Element | null => {
 }
 
 /**
- * Montaje único: la revisión a pantalla completa y el panel de decisiones. Además avisa a main qué
+ * Montaje único: el cajón de Permisos. Además avisa a main qué
  * espacio está en pantalla (para no mandar avisos de Windows de lo que ya se ve).
  */
 const Global = (): React.JSX.Element | null => {
@@ -47,22 +46,23 @@ const Global = (): React.JSX.Element | null => {
   return (
     <>
       <Suspense fallback={null}>
-        {open.review && (
-          <PermissionReview
+        {open.open && (
+          <PermissionDrawer
             prompts={live}
             workspaces={ui.workspaces}
             accounts={ui.accounts}
-            initialId={open.review.id}
+            tab={open.tab}
+            initialId={open.id}
+            onTab={setPermissionTab}
             onClose={closePermissionUi}
           />
         )}
-        {open.decisions && <DecisionsPanel onClose={closePermissionUi} />}
       </Suspense>
     </>
   )
 }
 
-/** Comandos de la paleta: revisar los pedidos vivos y abrir el panel de decisiones. */
+/** Comandos de la paleta: las dos entradas abren el mismo cajón, en pestañas distintas. */
 const commands = (): Command[] => [
   {
     id: 'permissions:review',
