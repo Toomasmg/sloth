@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { chatButtonLabel, firstWords, planIncoming, planSent, RecentIds, toastText, type ChatAlertSettings } from './alerts'
 import { chatChimeSpec } from '../sound/logic'
 
-const on: ChatAlertSettings = { sounds: true, noMolestar: false, notify: { team: true, soundIn: true, soundOut: true } }
-const base = { mine: false, alreadySeen: false, windowFocused: true, viewing: false, mention: false, settings: on }
+const on: ChatAlertSettings = { sounds: true, noMolestar: false, noMolestarNoche: false, notify: { team: true, soundIn: true, soundOut: true } }
+const base = { mine: false, alreadySeen: false, windowFocused: true, viewing: false, mention: false, settings: on, minutosDelDia: 12 * 60 }
 
 test('una mención avisa aunque el aviso de equipos esté apagado, salvo No molestar', () => {
   const off = { ...on, notify: { ...on.notify, team: false } }
@@ -33,7 +33,7 @@ test('propio y repetido no hacen nada al recibir', () => {
 
 test('No molestar silencia sonido y toast', () => {
   assert.deepEqual(planIncoming({ ...base, settings: { ...on, noMolestar: true } }), { sound: null, toast: false })
-  assert.equal(planSent({ ...on, noMolestar: true }, false).sound, null)
+  assert.equal(planSent({ ...on, noMolestar: true }, false, 12 * 60).sound, null)
 })
 
 test('ajustes apagados: cada uno es independiente', () => {
@@ -43,10 +43,10 @@ test('ajustes apagados: cada uno es independiente', () => {
 })
 
 test('enviar: suena una vez y respeta su ajuste', () => {
-  assert.equal(planSent(on, false).sound, 'send')
-  assert.equal(planSent(on, true).sound, null)
-  assert.equal(planSent({ ...on, notify: { ...on.notify, soundOut: false } }, false).sound, null)
-  assert.equal(planSent({ ...on, sounds: false }, false).sound, null)
+  assert.equal(planSent(on, false, 12 * 60).sound, 'send')
+  assert.equal(planSent(on, true, 12 * 60).sound, null)
+  assert.equal(planSent({ ...on, notify: { ...on.notify, soundOut: false } }, false, 12 * 60).sound, null)
+  assert.equal(planSent({ ...on, sounds: false }, false, 12 * 60).sound, null)
 })
 
 test('RecentIds deduplica y olvida lo más viejo', () => {
@@ -87,4 +87,12 @@ test('RecentIds.clear olvida todo lo visto', () => {
   r.seen('a')
   r.clear()
   assert.equal(r.seen('a'), false)
+})
+
+test('«No molestar de noche» silencia sonido y toast de noche, mención incluida, y no de día', () => {
+  const noche = { ...on, noMolestarNoche: true }
+  assert.deepEqual(planIncoming({ ...base, mention: true, settings: noche, minutosDelDia: 23 * 60 }), { sound: null, toast: false })
+  assert.deepEqual(planIncoming({ ...base, settings: noche }), { sound: 'receive', toast: true })
+  assert.equal(planSent(noche, false, 23 * 60).sound, null)
+  assert.equal(planSent(noche, false, 12 * 60).sound, 'send')
 })

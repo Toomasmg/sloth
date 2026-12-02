@@ -161,3 +161,9 @@ export function chatChimeSpec(name: SoundName, kind: ChatChime): ChimeSpec {
   const dur = Math.min(note.dur, 0.12)
   return { notes: [{ ...note, dur }], total: dur, peak: base.peak * 0.6, attack: Math.min(base.attack, dur / 2) }
 }
+
+/** El volumen (0-100) escala el pico de cada nota; 100 deja el sonido como está diseñado. */
+export function conVolumen(spec: ChimeSpec, volume: number): ChimeSpec {
+  const v = Math.min(100, Math.max(0, Number.isFinite(volume) ? volume : 100))
+  return { ...spec, peak: spec.peak * (v / 100) }
+}
