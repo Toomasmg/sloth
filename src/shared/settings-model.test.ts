@@ -283,8 +283,8 @@ test('ui y paleta de terminal traen sus defectos', () => {
     corners: 'suaves',
     uiFont: 'inter',
     listWidth: 336,
-    labels: true,
-    watermark: true,
+    labels: false,
+    watermark: false,
     chips: 'texto',
     branch: true
   })
@@ -360,8 +360,8 @@ test('resetSection: apariencia vuelve ui a sus defectos y terminal restaura la p
   assert.equal(resetSection(s, 'terminal').terminal.palette, 'sloth')
 })
 
-test('avisos nuevos: volumen 70 y noche apagada por defecto', () => {
-  assert.equal(D.notify.volume, 70)
+test('avisos nuevos: volumen 100 y noche apagada por defecto', () => {
+  assert.equal(D.notify.volume, 100)
   assert.equal(D.noMolestarNoche, false)
 })
 
@@ -381,12 +381,12 @@ test('noMolestarNoche: booleano estricto', () => {
   for (const x of ['true', 1, null]) assert.throws(() => applyPatch(D, { noMolestarNoche: x }), /No molestar de noche/)
 })
 
-test('normalize: un archivo viejo sin las claves nuevas queda con volumen 70 y noche apagada', () => {
+test('normalize: un archivo viejo sin las claves nuevas queda con volumen 100 y noche apagada', () => {
   const s = normalize({ version: 1, sounds: true, notify: { done: false, perm: true, team: true, soundIn: true, soundOut: true } })
-  assert.deepEqual([s.notify.volume, s.notify.done, s.noMolestarNoche], [70, false, false])
+  assert.deepEqual([s.notify.volume, s.notify.done, s.noMolestarNoche], [100, false, false])
   const c = normalize({ noMolestarNoche: true, notify: { volume: 30 } })
   assert.deepEqual([c.noMolestarNoche, c.notify.volume], [true, 30])
-  assert.equal(normalize({ notify: { volume: 500 } }).notify.volume, 70)
+  assert.equal(normalize({ notify: { volume: 500 } }).notify.volume, 100)
 })
 
 test('resetSection: notif vuelve el volumen y la noche', () => {

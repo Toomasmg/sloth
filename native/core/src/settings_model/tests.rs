@@ -345,7 +345,7 @@ fn dictado_preciso_apagado_por_defecto_se_prende_con_un_parche_y_sobrevive_a_nor
 fn ui_y_paleta_de_terminal_traen_sus_defectos() {
     assert_eq!(
         d()["ui"],
-        json!({ "reduceMotion": false, "workingAnim": true, "contrast": "normal", "intensity": "normal", "corners": "suaves", "uiFont": "inter", "listWidth": 336, "labels": true, "watermark": true, "chips": "texto", "branch": true })
+        json!({ "reduceMotion": false, "workingAnim": true, "contrast": "normal", "intensity": "normal", "corners": "suaves", "uiFont": "inter", "listWidth": 336, "labels": false, "watermark": false, "chips": "texto", "branch": true })
     );
     assert_eq!(d()["terminal"]["palette"], json!("sloth"));
     assert_eq!(d()["terminal"]["copyOnSelect"], json!(false));
@@ -436,8 +436,8 @@ fn restaurar_apariencia_vuelve_ui_a_sus_defectos_y_terminal_restaura_la_paleta()
 }
 
 #[test]
-fn los_avisos_nuevos_arrancan_con_volumen_70_y_noche_apagada() {
-    assert_eq!(d()["notify"]["volume"], json!(70));
+fn los_avisos_nuevos_arrancan_con_volumen_100_y_noche_apagada() {
+    assert_eq!(d()["notify"]["volume"], json!(100));
     assert_eq!(d()["noMolestarNoche"], json!(false));
 }
 
@@ -471,12 +471,12 @@ fn no_molestar_de_noche_es_booleano_estricto() {
 #[test]
 fn un_archivo_viejo_sin_las_claves_de_avisos_normaliza_a_los_defectos() {
     let s = normalizar(&json!({ "version": 1, "sounds": true, "notify": { "done": false, "perm": true, "team": true, "soundIn": true, "soundOut": true } }));
-    assert_eq!(s["notify"]["volume"], json!(70));
+    assert_eq!(s["notify"]["volume"], json!(100), "quien ya usaba Sloth no baja de volumen sin tocar nada");
     assert_eq!(s["notify"]["done"], json!(false));
     assert_eq!(s["noMolestarNoche"], json!(false));
     let con = normalizar(&json!({ "noMolestarNoche": true, "notify": { "volume": 30 } }));
     assert_eq!((con["noMolestarNoche"].clone(), con["notify"]["volume"].clone()), (json!(true), json!(30)));
-    assert_eq!(normalizar(&json!({ "notify": { "volume": 500 } }))["notify"]["volume"], json!(70));
+    assert_eq!(normalizar(&json!({ "notify": { "volume": 500 } }))["notify"]["volume"], json!(100));
 }
 
 #[test]

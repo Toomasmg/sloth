@@ -1,8 +1,10 @@
 /* Efecto de los data-* que escribe applyToDocument (store.ts) para Configuración › Apariencia.
    Contraste e intensidad viven en tokens.css; fuente, esquinas y duraciones se pisan inline como tokens. */
 
-/* Nombres bajo los íconos del riel: apagado deja solo los íconos (el nombre sigue en aria-label y tooltip). */
+/* Nombres bajo los íconos del riel: apagado (el valor por defecto) deja solo los íconos y el nombre sigue en aria-label y
+   tooltip. Es opt-in con data-labels='on' para que no aparezcan antes de que carguen los ajustes. */
 .sl-rail-label {
+  display: none;
   font-size: var(--fs-11);
   line-height: 1;
   font-weight: 500;
@@ -11,7 +13,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-html:not([data-labels='off']) .sl-rail-btn:has(.sl-rail-label) {
+html[data-labels='on'] .sl-rail-btn:has(.sl-rail-label) {
   width: calc(var(--rail-w) - var(--s-2));
   height: var(--h-lg);
   display: flex;
@@ -20,18 +22,18 @@ html:not([data-labels='off']) .sl-rail-btn:has(.sl-rail-label) {
   justify-content: center;
   gap: var(--s-1);
 }
-html:not([data-labels='off']) .sl-rail-btn:has(.sl-rail-label).is-on::before {
+html[data-labels='on'] .sl-rail-btn:has(.sl-rail-label).is-on::before {
   left: calc(-1 * var(--s-1));
 }
-html[data-labels='off'] .sl-rail-label {
-  display: none;
+html[data-labels='on'] .sl-rail-label {
+  display: block;
 }
 
-/* Marca de agua del perezoso al pie de la lista de espacios. */
-.sl-side {
+/* Marca de agua del perezoso al pie de la lista de espacios: opt-in como los nombres del riel, y sin fotos en modo liviano. */
+html[data-watermark='on']:not([data-lite='true']) .sl-side {
   position: relative;
 }
-html:not([data-watermark='off']) .sl-side::after {
+html[data-watermark='on']:not([data-lite='true']) .sl-side::after {
   content: '';
   position: absolute;
   right: var(--s-3);
@@ -40,6 +42,7 @@ html:not([data-watermark='off']) .sl-side::after {
   height: 96px;
   background: url('../../assets/sloth-logo.png') center / contain no-repeat;
   opacity: 0.05;
+  z-index: 0;
   pointer-events: none;
 }
 
@@ -73,6 +76,9 @@ html[data-reduce-motion='true'] *::after {
 }
 html[data-reduce-motion='true'] .spin {
   animation: spin 0.9s linear infinite !important;
+}
+html[data-reduce-motion='true'] .doc-hidden .spin {
+  animation-play-state: paused !important;
 }
 html[data-reduce-motion='true'][data-working-anim='off'] .ic-working.spin {
   animation: none !important;

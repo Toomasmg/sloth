@@ -183,7 +183,7 @@ export const TERM_PALETTES: readonly TermPalette[] = ['sloth', 'clasica', 'contr
 export const SHORTCUT_IDS: readonly ShortcutId[] = ['palette', 'new', 'sidebar', 'layout', 'settings', 'chat', 'history', 'rename', 'help', 'focus1', 'focus2', 'focus3', 'focus4', 'dictado']
 
 export const UI_FONT = { min: 12, max: 16 } as const
-export const VOLUME = { min: 0, max: 100, default: 70 } as const
+export const VOLUME = { min: 0, max: 100, default: 100 } as const
 export const LIST_WIDTH = { min: 280, max: 440, step: 10, default: 336 } as const
 export const TERM_FONT = { min: 11, max: 18 } as const
 export const LINE_HEIGHT = { min: 1, max: 1.4, step: 0.05 } as const
@@ -254,8 +254,8 @@ export const DEFAULT_SETTINGS: SlothSettings = {
     corners: 'suaves',
     uiFont: 'inter',
     listWidth: LIST_WIDTH.default,
-    labels: true,
-    watermark: true,
+    labels: false,
+    watermark: false,
     chips: 'texto',
     branch: true
   },
