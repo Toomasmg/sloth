@@ -545,7 +545,7 @@ body.is-resizing-side .panes {
 }
 
 /* ---------- Cabecera del panel ---------- */
-/* Barrita de 3 px con el color de la cuenta, nombre, rama o ticket, estado, insignias, maximizar y «…».
+/* Dos líneas (nombre con rama o ticket, y cuenta · plan), píldora de estado, pedido de permiso, chips, maximizar y «…».
    El nombre es lo último que se recorta: primero se van la rama, el ticket y el texto del estado. */
 .sl-main .pane-head {
   position: relative;
@@ -574,6 +574,55 @@ body.is-resizing-side .panes {
   align-items: center;
   gap: var(--s-2);
 }
+.pane-id-col {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pane-account {
+  font-size: var(--fs-12);
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pane-focus {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pane-focus .pane-id-col {
+  flex: 1 1 auto;
+}
+.pane-focus .pane-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pane-avatar {
+  flex: none;
+  width: var(--s-5);
+  height: var(--s-5);
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-md);
+  font-size: var(--fs-12);
+  font-weight: 700;
+  color: var(--on-accent);
+  background: var(--acc);
+}
 .pane-emoji {
   flex: none;
   font-size: var(--fs-13);
@@ -583,7 +632,7 @@ body.is-resizing-side .panes {
   flex: 0 1 auto;
   min-width: min(8ch, 100%);
   font-family: var(--font-ui);
-  font-size: var(--fs-13);
+  font-size: var(--fs-15);
   font-weight: 600;
   letter-spacing: 0;
   color: var(--text);
@@ -614,7 +663,7 @@ body.is-resizing-side .panes {
   display: inline-flex;
   align-items: center;
   gap: var(--s-1);
-  height: 20px;
+  height: var(--s-5);
   padding: 0 var(--s-2);
   border-radius: var(--r-full);
   background: var(--chip-bg);
@@ -645,7 +694,57 @@ body.is-resizing-side .panes {
   color: var(--text-3);
 }
 .sl-main .pane-actions {
-  gap: 2px;
+  gap: var(--s-1);
+}
+.pane-chip {
+  flex: none;
+  height: var(--s-5);
+  padding: 0 var(--s-2);
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--chip-bg);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-12);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pane-chip:hover {
+  color: var(--text);
+}
+.pane-perm-ask {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s-2);
+}
+.pane-perm-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-12);
+  color: var(--waiting);
+}
+.pane-perm-review {
+  flex: none;
+  height: var(--s-5);
+  padding: 0 var(--s-3);
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--text);
+  color: var(--surface);
+  font-size: var(--fs-12);
+  font-weight: 600;
+  cursor: pointer;
+}
+.pane-perm-review:hover {
+  opacity: 0.9;
+}
+.sl-main .pane.focused {
+  box-shadow: 0 0 0 1px var(--accent);
 }
 /* Maximizar y «…» más discretos en reposo; plenos con el mouse en la cabecera, con foco adentro o en el panel enfocado. */
 @media (hover: hover) {
@@ -659,15 +758,16 @@ body.is-resizing-side .panes {
     opacity: 1;
   }
 }
-@container (max-width: 480px) {
-  .pane-state-detail,
-  .pane-branch {
+@container (max-width: 560px) {
+  .pane-branch,
+  .pane-perm-text {
     display: none;
   }
 }
 @container (max-width: 380px) {
   .pane-state-label,
-  .pane-id .ui-tag {
+  .pane-id .ui-tag,
+  .pane-chip {
     display: none;
   }
 }

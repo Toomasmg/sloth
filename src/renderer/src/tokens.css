@@ -30,7 +30,7 @@
   --h-sm: 28px;
   --h-md: 32px;
   --h-lg: 40px;
-  --pane-head-h: 36px;
+  --pane-head-h: 64px;
   --row-min-h: 48px;
   --side-w: 336px;
   /* Marco de la ventana: barra superior, riel de navegación y barra de estado. */
@@ -179,7 +179,7 @@ html[data-density='comfortable'] {
   --h-sm: 30px;
   --h-md: 36px;
   --h-lg: 44px;
-  --pane-head-h: 42px;
+  --pane-head-h: 64px;
   --row-min-h: 54px;
 }
 
