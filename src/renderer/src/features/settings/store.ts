@@ -99,19 +99,13 @@ function aplicarUi(el: HTMLElement, ui: UiSettings): void {
   el.dataset.chips = ui.chips
   const apagados: [string, boolean][] = [
     ['branch', ui.branch],
-    ['workingAnim', ui.workingAnim]
+    ['workingAnim', ui.workingAnim],
+    ['labels', ui.labels],
+    ['watermark', ui.watermark]
   ]
   for (const [k, on] of apagados) {
     if (on) delete el.dataset[k]
     else el.dataset[k] = 'off'
-  }
-  const prendidos: [string, boolean][] = [
-    ['labels', ui.labels],
-    ['watermark', ui.watermark]
-  ]
-  for (const [k, on] of prendidos) {
-    if (on) el.dataset[k] = 'on'
-    else delete el.dataset[k]
   }
   if (ui.reduceMotion) {
     el.dataset.reduceMotion = 'true'

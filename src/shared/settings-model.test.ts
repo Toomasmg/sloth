@@ -283,8 +283,8 @@ test('ui y paleta de terminal traen sus defectos', () => {
     corners: 'suaves',
     uiFont: 'inter',
     listWidth: 336,
-    labels: false,
-    watermark: false,
+    labels: true,
+    watermark: true,
     chips: 'texto',
     branch: true
   })

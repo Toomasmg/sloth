@@ -79,7 +79,7 @@ pub fn por_defecto() -> Objeto {
         "noMolestar": false,
         "noMolestarNoche": false,
         "notify": { "done": true, "perm": true, "team": true, "soundIn": true, "soundOut": true, "volume": 100 },
-        "ui": { "reduceMotion": false, "workingAnim": true, "contrast": "normal", "intensity": "normal", "corners": "suaves", "uiFont": "inter", "listWidth": 336, "labels": false, "watermark": false, "chips": "texto", "branch": true },
+        "ui": { "reduceMotion": false, "workingAnim": true, "contrast": "normal", "intensity": "normal", "corners": "suaves", "uiFont": "inter", "listWidth": 336, "labels": true, "watermark": true, "chips": "texto", "branch": true },
         "updateChannel": "estable",
         "installOnQuit": false,
         "lightMode": false,

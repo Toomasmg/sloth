@@ -254,8 +254,8 @@ export const DEFAULT_SETTINGS: SlothSettings = {
     corners: 'suaves',
     uiFont: 'inter',
     listWidth: LIST_WIDTH.default,
-    labels: false,
-    watermark: false,
+    labels: true,
+    watermark: true,
     chips: 'texto',
     branch: true
   },

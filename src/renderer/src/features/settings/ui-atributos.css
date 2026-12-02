@@ -1,49 +1,13 @@
 /* Efecto de los data-* que escribe applyToDocument (store.ts) para Configuración › Apariencia.
    Contraste e intensidad viven en tokens.css; fuente, esquinas y duraciones se pisan inline como tokens. */
 
-/* Nombres bajo los íconos del riel: apagado (el valor por defecto) deja solo los íconos y el nombre sigue en aria-label y
-   tooltip. Es opt-in con data-labels='on' para que no aparezcan antes de que carguen los ajustes. */
-.sl-rail-label {
+/* Nombres bajo los íconos del riel y perezoso de la lista: staging los dibuja siempre (shell.css, sidebar.css); acá solo se apagan.
+   Sin data-labels / data-watermark (antes de que carguen los ajustes) se ven, igual que hoy. */
+html[data-labels='off'] .sl-rail-lbl {
   display: none;
-  font-size: var(--fs-11);
-  line-height: 1;
-  font-weight: 500;
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
-html[data-labels='on'] .sl-rail-btn:has(.sl-rail-label) {
-  width: calc(var(--rail-w) - var(--s-2));
-  height: var(--h-lg);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--s-1);
-}
-html[data-labels='on'] .sl-rail-btn:has(.sl-rail-label).is-on::before {
-  left: calc(-1 * var(--s-1));
-}
-html[data-labels='on'] .sl-rail-label {
-  display: block;
-}
-
-/* Marca de agua del perezoso al pie de la lista de espacios: opt-in como los nombres del riel, y sin fotos en modo liviano. */
-html[data-watermark='on']:not([data-lite='true']) .sl-side {
-  position: relative;
-}
-html[data-watermark='on']:not([data-lite='true']) .sl-side::after {
-  content: '';
-  position: absolute;
-  right: var(--s-3);
-  bottom: var(--s-3);
-  width: 96px;
-  height: 96px;
-  background: url('../../assets/sloth-logo.png') center / contain no-repeat;
-  opacity: 0.05;
-  z-index: 0;
-  pointer-events: none;
+html[data-watermark='off'] .sl-side-mark {
+  display: none;
 }
 
 /* Estados de la barra superior: «solo números» deja ícono y cantidad, sin importar el ancho. */
