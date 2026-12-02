@@ -1,5 +1,6 @@
 import { memo, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
-import { ArrowBendUpLeft, ArrowClockwise, CircleNotch, Copy, DotsThree, PencilSimple, Trash, WarningCircle } from '@phosphor-icons/react'
+import { ArrowBendUpLeft } from '@phosphor-icons/react'
+import { RefreshIcon, SpinnerIcon, CopyIcon, MoreIcon, PencilIcon, TrashIcon, WarningIcon } from '../../icons/SlothIcons'
 import { CHAT_REACTIONS, type ChatMessage, type ChatReactionEmoji } from '../../../../shared/chat'
 import { IconButton, Tooltip, toast } from '../../ui'
 import { Av, LinkedText, timeLabel } from './view-utils'
@@ -45,9 +46,9 @@ const ACTION_LABEL: Record<MsgAction, string> = {
 
 const ACTION_ICON: Record<MsgAction, React.JSX.Element> = {
   reply: <ArrowBendUpLeft size={14} />,
-  copy: <Copy size={14} />,
-  edit: <PencilSimple size={14} />,
-  delete: <Trash size={14} />
+  copy: <CopyIcon size={14} />,
+  edit: <PencilIcon size={14} />,
+  delete: <TrashIcon size={14} />
 }
 
 export const MessageItem = memo(function MessageItem({ msg, mine, me, head, extras, seen, flash, onReply, onEdit, onJump }: Props): React.JSX.Element {
@@ -204,7 +205,7 @@ export const MessageItem = memo(function MessageItem({ msg, mine, me, head, extr
                 ref={moreRef}
                 label="Acciones del mensaje"
                 size="sm"
-                icon={<DotsThree size={14} weight="bold" />}
+                icon={<MoreIcon size={14} />}
                 aria-haspopup="menu"
                 aria-expanded={menuOpen}
                 aria-controls={menuOpen ? menuId : undefined}
@@ -279,16 +280,16 @@ export const MessageItem = memo(function MessageItem({ msg, mine, me, head, extr
 
         {msg.status === 'sending' && (
           <span className="f-chat-state">
-            <CircleNotch size={12} className="f-chat-spin" aria-hidden="true" />
+            <SpinnerIcon size={12} className="f-chat-spin" />
             Enviando…
           </span>
         )}
         {msg.status === 'failed' && (
           <span className="f-chat-state err">
-            <WarningCircle size={12} weight="fill" aria-hidden="true" />
+            <WarningIcon size={12} />
             No se envió ·{' '}
             <button type="button" className="f-chat-retry" onClick={() => void retrySend(msg)}>
-              <ArrowClockwise size={12} aria-hidden="true" />
+              <RefreshIcon size={12} />
               Reintentar
             </button>
           </span>

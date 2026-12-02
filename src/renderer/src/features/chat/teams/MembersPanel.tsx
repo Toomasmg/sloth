@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react'
-import { ChatCircle, Crown, ShieldCheck, SignOut, Users, UserMinus } from '@phosphor-icons/react'
+import { Crown, ShieldCheck, SignOut, UserMinus } from '@phosphor-icons/react'
+import { ChatIcon, TeamIcon } from '../../../icons/SlothIcons'
 import type { ChatMember, ChatRemoveResult, ChatSnapshot, ChatTeam, ChatThread } from '../../../../../shared/chat'
 import { Button, InlineAlert, Skeleton } from '../../../ui'
 import { useUi } from '../../host'
@@ -92,7 +93,7 @@ export function MembersPanel({
   const me = members?.find((m) => m.profile.id === meId)
 
   return (
-    <TeamModal titleId={titleId} title={`Miembros de ${team.name}`} icon={<Users size={18} weight="duotone" />} busy={busyKey !== null} onClose={onClose}>
+    <TeamModal titleId={titleId} title={`Miembros de ${team.name}`} icon={<TeamIcon size={18} />} busy={busyKey !== null} onClose={onClose}>
       {members === null ? (
         <Skeleton rows={3} label="Cargando miembros…" />
       ) : (
@@ -124,7 +125,7 @@ export function MembersPanel({
                       disabled={busyKey !== null}
                       aria-label={`Escribirle a ${m.profile.login}`}
                     >
-                      <ChatCircle size={14} aria-hidden="true" />
+                      <ChatIcon size={14} />
                       {busyKey === `dm:${m.profile.id}` ? 'Abriendo…' : 'Escribirle'}
                     </Button>
                   )}

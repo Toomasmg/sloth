@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { CircleNotch, ClipboardText, Ticket } from '@phosphor-icons/react'
+import { ClipboardText } from '@phosphor-icons/react'
+import { SpinnerIcon, TicketIcon } from '../../../icons/SlothIcons'
 import type { ChatInviteJoin, ChatInvitePreview } from '../../../../../shared/chat'
 import { esHostSupabase, inviteConfirmation } from '../../../../../shared/chat-text'
 import { Modal } from '../../../Modal'
@@ -190,7 +191,7 @@ export function JoinInvite(): React.JSX.Element {
     body = (
       <>
         <p className="f-chat-join-wait" role="status">
-          <CircleNotch size={16} className="f-chat-spin" aria-hidden="true" /> Terminá de iniciar sesión con GitHub en el navegador.
+          <SpinnerIcon size={16} className="f-chat-spin" /> Terminá de iniciar sesión con GitHub en el navegador.
         </p>
         <p className="f-chat-join-note">Apenas vuelvas, entrás a {teamLabel(phase.teamName)}. Podés cerrar esta ventana: el equipo se abre solo.</p>
       </>
@@ -208,7 +209,7 @@ export function JoinInvite(): React.JSX.Element {
   return (
     <Modal
       title="Unirme con una invitación"
-      icon={<Ticket size={18} weight="duotone" aria-hidden="true" />}
+      icon={<TicketIcon size={18} />}
       size="sm"
       locked={busy}
       onClose={closeJoinInvite}

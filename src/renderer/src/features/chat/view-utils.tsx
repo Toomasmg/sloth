@@ -1,5 +1,5 @@
 import { Fragment } from 'react'
-import { X } from '@phosphor-icons/react'
+import { CloseIcon } from '../../icons/SlothIcons'
 import { splitMentions } from '../../../../shared/chat-text'
 import { useSettings } from '../settings/store'
 
@@ -101,7 +101,7 @@ export function baseName(path: string): string {
 export function CloseChatButton({ onClick }: { onClick(): void }): React.JSX.Element {
   return (
     <button type="button" className="ui-side-x" aria-label="Cerrar chat" title="Cerrar (Esc)" onClick={onClick}>
-      <X size={14} weight="bold" aria-hidden="true" />
+      <CloseIcon size={14} />
     </button>
   )
 }

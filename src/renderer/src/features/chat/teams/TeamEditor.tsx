@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import { Camera, Check, Users } from '@phosphor-icons/react'
+import { Camera } from '@phosphor-icons/react'
+import { CheckIcon, TeamIcon } from '../../../icons/SlothIcons'
 import { CHAT_LIMITS, type ChatTeam, type ChatTeamInput } from '../../../../../shared/chat'
 import { useUi } from '../../host'
 import { cleanError } from '../../../format'
@@ -188,7 +189,7 @@ export function TeamEditor({
   const locked = !canEdit || busy || created
 
   return (
-    <TeamModal titleId={titleId} title={editing ? `Editar ${team?.name ?? 'equipo'}` : 'Nuevo equipo'} icon={<Users size={18} weight="duotone" />} busy={busy} onClose={onClose}>
+    <TeamModal titleId={titleId} title={editing ? `Editar ${team?.name ?? 'equipo'}` : 'Nuevo equipo'} icon={<TeamIcon size={18} />} busy={busy} onClose={onClose}>
       <form
         className="f-chat-team-form"
         onSubmit={(e) => {
@@ -239,7 +240,7 @@ export function TeamEditor({
           )}
           {photoMode === 'none' && (
             <p className="f-chat-team-photo-empty" aria-hidden="true">
-              <Users size={28} />
+              <TeamIcon size={28} />
             </p>
           )}
           {photoMode === 'remove' && <p className="field-help">La foto se quita al guardar.</p>}
@@ -313,7 +314,7 @@ export function TeamEditor({
                 'Guardando…'
               ) : (
                 <>
-                  <Check size={14} aria-hidden="true" /> {editing ? 'Guardar' : 'Crear equipo'}
+                  <CheckIcon size={14} /> {editing ? 'Guardar' : 'Crear equipo'}
                 </>
               )}
             </Button>
