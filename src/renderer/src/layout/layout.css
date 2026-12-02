@@ -64,7 +64,7 @@ body.is-resizing-row * {
   min-width: 96px;
   max-width: 220px;
   height: 40px;
-  padding-right: var(--s-3);
+  padding-right: var(--s-4);
   border-radius: var(--r-lg) var(--r-lg) 0 0;
   transition: background var(--t-fast) var(--ease);
 }
@@ -78,7 +78,7 @@ body.is-resizing-row * {
   --tab-state: var(--done);
 }
 .pane-tab-wrap:hover {
-  background: var(--row-hover);
+  background: var(--hv-5);
 }
 /* La activa se funde con la cabecera del panel; la barra de arriba lleva el color del estado. */
 .pane-tab-wrap.is-active {
@@ -152,8 +152,22 @@ body.is-resizing-row * {
   color: var(--text-3);
   cursor: pointer;
 }
+/* En la pestaña que no es la activa la × no ocupa lugar (el board no la dibuja): aparece encima al pasar el mouse. */
 .pane-tab-wrap:not(.is-active) .pane-tab-x {
+  position: absolute;
+  top: 50%;
+  right: var(--s-1);
+  margin: 0;
+  translate: 0 -50%;
+  background: var(--bg);
   opacity: 0;
+}
+/* En la activa el hueco entre el título y la × es el del board: 10 del gap del botón más 6 de la ×. */
+.pane-tab-wrap.is-active .pane-tab-x {
+  margin-left: 16px; /* lint-css-ok: medida del board */
+}
+.pane-tab-x svg {
+  stroke-width: 1.6;
 }
 .pane-tab-wrap:hover .pane-tab-x,
 .pane-tab-wrap:focus-within .pane-tab-x {
@@ -170,7 +184,7 @@ body.is-resizing-row * {
   justify-content: center;
   width: 36px;
   height: 36px;
-  margin: 0 0 var(--s-1) var(--s-1);
+  margin: 0 0 var(--s-1) 6px; /* lint-css-ok: medida del board */
   padding: 0;
   border: 0;
   border-radius: var(--r-8);
@@ -179,7 +193,7 @@ body.is-resizing-row * {
   cursor: pointer;
 }
 .pane-tab-new:hover {
-  background: var(--hover);
+  background: var(--hv-7);
   color: var(--text);
 }
 .pane-tab-new:focus-visible,

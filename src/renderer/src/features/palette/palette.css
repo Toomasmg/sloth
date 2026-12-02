@@ -15,7 +15,7 @@
   height: 38px;
   padding: 0 12px;
   box-sizing: border-box;
-  border: 1px solid var(--divider-strong);
+  border: 1px solid var(--ln-10);
   border-radius: var(--r-lg);
   background: var(--surface);
   color: var(--text-3);
@@ -32,6 +32,7 @@
 }
 .pal-field svg {
   flex: none;
+  stroke-width: 1.6;
 }
 
 /* .pal-field delante: en claro, `html[data-theme='light'] input` le pone fondo blanco al campo. */
@@ -48,7 +49,7 @@
   box-shadow: none;
 }
 .pal-input::placeholder {
-  color: var(--placeholder);
+  color: var(--text-3);
 }
 .pal-input:focus,
 .pal-input:hover {

@@ -146,7 +146,7 @@ export function DropFolderIcon(props: SlothIconProps) {
 export function OnePaneIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <path d="M4 7a1.5 1.5 0 0 1 1.5-1.5h13A1.5 1.5 0 0 1 20 7v10a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17z" />
+      <rect x="4" y="5" width="16" height="14" rx="2.5" />
     </Base>
   )
 }
@@ -155,8 +155,8 @@ export function OnePaneIcon(props: SlothIconProps) {
 export function TwoPanesIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <path d="M4 7a1.5 1.5 0 0 1 1.5-1.5h13A1.5 1.5 0 0 1 20 7v10a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17z" />
-      <path d="M12 5.5v13" />
+      <rect x="4" y="5" width="16" height="14" rx="2.5" />
+      <path d="M12 5v14" />
     </Base>
   )
 }
@@ -165,8 +165,8 @@ export function TwoPanesIcon(props: SlothIconProps) {
 export function ThreePanesIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <path d="M4 7a1.5 1.5 0 0 1 1.5-1.5h13A1.5 1.5 0 0 1 20 7v10a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17z" />
-      <path d="M9.33 5.5v13M14.67 5.5v13" />
+      <rect x="4" y="5" width="16" height="14" rx="2.5" />
+      <path d="M12 5v14M12 12h8" />
     </Base>
   )
 }
@@ -175,8 +175,8 @@ export function ThreePanesIcon(props: SlothIconProps) {
 export function FourPanesIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <path d="M4 7a1.5 1.5 0 0 1 1.5-1.5h13A1.5 1.5 0 0 1 20 7v10a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17z" />
-      <path d="M12 5.5v13M4 12h16" />
+      <rect x="4" y="5" width="16" height="14" rx="2.5" />
+      <path d="M12 5v14M4 12h16" />
     </Base>
   )
 }
@@ -214,9 +214,9 @@ export function EditorIcon(props: SlothIconProps) {
 export function MoreIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <circle cx="6" cy="12" r="1.5" fill="currentColor" stroke="none" />
-      <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
-      <circle cx="18" cy="12" r="1.5" fill="currentColor" stroke="none" />
+      <circle cx="5.5" cy="12" r="1.2" />
+      <circle cx="12" cy="12" r="1.2" />
+      <circle cx="18.5" cy="12" r="1.2" />
     </Base>
   )
 }
@@ -331,8 +331,7 @@ export function BranchIcon(props: SlothIconProps) {
     <Base {...props}>
       <circle cx="7" cy="5.5" r="2" />
       <circle cx="7" cy="18.5" r="2" />
-      <circle cx="17" cy="9" r="2" />
-      <path d="M7 7.5v9M17 11c0 4-10 2-10 5.5" />
+      <path d="M7 7.5v9M17 9c0 4-10 2-10 6" />
     </Base>
   )
 }
@@ -597,7 +596,7 @@ export function TrashIcon(props: SlothIconProps) {
 export function PlusIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <path d="M12 5v14M5 12h14" />
+      <path d="M12 5.5v13M5.5 12h13" />
     </Base>
   )
 }
@@ -749,8 +748,8 @@ export function ServerIcon(props: SlothIconProps) {
 export function TerminalIcon(props: SlothIconProps) {
   return (
     <Base {...props}>
-      <rect x="3" y="4.5" width="18" height="15" rx="2.4" />
-      <path d="M7 9.5l2.8 2.5L7 14.5M12.8 15h4" />
+      <rect x="3" y="4" width="18" height="16" rx="3" />
+      <path d="m7.5 9.5 3 2.5-3 2.5M12.5 14.5h4" />
     </Base>
   )
 }

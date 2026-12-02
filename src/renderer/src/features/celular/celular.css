@@ -151,6 +151,7 @@
 }
 .f-cel-estado svg {
   color: var(--done);
+  stroke-width: 1.7;
 }
 
 /* Botón de la barra (como el del chat): aparece solo con el servidor abierto; el número, si hay celus adentro. */

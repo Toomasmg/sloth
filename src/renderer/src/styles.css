@@ -696,6 +696,8 @@ textarea:disabled {
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
+  /* Los 6 px de margen de cada panel arrancan ya pegados a la barra de pestañas: el board no deja aire arriba. */
+  margin-top: -6px; /* lint-css-ok: medida del board */
 }
 .panes.is-empty .panes-area {
   display: none;

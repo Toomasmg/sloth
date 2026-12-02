@@ -21,17 +21,19 @@
   gap: var(--s-2);
   height: 36px; /* lint-css-ok: medida del board */
   padding: 0 10px 0 6px; /* lint-css-ok: medida del board */
-  border: 1px solid var(--divider-strong);
+  border: 1px solid var(--ln-10);
   border-radius: var(--r-lg);
   background: var(--surface);
   color: var(--text);
   font-size: var(--fs-13);
+  font-weight: 400;
 }
 .f-perfil-chip:hover {
   background: var(--hover);
 }
 .f-perfil-chip > svg {
   color: var(--text-3);
+  stroke-width: 1.6;
 }
 .f-perfil-chip:focus-visible {
   outline: 2px solid var(--accent);

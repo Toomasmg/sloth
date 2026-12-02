@@ -2,7 +2,7 @@ import type { AgentState } from '../../../shared/types'
 import { StateIcon } from '../StateIcon'
 import { STATE_LABEL } from '../format'
 import type { ReorderDrag } from './useReorderDrag'
-import { CloseIcon, IdleIcon, NewSpaceIcon, PermissionIcon } from '../icons/SlothIcons'
+import { CloseIcon, IdleIcon, PlusIcon, WaitingIcon } from '../icons/SlothIcons'
 import { colorTab } from './pane-head-model'
 
 export interface TabInfo {
@@ -72,7 +72,7 @@ export function TabBar({ tabs, active, drag, scope, onSelect, onHide, onClose, o
         const dropCls = drag && drag.target === t.id && drag.mode ? `drop-${drag.mode}` : ''
         const stateText = t.state ? STATE_LABEL[t.state] : 'sin estado'
         const tono = colorTab(t.state, t.perms)
-        const glyph = t.perms > 0 ? <PermissionIcon size={18} className="ic ic-waiting" /> : t.state && t.state !== 'idle' ? <StateIcon state={t.state} size={18} /> : <IdleIcon size={18} className="ic ic-idle" />
+        const glyph = t.perms > 0 ? <WaitingIcon size={18} className="ic ic-waiting" /> : t.state && t.state !== 'idle' ? <StateIcon state={t.state} size={18} /> : <IdleIcon size={18} className="ic ic-idle" />
         return (
           <span key={t.id} className={`pane-tab-wrap ${selected ? 'is-active' : ''}`} data-tono={tono}>
             <button
@@ -112,7 +112,7 @@ export function TabBar({ tabs, active, drag, scope, onSelect, onHide, onClose, o
         )
       })}
       <button type="button" className="pane-tab-new" aria-label="Nuevo espacio" title="Nuevo espacio" onClick={onNew}>
-        <NewSpaceIcon size={18} aria-hidden="true" />
+        <PlusIcon size={18} aria-hidden="true" />
       </button>
     </div>
   )

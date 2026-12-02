@@ -47,6 +47,7 @@
   /* ---------- Radios ---------- */
   --r-sm: 4px;
   --r-md: 6px;
+  --r-5: 5px;
   --r-7: 7px;
   --r-8: 8px;
   --r-9: 9px;
@@ -93,6 +94,10 @@
   /* ---------- Color: bordes ---------- */
   --divider: rgba(255, 255, 255, 0.07);
   --divider-strong: rgba(255, 255, 255, 0.12);
+  /* Alfas de borde del board que no son el divisor de 7 ni el de 12: riel (6), separadores internos (8) y chips (10). */
+  --ln-6: rgba(255, 255, 255, 0.06);
+  --ln-8: rgba(255, 255, 255, 0.08);
+  --ln-10: rgba(255, 255, 255, 0.1);
   --control-border: #6b7283;
 
   /* ---------- Color: acción y estados de Claude ---------- */
@@ -117,7 +122,21 @@
   --on-danger: #2a0a0a;
   --text-hi: #f4f5f7;
   --text-body: #d6d9e0;
+  --text-idle: #c4c9d1;
+  --waiting-text: #d9b97c;
+  --dot-sep: #4a505a;
+  --btn-ink: #12142a;
   --rail-on: rgba(255, 255, 255, 0.07);
+  /* Reacciones del board: blanco con alfa sobre cualquier fondo (pasar el mouse y apretar). */
+  --hv-5: rgba(255, 255, 255, 0.05);
+  --hv-6: rgba(255, 255, 255, 0.06);
+  --hv-7: rgba(255, 255, 255, 0.07);
+  --hv-10: rgba(255, 255, 255, 0.1);
+  --hv-12: rgba(255, 255, 255, 0.12);
+  --hv-13: rgba(255, 255, 255, 0.13);
+  --hv-16: rgba(255, 255, 255, 0.16);
+  --hv-waiting: rgba(240, 180, 90, 0.15);
+  --hv-danger: rgba(255, 138, 138, 0.2);
   --watermark-op: 0.22;
   --danger-soft: rgba(255, 138, 138, 0.14);
   --team: #b59cff;
@@ -257,6 +276,9 @@ html[data-theme='light'] {
 
   --divider: rgba(16, 22, 34, 0.08);
   --divider-strong: rgba(16, 22, 34, 0.14);
+  --ln-6: rgba(16, 22, 34, 0.07);
+  --ln-8: rgba(16, 22, 34, 0.09);
+  --ln-10: rgba(16, 22, 34, 0.11);
   --control-border: #808591;
 
   --accent: #2862d0;
@@ -275,7 +297,20 @@ html[data-theme='light'] {
   --on-danger: #ffffff;
   --text-hi: var(--text);
   --text-body: var(--text-2);
+  --text-idle: var(--text-2);
+  --waiting-text: var(--waiting);
+  --dot-sep: #b4bac6;
+  --btn-ink: var(--on-primary);
   --rail-on: rgba(16, 22, 34, 0.06);
+  --hv-5: rgba(16, 22, 34, 0.04);
+  --hv-6: rgba(16, 22, 34, 0.05);
+  --hv-7: rgba(16, 22, 34, 0.06);
+  --hv-10: rgba(16, 22, 34, 0.08);
+  --hv-12: rgba(16, 22, 34, 0.1);
+  --hv-13: rgba(16, 22, 34, 0.11);
+  --hv-16: rgba(16, 22, 34, 0.14);
+  --hv-waiting: rgba(145, 82, 7, 0.14);
+  --hv-danger: rgba(196, 47, 47, 0.16);
   --watermark-op: 0.1;
   --danger-soft: rgba(196, 47, 47, 0.12);
   --team: #6a4bd6;

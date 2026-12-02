@@ -118,11 +118,11 @@
 
 /* ---------- Paneles ---------- */
 .panes {
-  padding: 0 12px 12px;
+  padding: 0 10px 10px; /* lint-css-ok: con los 6 del margen del panel, 16 contra los bordes */
   background: var(--bg);
 }
 .terminal-host {
-  padding: 20px var(--s-4) 0 24px;
+  padding: 20px var(--s-5) 0 var(--s-5);
 }
 .xterm .xterm-scrollable-element {
   background-color: var(--term-bg) !important;

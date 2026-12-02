@@ -10,6 +10,16 @@
   background: var(--bg);
 }
 
+/* El board no fija interlineado ni espaciado de letras (todo es «normal») y su .mono solo cambia la familia: en las
+   zonas del marco se vuelve a eso, para que las cajas de texto midan lo mismo. */
+:is(.sl-top, .sl-rail, .sl-side, .sl-tabbar, .sl-main .pane-head, .sl-status) {
+  line-height: normal;
+  letter-spacing: normal;
+}
+:is(.sl-top, .sl-rail, .sl-side, .sl-tabbar, .sl-main .pane-head, .sl-status) .mono {
+  font-size: inherit;
+}
+
 /* ---------- Barra superior ---------- */
 .sl-top {
   grid-column: 1 / -1;
@@ -40,7 +50,7 @@
   align-items: center;
   justify-content: center;
   height: 100%;
-  border-right: 1px solid var(--divider);
+  border-right: 1px solid var(--ln-6);
 }
 .sl-top-left .logo-app {
   width: 36px; /* lint-css-ok: medida del board */
@@ -84,7 +94,7 @@
   flex: none;
   width: 1px;
   height: 20px; /* lint-css-ok: medida del board */
-  background: var(--divider-strong);
+  background: var(--ln-10);
 }
 .sl-top-status:not(:has(*)) + .sl-top-sep {
   display: none;
@@ -94,9 +104,9 @@
   display: flex;
   align-items: stretch;
   flex: none;
-  height: 36px; /* lint-css-ok: medida del board */
+  height: 38px; /* lint-css-ok: 36 de contenido más el borde, como el grupo del board */
   overflow: hidden;
-  border: 1px solid var(--divider-strong);
+  border: 1px solid var(--ln-10);
   border-radius: var(--r-lg);
   background: var(--surface);
 }
@@ -119,7 +129,7 @@
   cursor: pointer;
 }
 .sl-sum + .sl-sum {
-  border-left: 1px solid var(--divider);
+  border-left: 1px solid var(--ln-8);
 }
 .sl-sum.is-waiting {
   color: var(--waiting);
@@ -146,7 +156,10 @@
   color: var(--text-2);
 }
 .sl-sum:hover {
-  background: var(--hover);
+  background: var(--hv-7);
+}
+.sl-sum:active {
+  background: var(--hv-13);
 }
 .sl-sum:focus-visible,
 .sl-chat:focus-visible {
@@ -193,7 +206,7 @@
   cursor: pointer;
 }
 .sl-chat:hover {
-  background: var(--hover);
+  background: var(--hv-7);
   color: var(--text);
 }
 .sl-chat-badge {
@@ -232,7 +245,11 @@
   min-height: 0;
   padding: 12px 0; /* lint-css-ok: medida del board */
   background: var(--sunken);
-  border-right: 1px solid var(--divider);
+  border-right: 1px solid var(--ln-6);
+}
+/* Los íconos del riel llevan el trazo de .ic del board (1,5), no el escalón por tamaño. */
+.sl-rail svg {
+  stroke-width: 1.5;
 }
 .sl-rail-grow {
   flex: 1;
@@ -242,7 +259,7 @@
   width: 28px; /* lint-css-ok: medida del board */
   height: 1px;
   margin: 8px 0 10px; /* lint-css-ok: medida del board */
-  background: var(--divider-strong);
+  background: var(--ln-10);
 }
 .sl-rail-btn {
   position: relative;
@@ -277,18 +294,18 @@
   color: var(--text-2);
 }
 .sl-rail-lbl {
-  line-height: 1;
+  line-height: normal;
 }
-.sl-rail-btn:hover {
-  background: var(--hover);
+.sl-rail-btn:hover:not(.is-on) {
+  background: var(--hv-6);
   color: var(--text);
+}
+.sl-rail-btn:active:not(:disabled) {
+  background: var(--hv-12);
 }
 .sl-rail-btn:disabled {
   opacity: 0.4;
   cursor: default;
-}
-.sl-rail-btn[aria-pressed='true'] {
-  color: var(--text);
 }
 .sl-rail-btn.is-on {
   background: var(--rail-on);
@@ -486,6 +503,9 @@ body.is-resizing-side .panes {
 /* Una sola barra sobre los paneles: pestañas a la izquierda y la distribución 1‑4 a la derecha. */
 .sl-tabbar {
   flex: none;
+  /* Encima del área de paneles, que arranca 6 px adentro de la barra (styles.css): no le tapa las pestañas. */
+  position: relative;
+  z-index: var(--z-pane);
   container: sl-tabbar / inline-size;
   display: flex;
   align-items: flex-end;
@@ -493,14 +513,16 @@ body.is-resizing-side .panes {
   gap: 14px;
   height: 52px;
   min-width: 0;
-  padding: 0 var(--s-1);
+  padding: 0 6px; /* lint-css-ok: con los 10 de .panes, los 16 del board */
 }
+/* Pegado al borde de abajo de la barra, a 44 de alto como el board: el selector queda centrado en esos 44. */
 .sl-tabbar-tools {
   flex: none;
   display: flex;
   align-items: center;
-  align-self: center;
-  gap: var(--s-2);
+  align-self: flex-end;
+  height: 44px; /* lint-css-ok: medida del board */
+  gap: 14px; /* lint-css-ok: medida del board */
 }
 .sl-layout > button:focus-visible {
   outline: 2px solid var(--focus);
@@ -551,8 +573,8 @@ body.is-resizing-side .panes {
   color: var(--text-3);
   cursor: pointer;
 }
-.sl-layout > button:hover {
-  background: var(--hover);
+.sl-layout > button:hover:not([aria-pressed='true']) {
+  background: var(--hv-7);
   color: var(--text);
 }
 .sl-layout > button[aria-pressed='true'] {
@@ -692,7 +714,7 @@ body.is-resizing-side .panes {
 }
 .sl-main .pane-title {
   flex: 0 1 auto;
-  min-width: min(8ch, 100%);
+  min-width: 0;
   font-family: var(--font-ui);
   font-size: var(--fs-16);
   font-weight: 600;
@@ -702,9 +724,11 @@ body.is-resizing-side .panes {
 .pane-branch {
   display: inline-flex;
   align-items: center;
-  gap: var(--s-2);
+  gap: 6px; /* lint-css-ok: medida del board */
   min-width: 0;
   height: 22px;
+  /* El board deja entre el nombre y la rama un hueco para el glifo del espacio: con el gap de 10 suman 20. */
+  margin-left: 10px;
   padding: 0 var(--s-2);
   border-radius: var(--r-md);
   background: var(--chip-bg);
@@ -717,6 +741,7 @@ body.is-resizing-side .panes {
 }
 .pane-branch svg {
   flex: none;
+  stroke-width: 1.6;
 }
 .pane-branch-text {
   min-width: 0;
@@ -738,6 +763,21 @@ body.is-resizing-side .panes {
 }
 .pane-state .ic {
   color: currentColor;
+  stroke-width: 1.6;
+}
+/* Entre el nombre y la píldora el board pone un separador de 1×24 con 16 de aire a cada lado. */
+.sl-main .pane-head:not(.is-compact) > .pane-state {
+  position: relative;
+  margin-left: 17px; /* lint-css-ok: 16 de aire más el separador */
+}
+.sl-main .pane-head:not(.is-compact) > .pane-state::before {
+  content: '';
+  position: absolute;
+  left: -17px; /* lint-css-ok: idem */
+  top: 3px; /* lint-css-ok: 24 de alto centrado en los 30 de la píldora */
+  bottom: 3px; /* lint-css-ok: idem */
+  width: 1px;
+  background: var(--ln-10);
 }
 .pane-state.is-working {
   background: var(--working-soft);
@@ -759,7 +799,7 @@ body.is-resizing-side .panes {
   color: var(--text-3);
 }
 .sl-main .pane-actions {
-  gap: var(--s-1);
+  gap: var(--s-4);
   margin-left: auto;
 }
 /* Métricas de la cabecera («3 cambios», «3,6M hoy»): sin fondo, con ícono. */
@@ -781,6 +821,11 @@ body.is-resizing-side .panes {
   white-space: nowrap;
   cursor: pointer;
 }
+.pane-chip > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+}
 .pane-chip .mono,
 .pane-actions .f-git-badge .mono {
   font-family: var(--font-mono);
@@ -789,11 +834,19 @@ body.is-resizing-side .panes {
 .pane-chip > svg {
   color: var(--ice);
 }
+.pane-actions .f-git-badge {
+  font-weight: 400;
+}
 .pane-chip:hover,
 .pane-actions .f-git-badge:hover,
 .pane-actions .costo-chip:hover {
-  background: var(--hover);
+  background: var(--hv-7);
   color: var(--text);
+}
+.pane-chip:active,
+.pane-actions .f-git-badge:active,
+.pane-actions .costo-chip:active {
+  background: var(--hv-13);
 }
 /* El orden visual no depende de cómo los pinta cada función. */
 .pane-actions .f-git-badge {
@@ -814,11 +867,11 @@ body.is-resizing-side .panes {
 .pane-actions .dictado-btn::before {
   content: '';
   position: absolute;
-  left: -9px;
+  left: -17px; /* lint-css-ok: 16 de aire entre el separador y el micrófono, como el board */
   top: 6px;
   bottom: 6px;
   width: 1px;
-  background: var(--divider-strong);
+  background: var(--ln-10);
 }
 .pane-actions .pane-max {
   order: 6;
@@ -840,7 +893,7 @@ body.is-resizing-side .panes {
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: var(--s-3);
+  gap: var(--s-4);
 }
 .pane-perm-text {
   min-width: 0;
@@ -851,9 +904,8 @@ body.is-resizing-side .panes {
   color: var(--text-body);
 }
 .pane-perm-cmd {
-  margin-left: var(--s-2);
   padding: 2px 7px;
-  border-radius: var(--r-md);
+  border-radius: var(--r-5);
   background: color-mix(in srgb, var(--waiting) 10%, transparent);
   color: var(--waiting);
   font-family: var(--font-mono);
@@ -866,7 +918,7 @@ body.is-resizing-side .panes {
   border: 0;
   border-radius: var(--r-8);
   background: var(--text);
-  color: var(--ink);
+  color: var(--btn-ink);
   font-size: var(--fs-13);
   font-weight: 600;
   white-space: nowrap;
@@ -915,7 +967,7 @@ body.is-resizing-side .panes {
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  gap: var(--s-5);
+  gap: var(--s-3);
   min-width: 0;
   padding: 0 var(--s-4);
   overflow: hidden;
