@@ -31,8 +31,9 @@ function activarArrastre(): void {
 
 const UI_BASE = 13
 // El rediseño se midió en un board de 1920 px; al 100 % de la app se ve al 80 %, que es el tamaño de las versiones
-// anteriores y el que entra en una notebook con escala de Windows al 125 %.
-const ESCALA_DISENO = 0.8
+// anteriores y el que entra en una notebook con escala de Windows al 125 %. En los e2e (la ventana con
+// `__SLOTH_E2E__`, ver `crear_ventana` en src-tauri/src/lib.rs) va al 100 %: miden en px CSS lo que piden en px de ventana.
+const ESCALA_DISENO = '__SLOTH_E2E__' in window ? 1 : 0.8
 let zoomBase = 1
 let zoomNivel = 0
 
