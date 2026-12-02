@@ -216,7 +216,9 @@
   flex: 1 1 380px;
 }
 .f-tickets-det {
-  flex: 1.35 1 440px;
+  flex: none;
+  width: min(400px, 42%);
+  box-sizing: border-box;
   padding: 20px;
   display: flex;
   flex-direction: column;
@@ -716,6 +718,8 @@
   font-size: var(--fs-12);
   font-weight: 600;
   color: var(--text-2);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 .f-tickets-sec-head {
   display: flex;
@@ -804,6 +808,11 @@
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+}
+.f-tickets-hours-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .f-tickets-hours {
   display: flex;
