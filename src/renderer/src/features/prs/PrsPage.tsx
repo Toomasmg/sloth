@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { View } from '../../ui/View'
 import { Button, EmptyState, IconButton, InlineAlert, Menu, Segmented, Skeleton, Tag, toast } from '../../ui'
-import { ChevronDownIcon, ChevronRightIcon, MoreIcon, PullRequestIcon, RefreshIcon } from '../../icons/SlothIcons'
+import { ChevronDownIcon, MoreIcon, PullRequestIcon, RefreshIcon } from '../../icons/SlothIcons'
 import { useAhora } from '../../lib/reloj'
 import { useVisiblePolling } from '../../visibility'
 import { useUi } from '../host'
@@ -319,7 +319,7 @@ function PrItem({ pr, rebaseBlocked, canMerge, loading, onUrl, onBranch, onRebas
           label={`Mostrar u ocultar el detalle de #${pr.number}`}
           aria-expanded={abierto}
           aria-controls={detailId}
-          icon={abierto ? <ChevronDownIcon size={16} /> : <ChevronRightIcon size={16} />}
+          icon={<ChevronDownIcon size={16} className="f-prs-chev" />}
           onClick={() => setAbierto(!abierto)}
         />
         <Menu

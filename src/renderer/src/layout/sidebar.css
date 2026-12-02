@@ -445,7 +445,7 @@ html[data-theme='light'] .sl-acc {
   color: var(--working);
 }
 .sl-st-ico.is-working svg {
-  animation: sl-giro 2.4s linear infinite;
+  animation: sl-giro var(--t-spin) linear infinite;
 }
 .sl-st-ico.is-done {
   color: var(--done);

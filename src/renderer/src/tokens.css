@@ -67,6 +67,15 @@
   --shimmer-b: var(--overlay);
   /* Para salir: arranca lento y se va rápido, al revés que --ease. */
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  /* Paneles que entran desde el borde (chat, permisos, celular): más largos y más lejos que un menú. */
+  --t-panel: 280ms;
+  --slide-x: 36px;
+  /* Despliegue de la paleta de la barra superior y del panel de espacios (hoja «Estados» del diseño). */
+  --t-pop: 260ms;
+  --ease-panel: cubic-bezier(0.3, 0.7, 0.2, 1);
+  /* Giro de los íconos de «Trabajando» y latido de lo que está en vivo. */
+  --t-spin: 2400ms;
+  --t-pulse: 1200ms;
 
   /* ---------- Capas ---------- */
   --z-pane: 1;
@@ -487,5 +496,7 @@ html[data-night='true']:not([data-theme='light']) {
     --t-fast: 0ms;
     --t-med: 0ms;
     --t-exit: 0ms;
+    --t-panel: 0ms;
+    --t-pop: 0ms;
   }
 }

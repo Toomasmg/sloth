@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import type { Workspace } from '../../../../shared/types'
 import { cleanError, shortPath, STATE_LABEL } from '../../format'
 import { ChatIcon, FolderIcon, MaximizeIcon, PaletteIcon, SearchIcon, SettingsIcon, SpaceIcon, TicketIcon, UpdateIcon } from '../../icons/SlothIcons'
@@ -450,6 +451,7 @@ export function PaletteBar(): React.JSX.Element {
         {open && <kbd className="pal-hint">Esc</kbd>}
       </label>
 
+      {open && createPortal(<div className="pal-scrim" aria-hidden="true" />, document.body)}
       {open && (
         <div className="pal-pop" role="dialog" aria-label="Resultados de la búsqueda">
           {!scoped && (

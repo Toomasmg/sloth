@@ -382,13 +382,17 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .sl-body {
-    transition: grid-template-columns 0.24s var(--ease);
+    transition: grid-template-columns 0.24s var(--ease-panel);
   }
   body.is-resizing-side .sl-body {
     transition: none;
   }
+  /* Entra: el contenido espera un instante a que la columna se abra; sale: se va antes que ella. */
   .sl-side > * {
-    transition: opacity 0.24s var(--ease), transform 0.24s var(--ease);
+    transition: opacity 0.22s ease 0.06s, transform 0.24s var(--ease-panel);
+  }
+  .sl-body.no-side > .sl-side > * {
+    transition: opacity 0.14s ease, transform 0.2s ease;
   }
   .sl-body > .sl-side {
     transition: visibility 0.24s;
