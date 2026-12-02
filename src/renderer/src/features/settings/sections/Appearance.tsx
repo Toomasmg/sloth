@@ -149,7 +149,7 @@ export function AppearanceSection(): React.JSX.Element {
       </Group>
 
       <Group id="g-mov" title="Movimiento">
-        <ToggleRow title="Reducir animaciones" hint="Quita transiciones y giros." checked={ui.reduceMotion} onChange={(reduceMotion) => save({ ui: { reduceMotion } })} />
+        <ToggleRow title="Reducir animaciones" hint="Quita transiciones y animaciones; solo siguen girando los indicadores de carga." checked={ui.reduceMotion} onChange={(reduceMotion) => save({ ui: { reduceMotion } })} />
         <ToggleRow title="Animar el ícono de «Trabajando»" checked={ui.workingAnim} onChange={(workingAnim) => save({ ui: { workingAnim } })} />
       </Group>
 
