@@ -39,7 +39,7 @@ export async function prenderCelular(app: SlothApp, page: Page, ip: string, puer
   await panel.getByRole('button', { name: 'Guardar' }).first().click()
   await panel.getByRole('switch', { name: 'Ver Sloth en el celu' }).click()
   await expect(panel.getByRole('img', { name: /Código QR/ })).toBeVisible()
-  await panel.getByRole('switch', { name: 'Abrir las terminales desde el celu' }).click()
+  await panel.getByRole('radio', { name: 'Terminal', exact: true }).click()
   const clave = await emparejar(panel, `http://${ip}:${puerto}`, await claveQr(app))
   await page.keyboard.press('Escape')
   await expect(panel).toBeHidden()
