@@ -151,7 +151,7 @@ export function SettingsModal({ initialTab, onClose }: { initialTab: SettingsTab
                 {sec === 'plantillas' && <TemplatesSection />}
                 {sec === 'tickets' && <TicketsSection onClose={onClose} />}
                 {sec === 'equipo' && <TeamSection onClose={onClose} />}
-                {sec === 'updates' && <UpdatesSection />}
+                {sec === 'updates' && <UpdatesSection onClose={onClose} />}
                 {sec === 'backup' && <BackupSection onClose={onClose} />}
                 {sec === 'about' && <AboutSection onClose={onClose} />}
               </div>
