@@ -38,7 +38,7 @@ import {
   type TeamSnapshot,
   type TeamTicket
 } from './model'
-import { actividad, contarFiltros, filtrarPersonas, type FiltroEquipo } from './filtro'
+import { actividad, repartirEquipo, type FiltroEquipo } from './filtro'
 
 const FILTROS: { id: FiltroEquipo; nombre: string }[] = [
   { id: 'todas', nombre: 'Todas' },
@@ -160,9 +160,7 @@ export function TeamView(): React.JSX.Element {
             </p>
           ) : (
             <div className="f-team-pad">
-              <div role="status">
-                <Skeleton rows={5} label="Cargando…" />
-              </div>
+              <Skeleton rows={5} label="Cargando…" />
             </div>
           )}
         </div>
@@ -172,11 +170,7 @@ export function TeamView(): React.JSX.Element {
 
   const ghRunning = snap.githubRunning || busy === 'gh'
   const ticketsRunning = snap.tickets.running || busy === 'tickets'
-  const withWork = snap.people.filter((p) => !p.isBot && (p.prs.length || p.tickets.length))
-  const active = filtrarPersonas(withWork, filtro)
-  const idle = filtro === 'todas' ? snap.people.filter((p) => p.isBot || (!p.prs.length && !p.tickets.length)) : []
-  const conteos = contarFiltros(withWork)
-  const nadiePendiente = filtro !== 'todas' && !active.length && withWork.length > 0
+  const { active, idle, conteos, mostrarFiltros, nadiePendiente } = repartirEquipo(snap.people, filtro)
   const alternar = (f: FiltroEquipo): void => setFiltro((cur) => (cur === f ? 'todas' : f))
   const repoErrors = Object.entries(snap.github.errors)
   const sinRepos = !ghRunning && Boolean(snap.github.fetchedAt) && !snap.github.repos.length && !snap.github.fatal
@@ -444,7 +438,7 @@ export function TeamView(): React.JSX.Element {
             </p>
           </div>
 
-          {withWork.length > 0 && (
+          {mostrarFiltros && (
             <div className="f-team-filtros" role="radiogroup" aria-label="Qué personas ver">
               {FILTROS.map((f) => (
                 <button key={f.id} type="button" role="radio" aria-checked={filtro === f.id} onClick={() => setFiltro(f.id)}>

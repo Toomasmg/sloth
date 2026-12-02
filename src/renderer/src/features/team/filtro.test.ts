@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Person, TeamPr, TeamTicket } from './model'
-import { actividad, contarFiltros, cosasParaAtender, filtrarPersonas } from './filtro'
+import { actividad, contarFiltros, cosasParaAtender, filtrarPersonas, repartirEquipo } from './filtro'
 
 const pr = (o: Partial<TeamPr> = {}): TeamPr => ({
   repo: 'o/r',
@@ -57,4 +57,40 @@ test('la actividad prefiere el ticket en curso, después la rama, si no hay nada
   assert.equal(actividad(persona('x', { tickets: [ticket({ categoria: 'bloqueado' }), ticket({ id: 'B-2', titulo: 'Hacer' })] })), 'B-2 Hacer')
   assert.equal(actividad(persona('x', { prs: [pr({ isDraft: true, branch: 'a' }), pr({ branch: 'feat/x' })] })), 'Rama feat/x')
   assert.equal(actividad(libre), 'Sin actividad')
+})
+
+test('la actividad no muestra «Rama» vacía cuando el PR no tiene rama', () => {
+  assert.equal(actividad(persona('bot', { prs: [pr({ branch: '' })] })), 'Sin actividad')
+  assert.equal(actividad(persona('x', { prs: [pr({ branch: '' }), pr({ branch: 'feat/y', isDraft: true })] })), 'Rama feat/y')
+})
+
+const bot = persona('dependabot', { isBot: true, prs: [pr({ ci: 'fail', login: 'dependabot' })] })
+
+test('sin filtro, los bots y los que no tienen nada quedan al final', () => {
+  const r = repartirEquipo([libre, conCi, bot], 'todas')
+  assert.deepEqual(r.active, [conCi])
+  assert.deepEqual(r.idle, [libre, bot])
+  assert.equal(r.conteos.todas, 1)
+  assert.equal(r.nadiePendiente, false)
+})
+
+test('el filtro incluye los bots: el PR rojo que cuenta el resumen no desaparece', () => {
+  const r = repartirEquipo([libre, bot], 'ci')
+  assert.deepEqual(r.active, [bot])
+  assert.deepEqual(r.idle, [])
+  assert.equal(r.conteos.ci, 1)
+  assert.equal(r.nadiePendiente, false)
+})
+
+test('con un filtro sin resultados queda la salida: vacío y filtros visibles', () => {
+  const r = repartirEquipo([libre], 'ci')
+  assert.deepEqual(r.active, [])
+  assert.equal(r.nadiePendiente, true)
+  assert.equal(r.mostrarFiltros, true)
+})
+
+test('los filtros se esconden solo sin trabajo y sin filtro puesto', () => {
+  assert.equal(repartirEquipo([libre], 'todas').mostrarFiltros, false)
+  assert.equal(repartirEquipo([], 'review').mostrarFiltros, true)
+  assert.equal(repartirEquipo([conCi], 'todas').mostrarFiltros, true)
 })

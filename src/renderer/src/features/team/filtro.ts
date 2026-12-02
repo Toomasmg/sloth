@@ -29,6 +29,34 @@ export function contarFiltros(ps: Person[]): Record<FiltroEquipo, number> {
 export function actividad(p: Person): string {
   const t = p.tickets.find((x) => x.categoria === 'en_curso')
   if (t) return `${t.id} ${t.titulo}`
-  const r = p.prs.find((x) => !x.isDraft) ?? p.prs[0]
+  const r = p.prs.find((x) => !x.isDraft && x.branch) ?? p.prs.find((x) => x.branch)
   return r ? `Rama ${r.branch}` : 'Sin actividad'
+}
+
+export interface ReparticionEquipo {
+  active: Person[]
+  idle: Person[]
+  conteos: Record<FiltroEquipo, number>
+  mostrarFiltros: boolean
+  nadiePendiente: boolean
+}
+
+const conTrabajo = (p: Person): boolean => p.prs.length > 0 || p.tickets.length > 0
+
+/**
+ * Los filtros miran a todos los que tienen trabajo, bots incluidos: son el mismo universo que cuentan los
+ * totales del resumen. Sin filtro, los bots y los que no tienen nada van al final.
+ */
+export function repartirEquipo(people: Person[], f: FiltroEquipo): ReparticionEquipo {
+  const universo = people.filter(conTrabajo)
+  const humanos = universo.filter((p) => !p.isBot)
+  const active = f === 'todas' ? humanos : filtrarPersonas(universo, f)
+  const idle = f === 'todas' ? people.filter((p) => p.isBot || !conTrabajo(p)) : []
+  return {
+    active,
+    idle,
+    conteos: { ...contarFiltros(universo), todas: humanos.length },
+    mostrarFiltros: universo.length > 0 || f !== 'todas',
+    nadiePendiente: f !== 'todas' && active.length === 0
+  }
 }
