@@ -1,5 +1,23 @@
 import { useSettings } from '../store'
-import { ACCENTS, DENSITIES, UI_FONT, type AccentChoice, type Density, type ThemeChoice } from '../../../../../shared/settings-model'
+import {
+  ACCENTS,
+  DENSITIES,
+  LIST_WIDTH,
+  UI_CHIPS,
+  UI_CONTRASTS,
+  UI_CORNERS,
+  UI_FACES,
+  UI_FONT,
+  UI_INTENSITIES,
+  type AccentChoice,
+  type Density,
+  type ThemeChoice,
+  type UiChips,
+  type UiContrast,
+  type UiCorners,
+  type UiFace,
+  type UiIntensity
+} from '../../../../../shared/settings-model'
 import { Group, Row, Slider, ToggleRow, useSave, SectionHint } from '../ui'
 import { Segmented } from '../../../ui'
 /* ---------- Apariencia ---------- */
@@ -15,13 +33,21 @@ const ACCENT_HEX: Record<AccentChoice, { name: string; css: string }> = {
   cielo: { name: 'Cielo', css: 'var(--tpl-cielo)' },
   hoja: { name: 'Hoja', css: 'var(--tpl-hoja)' },
   lila: { name: 'Lila', css: 'var(--tpl-lila)' },
-  ambar: { name: 'Ámbar', css: 'var(--tpl-ambar)' }
+  ambar: { name: 'Ámbar', css: 'var(--tpl-ambar)' },
+  hielo: { name: 'Hielo (marca)', css: '#9FEAF9' }
 }
+
+const INTENSITY_LABEL: Record<UiIntensity, string> = { suave: 'Suave', normal: 'Normal', fuerte: 'Fuerte' }
+const CONTRAST_LABEL: Record<UiContrast, string> = { normal: 'Normal', alto: 'Alto' }
+const CORNERS_LABEL: Record<UiCorners, string> = { cuadradas: 'Cuadradas', suaves: 'Suaves', redondas: 'Redondas' }
+const FACE_LABEL: Record<UiFace, string> = { inter: 'Inter', sistema: 'Del sistema', mono: 'JetBrains Mono' }
+const CHIPS_LABEL: Record<UiChips, string> = { texto: 'Con texto', numeros: 'Solo números' }
 
 export function AppearanceSection(): React.JSX.Element {
   const p = useSettings()
   const s = p.settings
   const save = useSave()
+  const ui = s.ui
   return (
     <>
       <section className="f-set-group" aria-labelledby="a-te">
@@ -62,6 +88,12 @@ export function AppearanceSection(): React.JSX.Element {
           })}
         </div>
         <SectionHint>Color de acento: se usa en botones, foco y selección.</SectionHint>
+        <Row title="Intensidad del acento" hint="Qué tan fuerte se ven los fondos con color.">
+          <Segmented<UiIntensity> aria-label="Intensidad del acento" value={ui.intensity} options={UI_INTENSITIES.map((v) => ({ value: v, label: INTENSITY_LABEL[v] }))} onChange={(intensity) => save({ ui: { intensity } })} />
+        </Row>
+        <Row title="Contraste" hint="Bordes y textos más marcados.">
+          <Segmented<UiContrast> aria-label="Contraste" value={ui.contrast} options={UI_CONTRASTS.map((v) => ({ value: v, label: CONTRAST_LABEL[v] }))} onChange={(contrast) => save({ ui: { contrast } })} />
+        </Row>
       </Group>
 
       <Group id="g-de" title="Densidad y tamaño">
@@ -84,9 +116,41 @@ export function AppearanceSection(): React.JSX.Element {
             onChange={(uiFontSize) => save({ uiFontSize })}
           />
         </Row>
+        <Row title="Fuente de la interfaz">
+          <Segmented<UiFace> aria-label="Fuente de la interfaz" value={ui.uiFont} options={UI_FACES.map((v) => ({ value: v, label: FACE_LABEL[v] }))} onChange={(uiFont) => save({ ui: { uiFont } })} />
+        </Row>
+        <Row title="Esquinas" hint="Qué tan redondeados son botones y tarjetas.">
+          <Segmented<UiCorners> aria-label="Esquinas" value={ui.corners} options={UI_CORNERS.map((v) => ({ value: v, label: CORNERS_LABEL[v] }))} onChange={(corners) => save({ ui: { corners } })} />
+        </Row>
         <div className="f-set-preview" style={{ fontSize: `${s.uiFontSize}px` }}>
           Así se ve el texto: «Front · filtros de tickets» está trabajando.
         </div>
+      </Group>
+
+      <Group id="g-pan" title="Paneles y barras">
+        <Row title={<label htmlFor="f-set-listw">Ancho de la lista de espacios</label>}>
+          <Slider
+            id="f-set-listw"
+            label="Ancho de la lista de espacios"
+            value={ui.listWidth}
+            min={LIST_WIDTH.min}
+            max={LIST_WIDTH.max}
+            step={LIST_WIDTH.step}
+            format={(v) => `${v} px`}
+            onChange={(listWidth) => save({ ui: { listWidth } })}
+          />
+        </Row>
+        <ToggleRow title="Nombres bajo los íconos de la columna lateral" hint="Apagado deja solo los íconos." checked={ui.labels} onChange={(labels) => save({ ui: { labels } })} />
+        <ToggleRow title="Perezoso de fondo en la lista de espacios" checked={ui.watermark} onChange={(watermark) => save({ ui: { watermark } })} />
+        <Row title="Estados de la barra superior" hint="«Solo números» ahorra lugar en ventanas angostas.">
+          <Segmented<UiChips> aria-label="Estados de la barra superior" value={ui.chips} options={UI_CHIPS.map((v) => ({ value: v, label: CHIPS_LABEL[v] }))} onChange={(chips) => save({ ui: { chips } })} />
+        </Row>
+        <ToggleRow title="Mostrar la rama en el encabezado de cada sesión" checked={ui.branch} onChange={(branch) => save({ ui: { branch } })} />
+      </Group>
+
+      <Group id="g-mov" title="Movimiento">
+        <ToggleRow title="Reducir animaciones" hint="Quita transiciones y giros." checked={ui.reduceMotion} onChange={(reduceMotion) => save({ ui: { reduceMotion } })} />
+        <ToggleRow title="Animar el ícono de «Trabajando»" checked={ui.workingAnim} onChange={(workingAnim) => save({ ui: { workingAnim } })} />
       </Group>
 
       <Group id="g-lite" title="Rendimiento">

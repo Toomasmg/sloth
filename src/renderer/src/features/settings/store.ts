@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import type { ITheme } from '@xterm/xterm'
 import { api } from '../../api'
 import { accountColor } from '../../format'
+import { FUENTES_UI, RADIOS, SIN_MOVIMIENTO, ansiDe } from './apariencia'
 import {
   DEFAULT_SETTINGS,
   SCROLLBACK,
@@ -12,7 +13,8 @@ import {
   type ShortcutId,
   type SlothSettings,
   type TerminalSettings,
-  type NotifySettings
+  type NotifySettings,
+  type UiSettings
 } from '../../../../shared/settings-model'
 
 /**
@@ -81,7 +83,37 @@ export function applyToDocument(p: SettingsPayload): void {
   if (p.settings.lightMode) el.dataset.lite = 'true'
   else delete el.dataset.lite
   el.style.setProperty('--ui-font-size', `${p.settings.uiFontSize}px`)
+  aplicarUi(el, p.settings.ui)
   el.style.colorScheme = p.dark ? 'dark' : 'light'
+}
+
+const PROPS_UI = ['--font-ui', '--list-width', ...Object.keys(SIN_MOVIMIENTO), ...Object.keys(RADIOS.redondas ?? {})]
+
+/** Contraste, intensidad y esquinas van como data-*; fuente, radios y duraciones pisan los tokens de tokens.css. */
+function aplicarUi(el: HTMLElement, ui: UiSettings): void {
+  for (const k of PROPS_UI) el.style.removeProperty(k)
+  el.dataset.contrast = ui.contrast
+  el.dataset.intensity = ui.intensity
+  el.dataset.corners = ui.corners
+  el.dataset.chips = ui.chips
+  const apagados: [string, boolean][] = [
+    ['labels', ui.labels],
+    ['watermark', ui.watermark],
+    ['branch', ui.branch],
+    ['workingAnim', ui.workingAnim]
+  ]
+  for (const [k, on] of apagados) {
+    if (on) delete el.dataset[k]
+    else el.dataset[k] = 'off'
+  }
+  if (ui.reduceMotion) {
+    el.dataset.reduceMotion = 'true'
+    for (const [k, v] of Object.entries(SIN_MOVIMIENTO)) el.style.setProperty(k, v)
+  } else delete el.dataset.reduceMotion
+  const fuente = FUENTES_UI[ui.uiFont]
+  if (fuente) el.style.setProperty('--font-ui', fuente)
+  for (const [k, v] of Object.entries(RADIOS[ui.corners] ?? {})) el.style.setProperty(k, v)
+  el.style.setProperty('--list-width', `${ui.listWidth}px`)
 }
 
 let started = false
@@ -102,10 +134,11 @@ export async function initSettings(): Promise<void> {
   await Promise.race([fresh, new Promise((r) => setTimeout(r, 700))])
 }
 
-/** Cambio parcial. Los mapas (terminal, notify) se fusionan; accountColors y shortcuts: null quita. */
-export type SettingsPatch = Partial<Omit<SlothSettings, 'terminal' | 'accountColors' | 'accountPlans' | 'accountCupos' | 'notify' | 'shortcuts'>> & {
+/** Cambio parcial. Los mapas (terminal, notify, ui) se fusionan; accountColors y shortcuts: null quita. */
+export type SettingsPatch = Partial<Omit<SlothSettings, 'terminal' | 'accountColors' | 'accountPlans' | 'accountCupos' | 'notify' | 'ui' | 'shortcuts'>> & {
   terminal?: Partial<TerminalSettings>
   notify?: Partial<NotifySettings>
+  ui?: Partial<UiSettings>
   accountPlans?: Record<string, string | null>
   accountCupos?: Record<string, number | null>
   accountColors?: Record<string, string | null>
@@ -116,10 +149,11 @@ export type SettingsPatch = Partial<Omit<SlothSettings, 'terminal' | 'accountCol
 export async function updateSettings(patch: SettingsPatch): Promise<void> {
   const prev = state
   const s = cloneSettings(prev.settings)
-  const { terminal, accountColors, accountPlans, accountCupos, notify, shortcuts, ...rest } = patch
+  const { terminal, accountColors, accountPlans, accountCupos, notify, ui, shortcuts, ...rest } = patch
   Object.assign(s, rest)
   if (terminal) Object.assign(s.terminal, terminal)
   if (notify) Object.assign(s.notify, notify)
+  if (ui) Object.assign(s.ui, ui)
   if (accountColors)
     for (const [id, c] of Object.entries(accountColors)) {
       if (c === null) delete s.accountColors[id]
@@ -261,6 +295,8 @@ export interface TermOptions {
   minimumContrastRatio: number
   /** Líneas de historial de cada terminal. */
   scrollback: number
+  /** Copiar al soltar el mouse con texto seleccionado (lo aplica TerminalView). */
+  copyOnSelect: boolean
 }
 
 /**
@@ -279,11 +315,12 @@ function themeToken(name: string, dark: boolean): string | undefined {
  * El tema de xterm sale de los tokens del tema aplicado (--term-*, y el acento para el cursor), así que
  * cambia con el tema y con el color de acento. Los ANSI quedan como la paleta de arriba.
  */
-function termTheme(dark: boolean): ITheme {
+function termTheme(dark: boolean, palette: TerminalSettings['palette']): ITheme {
   const base = dark ? TERM_THEME_DARK : TERM_THEME_LIGHT
   const background = themeToken('--term-bg', dark) ?? base.background
   return {
     ...base,
+    ...ansiDe(palette, dark),
     background,
     foreground: themeToken('--term-fg', dark) ?? base.foreground,
     cursor: themeToken('--accent', dark) ?? themeToken('--term-cursor', dark) ?? base.cursor,
@@ -300,10 +337,11 @@ export function termOptions(p: SettingsPayload = state): TermOptions {
     lineHeight: t.lineHeight,
     cursorStyle: CURSOR[t.cursorStyle],
     cursorBlink: t.cursorBlink,
-    theme: termTheme(p.dark),
-    minimumContrastRatio: p.dark ? 1 : 4.5,
+    theme: termTheme(p.dark, t.palette),
+    minimumContrastRatio: t.palette === 'contraste' ? 7 : p.dark ? 1 : 4.5,
     // En modo liviano, el historial de cada terminal es el mínimo.
-    scrollback: p.settings.lightMode ? SCROLLBACK.min : t.scrollback
+    scrollback: p.settings.lightMode ? SCROLLBACK.min : t.scrollback,
+    copyOnSelect: t.copyOnSelect
   }
 }
 

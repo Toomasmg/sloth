@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  ACCENTS,
   ACCOUNT_PALETTE,
   applyPatch,
   canonicalCombo,
@@ -268,4 +269,90 @@ test('dictadoPreciso: apagado por defecto, se prende con un patch y sobrevive a 
   assert.equal(normalize(JSON.parse(JSON.stringify(s))).terminal.dictadoPreciso, true)
   assert.equal(normalize({ terminal: { fontSize: 14 } }).terminal.dictadoPreciso, false)
   assert.throws(() => applyPatch(DEFAULT_SETTINGS, { terminal: { dictadoPreciso: 'sí' } }))
+})
+
+test('ui y paleta de terminal traen sus defectos', () => {
+  assert.deepEqual(DEFAULT_SETTINGS.ui, {
+    reduceMotion: false,
+    workingAnim: true,
+    contrast: 'normal',
+    intensity: 'normal',
+    corners: 'suaves',
+    uiFont: 'inter',
+    listWidth: 336,
+    labels: true,
+    watermark: true,
+    chips: 'texto',
+    branch: true
+  })
+  assert.equal(DEFAULT_SETTINGS.terminal.palette, 'sloth')
+  assert.equal(DEFAULT_SETTINGS.terminal.copyOnSelect, false)
+})
+
+test('applyPatch: ui fusiona campo por campo', () => {
+  const s = applyPatch(D, { ui: { corners: 'redondas' } })
+  assert.deepEqual(s.ui, { ...D.ui, corners: 'redondas' })
+  const t = applyPatch(s, { ui: { listWidth: 440, chips: 'numeros', reduceMotion: true } })
+  assert.deepEqual([t.ui.corners, t.ui.listWidth, t.ui.chips, t.ui.reduceMotion], ['redondas', 440, 'numeros', true])
+})
+
+test('applyPatch rechaza ui y terminal nuevos fuera de lista o de rango, sin mutar', () => {
+  const antes = JSON.stringify(D)
+  const malos: unknown[] = [
+    { ui: { contrast: 'x' } },
+    { ui: { contrast: 'suave' } },
+    { ui: { intensity: 1 } },
+    { ui: { uiFont: 'Comic Sans' } },
+    { ui: { chips: true } },
+    { ui: { listWidth: 279 } },
+    { ui: { listWidth: 441 } },
+    { ui: { listWidth: 300.5 } },
+    { ui: { listWidth: '300' } },
+    { ui: { labels: 'sí' } },
+    { ui: { foo: 1 } },
+    { ui: 1 },
+    { ui: [] },
+    { terminal: { palette: 'x' } },
+    { terminal: { copyOnSelect: 'sí' } },
+    { ui: { corners: 'redondas', listWidth: 100 } }
+  ]
+  for (const p of malos) assert.throws(() => applyPatch(D, p), JSON.stringify(p))
+  assert.throws(() => applyPatch(D, { ui: { foo: 1 } }), /ui\.foo/)
+  assert.throws(() => applyPatch(D, { ui: { listWidth: 100 } }), /280/)
+  assert.equal(JSON.stringify(D), antes)
+})
+
+test('el acento hielo es válido', () => {
+  assert.equal(applyPatch(D, { accent: 'hielo' }).accent, 'hielo')
+  assert.ok(ACCENTS.includes('hielo'))
+  assert.throws(() => applyPatch(D, { accent: 'rosa' }))
+})
+
+test('terminal acepta paleta y copiar al seleccionar', () => {
+  const s = applyPatch(D, { terminal: { palette: 'contraste', copyOnSelect: true } })
+  assert.deepEqual([s.terminal.palette, s.terminal.copyOnSelect, s.terminal.fontSize], ['contraste', true, D.terminal.fontSize])
+})
+
+test('normalize: un archivo viejo sin ui completa los defectos y conserva lo válido', () => {
+  const s = normalize({ version: 1, theme: 'claro', accent: 'lila', terminal: { fontSize: 14, shell: 'Git Bash' }, notify: { done: false } })
+  assert.deepEqual(s.ui, D.ui)
+  assert.equal(s.terminal.palette, 'sloth')
+  assert.equal(s.terminal.copyOnSelect, false)
+  assert.deepEqual([s.theme, s.accent, s.terminal.fontSize, s.notify.done], ['claro', 'lila', 14, false])
+})
+
+test('normalize: ui descarta solo el campo inválido', () => {
+  const s = normalize({ ui: { corners: 'redondas', contrast: 'x', listWidth: 9999, branch: false, futura: 1 }, terminal: { palette: 'clasica', copyOnSelect: 3 } })
+  assert.deepEqual([s.ui.corners, s.ui.contrast, s.ui.listWidth, s.ui.branch], ['redondas', 'normal', 336, false])
+  assert.ok(!('futura' in s.ui))
+  assert.deepEqual([s.terminal.palette, s.terminal.copyOnSelect], ['clasica', false])
+})
+
+test('resetSection: apariencia vuelve ui a sus defectos y terminal restaura la paleta', () => {
+  const s = applyPatch(D, { ui: { corners: 'redondas', reduceMotion: true }, terminal: { palette: 'clasica' }, accent: 'hielo' })
+  const a = resetSection(s, 'apariencia')
+  assert.deepEqual(a.ui, D.ui)
+  assert.equal(a.accent, 'cielo')
+  assert.equal(a.terminal.palette, 'clasica')
+  assert.equal(resetSection(s, 'terminal').terminal.palette, 'sloth')
 })

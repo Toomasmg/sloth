@@ -91,7 +91,7 @@ for (const [tema, base, prefijo] of [
   ['oscuro', OSCURO, 'html'],
   ['claro', CLARO, "html[data-theme='light']"]
 ] as const) {
-  for (const nombre of ['cielo', 'hoja', 'lila', 'ambar']) {
+  for (const nombre of ['cielo', 'hoja', 'lila', 'ambar', 'hielo']) {
     test(`contraste AA del acento ${nombre} (${tema})`, () => {
       const t = new Map([...base, ...bloque(`${prefijo}[data-accent='${nombre}']`)])
       const a = resolver(t, '--accent')

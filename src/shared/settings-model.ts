@@ -9,11 +9,17 @@ export type ThemeChoice = 'oscuro' | 'noche' | 'claro' | 'sistema'
 export type Density = 'compacta' | 'cómoda'
 export type TermFont = 'JetBrains Mono' | 'Cascadia Code' | 'Consolas'
 export type CursorShape = 'barra' | 'bloque' | 'subrayado'
-export type AccentChoice = 'cielo' | 'hoja' | 'lila' | 'ambar'
+export type AccentChoice = 'cielo' | 'hoja' | 'lila' | 'ambar' | 'hielo'
 export type ShellChoice = 'PowerShell 7' | 'Windows PowerShell' | 'Git Bash' | 'Símbolo del sistema'
 export type EditorChoice = 'VS Code' | 'Cursor' | 'Windsurf' | 'Bloc de notas'
 export type SoundName = 'Gota' | 'Campana suave' | 'Clic'
 export type UpdateChannel = 'estable' | 'beta'
+export type UiContrast = 'normal' | 'alto'
+export type UiIntensity = 'suave' | 'normal' | 'fuerte'
+export type UiCorners = 'cuadradas' | 'suaves' | 'redondas'
+export type UiFace = 'inter' | 'sistema' | 'mono'
+export type UiChips = 'texto' | 'numeros'
+export type TermPalette = 'sloth' | 'clasica' | 'contraste'
 /** Atajos que se pueden cambiar (ids estables: los usa shortcuts.ts y el main los guarda tal cual). */
 export type ShortcutId = 'palette' | 'new' | 'sidebar' | 'layout' | 'settings' | 'chat' | 'history' | 'rename' | 'help' | 'focus1' | 'focus2' | 'focus3' | 'focus4' | 'dictado'
 
@@ -29,6 +35,31 @@ export interface TerminalSettings {
   scrollback: number
   /** Dictado con el modelo grande (turbo): más preciso, pero tarda bastante más en transcribir. */
   dictadoPreciso: boolean
+  palette: TermPalette
+  /** Al soltar el mouse con texto seleccionado, se copia solo al portapapeles. */
+  copyOnSelect: boolean
+}
+
+/** Retoques visuales de la interfaz. Los aplica features/settings/store.ts como atributos del <html>. */
+export interface UiSettings {
+  /** Quita transiciones y giros. */
+  reduceMotion: boolean
+  /** Anima el ícono de «Trabajando». */
+  workingAnim: boolean
+  contrast: UiContrast
+  /** Qué tan fuertes se ven los fondos con el color de acento. */
+  intensity: UiIntensity
+  corners: UiCorners
+  uiFont: UiFace
+  /** Ancho de la lista de espacios, en px. */
+  listWidth: number
+  /** Nombres bajo los íconos de la columna lateral. */
+  labels: boolean
+  /** Perezoso de fondo en la lista de espacios. */
+  watermark: boolean
+  chips: UiChips
+  /** Rama en el encabezado de cada sesión. */
+  branch: boolean
 }
 
 /** Qué avisa Sloth. «No molestar» es `SlothSettings.noMolestar`. */
@@ -100,6 +131,7 @@ export interface SlothSettings {
   /** «No molestar»: silencia sonidos y avisos hasta que se apague. Lo lee también el paquete de permisos. */
   noMolestar: boolean
   notify: NotifySettings
+  ui: UiSettings
   /** Canal del updater: estable (recomendado) o beta. */
   updateChannel: UpdateChannel
   /**
@@ -131,14 +163,21 @@ export const MAX_PLAN = 20
 export const DENSITIES: readonly Density[] = ['compacta', 'cómoda']
 export const TERM_FONTS: readonly TermFont[] = ['JetBrains Mono', 'Cascadia Code', 'Consolas']
 export const CURSORS: readonly CursorShape[] = ['barra', 'bloque', 'subrayado']
-export const ACCENTS: readonly AccentChoice[] = ['cielo', 'hoja', 'lila', 'ambar']
+export const ACCENTS: readonly AccentChoice[] = ['cielo', 'hoja', 'lila', 'ambar', 'hielo']
 export const SHELLS: readonly ShellChoice[] = ['PowerShell 7', 'Windows PowerShell', 'Git Bash', 'Símbolo del sistema']
 export const EDITORS: readonly EditorChoice[] = ['VS Code', 'Cursor', 'Windsurf', 'Bloc de notas']
 export const SOUND_NAMES: readonly SoundName[] = ['Gota', 'Campana suave', 'Clic']
 export const UPDATE_CHANNELS: readonly UpdateChannel[] = ['estable', 'beta']
+export const UI_CONTRASTS: readonly UiContrast[] = ['normal', 'alto']
+export const UI_INTENSITIES: readonly UiIntensity[] = ['suave', 'normal', 'fuerte']
+export const UI_CORNERS: readonly UiCorners[] = ['cuadradas', 'suaves', 'redondas']
+export const UI_FACES: readonly UiFace[] = ['inter', 'sistema', 'mono']
+export const UI_CHIPS: readonly UiChips[] = ['texto', 'numeros']
+export const TERM_PALETTES: readonly TermPalette[] = ['sloth', 'clasica', 'contraste']
 export const SHORTCUT_IDS: readonly ShortcutId[] = ['palette', 'new', 'sidebar', 'layout', 'settings', 'chat', 'history', 'rename', 'help', 'focus1', 'focus2', 'focus3', 'focus4', 'dictado']
 
 export const UI_FONT = { min: 12, max: 16 } as const
+export const LIST_WIDTH = { min: 280, max: 440, step: 10, default: 336 } as const
 export const TERM_FONT = { min: 11, max: 18 } as const
 export const LINE_HEIGHT = { min: 1, max: 1.4, step: 0.05 } as const
 export const SCROLLBACK = { min: 1000, max: 20000, step: 500, default: 5000 } as const
@@ -180,7 +219,9 @@ export const DEFAULT_SETTINGS: SlothSettings = {
     cursorBlink: true,
     shell: 'PowerShell 7',
     scrollback: SCROLLBACK.default,
-    dictadoPreciso: false
+    dictadoPreciso: false,
+    palette: 'sloth',
+    copyOnSelect: false
   },
   accountColors: {},
   accountPlans: {},
@@ -197,6 +238,19 @@ export const DEFAULT_SETTINGS: SlothSettings = {
   soundName: 'Gota',
   noMolestar: false,
   notify: { done: true, perm: true, team: true, soundIn: true, soundOut: true },
+  ui: {
+    reduceMotion: false,
+    workingAnim: true,
+    contrast: 'normal',
+    intensity: 'normal',
+    corners: 'suaves',
+    uiFont: 'inter',
+    listWidth: LIST_WIDTH.default,
+    labels: true,
+    watermark: true,
+    chips: 'texto',
+    branch: true
+  },
   updateChannel: 'estable',
   lightMode: false,
   shortcuts: {},
@@ -214,6 +268,7 @@ export const cloneSettings = (s: SlothSettings): SlothSettings => ({
   accountPlans: { ...s.accountPlans },
   accountCupos: { ...s.accountCupos },
   notify: { ...s.notify },
+  ui: { ...s.ui },
   shortcuts: { ...s.shortcuts },
   rendimiento: { ...s.rendimiento, enchufada: { ...s.rendimiento.enchufada }, bateria: { ...s.rendimiento.bateria } }
 })
@@ -330,7 +385,7 @@ export interface PatchOptions {
 /**
  * Aplica un cambio parcial validado. Cualquier clave desconocida o valor fuera de rango tira
  * un Error (no se aplica nada a medias). Los mapas son parches: `accountColors` y `shortcuts`
- * asignan con un valor y quitan con null; `terminal` y `notify` se fusionan campo por campo.
+ * asignan con un valor y quitan con null; `terminal`, `notify` y `ui` se fusionan campo por campo.
  */
 export function applyPatch(current: SlothSettings, patch: unknown, opts: PatchOptions = {}): SlothSettings {
   if (!isObj(patch)) throw new Error('El cambio de configuración tiene que ser un objeto.')
@@ -338,7 +393,7 @@ export function applyPatch(current: SlothSettings, patch: unknown, opts: PatchOp
     patch,
     [
       'theme', 'density', 'uiFontSize', 'accent', 'terminal', 'accountColors', 'accountPlans', 'accountCupos', 'openAtLogin', 'confirmClosePanes',
-      'reopenSpaces', 'keepTerminalsAlive', 'confirmQuit', 'sleepAfterMin', 'editor', 'projectsDir', 'sounds', 'soundName', 'noMolestar', 'notify', 'updateChannel', 'lightMode', 'shortcuts', 'rendimiento'
+      'reopenSpaces', 'keepTerminalsAlive', 'confirmQuit', 'sleepAfterMin', 'editor', 'projectsDir', 'sounds', 'soundName', 'noMolestar', 'notify', 'ui', 'updateChannel', 'lightMode', 'shortcuts', 'rendimiento'
     ],
     ''
   )
@@ -367,13 +422,15 @@ export function applyPatch(current: SlothSettings, patch: unknown, opts: PatchOp
   if ('terminal' in patch) {
     const t = patch.terminal
     if (!isObj(t)) throw new Error('terminal tiene que ser un objeto.')
-    checkKeys(t, ['fontSize', 'fontFamily', 'lineHeight', 'cursorStyle', 'cursorBlink', 'shell', 'scrollback', 'dictadoPreciso'], 'terminal.')
+    checkKeys(t, ['fontSize', 'fontFamily', 'lineHeight', 'cursorStyle', 'cursorBlink', 'shell', 'scrollback', 'dictadoPreciso', 'palette', 'copyOnSelect'], 'terminal.')
     if ('fontSize' in t) next.terminal.fontSize = intIn(t.fontSize, TERM_FONT.min, TERM_FONT.max, 'El tamaño de la terminal')
     if ('fontFamily' in t) next.terminal.fontFamily = oneOf(t.fontFamily, TERM_FONTS, 'La fuente')
     if ('lineHeight' in t) next.terminal.lineHeight = lineHeight(t.lineHeight)
     if ('cursorStyle' in t) next.terminal.cursorStyle = oneOf(t.cursorStyle, CURSORS, 'El cursor')
     if ('cursorBlink' in t) next.terminal.cursorBlink = bool(t.cursorBlink, 'El parpadeo')
     if ('dictadoPreciso' in t) next.terminal.dictadoPreciso = bool(t.dictadoPreciso, '«Dictado más preciso»')
+    if ('palette' in t) next.terminal.palette = oneOf(t.palette, TERM_PALETTES, 'La paleta de la terminal')
+    if ('copyOnSelect' in t) next.terminal.copyOnSelect = bool(t.copyOnSelect, '«Copiar al seleccionar»')
     if ('shell' in t) next.terminal.shell = oneOf(t.shell, SHELLS, 'El shell')
     if ('scrollback' in t) next.terminal.scrollback = intIn(t.scrollback, SCROLLBACK.min, SCROLLBACK.max, 'El historial de la terminal')
   }
@@ -386,6 +443,22 @@ export function applyPatch(current: SlothSettings, patch: unknown, opts: PatchOp
     if ('team' in n) next.notify.team = bool(n.team, '«Mensajes del equipo»')
     if ('soundIn' in n) next.notify.soundIn = bool(n.soundIn, '«Sonido al recibir mensajes»')
     if ('soundOut' in n) next.notify.soundOut = bool(n.soundOut, '«Sonido al enviar mensajes»')
+  }
+  if ('ui' in patch) {
+    const u = patch.ui
+    if (!isObj(u)) throw new Error('ui tiene que ser un objeto.')
+    checkKeys(u, ['reduceMotion', 'workingAnim', 'contrast', 'intensity', 'corners', 'uiFont', 'listWidth', 'labels', 'watermark', 'chips', 'branch'], 'ui.')
+    if ('reduceMotion' in u) next.ui.reduceMotion = bool(u.reduceMotion, '«Reducir animaciones»')
+    if ('workingAnim' in u) next.ui.workingAnim = bool(u.workingAnim, '«Animar el ícono de Trabajando»')
+    if ('labels' in u) next.ui.labels = bool(u.labels, '«Nombres bajo los íconos»')
+    if ('watermark' in u) next.ui.watermark = bool(u.watermark, '«Perezoso de fondo»')
+    if ('branch' in u) next.ui.branch = bool(u.branch, '«Mostrar la rama»')
+    if ('contrast' in u) next.ui.contrast = oneOf(u.contrast, UI_CONTRASTS, 'El contraste')
+    if ('intensity' in u) next.ui.intensity = oneOf(u.intensity, UI_INTENSITIES, 'La intensidad del acento')
+    if ('corners' in u) next.ui.corners = oneOf(u.corners, UI_CORNERS, 'Las esquinas')
+    if ('uiFont' in u) next.ui.uiFont = oneOf(u.uiFont, UI_FACES, 'La fuente de la interfaz')
+    if ('chips' in u) next.ui.chips = oneOf(u.chips, UI_CHIPS, 'Los estados de la barra superior')
+    if ('listWidth' in u) next.ui.listWidth = intIn(u.listWidth, LIST_WIDTH.min, LIST_WIDTH.max, 'El ancho de la lista')
   }
   if ('rendimiento' in patch) {
     const r = patch.rendimiento
@@ -476,6 +549,7 @@ export function normalize(raw: unknown): SlothSettings {
   for (const k of scalars) if (k in src) tryPatch({ [k]: src[k] })
   if (isObj(src.terminal)) for (const [k, v] of Object.entries(src.terminal)) tryPatch({ terminal: { [k]: v } })
   if (isObj(src.notify)) for (const [k, v] of Object.entries(src.notify)) tryPatch({ notify: { [k]: v } })
+  if (isObj(src.ui)) for (const [k, v] of Object.entries(src.ui)) tryPatch({ ui: { [k]: v } })
   if (isObj(src.rendimiento)) {
     const r = src.rendimiento
     if ('bateriaDistinta' in r) tryPatch({ rendimiento: { bateriaDistinta: r.bateriaDistinta } })
@@ -504,6 +578,7 @@ export function resetSection(current: SlothSettings, section: unknown): SlothSet
       next.uiFontSize = d.uiFontSize
       next.accent = d.accent
       next.lightMode = d.lightMode
+      next.ui = { ...d.ui }
       break
     case 'terminal':
       next.terminal = { ...d.terminal }

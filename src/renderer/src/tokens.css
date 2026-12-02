@@ -444,6 +444,11 @@ html[data-accent='ambar'] {
   --on-primary: var(--accent-fg);
   --focus: var(--accent);
 }
+html[data-accent='hielo'] {
+  --accent: #9feaf9;
+  --accent-fg: #0b1020;
+  --accent-soft: rgba(159, 234, 249, 0.14);
+}
 html[data-theme='light'][data-accent='cielo'] {
   --accent: #2862d0;
   --accent-fg: #ffffff;
@@ -472,6 +477,11 @@ html[data-theme='light'][data-accent='ambar'] {
   --primary: var(--accent);
   --on-primary: var(--accent-fg);
   --focus: var(--accent);
+}
+html[data-theme='light'][data-accent='hielo'] {
+  --accent: #0b6a80;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(11, 106, 128, 0.12);
 }
 
 /* ---------- «Más oscuro» (data-night): solo fondos y superficies; no aplica en claro ---------- */
