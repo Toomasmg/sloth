@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, Broom, ChatsCircle, DotsThree, MagnifyingGlass, PencilSimple, Timer, UserPlus, UsersThree } from '@phosphor-icons/react'
+import { ArrowLeft, Broom, ChatsCircle, DotsThree, MagnifyingGlass, PencilSimple, SidebarSimple, Timer, UserPlus, UsersThree } from '@phosphor-icons/react'
 import { type ChatConvRef, type ChatMessage, type ChatRetentionHours, type ChatRole } from '../../../../shared/chat'
 import { canManageConv, dropExpired, noticeText, retentionLabel } from '../../../../shared/chat-retention'
 import { Button, EmptyState, IconButton, Menu, type MenuItem } from '../../ui'
@@ -9,7 +9,7 @@ import { activeReduce, scrolledFar } from './active-msg'
 import { vigilarVencimiento } from './expiracion'
 import { SearchBar } from './SearchBar'
 import { proximoVencimiento, seenUpTo, startsGroup, typingText } from './message-ops'
-import { Av, dayLabel, sameDay } from './view-utils'
+import { Av, CloseChatButton, dayLabel, sameDay } from './view-utils'
 import {
   loadMessages,
   markRead,
@@ -29,6 +29,8 @@ export type ChatModalKind = 'members' | 'invite' | 'editTeam' | 'retention' | 'c
 interface Props {
   conv: ChatConvRef
   title: string
+  /** Línea de abajo del título: «N personas» en equipos, el nombre en directos. */
+  subtitle: string
   /** Foto (team) o avatar (dm) y la inicial para el avatar de la cabecera. */
   photo?: string
   initial: string
@@ -39,7 +41,12 @@ interface Props {
   otherReadAt?: number
   /** Solo equipos: borrado automático, en horas. */
   retentionHours?: ChatRetentionHours
+  /** Ventana angosta: una sola vista, con botón para volver a la lista en vez del botón de panel. */
+  narrow: boolean
+  listOpen: boolean
+  onToggleList(): void
   onBack(): void
+  onClose(): void
   onModal(kind: ChatModalKind): void
 }
 
@@ -54,7 +61,23 @@ let updateHintShown = false
  * Una conversación (equipo o DM). Se monta con `key` por conversación, así el borrador y la carga
  * inicial son por conversación. Los mensajes nuevos llegan por el store.
  */
-export function Conversation({ conv, title, photo, initial, role, me, otherReadAt, retentionHours, onBack, onModal }: Props): React.JSX.Element {
+export function Conversation({
+  conv,
+  title,
+  subtitle,
+  photo,
+  initial,
+  role,
+  me,
+  otherReadAt,
+  retentionHours,
+  narrow,
+  listOpen,
+  onToggleList,
+  onBack,
+  onClose,
+  onModal
+}: Props): React.JSX.Element {
   const stored = useConvMessages(conv)
   const isTeam = conv.kind === 'team'
   // La RLS ya no devuelve los vencidos; esto saca los que vencen con la conversación abierta. Un solo
@@ -295,11 +318,25 @@ export function Conversation({ conv, title, photo, initial, role, me, otherReadA
   return (
     <>
       <header className="f-chat-head">
-        <IconButton label="Volver a la lista" size="sm" icon={<ArrowLeft size={16} />} onClick={onBack} />
-        <Av src={photo} initial={initial} size={28} />
-        <h3 className="f-chat-title" title={title}>
-          {title}
-        </h3>
+        {narrow ? (
+          <IconButton label="Volver a la lista" size="sm" icon={<ArrowLeft size={16} />} onClick={onBack} />
+        ) : (
+          <IconButton
+            label={listOpen ? 'Ocultar conversaciones' : 'Mostrar conversaciones'}
+            size="sm"
+            icon={<SidebarSimple size={16} />}
+            pressed={listOpen}
+            aria-expanded={listOpen}
+            onClick={onToggleList}
+          />
+        )}
+        <Av src={photo} initial={initial} size={36} />
+        <div className="f-chat-title-wrap">
+          <h3 className="f-chat-title" title={title}>
+            {title}
+          </h3>
+          <span className="f-chat-subtitle">{subtitle}</span>
+        </div>
         <IconButton
           ref={searchBtnRef}
           label="Buscar en la conversación"
@@ -316,6 +353,7 @@ export function Conversation({ conv, title, photo, initial, role, me, otherReadA
             trigger={(p) => <IconButton {...p} label="Opciones de la conversación" size="sm" icon={<DotsThree size={16} weight="bold" />} />}
           />
         )}
+        <CloseChatButton onClick={onClose} />
       </header>
       {isTeam && (
         <div className="f-chat-subbar">
