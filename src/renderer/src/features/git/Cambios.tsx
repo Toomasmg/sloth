@@ -77,7 +77,7 @@ export function Cambios({ g, st, sync, onOpenPr }: Props): React.JSX.Element {
     })
   }
 
-  const doCommit = async (openPr: boolean): Promise<void> => {
+  const doCommit = async (modo: 'solo' | 'subir' | 'pr'): Promise<void> => {
     setCommitErr('')
     if (staged.length === 0) return setCommitErr('No hay archivos preparados. Marcá al menos uno con su casilla para confirmarlo.')
     if (!msg.trim()) return setCommitErr('Falta el mensaje del commit. Escribilo o tocá «Que lo escriba Claude».')
@@ -89,7 +89,17 @@ export function Cambios({ g, st, sync, onOpenPr }: Props): React.JSX.Element {
       setGenNote(false)
       g.say(`Commit ${sha} creado`)
       await g.reload()
-      if (openPr) onOpenPr()
+      if (modo === 'pr') onOpenPr()
+      if (modo === 'subir') {
+        if (!branch) return
+        try {
+          await ui.invoke('feat:git:push', g.wsId, branch)
+          g.say(`Subido a origin/${branch}`)
+          await g.reload()
+        } catch (e) {
+          setCommitErr(`Se guardó el commit, pero no se pudo subir: ${errText(e)}`)
+        }
+      }
     } catch (e) {
       setCommitErr(errText(e))
     } finally {
@@ -247,12 +257,15 @@ export function Cambios({ g, st, sync, onOpenPr }: Props): React.JSX.Element {
         className="g-commit"
         onSubmit={(e) => {
           e.preventDefault()
-          void doCommit(false)
+          void doCommit('solo')
         }}
       >
         <div className="g-commit-h">
           <label htmlFor="g-commit-msg">Mensaje del commit</label>
           <span className="g-spacer" />
+          <button type="button" className="g-link" onClick={() => void doCommit('pr')} disabled={busy !== ''}>
+            Guardar y abrir PR
+          </button>
           <span className={`g-count mono ${titleLong ? 'long' : ''}`}>
             Título {titleLen}/{TITLE_MAX}
           </span>
@@ -270,7 +283,7 @@ export function Cambios({ g, st, sync, onOpenPr }: Props): React.JSX.Element {
           onKeyDown={(e) => {
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
               e.preventDefault()
-              void doCommit(false)
+              void doCommit('solo')
             }
           }}
           aria-describedby="g-commit-hints"
@@ -290,8 +303,8 @@ export function Cambios({ g, st, sync, onOpenPr }: Props): React.JSX.Element {
             Que lo escriba Claude
           </Button>
           <span className="g-spacer" />
-          <Button look="git" onClick={() => void doCommit(true)} disabled={busy !== ''}>
-            Guardar y abrir PR
+          <Button look="git" onClick={() => void doCommit('subir')} disabled={busy !== ''}>
+            Guardar y subir
           </Button>
           <Button type="submit" look="git" variant="primary" disabled={busy !== ''}>
             {busy === 'commit' ? <SpinGlyph /> : null}

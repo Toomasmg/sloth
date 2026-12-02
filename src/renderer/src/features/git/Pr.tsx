@@ -111,7 +111,7 @@ export function PrPanel({
   const blocked = !prep || prep.protected || !prep.branch || !prep.pushed || Boolean(existingOpen) || ghMissing
 
   return (
-    <SubDialog title={step === 'confirm' ? 'Confirmar PR' : 'Abrir PR'} icon={<PullRequestIcon size={16} />} onClose={onClose} wide>
+    <SubDialog title={step === 'confirm' ? 'Confirmar PR' : 'Crear PR'} icon={<PullRequestIcon size={16} />} onClose={onClose} wide>
       {ghMissing && (
         <div className="f-git-warn">
           <WarnGlyph size={14} />

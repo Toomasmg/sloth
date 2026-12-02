@@ -1247,3 +1247,36 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Pestaña PR ---------- */
+.g-pr {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.g-pr-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.g-pr-title {
+  font-size: var(--fs-14);
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.g-pr-ramas {
+  font-size: var(--fs-12);
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+.g-pr-chips,
+.g-pr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
