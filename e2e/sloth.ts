@@ -98,7 +98,7 @@ export async function launchSloth(seed: Seed = {}): Promise<{ app: SlothApp; pag
       SLOTH_USER_DATA: userData,
       SLOTH_INPROCESS: '1',
       SLOTH_E2E: '1',
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: args,
+      SLOTH_E2E_WEBVIEW_ARGS: args,
       WEBVIEW2_USER_DATA_FOLDER: join(userData, 'webview')
     }
   })
