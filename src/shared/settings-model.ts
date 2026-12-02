@@ -74,6 +74,8 @@ export interface NotifySettings {
   soundIn: boolean
   /** Suena (más suave) al enviar un mensaje propio del chat. */
   soundOut: boolean
+  /** Volumen de los sonidos, de 0 a 100. */
+  volume: number
 }
 
 /** Tope de las terminales (y de lo que corre en ellas: Claude, builds, tests) en un perfil de energía. */
@@ -130,6 +132,8 @@ export interface SlothSettings {
   soundName: SoundName
   /** «No molestar»: silencia sonidos y avisos hasta que se apague. Lo lee también el paquete de permisos. */
   noMolestar: boolean
+  /** «No molestar de noche»: lo mismo que «No molestar», pero solo de 22:00 a 08:00 (`enSilencioNocturno`). */
+  noMolestarNoche: boolean
   notify: NotifySettings
   ui: UiSettings
   /** Canal del updater: estable (recomendado) o beta. */
@@ -177,6 +181,7 @@ export const TERM_PALETTES: readonly TermPalette[] = ['sloth', 'clasica', 'contr
 export const SHORTCUT_IDS: readonly ShortcutId[] = ['palette', 'new', 'sidebar', 'layout', 'settings', 'chat', 'history', 'rename', 'help', 'focus1', 'focus2', 'focus3', 'focus4', 'dictado']
 
 export const UI_FONT = { min: 12, max: 16 } as const
+export const VOLUME = { min: 0, max: 100, default: 70 } as const
 export const LIST_WIDTH = { min: 280, max: 440, step: 10, default: 336 } as const
 export const TERM_FONT = { min: 11, max: 18 } as const
 export const LINE_HEIGHT = { min: 1, max: 1.4, step: 0.05 } as const
@@ -237,7 +242,8 @@ export const DEFAULT_SETTINGS: SlothSettings = {
   sounds: false,
   soundName: 'Gota',
   noMolestar: false,
-  notify: { done: true, perm: true, team: true, soundIn: true, soundOut: true },
+  noMolestarNoche: false,
+  notify: { done: true, perm: true, team: true, soundIn: true, soundOut: true, volume: VOLUME.default },
   ui: {
     reduceMotion: false,
     workingAnim: true,
@@ -393,7 +399,7 @@ export function applyPatch(current: SlothSettings, patch: unknown, opts: PatchOp
     patch,
     [
       'theme', 'density', 'uiFontSize', 'accent', 'terminal', 'accountColors', 'accountPlans', 'accountCupos', 'openAtLogin', 'confirmClosePanes',
-      'reopenSpaces', 'keepTerminalsAlive', 'confirmQuit', 'sleepAfterMin', 'editor', 'projectsDir', 'sounds', 'soundName', 'noMolestar', 'notify', 'ui', 'updateChannel', 'lightMode', 'shortcuts', 'rendimiento'
+      'reopenSpaces', 'keepTerminalsAlive', 'confirmQuit', 'sleepAfterMin', 'editor', 'projectsDir', 'sounds', 'soundName', 'noMolestar', 'noMolestarNoche', 'notify', 'ui', 'updateChannel', 'lightMode', 'shortcuts', 'rendimiento'
     ],
     ''
   )
@@ -417,6 +423,7 @@ export function applyPatch(current: SlothSettings, patch: unknown, opts: PatchOp
   if ('sounds' in patch) next.sounds = bool(patch.sounds, '«Sonidos»')
   if ('soundName' in patch) next.soundName = oneOf(patch.soundName, SOUND_NAMES, 'El sonido')
   if ('noMolestar' in patch) next.noMolestar = bool(patch.noMolestar, '«No molestar»')
+  if ('noMolestarNoche' in patch) next.noMolestarNoche = bool(patch.noMolestarNoche, '«No molestar de noche»')
   if ('updateChannel' in patch) next.updateChannel = oneOf(patch.updateChannel, UPDATE_CHANNELS, 'El canal de actualizaciones')
   if ('lightMode' in patch) next.lightMode = bool(patch.lightMode, '«Modo liviano»')
   if ('terminal' in patch) {
@@ -437,7 +444,8 @@ export function applyPatch(current: SlothSettings, patch: unknown, opts: PatchOp
   if ('notify' in patch) {
     const n = patch.notify
     if (!isObj(n)) throw new Error('notify tiene que ser un objeto.')
-    checkKeys(n, ['done', 'perm', 'team', 'soundIn', 'soundOut'], 'notify.')
+    checkKeys(n, ['done', 'perm', 'team', 'soundIn', 'soundOut', 'volume'], 'notify.')
+    if ('volume' in n) next.notify.volume = intIn(n.volume, VOLUME.min, VOLUME.max, 'El volumen')
     if ('done' in n) next.notify.done = bool(n.done, '«Claude termina una tarea»')
     if ('perm' in n) next.notify.perm = bool(n.perm, '«Claude pide permiso»')
     if ('team' in n) next.notify.team = bool(n.team, '«Mensajes del equipo»')
@@ -544,7 +552,7 @@ export function normalize(raw: unknown): SlothSettings {
   }
   const scalars = [
     'theme', 'density', 'uiFontSize', 'accent', 'openAtLogin', 'confirmClosePanes', 'reopenSpaces', 'keepTerminalsAlive',
-    'confirmQuit', 'sleepAfterMin', 'editor', 'projectsDir', 'sounds', 'soundName', 'noMolestar', 'updateChannel', 'lightMode'
+    'confirmQuit', 'sleepAfterMin', 'editor', 'projectsDir', 'sounds', 'soundName', 'noMolestar', 'noMolestarNoche', 'updateChannel', 'lightMode'
   ] as const
   for (const k of scalars) if (k in src) tryPatch({ [k]: src[k] })
   if (isObj(src.terminal)) for (const [k, v] of Object.entries(src.terminal)) tryPatch({ terminal: { [k]: v } })
@@ -601,6 +609,7 @@ export function resetSection(current: SlothSettings, section: unknown): SlothSet
     case 'notif':
       next.notify = { ...d.notify }
       next.noMolestar = d.noMolestar
+      next.noMolestarNoche = d.noMolestarNoche
       next.sounds = d.sounds
       next.soundName = d.soundName
       break
@@ -622,3 +631,20 @@ export function resetSection(current: SlothSettings, section: unknown): SlothSet
 /** Tema efectivo: «Oscuro» y «Más oscuro» son siempre oscuros; «Según Windows» sigue al sistema. */
 export const resolveDark = (theme: ThemeChoice, systemDark: boolean): boolean =>
   theme === 'sistema' ? systemDark : theme !== 'claro'
+
+export const NOCHE_DESDE_MIN = 22 * 60
+export const NOCHE_HASTA_MIN = 8 * 60
+
+/** De 22:00 a 08:00 cruza la medianoche, así que no alcanza con un solo rango. */
+export function enSilencioNocturno(minutosDelDia: number): boolean {
+  return minutosDelDia >= NOCHE_DESDE_MIN || minutosDelDia < NOCHE_HASTA_MIN
+}
+
+/** «No molestar de noche» silencia exactamente lo mismo que «No molestar»: sonidos y avisos, sin excepciones. */
+export function avisosSilenciados(s: { noMolestar: boolean; noMolestarNoche: boolean }, minutosDelDia: number): boolean {
+  return s.noMolestar || (s.noMolestarNoche && enSilencioNocturno(minutosDelDia))
+}
+
+export function minutosDelReloj(d: Date): number {
+  return d.getHours() * 60 + d.getMinutes()
+}

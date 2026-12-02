@@ -7,6 +7,9 @@ import {
   canonicalCombo,
   cloneSettings,
   DEFAULT_SETTINGS,
+  avisosSilenciados,
+  enSilencioNocturno,
+  minutosDelReloj,
   MAX_ACCOUNT_COLORS,
   MAX_PLAN,
   MAX_SHORTCUTS,
@@ -355,4 +358,58 @@ test('resetSection: apariencia vuelve ui a sus defectos y terminal restaura la p
   assert.equal(a.accent, 'cielo')
   assert.equal(a.terminal.palette, 'clasica')
   assert.equal(resetSection(s, 'terminal').terminal.palette, 'sloth')
+})
+
+test('avisos nuevos: volumen 70 y noche apagada por defecto', () => {
+  assert.equal(D.notify.volume, 70)
+  assert.equal(D.noMolestarNoche, false)
+})
+
+test('volumen: acepta 0 y 100 enteros y rechaza el resto', () => {
+  for (const n of [0, 50, 100]) assert.equal(applyPatch(D, { notify: { volume: n } }).notify.volume, n)
+  for (const x of [-1, 101, 50.5, '70', null]) assert.throws(() => applyPatch(D, { notify: { volume: x } }), /volumen/)
+})
+
+test('volumen: se fusiona sin pisar los otros avisos', () => {
+  const s = applyPatch(D, { notify: { done: false, perm: false } })
+  const t = applyPatch(s, { notify: { volume: 20 } })
+  assert.deepEqual([t.notify.volume, t.notify.done, t.notify.perm], [20, false, false])
+})
+
+test('noMolestarNoche: booleano estricto', () => {
+  assert.equal(applyPatch(D, { noMolestarNoche: true }).noMolestarNoche, true)
+  for (const x of ['true', 1, null]) assert.throws(() => applyPatch(D, { noMolestarNoche: x }), /No molestar de noche/)
+})
+
+test('normalize: un archivo viejo sin las claves nuevas queda con volumen 70 y noche apagada', () => {
+  const s = normalize({ version: 1, sounds: true, notify: { done: false, perm: true, team: true, soundIn: true, soundOut: true } })
+  assert.deepEqual([s.notify.volume, s.notify.done, s.noMolestarNoche], [70, false, false])
+  const c = normalize({ noMolestarNoche: true, notify: { volume: 30 } })
+  assert.deepEqual([c.noMolestarNoche, c.notify.volume], [true, 30])
+  assert.equal(normalize({ notify: { volume: 500 } }).notify.volume, 70)
+})
+
+test('resetSection: notif vuelve el volumen y la noche', () => {
+  const s = applyPatch(D, { noMolestarNoche: true, notify: { volume: 5 } })
+  assert.deepEqual(resetSection(s, 'notif'), D)
+})
+
+test('avisosSilenciados: la noche silencia igual que «No molestar» y solo en su tramo', () => {
+  const noche = { noMolestar: false, noMolestarNoche: true }
+  assert.equal(avisosSilenciados(noche, 23 * 60), true)
+  assert.equal(avisosSilenciados(noche, 12 * 60), false)
+  assert.equal(avisosSilenciados({ noMolestar: false, noMolestarNoche: false }, 23 * 60), false)
+  assert.equal(avisosSilenciados({ noMolestar: true, noMolestarNoche: false }, 12 * 60), true)
+})
+
+test('minutosDelReloj usa la hora local', () => {
+  assert.equal(minutosDelReloj(new Date(2026, 0, 1, 23, 5)), 23 * 60 + 5)
+})
+
+test('enSilencioNocturno: de 22:00 a 08:00 cruzando la medianoche', () => {
+  const hm = (h: number, m: number): number => h * 60 + m
+  assert.deepEqual(
+    [hm(21, 59), hm(22, 0), hm(23, 59), 0, hm(7, 59), hm(8, 0), hm(12, 0)].map(enSilencioNocturno),
+    [false, true, true, true, true, false, false]
+  )
 })
