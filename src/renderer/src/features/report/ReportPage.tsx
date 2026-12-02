@@ -192,7 +192,7 @@ export function ReportPage({ onClose }: { onClose: () => void }): React.JSX.Elem
             </span>
             <h1 id="rp-title">¡Gracias! Falta un paso en GitHub</h1>
             <p>
-              Abrimos GitHub con el reporte «{sent.title}». Revisalo y tocá «Submit new issue». Recién ahí queda creado el issue.
+              Abrimos GitHub con el reporte «{sent.title}». Revisalo y apretá «Enviar» para terminar.
             </p>
             {sent.shot && (
               <p className="rp-shot-note">
@@ -411,7 +411,7 @@ export function ReportPage({ onClose }: { onClose: () => void }): React.JSX.Elem
               Cancelar
             </Button>
             <Button type="submit" look="classic" variant="primary" aria-busy={sending} disabled={sending || shotBusy}>
-              {sending ? 'Abriendo GitHub…' : 'Enviar reporte'}
+              {sending ? 'Abriendo GitHub…' : 'Abrir en GitHub'}
             </Button>
           </div>
         </form>
