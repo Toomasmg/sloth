@@ -28,6 +28,16 @@ test('los propios abren a la derecha y los ajenos a la izquierda', () => {
 })
 
 test('si arriba no entra el menú, va abajo', () => {
-  assert.equal(menuPlacement(200, 0, 120), 'above')
-  assert.equal(menuPlacement(60, 0, 120), 'below')
+  assert.equal(menuPlacement(200, 224, 0, 600, 120), 'above')
+  assert.equal(menuPlacement(60, 84, 0, 600, 120), 'below')
+})
+
+test('cuenta el margen entre el botón y el menú', () => {
+  assert.equal(menuPlacement(124, 148, 0, 600, 120), 'above')
+  assert.equal(menuPlacement(123, 147, 0, 600, 120), 'below')
+})
+
+test('si no entra en ningún lado, va donde hay más lugar', () => {
+  assert.equal(menuPlacement(90, 114, 0, 200, 120), 'above')
+  assert.equal(menuPlacement(50, 74, 0, 200, 120), 'below')
 })

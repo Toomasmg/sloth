@@ -14,7 +14,14 @@ export function menuSide(mine: boolean): 'left' | 'right' {
   return mine ? 'right' : 'left'
 }
 
-/** Si arriba de la burbuja no entra el menú dentro del área visible, va abajo. */
-export function menuPlacement(bubbleTop: number, viewTop: number, menuHeight: number): 'above' | 'below' {
-  return bubbleTop - menuHeight < viewTop ? 'below' : 'above'
+export const MENU_GAP = 4
+
+/** Mide desde el botón ⋯ (no desde la burbuja, que queda 12 px más abajo) y elige el lado donde el menú entra; si no entra en ninguno, el de más lugar. */
+export function menuPlacement(anchorTop: number, anchorBottom: number, viewTop: number, viewBottom: number, menuHeight: number): 'above' | 'below' {
+  const room = menuHeight + MENU_GAP
+  const above = anchorTop - viewTop
+  const below = viewBottom - anchorBottom
+  if (above >= room) return 'above'
+  if (below >= room) return 'below'
+  return below > above ? 'below' : 'above'
 }

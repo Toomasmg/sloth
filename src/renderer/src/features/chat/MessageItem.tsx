@@ -55,7 +55,6 @@ export const MessageItem = memo(function MessageItem({ msg, mine, me, head, extr
   const [confirming, setConfirming] = useState(false)
   const [below, setBelow] = useState(false)
   const liRef = useRef<HTMLLIElement>(null)
-  const bubbleRef = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const moreRef = useRef<HTMLButtonElement>(null)
   const menuId = useId()
@@ -85,9 +84,9 @@ export const MessageItem = memo(function MessageItem({ msg, mine, me, head, extr
 
   useLayoutEffect(() => {
     if (!menuOpen) return
-    const view = liRef.current?.closest('.f-chat-scroll')?.getBoundingClientRect().top ?? 0
-    const bubble = bubbleRef.current?.getBoundingClientRect().top ?? 0
-    setBelow(menuPlacement(bubble, view, menuRef.current?.offsetHeight ?? 160) === 'below')
+    const view = liRef.current?.closest('.f-chat-scroll')?.getBoundingClientRect()
+    const anchor = moreRef.current?.getBoundingClientRect()
+    if (view && anchor) setBelow(menuPlacement(anchor.top, anchor.bottom, view.top, view.bottom, menuRef.current?.offsetHeight ?? 160) === 'below')
     menuRef.current?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus()
   }, [menuOpen])
 
@@ -177,7 +176,7 @@ export const MessageItem = memo(function MessageItem({ msg, mine, me, head, extr
           </div>
         )}
         <div className="f-chat-bubble-wrap">
-          <div className="f-chat-bubble" ref={bubbleRef}>
+          <div className="f-chat-bubble">
             {(!head || mine) && <span className="sr-only">{name}: </span>}
             {quote && (
               <button type="button" className="f-chat-quote" onClick={() => onJump(quote.id)} aria-label={`Ir al mensaje citado de ${quote.authorLogin}`}>
@@ -200,7 +199,7 @@ export const MessageItem = memo(function MessageItem({ msg, mine, me, head, extr
             )}
           </div>
           {!deleted && (
-            <div className={`f-chat-more ${side}`} data-menu={menuId}>
+            <div className={`f-chat-msg-more ${side}`} data-menu={menuId}>
               <IconButton
                 ref={moreRef}
                 label="Acciones del mensaje"

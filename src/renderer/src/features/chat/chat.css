@@ -589,22 +589,22 @@
   flex-direction: column;
   min-width: 0;
 }
-.f-chat-more {
+.f-chat-msg-more {
   position: absolute;
   top: calc(var(--s-3) * -1);
   z-index: var(--z-sticky);
   opacity: 0;
   transition: opacity var(--t-fast) var(--ease);
 }
-.f-chat-more.left {
+.f-chat-msg-more.left {
   left: var(--s-2);
 }
-.f-chat-more.right {
+.f-chat-msg-more.right {
   right: var(--s-2);
 }
-.f-chat-msg:hover .f-chat-more,
-.f-chat-msg:focus-within .f-chat-more,
-.f-chat-msg.menu-open .f-chat-more {
+.f-chat-msg:hover .f-chat-msg-more,
+.f-chat-msg:focus-within .f-chat-msg-more,
+.f-chat-msg.menu-open .f-chat-msg-more {
   opacity: 1;
 }
 .f-chat-menu {
