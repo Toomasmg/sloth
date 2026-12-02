@@ -5,6 +5,7 @@ import { applyVars, BRANCH_VARS, TEMPLATE_COLOR_KEYS, TEMPLATE_ICON_KEYS, SUGGES
 import { colorHex, iconPath, TEMPLATE_COLORS, TEMPLATE_ICONS, VAR_CHIPS } from './catalog'
 import { estadoLista, textoConteo, textoVacio } from './templates-vista'
 import { loadTemplates, openDialog, setPreselect, useTemplates, type TemplateDto } from './store'
+import { openTeamDialog } from '../team-config/store'
 import { Modal } from '../../Modal'
 import { SearchIcon } from '../../icons/SlothIcons'
 import { Button, Chip, EmptyState, Input, Select, Textarea, toast as showToast } from '../../ui'
@@ -115,6 +116,12 @@ export function TemplatesScreen({ initialId, onClose }: Props): React.JSX.Elemen
     if (share) setShare(null)
     else if (creating) setCreating(false)
     else onClose()
+  }
+
+  const openTeam = (): void => {
+    if (hasDrafts) return flash('Guardá o descartá antes de compartir.')
+    onClose()
+    openTeamDialog({ kind: 'export' })
   }
 
   const flash = (msg: string): void => {
@@ -425,6 +432,9 @@ export function TemplatesScreen({ initialId, onClose }: Props): React.JSX.Elemen
             }
           >
             Nueva plantilla
+          </Button>
+          <Button className="tp-new-btn" onClick={openTeam}>
+            Equipo…
           </Button>
 
           {creating && (

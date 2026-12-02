@@ -41,7 +41,7 @@ export interface ImportPlan {
   orphans: string[]
 }
 
-export type TeamDialog = null | { kind: 'import'; repoPath: string } | { kind: 'export'; repoPath?: string }
+export type TeamDialog = null | { kind: 'import' | 'export'; repoPath?: string }
 
 interface State {
   teams: TeamStatus[]

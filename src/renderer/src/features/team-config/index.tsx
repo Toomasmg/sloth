@@ -21,11 +21,12 @@ import {
   type TeamStatus
 } from './store'
 import './team-config.css'
-import { Button, IconButton, Input, Select } from '../../ui'
+import { Button, IconButton, Input, Segmented, Select } from '../../ui'
+import { pestanaInicial, type Pestana } from './pestanas'
 
 // ---------- Importar ----------
 
-function ImportDialog({ repoPath, onClose }: { repoPath: string; onClose: () => void }): React.JSX.Element {
+function ImportBody({ repoPath, onClose }: { repoPath: string; onClose: () => void }): React.JSX.Element {
   const ctx = useUi()
   const [plan, setPlan] = useState<ImportPlan | null>(null)
   const [err, setErr] = useState<string | null>(null)
@@ -55,15 +56,9 @@ function ImportDialog({ repoPath, onClose }: { repoPath: string; onClose: () => 
   }
 
   return (
-    <Modal
-      title={`Plantillas del equipo${plan ? ` · ${plan.equipo}` : ''}`}
-      icon={<UsersThree size={18} weight="duotone" aria-hidden="true" className="f-team-config-icon" />}
-      onClose={onClose}
-      backdropClose
-      className="f-team-config-modal"
-    >
+    <>
       <p className="field-help">
-        Desde <span className="mono">{repoName(repoPath)}/.sloth/team.json</span>. Se guardan en tus plantillas con la cuenta sugerida; las que ya importaste se actualizan, no se duplican.
+        {plan ? <strong>{plan.equipo}. </strong> : null}Desde <span className="mono">{repoName(repoPath)}/.sloth/team.json</span>. Se guardan en tus plantillas con la cuenta sugerida; las que ya importaste se actualizan, no se duplican.
       </p>
       {!plan && !err && <p className="hint">Leyendo…</p>}
       {plan && (
@@ -101,7 +96,7 @@ function ImportDialog({ repoPath, onClose }: { repoPath: string; onClose: () => 
           </Button>
         )}
       </div>
-    </Modal>
+    </>
   )
 }
 
@@ -126,7 +121,7 @@ const DEFAULT_LINKS: TeamLink[] = [
   { nombre: 'Docs', url: '' }
 ]
 
-function ExportDialog({ initialRepo, onClose }: { initialRepo?: string; onClose: () => void }): React.JSX.Element {
+function ExportBody({ initialRepo, onClose }: { initialRepo?: string; onClose: () => void }): React.JSX.Element {
   const ctx = useUi()
   const repos = useMemo(() => {
     const seen = new Map<string, string>()
@@ -207,20 +202,14 @@ function ExportDialog({ initialRepo, onClose }: { initialRepo?: string; onClose:
   }
 
   return (
-    <Modal
-      title="Exportar como configuración del equipo"
-      icon={<Export size={18} weight="duotone" aria-hidden="true" className="f-team-config-icon" />}
-      onClose={onClose}
-      backdropClose
-      className="f-team-config-modal wide"
-    >
+    <>
       {written ? (
         <>
           <p className="f-team-config-ok" role="status">
             <CheckCircle size={14} weight="fill" aria-hidden="true" /> Guardado en <span className="mono">{written}</span>
           </p>
           <p className="field-help">
-            Commitealo cuando quieras: <span className="mono">git add .sloth/team.json</span>. Tus compañeros lo ven al abrir un espacio en ese repo.
+            Para compartirlo con el equipo: <span className="mono">git add .sloth/team.json</span>. Tus compañeros lo ven al abrir un espacio en ese repo.
           </p>
           <div className="modal-actions">
             <Button variant="primary" onClick={onClose}>
@@ -328,6 +317,47 @@ function ExportDialog({ initialRepo, onClose }: { initialRepo?: string; onClose:
           </div>
         </>
       )}
+    </>
+  )
+}
+
+function TeamTabs({ dialog, onClose }: { dialog: { kind: 'import' | 'export'; repoPath?: string }; onClose: () => void }): React.JSX.Element {
+  const { teams } = useTeam()
+  const [tab, setTab] = useState<Pestana>(pestanaInicial(dialog))
+  const [openedImport, setOpenedImport] = useState(tab === 'import')
+  const importRepo = dialog.repoPath?.trim() || teams.find((t) => t.state === 'ok')?.repoPath
+  const pick = (p: Pestana): void => {
+    if (p === 'import') setOpenedImport(true)
+    setTab(p)
+  }
+  return (
+    <Modal
+      title="Plantillas del equipo"
+      icon={<UsersThree size={18} weight="duotone" aria-hidden="true" className="f-team-config-icon" />}
+      onClose={onClose}
+      backdropClose
+      className="f-team-config-modal wide"
+    >
+      <Segmented
+        aria-label="Qué querés hacer"
+        value={tab}
+        onChange={pick}
+        options={[
+          { value: 'export', label: 'Exportar', icon: <Export size={14} aria-hidden="true" /> },
+          { value: 'import', label: 'Importar', icon: <DownloadSimple size={14} aria-hidden="true" /> }
+        ]}
+      />
+      <div hidden={tab !== 'export'}>
+        <ExportBody initialRepo={dialog.repoPath} onClose={onClose} />
+      </div>
+      <div hidden={tab !== 'import'}>
+        {openedImport &&
+          (importRepo ? (
+            <ImportBody repoPath={importRepo} onClose={onClose} />
+          ) : (
+            <p className="hint">Ningún repo de tus espacios trae .sloth/team.json.</p>
+          ))}
+      </div>
     </Modal>
   )
 }
@@ -442,7 +472,7 @@ function Global(): React.JSX.Element | null {
 
   if (!dialog) return null
   const close = (): void => openTeamDialog(null)
-  return dialog.kind === 'import' ? <ImportDialog repoPath={dialog.repoPath} onClose={close} /> : <ExportDialog initialRepo={dialog.repoPath} onClose={close} />
+  return <TeamTabs dialog={dialog} onClose={close} />
 }
 
 const ui: FeatureUi = {
