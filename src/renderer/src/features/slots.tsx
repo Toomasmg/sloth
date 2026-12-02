@@ -42,17 +42,6 @@ export function TitlebarOnly({ name }: { name: string }): React.JSX.Element | nu
   )
 }
 
-export function StatusbarOnly({ name }: { name: string }): React.JSX.Element | null {
-  const f = FEATURE_UIS.find((x) => x.name === name)
-  if (!f?.Statusbar) return null
-  const C = f.Statusbar
-  return (
-    <Guard name={name}>
-      <C />
-    </Guard>
-  )
-}
-
 export function SidebarSlot(): React.JSX.Element {
   return (
     <>

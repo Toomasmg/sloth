@@ -247,9 +247,12 @@ html[data-theme='light'] .sl-acc {
   font-weight: 700;
   letter-spacing: -0.005em;
 }
-/* Categoría, punto y plan: una línea que se recorta antes que el nombre. */
+/* Categoría, punto y plan: una sola línea. Si el plan no entra entero pasa a una segunda línea que queda oculta, así nunca se ve «T…»: el nombre y la categoría tienen prioridad. */
 .sl-acc-meta {
   display: flex;
+  flex-wrap: wrap;
+  max-height: 1lh;
+  overflow: hidden;
   align-items: center;
   gap: 6px; /* lint-css-ok: medida del board */
   min-width: 0;
@@ -271,9 +274,10 @@ html[data-theme='light'] .sl-acc {
   background: var(--dot-sep);
 }
 .sl-acc-plan {
-  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--fs-11);
   color: var(--text-2);
 }

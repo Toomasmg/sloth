@@ -73,20 +73,17 @@ export function AppearanceSection(): React.JSX.Element {
             onChange={(density) => save({ density })}
           />
         </Row>
-        <Row title={<label htmlFor="f-set-uifont">Tamaño del texto de la interfaz</label>} hint="Mueve toda la escala de letras.">
+        <Row title={<label htmlFor="f-set-uifont">Tamaño de la interfaz</label>} hint="Agranda o achica todo: letras, botones y paneles. 13 es el tamaño de siempre.">
           <Slider
             id="f-set-uifont"
-            label="Tamaño del texto"
+            label="Tamaño de la interfaz"
             value={s.uiFontSize}
             min={UI_FONT.min}
             max={UI_FONT.max}
-            format={(v) => `${v} px`}
+            format={(v) => `${Math.round((v / 13) * 100)} %`}
             onChange={(uiFontSize) => save({ uiFontSize })}
           />
         </Row>
-        <div className="f-set-preview" style={{ fontSize: `${s.uiFontSize}px` }}>
-          Así se ve el texto: «Front · filtros de tickets» está trabajando.
-        </div>
       </Group>
 
       <Group id="g-lite" title="Rendimiento">

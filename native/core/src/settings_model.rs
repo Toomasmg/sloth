@@ -22,7 +22,7 @@ pub const SHORTCUT_IDS: [&str; 14] = [
 pub const SLEEP_MINUTES: [f64; 5] = [0.0, 15.0, 30.0, 60.0, 120.0];
 pub const SECTIONS: [&str; 8] = ["apariencia", "terminal", "cuentas", "general", "notif", "atajos", "updates", "rendimiento"];
 
-pub const UI_FONT: (f64, f64) = (12.0, 16.0);
+pub const UI_FONT: (f64, f64) = (10.0, 16.0);
 pub const TERM_FONT: (f64, f64) = (11.0, 18.0);
 pub const LINE_HEIGHT: (f64, f64, f64) = (1.0, 1.4, 0.05);
 pub const SCROLLBACK: (f64, f64) = (1000.0, 20000.0);
@@ -278,7 +278,7 @@ pub fn aplicar_cambio(actual: &Objeto, patch: &Value, existe_cuenta: Option<&dyn
         poner(&mut next, "density", Value::String(uno_de(v, &DENSITIES, "La densidad")?));
     }
     if let Some(v) = p.get("uiFontSize") {
-        poner(&mut next, "uiFontSize", entero_en(v, UI_FONT.0, UI_FONT.1, "El tamaño de letra")?);
+        poner(&mut next, "uiFontSize", entero_en(v, UI_FONT.0, UI_FONT.1, "El tamaño de la interfaz")?);
     }
     if let Some(v) = p.get("accent") {
         poner(&mut next, "accent", Value::String(uno_de(v, &ACCENTS, "El color de acento")?));

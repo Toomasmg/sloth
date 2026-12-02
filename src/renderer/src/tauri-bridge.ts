@@ -29,15 +29,31 @@ function activarArrastre(): void {
   })
 }
 
+const UI_BASE = 13
+let zoomBase = 1
+let zoomNivel = 0
+
+function aplicarZoom(): void {
+  if (!('__TAURI_INTERNALS__' in window)) return
+  void import('@tauri-apps/api/webview').then(({ getCurrentWebview }) => getCurrentWebview().setZoom(zoomBase * 1.2 ** zoomNivel))
+}
+
+/** El ajuste «Tamaño de la interfaz» escala toda la webview (como el zoom del navegador); 13 es 100 %. Se combina con el zoom del teclado. */
+export function fijarTamanoInterfaz(px: number): void {
+  const base = px / UI_BASE
+  if (base === zoomBase) return
+  zoomBase = base
+  aplicarZoom()
+}
+
 /** Ctrl + / Ctrl - / Ctrl 0: niveles de 1,2^n, los mismos de las versiones anteriores. */
 function activarZoom(): void {
-  let nivel = 0
   document.addEventListener('keydown', (e) => {
-    const siguiente = zoomFor({ type: 'keyDown', key: e.key, code: e.code, control: e.ctrlKey, alt: e.altKey, meta: e.metaKey }, nivel)
+    const siguiente = zoomFor({ type: 'keyDown', key: e.key, code: e.code, control: e.ctrlKey, alt: e.altKey, meta: e.metaKey }, zoomNivel)
     if (siguiente === null) return
     e.preventDefault()
-    nivel = siguiente
-    void import('@tauri-apps/api/webview').then(({ getCurrentWebview }) => getCurrentWebview().setZoom(1.2 ** nivel))
+    zoomNivel = siguiente
+    aplicarZoom()
   })
 }
 

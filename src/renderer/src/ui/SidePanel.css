@@ -2,7 +2,7 @@
   position: fixed;
   top: var(--top-h);
   right: 0;
-  bottom: var(--status-h);
+  bottom: 0;
   z-index: var(--z-panel);
   max-width: 100vw;
   display: flex;
