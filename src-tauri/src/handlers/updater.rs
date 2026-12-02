@@ -8,7 +8,7 @@ use crate::entorno::Entorno;
 use crate::router::Router;
 use serde_json::Value;
 use sloth_core::features::updater::{
-    amigable, canal_de_ajustes, cuerpo_del_release, latest_json_beta, pospuesta_el, proximo_chequeo_ms, tags_de, Canal, Encontrada, Estado, Fase, Pospuesta,
+    amigable, canal_de_ajustes, cuerpo_del_release, instalar_al_cerrar, latest_json_beta, pospuesta_el, proximo_chequeo_ms, tags_de, Canal, Encontrada, Estado, Fase, Pospuesta,
     BUSCA_PRIMERO, EN_DESARROLLO_CHEQUEO, EN_DESARROLLO_DESCARGA, PRIMER_CHEQUEO_MS, REINTENTO_MS, SIN_CONEXION, SIN_DESCARGAR,
 };
 use sloth_core::features::updater_notas::agrupar_notas;
@@ -253,12 +253,26 @@ impl Actualizador {
     }
 }
 
+impl Actualizador {
+    /// «Instalar al cerrar Sloth»: se lee el ajuste recién al salir, solo con una versión ya bajada, y nada se baja ni se
+    /// verifica acá (eso ya pasó en `bajar`).
+    fn instalar_por_ajuste(&self) -> bool {
+        let clave = comun::ajuste(&self.entorno, "installOnQuit").and_then(|v| v.as_bool()).unwrap_or(false);
+        let e = &self.entorno;
+        instalar_al_cerrar(clave, true, comun::sistema_apagandose(), e.es_cierre_de_la_persona(), || {
+            let info = e.pedir("daemon:info", vec![], Duration::from_secs(5)).ok()?;
+            info.get("sessions").and_then(Value::as_u64).map(|n| n as usize)
+        })
+    }
+}
+
 impl AlHook for Actualizador {
     fn al_hook(&self, _: &str, _: Option<&str>) {}
 
     fn al_salir(&self) {
         let (fase, encolada) = self.con_estado(|s| (s.state, s.queued == Some(true)));
-        if fase == Fase::Ready && (encolada || self.instalar_al_salir.load(Ordering::SeqCst)) {
+        let pedida = encolada || self.instalar_al_salir.load(Ordering::SeqCst);
+        if fase == Fase::Ready && (pedida || self.instalar_por_ajuste()) {
             if let Err(e) = self.fuente.instalar() {
                 sloth_core::logger_global::aviso(NOMBRE, &format!("no se pudo instalar la actualización: {e}"));
             }
@@ -553,9 +567,17 @@ mod tests {
     }
 
     fn armar(nombre: &str, habilitado: bool, ajustes: Value) -> Prueba {
+        armar_con_terminales(nombre, habilitado, ajustes, 0)
+    }
+
+    fn armar_con_terminales(nombre: &str, habilitado: bool, ajustes: Value, terminales: u64) -> Prueba {
         let t = EntornoDePrueba::nuevo(nombre);
         t.plataforma.fijar_version("0.8.0");
-        t.fijar_dueno(move |canal, _| if canal == "feat:settings:get" { Ok(json!({ "settings": ajustes })) } else { Ok(Value::Null) });
+        t.fijar_dueno(move |canal, _| match canal {
+            "feat:settings:get" => Ok(json!({ "settings": ajustes })),
+            "daemon:info" => Ok(json!({ "sessions": terminales })),
+            _ => Ok(Value::Null),
+        });
         let fuente = Arc::new(FuenteSimulada::default());
         let salidas = Arc::new(Mutex::new(0));
         let s = salidas.clone();
@@ -695,6 +717,59 @@ mod tests {
         assert_eq!((v["queued"].clone(), v["later"].clone()), (json!(true), json!(false)));
         hasta(&p, "ready").await;
         assert_eq!(p.a.estado()["queued"], json!(true));
+        p.a.al_salir();
+        assert_eq!(*p.fuente.instaladas.lock().unwrap(), 1);
+    }
+
+    async fn dejar_lista(p: &Prueba) {
+        encontrar(p, "0.9.0", "");
+        p.a.buscar(true);
+        p.a.bajar().unwrap();
+        hasta(p, "ready").await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn con_instalar_al_cerrar_apagado_una_descarga_lista_no_se_instala_al_salir() {
+        let p = armar("upd-cierre-apagado", true, json!({ "installOnQuit": false }));
+        dejar_lista(&p).await;
+        p.t.entorno.marcar_cierre_de_la_persona();
+        p.a.al_salir();
+        assert_eq!(*p.fuente.instaladas.lock().unwrap(), 0);
+        let sin_clave = armar("upd-cierre-sin-clave", true, json!({}));
+        dejar_lista(&sin_clave).await;
+        sin_clave.t.entorno.marcar_cierre_de_la_persona();
+        sin_clave.a.al_salir();
+        assert_eq!(*sin_clave.fuente.instaladas.lock().unwrap(), 0);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn con_instalar_al_cerrar_prendido_solo_se_instala_lo_ya_descargado() {
+        let p = armar("upd-cierre-sin-bajar", true, json!({ "installOnQuit": true }));
+        encontrar(&p, "0.9.0", "");
+        p.a.buscar(true);
+        p.t.entorno.marcar_cierre_de_la_persona();
+        p.a.al_salir();
+        assert_eq!(*p.fuente.instaladas.lock().unwrap(), 0);
+        dejar_lista(&p).await;
+        p.a.al_salir();
+        assert_eq!(*p.fuente.instaladas.lock().unwrap(), 1);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn el_cierre_desde_la_bandeja_con_terminales_vivas_no_instala() {
+        let p = armar_con_terminales("upd-cierre-bandeja", true, json!({ "installOnQuit": true }), 2);
+        dejar_lista(&p).await;
+        p.a.al_salir();
+        assert_eq!(*p.fuente.instaladas.lock().unwrap(), 0);
+        p.t.entorno.marcar_cierre_de_la_persona();
+        p.a.al_salir();
+        assert_eq!(*p.fuente.instaladas.lock().unwrap(), 1);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn el_cierre_desde_la_bandeja_sin_terminales_si_instala() {
+        let p = armar_con_terminales("upd-cierre-bandeja-libre", true, json!({ "installOnQuit": true }), 0);
+        dejar_lista(&p).await;
         p.a.al_salir();
         assert_eq!(*p.fuente.instaladas.lock().unwrap(), 1);
     }

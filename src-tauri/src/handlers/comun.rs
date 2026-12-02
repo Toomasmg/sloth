@@ -54,6 +54,19 @@ pub fn desfase_local_min(_: u64) -> i32 {
     0
 }
 
+/// Windows está cerrando la sesión (apagado, reinicio o cierre de sesión): ninguna instalación se lanza en ese cierre.
+#[cfg(windows)]
+pub fn sistema_apagandose() -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SHUTTINGDOWN};
+    // SAFETY: consulta sin punteros ni estado propio.
+    unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) != 0 }
+}
+
+#[cfg(not(windows))]
+pub fn sistema_apagandose() -> bool {
+    false
+}
+
 /// Minutos desde la medianoche en la hora local, para «No molestar de noche».
 pub fn minutos_del_dia_local() -> u32 {
     let ms = ahora_ms();
