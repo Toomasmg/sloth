@@ -41,9 +41,9 @@ export function PerfilChip(): React.JSX.Element | null {
         items={items}
         trigger={(p) => (
           <button {...p} className="tb-chip f-perfil-chip" aria-label={`Perfil: ${activo.nombre}. Cambiar de perfil`} title="Cambiar de perfil">
-            <Avatar perfil={activo} size={22} />
+            <Avatar perfil={activo} size={24} />
             <span className="f-perfil-chip-nombre">{activo.nombre}</span>
-            <ChevronDownIcon size={10} />
+            <ChevronDownIcon size={14} />
           </button>
         )}
       />

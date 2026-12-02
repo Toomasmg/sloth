@@ -35,7 +35,8 @@ import { ConfirmDialog, type ConfirmRequest } from './ConfirmDialog'
 import { EmptyState } from './EmptyState'
 import { FirstRun } from './features/onboarding/FirstRun'
 import { StateIcon } from './StateIcon'
-import { LogoMark } from './Logo'
+import { resumenCuenta } from './layout/cuenta-resumen'
+import { LogoApp } from './Logo'
 import { useCupos } from './use-cupos'
 import { setPaneVisible, useDocumentVisible, useVisiblePolling } from './visibility'
 import {
@@ -100,10 +101,11 @@ import {
   HistoryIcon,
   MaximizeIcon,
   PencilIcon,
-  PermissionIcon,
   TrashIcon,
   UpdateIcon,
+  WaitingIcon,
   WarningIcon,
+  WorkingIcon,
   WorktreeIcon
 } from './icons/SlothIcons'
 
@@ -792,18 +794,25 @@ export function App(): React.JSX.Element {
     }
   })
   const countBy = (s: AgentStatus['state']): number => workspaces.filter((w) => agents[w.id]?.state === s).length
-  const needsYou = countBy('waiting')
-  const working = countBy('working')
   const done = countBy('done')
-  /** Pedidos de permiso vivos (uno o más por espacio). El chip del resumen los cuenta; no se repiten en otro lado. */
+  /** Pedidos de permiso vivos (uno o más por espacio): se cuentan dentro de «esperan», no aparte. */
   const pendingPerms = [...permsByWs.values()].reduce((n, q) => n + q.length, 0)
-  const permsLabel = pendingPerms === 1 ? '1 pide permiso' : `${pendingPerms} piden permiso`
-  const waitingLabel = `${needsYou} te ${needsYou === 1 ? 'espera' : 'esperan'}`
+  const { esperan: needsYou, trabajando: working } = resumenCuenta(
+    workspaces.map((w) => w.id),
+    (id) => agents[id]?.state,
+    (id) => permsByWs.get(id)?.length ?? 0
+  )
+  const waitingLabel = `${needsYou} ${needsYou === 1 ? 'sesión te espera' : 'sesiones te esperan'}`
   const workingLabel = `${working} trabajando`
   const doneLabel = `${done} ${done === 1 ? 'terminó' : 'terminaron'}`
   const activeTerms = workspaces.filter((w) => agents[w.id] && agents[w.id].state !== 'exited' && agents[w.id].state !== 'sleeping').length
   /** Primer espacio con ese estado (para ir al tocar un resumen). */
   const firstWs = (s: AgentStatus['state']): Workspace | undefined => workspaces.find((w) => agents[w.id]?.state === s)
+  const irAlQueEspera = (): void => {
+    if (pendingPerms > 0) return openPermissionReview()
+    const w = firstWs('waiting')
+    if (w) openPane(w.id)
+  }
 
   const editorName = appSettings.settings.editor
   const editorLabel = editorName === 'Bloc de notas' ? 'carpeta' : editorName
@@ -942,64 +951,58 @@ export function App(): React.JSX.Element {
         <header className="sl-top">
           <h1 className="sr-only">Sloth</h1>
           <div className="sl-top-left">
-            <LogoMark size={36} />
-            <nav className="sl-where" aria-label="Ubicación">
-              {navDest !== 'espacios' ? (
-                <strong>{NAV_LABEL[navDest]}</strong>
-              ) : focused && openPanes.includes(focused) ? (
-                <>
-                  {crumbAccount && <span className="sl-where-acc">{crumbAccount}</span>}
-                  {crumbAccount && <span aria-hidden="true">›</span>}
-                  <strong>{paneName(focused)}</strong>
-                </>
-              ) : (
-                <strong>Espacios</strong>
-              )}
-            </nav>
+            <LogoApp size={36} />
           </div>
+          <nav className="sl-where sr-only" aria-label="Ubicación">
+            {navDest !== 'espacios' ? (
+              <strong>{NAV_LABEL[navDest]}</strong>
+            ) : focused && openPanes.includes(focused) ? (
+              <>
+                {crumbAccount && <span className="sl-where-acc">{crumbAccount}</span>}
+                {crumbAccount && <span aria-hidden="true">›</span>}
+                <strong>{paneName(focused)}</strong>
+              </>
+            ) : (
+              <strong>Espacios</strong>
+            )}
+          </nav>
           <div className="sl-top-search">
             <PaletteBar />
           </div>
           <div className="sl-top-right">
             <TitlebarOnly name="perfiles" />
             <div className="sl-top-status" role="status" aria-live="polite">
-              {pendingPerms > 0 && (
-                <button type="button" className="sl-sum is-waiting" onClick={() => openPermissionReview()} aria-label={permsLabel} title={`${permsLabel}. Revisar los pedidos de permiso`}>
-                  <PermissionIcon size={12} />
-                  <span>{pendingPerms}</span>
-                  <span className="sl-sum-t">{pendingPerms === 1 ? 'pide permiso' : 'piden permiso'}</span>
-                </button>
-              )}
               {needsYou > 0 && (
-                <button type="button" className="sl-sum is-waiting" onClick={() => { const w = firstWs('waiting'); if (w) openPane(w.id) }} aria-label={waitingLabel} title={`${waitingLabel}. Ir al que te espera`}>
-                  <StateIcon state="waiting" size={12} />
-                  <span>{needsYou}</span>
-                  <span className="sl-sum-t">te {needsYou === 1 ? 'espera' : 'esperan'}</span>
+                <button type="button" className="sl-sum is-waiting" onClick={irAlQueEspera} aria-label={waitingLabel} title={`${waitingLabel}. ${pendingPerms > 0 ? 'Revisar los pedidos de permiso' : 'Ir al que te espera'}`}>
+                  <WaitingIcon size={18} strokeWidth={1.6} />
+                  <b className="sl-sum-n">{needsYou}</b>
+                  <span className="sl-sum-t">{needsYou === 1 ? 'espera' : 'esperan'}</span>
                 </button>
               )}
               {working > 0 && (
                 <button type="button" className="sl-sum is-working" onClick={() => { const w = firstWs('working'); if (w) openPane(w.id) }} aria-label={workingLabel} title={`${workingLabel}. Ir al primero que está trabajando`}>
-                  <StateIcon state="working" size={12} />
-                  <span>{working}</span>
+                  <WorkingIcon size={18} strokeWidth={1.6} />
+                  <b className="sl-sum-n">{working}</b>
                   <span className="sl-sum-t">trabajando</span>
                 </button>
               )}
               {done > 0 && (
                 <button type="button" className="sl-sum is-done" onClick={() => { const w = firstWs('done'); if (w) openPane(w.id) }} aria-label={doneLabel} title={`${doneLabel}. Ir al que terminó`}>
-                  <StateIcon state="done" size={12} />
-                  <span>{done}</span>
+                  <StateIcon state="done" size={18} />
+                  <b className="sl-sum-n">{done}</b>
                   <span className="sl-sum-t">{done === 1 ? 'terminó' : 'terminaron'}</span>
                 </button>
               )}
               <TitlebarOnly name="prs" />
             </div>
+            <span className="sl-top-sep" aria-hidden="true" />
             <div className="sl-upd">
               <TitlebarOnly name="updater" />
             </div>
             <TitlebarOnly name="celular" />
             <Tooltip text="Chat del equipo" shortcut={comboLabel('chat')}>
               <button type="button" className="sl-chat" onClick={() => openChat()} aria-expanded={chatOpen} aria-label={chatButtonLabel(chatUnread)}>
-                <ChatIcon size={17} aria-hidden="true" />
+                <ChatIcon size={18} aria-hidden="true" />
                 {chatUnread > 0 && (
                   <span className="sl-chat-badge" aria-hidden="true">
                     <Badge count={chatUnread} tone="team" />

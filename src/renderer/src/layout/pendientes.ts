@@ -70,8 +70,8 @@ export function insigniaPrs(p: PendientesPrs): Insignia | null {
   return p.propiosRojos > 0 ? { n: p.propiosRojos, tono: 'danger', label } : { n: p.piden, tono: 'waiting', label }
 }
 
-export function chipPrRojo(p: PendientesPrs): { texto: string; label: string } | null {
+export function chipPrRojo(p: PendientesPrs): { n: number; etiqueta: 'PR en rojo' | 'PRs en rojo'; texto: string; label: string } | null {
   if (p.propiosRojos <= 0) return null
   const texto = p.propiosRojos === 1 ? '1 PR rojo' : `${p.propiosRojos} PRs rojos`
-  return { texto, label: `${plural(p.propiosRojos, 'PR tuyo con CI fallando', 'PRs tuyos con CI fallando')}. Ver mis PRs` }
+  return { n: p.propiosRojos, etiqueta: p.propiosRojos === 1 ? 'PR en rojo' : 'PRs en rojo', texto, label: `${plural(p.propiosRojos, 'PR tuyo con CI fallando', 'PRs tuyos con CI fallando')}. Ver mis PRs` }
 }

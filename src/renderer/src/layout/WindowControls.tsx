@@ -36,22 +36,22 @@ export function WindowControls(): React.JSX.Element | null {
   return (
     <div className="wc" role="group" aria-label="Controles de la ventana">
       <button type="button" className="wc-btn" aria-label="Minimizar" onClick={accion('minimize')}>
-        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-          <path d="M0 5h10" stroke="currentColor" strokeWidth="1" fill="none" />
+        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 12h14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" />
         </svg>
       </button>
       <button type="button" className="wc-btn" aria-label={maximizada ? 'Restaurar' : 'Maximizar'} onClick={accion('toggleMaximize')}>
-        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
           {maximizada ? (
-            <path d="M2.5 2.5V0.5h7v7h-2M0.5 2.5h7v7h-7z" stroke="currentColor" strokeWidth="1" fill="none" />
+            <path d="M8 8V5h11v11h-3M5 8h11v11H5z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" fill="none" />
           ) : (
-            <rect x="0.5" y="0.5" width="9" height="9" stroke="currentColor" strokeWidth="1" fill="none" />
+            <rect x="5" y="5" width="14" height="14" rx="1.5" stroke="currentColor" strokeWidth="1.6" fill="none" />
           )}
         </svg>
       </button>
       <button type="button" className="wc-btn wc-close" aria-label="Cerrar" onClick={accion('close')}>
-        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-          <path d="M0 0l10 10M10 0L0 10" stroke="currentColor" strokeWidth="1" fill="none" />
+        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" />
         </svg>
       </button>
     </div>

@@ -33,7 +33,7 @@ function Global(): React.JSX.Element | null {
   ) : null
 }
 
-/** Mientras el servidor del celu está abierto, la barra de título lo dice, y cuántos celus hay adentro. */
+/** Mientras el servidor del celu está abierto, la barra de título lo dice, y con un punto si hay algún celu adentro (la cuenta va en el nombre accesible). */
 function Chip(): React.JSX.Element | null {
   const v = useVistaCelular()
   if (!v || !(v.escuchando || v.remoto?.encendido)) return null
@@ -41,13 +41,9 @@ function Chip(): React.JSX.Element | null {
   const donde = v.escuchando ? (v.remoto?.encendido ? 'en el Wi-Fi y desde cualquier red' : 'en el Wi-Fi') : 'desde cualquier red'
   const quien = n === 0 ? 'ningún celu conectado' : n === 1 ? '1 celu conectado' : `${n} celus conectados`
   return (
-    <button type="button" className="f-cel-chip" onClick={openCelular} aria-haspopup="dialog" aria-label={`Celular: abierto ${donde}, ${quien}`} title={`Celular abierto ${donde} · ${quien}`}>
-      <PhoneIcon size={17} />
-      {n > 0 && (
-        <span className="f-cel-chip-n" aria-hidden="true">
-          {n}
-        </span>
-      )}
+    <button type="button" className="f-cel-btn" onClick={openCelular} aria-haspopup="dialog" aria-label={`Celular: abierto ${donde}, ${quien}`} title={`Celular abierto ${donde} · ${quien}`}>
+      <PhoneIcon size={18} />
+      {n > 0 && <span className="f-cel-btn-dot" aria-hidden="true" />}
     </button>
   )
 }
