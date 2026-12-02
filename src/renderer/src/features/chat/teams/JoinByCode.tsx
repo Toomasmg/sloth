@@ -21,7 +21,7 @@ export function JoinByCode({ onClose, onJoined }: { onClose(): void; onJoined(te
     if (busy) return
     const c = code.trim().toLowerCase()
     if (!CODE_RE.test(c)) {
-      setErr('El código tiene 16 caracteres: letras de la a a la f y números.')
+      setErr('El código tiene 16 letras y números.')
       return
     }
     setErr(null)
@@ -45,8 +45,9 @@ export function JoinByCode({ onClose, onJoined }: { onClose(): void; onJoined(te
           void join()
         }}
       >
+        <p className="hint">Pegá el código que te pasaron. Tiene 16 letras y números.</p>
         <div className="field">
-          <label htmlFor={inputId}>Código del equipo</label>
+          <label htmlFor={inputId}>Código de invitación</label>
           <input
             id={inputId}
             className="mono"
@@ -71,7 +72,7 @@ export function JoinByCode({ onClose, onJoined }: { onClose(): void; onJoined(te
             Cancelar
           </Button>
           <Button type="submit" look="classic" variant="primary" disabled={busy || code.trim() === ''}>
-            {busy ? 'Entrando…' : 'Entrar'}
+            {busy ? 'Uniéndome…' : 'Unirme'}
           </Button>
         </div>
       </form>
