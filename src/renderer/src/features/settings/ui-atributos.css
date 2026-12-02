@@ -1,0 +1,79 @@
+/* Efecto de los data-* que escribe applyToDocument (store.ts) para Configuración › Apariencia.
+   Contraste e intensidad viven en tokens.css; fuente, esquinas y duraciones se pisan inline como tokens. */
+
+/* Nombres bajo los íconos del riel: apagado deja solo los íconos (el nombre sigue en aria-label y tooltip). */
+.sl-rail-label {
+  font-size: var(--fs-11);
+  line-height: 1;
+  font-weight: 500;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html:not([data-labels='off']) .sl-rail-btn:has(.sl-rail-label) {
+  width: calc(var(--rail-w) - var(--s-2));
+  height: var(--h-lg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-1);
+}
+html:not([data-labels='off']) .sl-rail-btn:has(.sl-rail-label).is-on::before {
+  left: calc(-1 * var(--s-1));
+}
+html[data-labels='off'] .sl-rail-label {
+  display: none;
+}
+
+/* Marca de agua del perezoso al pie de la lista de espacios. */
+.sl-side {
+  position: relative;
+}
+html:not([data-watermark='off']) .sl-side::after {
+  content: '';
+  position: absolute;
+  right: var(--s-3);
+  bottom: var(--s-3);
+  width: 96px;
+  height: 96px;
+  background: url('../../assets/sloth-logo.png') center / contain no-repeat;
+  opacity: 0.05;
+  pointer-events: none;
+}
+
+/* Estados de la barra superior: «solo números» deja ícono y cantidad, sin importar el ancho. */
+html[data-chips='numeros'] .sl-sum-t {
+  display: none;
+}
+html[data-chips='numeros'] .sl-sum {
+  padding: 0 var(--s-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Rama en el encabezado de cada sesión y en las filas de la lista. */
+html[data-branch='off'] .pane-branch,
+html[data-branch='off'] .sl-branch {
+  display: none;
+}
+
+/* El ícono de «Trabajando» queda quieto (más específico que la regla de modo liviano, que también usa !important). */
+html[data-working-anim='off'] .ic-working.spin {
+  animation: none !important;
+}
+
+/* Reducir animaciones: además de las duraciones en 0, corta las animaciones continuas salvo los spinners de carga. */
+html[data-reduce-motion='true'] *,
+html[data-reduce-motion='true'] *::before,
+html[data-reduce-motion='true'] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+html[data-reduce-motion='true'] .spin {
+  animation: spin 0.9s linear infinite !important;
+}
+html[data-reduce-motion='true'][data-working-anim='off'] .ic-working.spin {
+  animation: none !important;
+}

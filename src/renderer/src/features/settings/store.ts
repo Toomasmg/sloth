@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { ITheme } from '@xterm/xterm'
 import { api } from '../../api'
+import './ui-atributos.css'
 import { accountColor } from '../../format'
 import { FUENTES_UI, RADIOS, SIN_MOVIMIENTO, ansiDe } from './apariencia'
 import {
