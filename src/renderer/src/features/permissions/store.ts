@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
-import { listPermissions, type PermissionsList } from './api'
+import { chatSendAlways, listPermissions, type PermissionsList } from './api'
 import { cleanError } from '../../format'
 
 export type PermissionTab = 'pedidos' | 'reglas' | 'decisiones'
@@ -55,6 +55,24 @@ export function usePermissionsList(): { data: PermissionsList | null; refresh: (
     return window.sloth.feat.on('feat:permissions:changed', refresh)
   }, [refresh])
   return { data, refresh, error }
+}
+
+/** Si el chat manda sin preguntar. main avisa cuando cambia la config; la sesión del chat no avisa, por eso también se relee con el snapshot. */
+export function useChatSendAlways(): { on: boolean; refresh: () => void } {
+  const [on, setOn] = useState(false)
+  const refresh = useCallback(() => {
+    chatSendAlways().then(setOn, () => setOn(false))
+  }, [])
+  useEffect(() => {
+    refresh()
+    const offCfg = window.sloth.feat.on('feat:chat:mcpConfig', (v: { sendAlways?: boolean }) => setOn(v.sendAlways === true))
+    const offSnap = window.sloth.feat.on('feat:chat:snapshot', refresh)
+    return () => {
+      offCfg()
+      offSnap()
+    }
+  }, [refresh])
+  return { on, refresh }
 }
 
 /** Hora HH:MM en español (local). */

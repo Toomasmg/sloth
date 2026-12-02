@@ -1,4 +1,5 @@
 import type { PermissionAnswer, PermissionPrompt } from '../../../../shared/types'
+import type { ChatMcpView } from '../../../../shared/chat-mcp'
 import type { DecisionEntry, PermissionRule } from '../../../../shared/permissions-core'
 
 /**
@@ -36,3 +37,7 @@ export const removeRule = (id: string): Promise<void> => invoke<void>('rule:remo
 export const undoDecision = (entryId: string): Promise<void> => invoke<void>('undo', entryId)
 /** Espacio que la UI tiene en pantalla (null si ninguno): así no se avisa de lo que ya se ve. */
 export const setFocusedSpace = (wsId: string | null): Promise<void> => invoke<void>('focus', wsId)
+
+/** El permiso «enviar mensajes del chat sin preguntar» vive en la función de chat, no en las reglas de espacio. */
+export const chatSendAlways = (): Promise<boolean> => window.sloth.feat.invoke<ChatMcpView>('feat:chat:mcpConfig').then((v) => v.sendAlways)
+export const quitarChatSendAlways = (): Promise<void> => window.sloth.feat.invoke<ChatMcpView>('feat:chat:mcpSendAlwaysOff').then(() => undefined)
