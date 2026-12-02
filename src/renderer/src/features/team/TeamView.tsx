@@ -1,24 +1,10 @@
 import { useEffect, useState } from 'react'
-import {
-  ArrowClockwise,
-  ArrowSquareOut,
-  CircleDashed,
-  CircleNotch,
-  GitPullRequest,
-  LinkSimple,
-  Play,
-  Prohibit,
-  Robot,
-  Ticket,
-  WarningCircle,
-  X,
-  XCircle
-} from '@phosphor-icons/react'
+import { ArrowSquareOut, CircleDashed, LinkSimple, Prohibit, Robot, XCircle } from '@phosphor-icons/react'
 import { useUi } from '../host'
 import { PrChips } from '../PrChips'
 import { View } from '../../ui/View'
 import { Button, EmptyState, ErrorState, Select, Skeleton } from '../../ui'
-import { TeamIcon } from '../../icons/SlothIcons'
+import { TeamIcon, RefreshIcon, SpinnerIcon, PullRequestIcon, PlayIcon, TicketIcon, WarningIcon, CloseIcon } from '../../icons/SlothIcons'
 import { cleanError, fmtTok } from '../../format'
 import { pedirFiltroPersonas } from '../tickets/model'
 import type { Workspace } from '../../../../shared/types'
@@ -185,7 +171,7 @@ export function TeamView(): React.JSX.Element {
           title={ws ? `Abrir el espacio ${ws.name}` : `No hay espacio para ${t.id}: tocá para empezarlo`}
         >
           <span className={`f-team-chip ${E}`}>
-            {t.categoria === 'bloqueado' ? <Prohibit size={11} weight="bold" aria-hidden="true" /> : <Ticket size={11} weight="bold" aria-hidden="true" />}
+            {t.categoria === 'bloqueado' ? <Prohibit size={11} weight="bold" aria-hidden="true" /> : <TicketIcon size={11} />}
             {t.estadoNombre}
           </span>
           <span className="mono f-team-id">{t.id}</span>
@@ -207,7 +193,7 @@ export function TeamView(): React.JSX.Element {
               Crea el espacio <b className="mono">{t.id}</b> y arranca Claude ahí.
             </span>
             <Button look="classic" size="sm" variant="primary" autoFocus disabled={Boolean(busy)} onClick={() => void start(t.id)}>
-              {busy === `start:${t.id}` ? <CircleNotch size={14} className="spin" aria-hidden="true" /> : <Play size={14} weight="fill" aria-hidden="true" />}
+              {busy === `start:${t.id}` ? <SpinnerIcon size={14} className="spin" /> : <PlayIcon size={14} />}
               Empezar
             </Button>
             <Button look="classic" size="sm" variant="ghost" onClick={() => setStarting(null)}>
@@ -256,8 +242,8 @@ export function TeamView(): React.JSX.Element {
           </p>
         </div>
         <span className="f-team-counts" aria-label={`${p.tickets.length} tickets activos, ${p.prs.length} PRs abiertos`}>
-          <Ticket size={12} aria-hidden="true" /> {p.tickets.length}
-          <GitPullRequest size={12} aria-hidden="true" /> {p.prs.length}
+          <TicketIcon size={12} /> {p.tickets.length}
+          <PullRequestIcon size={12} /> {p.prs.length}
         </span>
       </header>
       <p className="f-team-doing">{actividad(p)}</p>
@@ -295,7 +281,7 @@ export function TeamView(): React.JSX.Element {
           <span className="f-team-meta" aria-live="polite">
             {ghRunning ? (
               <>
-                <CircleNotch size={12} className="spin" aria-hidden="true" /> Leyendo GitHub…
+                <SpinnerIcon size={12} className="spin" /> Leyendo GitHub…
               </>
             ) : snap.github.fetchedAt ? (
               `GitHub ${timeAgo(snap.github.fetchedAt)} · ${snap.github.repos.length} ${snap.github.repos.length === 1 ? 'repo' : 'repos'}`
@@ -306,7 +292,7 @@ export function TeamView(): React.JSX.Element {
             {conector &&
               (ticketsRunning ? (
                 <>
-                  <CircleNotch size={12} className="spin" aria-hidden="true" /> Consultando {n}…{conector.via === 'mcp' ? (snap.tickets.filtro ? ' (puede tardar hasta 5 min)' : ' (hasta 3 min)') : ''}
+                  <SpinnerIcon size={12} className="spin" /> Consultando {n}…{conector.via === 'mcp' ? (snap.tickets.filtro ? ' (puede tardar hasta 5 min)' : ' (hasta 3 min)') : ''}
                 </>
               ) : snap.tickets.fetchedAt ? (
                 `${n} ${timeAgo(snap.tickets.fetchedAt)}${snap.tickets.fetchedBy ? ` con ${accLabel(snap.tickets.fetchedBy)}` : ''}${snap.tickets.lastRun?.tokens ? ` (~${fmtTok(snap.tickets.lastRun.tokens)} tokens)` : ''}`
@@ -316,12 +302,12 @@ export function TeamView(): React.JSX.Element {
           </span>
           <div className="f-team-actions">
             <Button look="classic" size="sm" disabled={ghRunning} onClick={() => void refreshGithub()} title="Vuelve a leer los PRs abiertos con gh (no usa tokens)">
-              <ArrowClockwise size={14} aria-hidden="true" className={ghRunning ? 'spin' : undefined} /> Actualizar
+              <RefreshIcon size={14} className={ghRunning ? 'spin' : undefined} /> Actualizar
             </Button>
             {conector &&
               (ticketsRunning ? (
                 <Button look="classic" size="sm" onClick={() => void ui.invoke('feat:tickets:cancel')}>
-                  <X size={14} aria-hidden="true" /> Cancelar
+                  <CloseIcon size={14} /> Cancelar
                 </Button>
               ) : (
                 <Button
@@ -331,7 +317,7 @@ export function TeamView(): React.JSX.Element {
                   onClick={pedirTraer}
                   title={conector.via === 'mcp' ? 'Usa tokens de la cuenta de Tickets' : 'Lee con GitHub CLI (no usa tokens)'}
                 >
-                  <Ticket size={14} aria-hidden="true" /> Traer de {n}
+                  <TicketIcon size={14} /> Traer de {n}
                   {conector.via === 'mcp' && <span className="f-team-subbtn">usa tokens</span>}
                 </Button>
               ))}
@@ -347,7 +333,7 @@ export function TeamView(): React.JSX.Element {
       <div className="f-team-drawer">
         {confirmar && conector?.via === 'mcp' && (
           <div className="f-team-bar f-team-confirm" role="alertdialog" aria-label={`Confirmar consulta a ${n}`}>
-            <WarningCircle size={16} weight="fill" aria-hidden="true" className="f-team-warn" />
+            <WarningIcon size={16} className="f-team-warn" />
             <span>
               Para leer {n} se abre Claude sin ventana con la cuenta de Tickets (modelo {snap.tickets.model}) y usa tokens de esa cuenta. {snap.tickets.filtro
                 ? `Trae los tuyos${snap.tickets.filtro.personasElegidas ? ` y los de ${snap.tickets.filtro.personasElegidas === 1 ? 'la persona' : `las ${snap.tickets.filtro.personasElegidas} personas`} que elegiste en Tickets` : ''}; acá se ven los que están en curso, en revisión y bloqueados. Solo lee: no cambia nada en ${n}.`
@@ -376,12 +362,12 @@ export function TeamView(): React.JSX.Element {
           )}
           {snap.github.fatal && !ghRunning && (
             <p className="form-error f-team-msg" role="alert">
-              <WarningCircle size={14} weight="fill" aria-hidden="true" /> {snap.github.fatal}
+              <WarningIcon size={14} /> {snap.github.fatal}
             </p>
           )}
           {snap.aviso && (
             <p className="form-error f-team-msg" role="alert">
-              <WarningCircle size={14} weight="fill" aria-hidden="true" /> {snap.aviso}
+              <WarningIcon size={14} /> {snap.aviso}
             </p>
           )}
           {snap.tickets.lastError && !ticketsRunning && (
@@ -460,7 +446,7 @@ export function TeamView(): React.JSX.Element {
           {repoErrors.length > 0 && (
             <details className="f-team-repoerr">
               <summary>
-                <WarningCircle size={14} aria-hidden="true" /> {repoErrors.length} {repoErrors.length === 1 ? 'repo no se pudo leer' : 'repos no se pudieron leer'}
+                <WarningIcon size={14} /> {repoErrors.length} {repoErrors.length === 1 ? 'repo no se pudo leer' : 'repos no se pudieron leer'}
               </summary>
               <ul>
                 {repoErrors.map(([repo, msg]) => (
