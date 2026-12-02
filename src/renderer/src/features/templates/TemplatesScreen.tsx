@@ -3,7 +3,9 @@ import { useUi } from '../host'
 import { cleanError, shortPath } from '../../format'
 import { applyVars, BRANCH_VARS, TEMPLATE_COLOR_KEYS, TEMPLATE_ICON_KEYS, SUGGESTED, today, unknownVars, validBranch, varsIn, type VarValues } from '../../../../shared/templates-shared'
 import { colorHex, iconPath, TEMPLATE_COLORS, TEMPLATE_ICONS, VAR_CHIPS } from './catalog'
+import { estadoLista, textoConteo, textoVacio } from './templates-vista'
 import { loadTemplates, openDialog, setPreselect, useTemplates, type TemplateDto } from './store'
+import { openTeamDialog } from '../team-config/store'
 import { Modal } from '../../Modal'
 import { SearchIcon } from '../../icons/SlothIcons'
 import { Button, Chip, EmptyState, Input, Select, Textarea, toast as showToast } from '../../ui'
@@ -86,7 +88,7 @@ interface Props {
 
 export function TemplatesScreen({ initialId, onClose }: Props): React.JSX.Element {
   const ctx = useUi()
-  const { list, defaultId } = useTemplates()
+  const { list, defaultId, loaded, loadError } = useTemplates()
   const [sel, setSel] = useState<string | null>(initialId ?? null)
   const [q, setQ] = useState('')
   const [drafts, setDrafts] = useState<Record<string, Fields>>({})
@@ -114,6 +116,12 @@ export function TemplatesScreen({ initialId, onClose }: Props): React.JSX.Elemen
     if (share) setShare(null)
     else if (creating) setCreating(false)
     else onClose()
+  }
+
+  const openTeam = (): void => {
+    if (hasDrafts) return flash('Guardá o descartá antes de compartir.')
+    onClose()
+    openTeamDialog({ kind: 'export' })
   }
 
   const flash = (msg: string): void => {
@@ -350,6 +358,8 @@ export function TemplatesScreen({ initialId, onClose }: Props): React.JSX.Elemen
   const visible = list.filter((t) => !q0 || norm(`${t.name} ${t.description ?? ''}`).includes(q0))
   const teamRows = visible.filter((t) => t.team)
   const mineRows = visible.filter((t) => !t.team)
+  const estado = estadoLista(loaded, list.length, visible.length, q)
+  const vacioTxt = textoVacio(estado, q)
   const rowOf = (t: TemplateDto): React.JSX.Element => {
     const on = cur?.id === t.id
     const dr = drafts[t.id]
@@ -365,9 +375,16 @@ export function TemplatesScreen({ initialId, onClose }: Props): React.JSX.Elemen
           <span className="tp-row-name">
             <span className="tp-row-title">{t.name || 'Sin nombre'}</span>
             {defaultId === t.id && <span className="tp-badge ok">Predeterminada</span>}
+            {t.team && <span className="tp-badge team">Del equipo</span>}
             {changedRow && <span className="tp-unsaved">· sin guardar</span>}
           </span>
-          <span className="tp-row-desc">{t.description || 'Sin descripción'}</span>
+          {t.useWorktree ? (
+            <span className="tp-row-desc mono">
+              {accountLabel(t.accountId)} · {t.useWorktree.branchPattern}
+            </span>
+          ) : (
+            <span className="tp-row-desc">{t.description || 'Sin descripción'}</span>
+          )}
         </span>
       </button>
     )
@@ -391,7 +408,7 @@ export function TemplatesScreen({ initialId, onClose }: Props): React.JSX.Elemen
   return (
     <Modal
       title="Plantillas de espacio"
-      subtitle={`${list.length} ${list.length === 1 ? 'plantilla' : 'plantillas'} · ${list.filter((t) => t.team).length} del equipo`}
+      subtitle="Una plantilla define cómo arranca un espacio: nombre, cuenta, rama y el primer mensaje para Claude."
       onClose={requestClose}
       dirty={hasDrafts && !share && !creating}
       className="tp-screen"
@@ -401,6 +418,7 @@ export function TemplatesScreen({ initialId, onClose }: Props): React.JSX.Elemen
       <div className="tp-body">
         <aside className="tp-list" aria-label="Lista de plantillas">
           <Input prefix={<SearchIcon size={14} />} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar plantilla" aria-label="Buscar plantilla" />
+          {loaded && <span className="tp-count">{textoConteo(list.length, list.filter((t) => t.team).length)}</span>}
 
           <Button
             variant="primary"
@@ -414,6 +432,9 @@ export function TemplatesScreen({ initialId, onClose }: Props): React.JSX.Elemen
             }
           >
             Nueva plantilla
+          </Button>
+          <Button className="tp-new-btn" onClick={openTeam}>
+            Equipo…
           </Button>
 
           {creating && (
@@ -466,13 +487,28 @@ export function TemplatesScreen({ initialId, onClose }: Props): React.JSX.Elemen
               {mineRows.map(rowOf)}
             </section>
           )}
-          {q0 && visible.length === 0 && (
-            <div role="status">
-              <EmptyState size="sm" as="p" title={`Ninguna plantilla coincide con «${q.trim()}».`} />
+          {estado === 'cargando' && !loadError && (
+            <div className="tp-skels" aria-busy="true">
+              {[0, 1, 2].map((i) => (
+                <span key={i} className="tp-row skeleton" aria-hidden="true" />
+              ))}
             </div>
           )}
-          {list.length === 0 && <EmptyState size="sm" description="Todavía no hay plantillas. Creá una con «Nueva plantilla»." />}
-          <p className="tp-foot">Las plantillas del equipo no se editan ni se borran. Duplicalas para tener tu versión.</p>
+          {loadError && !loaded && (
+            <div className="tp-load-err">
+              <p className="tp-err" role="alert">
+                {loadError}
+              </p>
+              <Button size="sm" onClick={() => void loadTemplates(ctx)}>
+                Reintentar
+              </Button>
+            </div>
+          )}
+          {vacioTxt && (
+            <div role="status">
+              <EmptyState size="sm" as="p" title={vacioTxt} />
+            </div>
+          )}
         </aside>
 
         <div className="tp-main">
@@ -485,6 +521,10 @@ export function TemplatesScreen({ initialId, onClose }: Props): React.JSX.Elemen
 
           {cur && ed && (
             <div className="tp-detail">
+              {isTeam && (
+                <p className="tp-team-note">Las plantillas del equipo no se editan ni se borran. Duplicalas para tener tu versión.</p>
+              )}
+
               <header className="tp-title-row">
                 <span className="tp-big-tile" style={{ background: colorHex(isMine ? ed.color : cur.color) }}>
                   <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
@@ -512,7 +552,7 @@ export function TemplatesScreen({ initialId, onClose }: Props): React.JSX.Elemen
                 <Button variant="primary" onClick={useNow}>
                   Usar esta plantilla
                 </Button>
-                <Button className="tp-def" aria-pressed={defaultId === cur.id} onClick={() => void toggleDefault()}>
+                <Button className="tp-def" aria-pressed={defaultId === cur.id} aria-describedby="tp-def-hint" onClick={() => void toggleDefault()}>
                   {defaultId === cur.id ? 'Es la predeterminada' : 'Fijar como predeterminada'}
                 </Button>
                 <Button onClick={() => void dup()}>
@@ -527,6 +567,9 @@ export function TemplatesScreen({ initialId, onClose }: Props): React.JSX.Elemen
                   </Button>
                 )}
               </div>
+              <p className="tp-hint" id="tp-def-hint">
+                Es la que se elige sola al crear un espacio.
+              </p>
 
               {isTeam && (
                 <section className="tp-card tp-readonly" aria-label="Datos de la plantilla del equipo">
@@ -546,7 +589,6 @@ export function TemplatesScreen({ initialId, onClose }: Props): React.JSX.Elemen
                     <span>Primer mensaje</span>
                     <span className="mono pre">{cur.initialPrompt || 'Sin primer mensaje: el espacio arranca vacío.'}</span>
                   </div>
-                  <p className="tp-hint">Esta plantilla es del equipo: no se edita ni se borra. Si la necesitás distinta, duplicala y cambiá tu copia.</p>
                 </section>
               )}
 
@@ -662,7 +704,7 @@ export function TemplatesScreen({ initialId, onClose }: Props): React.JSX.Elemen
                         </p>
                       )}
                       <p className="field-help" id="tp-br-hint">
-                        Sin espacios. Podés usar {'{ticket}'}. Ejemplo con PROJ-123:<span className="mono">{brResolved || '…'}</span>
+                        Sin espacios. Podés usar {'{ticket}'}, {'{fecha}'}, {'{n}'} o {'{plantilla}'}. Ejemplo con PROJ-123: <span className="mono">{brResolved || '…'}</span>
                       </p>
                     </div>
                   )}
