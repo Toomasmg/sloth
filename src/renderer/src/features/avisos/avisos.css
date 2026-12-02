@@ -1,13 +1,24 @@
-/* Queda fijo y sin cerrar: mientras dure, nada de lo que se cambie se guarda. */
+/* Cerrar solo oculta el aviso: no vuelve a guardar, y reaparece si cambia el motivo. */
 .f-avisos-solo-lectura {
   position: fixed;
-  top: calc(40px + var(--s-2));
-  left: 50%;
-  transform: translateX(-50%);
+  top: 40px;
+  left: 0;
+  right: 0;
   z-index: var(--z-menu);
-  width: min(720px, calc(100vw - var(--s-5)));
-  border: 1px solid var(--warn-fg);
-  border-radius: var(--r-md);
+  border-bottom: 1px solid var(--warn-fg);
+}
+.f-avisos-solo-lectura .ui-alert {
+  border-radius: 0;
+}
+.f-avisos-cerrar {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }
 .f-avisos-solo-lectura strong {
   font-weight: 600;
