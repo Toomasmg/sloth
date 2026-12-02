@@ -75,6 +75,9 @@ import { NavRail } from './layout/NavRail'
 import { useNavDest } from './layout/nav'
 import { NAV_LABEL } from './layout/nav-model'
 import { sortPaneActions, type PaneAction } from './layout/pane-actions'
+import { lineaCuenta, pildora, textoPermiso, tokensCorto } from './layout/pane-head-model'
+import { inicial } from './layout/cuenta-estilo'
+import { tokensCupo } from '../../shared/cupo'
 import { WorkspaceContextMenu, WorkspaceMenuButton } from './layout/WorkspaceMenu'
 import { RenameInput } from './layout/RenameInput'
 import { Sidebar } from './layout/Sidebar'
@@ -87,7 +90,7 @@ import './layout/shell.css'
 import { WorkspaceIconPicker } from './WorkspaceIconPicker'
 import { useFolderDrop } from './useFolderDrop'
 import './workspace.css'
-import { cleanError, STATE_LABEL } from './format'
+import { cleanError } from './format'
 import {
   BranchIcon,
   ChatIcon,
@@ -551,7 +554,7 @@ export function App(): React.JSX.Element {
     attr: 'data-pane-id',
     scope: areaRef,
     ghost: ghostRef,
-    ignore: 'button, a, input, textarea, select, [role="button"]',
+    ignore: 'button:not(.pane-focus), a, input, textarea, select, [role="button"]',
     onDrop: dropPane
   })
   const tabDrag = useReorderDrag({ kind: 'tab', attr: 'data-tab-id', scope: tabsRef, ghost: ghostRef, onDrop: dropPane })
@@ -1130,7 +1133,10 @@ export function App(): React.JSX.Element {
                 const paneQueue = ws ? permsByWs.get(ws.id) : undefined
                 const perm = paneQueue?.[0]
                 const title = login ? 'Terminal de cuenta' : (ws?.name ?? '')
-                const showState = !!ag && ag.state !== 'idle' && !perm
+                const estado = pildora(ag?.state, paneQueue?.length ?? 0)
+                const compacto = nVisible > 1 && !(ws && renaming?.id === ws.id && renaming.from === 'pane')
+                const linea = lineaCuenta(acc?.label, accId ? appSettings.settings.accountPlans[accId] : undefined)
+                const usoHoy = accId && usage[accId] ? tokensCupo(usage[accId].today) : 0
                 return (
                   <section
                     key={paneId}
@@ -1147,46 +1153,81 @@ export function App(): React.JSX.Element {
                     aria-label={login ? `Terminal de la cuenta ${acc?.label}` : `${ws?.name} con ${acc?.label}`}
                   >
                     <header
-                      className={`pane-head ${canDragPanes ? 'draggable' : ''}`}
+                      className={`pane-head ${canDragPanes ? 'draggable' : ''} ${compacto ? 'is-compact' : ''}`}
                       onPointerDown={canDragPanes ? (e) => paneDrag.onPointerDown(e, paneId) : undefined}
                     >
-                      <span className="pane-id">
-                        {ws?.icon && (
-                          <span className="pane-emoji" aria-hidden="true">
-                            {ws.icon}
+                      {compacto ? (
+                        <button
+                          type="button"
+                          className="pane-focus"
+                          aria-label={`Enfocar ${title}`}
+                          onClick={() => {
+                            setFocused(paneId)
+                            focusTerminal(paneId)
+                          }}
+                        >
+                          <span className="pane-avatar" aria-hidden="true">
+                            {inicial(acc?.label ?? '?')}
                           </span>
-                        )}
-                        {ws && renaming?.id === ws.id && renaming.from === 'pane' ? (
-                          <RenameInput className="pane-title-input" initial={ws.name} label={`Nuevo nombre de ${ws.name}`} onDone={(next) => endRename(ws, 'pane', next)} />
-                        ) : (
-                          <span className="pane-title" title={login ? acc?.label : `${ws?.name ?? ''} · ${acc?.label ?? 'cuenta borrada'}`} onDoubleClick={ws ? () => setRenaming({ id: ws.id, from: 'pane' }) : undefined}>
-                            {title}
+                          <span className="pane-id-col">
+                            <span className="pane-title">{title}</span>
+                            <span className="pane-account">{linea}</span>
                           </span>
-                        )}
-                        {ws?.ticket && <Tag>{ws.ticket}</Tag>}
-                        {ws?.branch && (
-                          <span className="pane-branch" title={`Rama ${ws.branch}`}>
-                            <BranchIcon size={12} aria-hidden="true" />
-                            <span className="pane-branch-text">{ws.branch}</span>
+                          {estado && (
+                            <span className={`pane-state is-${estado.tono}`}>
+                              <StateIcon state={estado.tono} size={12} />
+                              {estado.texto}
+                            </span>
+                          )}
+                        </button>
+                      ) : (
+                        <>
+                          <span className="pane-id-col">
+                            <span className="pane-id">
+                              {ws?.icon && (
+                                <span className="pane-emoji" aria-hidden="true">
+                                  {ws.icon}
+                                </span>
+                              )}
+                              {ws && renaming?.id === ws.id && renaming.from === 'pane' ? (
+                                <RenameInput className="pane-title-input" initial={ws.name} label={`Nuevo nombre de ${ws.name}`} onDone={(next) => endRename(ws, 'pane', next)} />
+                              ) : (
+                                <span className="pane-title" title={login ? acc?.label : `${ws?.name ?? ''} · ${acc?.label ?? 'cuenta borrada'}`} onDoubleClick={ws ? () => setRenaming({ id: ws.id, from: 'pane' }) : undefined}>
+                                  {title}
+                                </span>
+                              )}
+                              {ws?.ticket && <Tag>{ws.ticket}</Tag>}
+                              {ws?.branch && (
+                                <span className="pane-branch" title={`Rama ${ws.branch}`}>
+                                  <BranchIcon size={12} aria-hidden="true" />
+                                  <span className="pane-branch-text">{ws.branch}</span>
+                                </span>
+                              )}
+                            </span>
+                            <span className="pane-account">{linea}</span>
                           </span>
-                        )}
-                      </span>
-                      {perm && (
-                        <span className="pane-state is-waiting" role="status">
-                          <PermissionIcon size={12} />
-                          <span className="pane-state-label">Pide permiso</span>
-                        </span>
+                          {estado && (
+                            <span className={`pane-state is-${estado.tono}`} role="status" title={ag?.detail}>
+                              <StateIcon state={estado.tono} size={12} />
+                              <span className="pane-state-label">{estado.texto}</span>
+                            </span>
+                          )}
+                        </>
                       )}
-                      {showState && (
-                        <span className={`pane-state is-${ag.state}`} role="status" title={ag.detail}>
-                          <StateIcon state={ag.state} size={12} />
-                          <span className="pane-state-label">
-                            {STATE_LABEL[ag.state]}
-                            {ag.state === 'working' && ag.detail ? <span className="pane-state-detail"> · {ag.detail}</span> : null}
-                          </span>
+                      {perm && (
+                        <span className="pane-perm-ask">
+                          <span className="pane-perm-text">{textoPermiso(typeof perm.input.command === 'string' ? perm.input.command : undefined)}</span>
+                          <button type="button" className="pane-perm-review" onClick={() => openPermissionReview()}>
+                            Revisar pedido
+                          </button>
                         </span>
                       )}
                       <span className="pane-actions">
+                        {usoHoy > 0 && (
+                          <button type="button" className="pane-chip" title="Tokens de hoy en esta cuenta. Abre Ajustes › Cuentas" onClick={() => openSettings('cuentas')}>
+                            {tokensCorto(usoHoy)} hoy
+                          </button>
+                        )}
                         <PaneHeaderSlot paneId={paneId} />
                         {cap > 1 && (
                           <IconButton

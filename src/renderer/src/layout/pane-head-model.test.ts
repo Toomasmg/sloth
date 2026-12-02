@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { lineaCuenta, pildora, textoPermiso, tokensCorto } from './pane-head-model.ts'
+import { lineaCuenta, pildora, textoPermiso, tokensCorto } from './pane-head-model'
 
 test('pildora: un permiso pendiente pesa más que el estado', () => {
   assert.deepEqual(pildora('working', 1), { texto: 'Te necesita', tono: 'waiting' })
