@@ -586,6 +586,18 @@ button.f-set-toggle:disabled {
   background: var(--raised);
   box-shadow: inset 0 0 0 1px var(--divider);
   overflow: hidden;
+  /* En la tarjeta y no en la cabecera: así el color se apaga solo, sin cortar en una línea. Varias paradas porque con dos se nota el borde. */
+  background-image:
+    radial-gradient(
+      70% 240px at 0% 0%,
+      color-mix(in oklab, var(--acc) 26%, transparent) 0%,
+      color-mix(in oklab, var(--acc) 17%, transparent) 25%,
+      color-mix(in oklab, var(--acc) 9%, transparent) 50%,
+      color-mix(in oklab, var(--acc) 3%, transparent) 75%,
+      transparent 100%
+    ),
+    radial-gradient(45% 150px at 100% 0%, color-mix(in oklab, var(--acc) 7%, transparent), transparent 100%);
+  background-repeat: no-repeat;
 }
 .f-set-cuenta-cab {
   display: flex;
@@ -593,7 +605,6 @@ button.f-set-toggle:disabled {
   align-items: center;
   gap: var(--s-3) var(--s-4);
   padding: 20px 22px;
-  background: linear-gradient(100deg, color-mix(in srgb, var(--acc) 18%, transparent), transparent 70%);
 }
 .f-set-cuenta-avatar {
   width: 52px;
