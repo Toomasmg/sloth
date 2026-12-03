@@ -28,7 +28,9 @@ button:focus-visible { outline: 2px solid #d0d3d8; outline-offset: 2px; }
 .marca img { height: 36px; width: auto; filter: drop-shadow(0 0 10px rgba(138,180,255,.45)); }
 .lista li.fuera { display: none; }
 .lista-mas { margin: 0; font-size: 12px; color: var(--suave); }
-.cuentas { order: 3; flex: 1 1 100%; min-width: 0; min-height: 44px; padding: 0 12px; background: var(--panel); border: 1px solid var(--borde); border-radius: 14px; color: var(--fuerte); font: inherit; font-size: 14px; font-weight: 600; text-overflow: ellipsis; }
+.cuentas { order: 3; flex: 1 1 100%; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 14px; background: var(--panel); border: 1px solid var(--borde); border-radius: 14px; color: var(--fuerte); font-size: 14px; font-weight: 600; text-align: left; }
+.cuentas-n { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cuentas svg { flex: none; color: var(--suave); }
 .cuentas:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .conexion { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 999px; background: var(--panel); border: 1px solid var(--borde); font-size: 12px; color: var(--suave); }
 .conexion .punto { width: 8px; height: 8px; border-radius: 50%; background: var(--suave); }
@@ -132,6 +134,36 @@ button:active:not(:disabled) { filter: brightness(1.18); }
   .lim.con-cuenta { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 4px; }
   .lim.con-cuenta .lim-cuenta { grid-column: 1 / -1; }
   .lista li { padding: 11px 12px; gap: 10px; }
+}
+
+.cuentas .cdot, .opcion .cdot { width: 10px; height: 10px; background: var(--c, conic-gradient(#7CC4FF, #b59cff, #f0b45a, #5fd4a6, #7CC4FF)); }
+.hoja { position: fixed; inset: auto 0 0; width: 100%; max-width: 30rem; max-height: 80dvh; margin: 0 auto; padding: 0 12px max(14px, env(safe-area-inset-bottom)); overflow: auto; overscroll-behavior: contain; border: 1px solid rgba(255,255,255,.12); border-bottom: 0; border-radius: 24px 24px 0 0; background: var(--panel); color: var(--texto); box-shadow: 0 -24px 64px rgba(0,0,0,.5); opacity: 0; transition-property: translate, opacity, display, overlay; transition-duration: 280ms; transition-timing-function: cubic-bezier(.3,.7,.2,1); transition-behavior: allow-discrete; }
+.hoja[open] { opacity: 1; translate: 0 0; }
+.hoja::backdrop { background: rgba(8,9,12,0); transition-property: background-color, display, overlay; transition-duration: 280ms; transition-behavior: allow-discrete; }
+.hoja[open]::backdrop { background: rgba(8,9,12,.66); }
+@starting-style {
+  .hoja[open]::backdrop { background: rgba(8,9,12,0); }
+}
+.hoja.arrastrando { transition: none; }
+.hoja-asa { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 18px 2px 8px; background: var(--panel); touch-action: none; }
+.hoja-asa::before { content: ''; position: absolute; top: 8px; left: 50%; translate: -50% 0; width: 36px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.18); }
+.hoja-asa h2 { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #9297a2; }
+.hoja-asa button { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 12px; background: transparent; color: var(--suave); }
+.hoja-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.opcion { width: 100%; min-height: 60px; display: flex; align-items: center; gap: 14px; padding: 10px 14px; border: 1px solid var(--borde); border-radius: 16px; background: #161922; color: var(--texto); text-align: left; }
+.opcion[aria-pressed="true"] { border-color: var(--c, #8ab4ff); background: #1c202a; }
+.o-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.o-nombre { font-size: 15px; font-weight: 600; color: var(--fuerte); overflow-wrap: anywhere; }
+.o-dato { font-size: 12px; color: var(--suave); font-variant-numeric: tabular-nums; }
+.opcion[aria-pressed="true"]::after { content: ''; flex: none; width: 6px; height: 11px; margin-right: 4px; border: solid var(--fuerte); border-width: 0 2px 2px 0; rotate: 45deg; }
+@media (prefers-reduced-motion: no-preference) {
+  .hoja { translate: 0 100%; }
+  @starting-style {
+    .hoja[open] { translate: 0 100%; opacity: 0; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hoja, .hoja::backdrop { transition-duration: 100ms; }
 }
 
 @media (orientation: landscape) and (max-height: 600px) {
