@@ -37,6 +37,7 @@ feat:chat:markRead
 feat:chat:mcpAnswer
 feat:chat:mcpConfig
 feat:chat:mcpPending
+feat:chat:mcpRemoveRule
 feat:chat:mcpRevoke
 feat:chat:mcpRevokeAll
 feat:chat:mcpSetAccounts

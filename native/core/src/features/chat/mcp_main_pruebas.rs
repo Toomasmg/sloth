@@ -390,10 +390,10 @@ fn mundo_con_siempre(n: &str, nucleo: Arc<dyn Nucleo>) -> Mundo {
 fn el_siempre_de_enviar_solo_se_ve_activo_con_el_mismo_usuario_y_se_apaga_a_mano() {
     let m = mundo_con_siempre("mm-sa-1", Arc::new(ConSesion));
     assert_eq!(m.mcp.config()["sendAlways"], true);
-    assert_eq!(guardado(&m)["enviarSiempre"], "u1");
+    assert_eq!(m.mcp.config()["sendRules"], json!([{"destino": "todos", "label": "Cualquier conversación"}]));
     let v = m.mcp.apagar_enviar_siempre().unwrap();
     assert_eq!(v["sendAlways"], false);
-    assert!(guardado(&m).get("enviarSiempre").is_none());
+    assert_eq!(guardado(&m)["reglasEnvio"], json!([]));
     assert!(m.mcp.apagar_enviar_siempre().is_ok());
     assert!(m.env.emitidos.lock().unwrap().iter().any(|(c, v)| c == "mcpConfig" && v["sendAlways"] == false));
 
@@ -406,7 +406,7 @@ fn cerrar_sesion_borra_el_siempre_de_enviar() {
     let m = mundo_con_siempre("mm-sa-3", Arc::new(ConSesion));
     m.mcp.sesion_cerrada();
     assert_eq!(m.mcp.config()["sendAlways"], false);
-    assert!(guardado(&m).get("enviarSiempre").is_none());
+    assert_eq!(guardado(&m)["reglasEnvio"], json!([]));
     assert_eq!(guardado(&m)["enabled"], true);
 }
 
@@ -415,15 +415,15 @@ fn apagar_el_interruptor_borra_el_siempre_de_enviar() {
     let m = mundo_con_siempre("mm-sa-4", Arc::new(ConSesion));
     m.mcp.poner_activado(&json!(false)).unwrap();
     assert_eq!(m.mcp.config()["sendAlways"], false);
-    assert!(guardado(&m).get("enviarSiempre").is_none());
+    assert_eq!(guardado(&m)["reglasEnvio"], json!([]));
 }
 
 #[test]
 fn guardar_el_siempre_de_enviar_lo_persiste_a_nombre_del_usuario_y_avisa_a_la_ui() {
     let m = mundo_con_nucleo("mm-sa-5", Some(json!({"v": 2, "enabled": true, "cuentas": ["a1"], "grants": [], "tokens": {}})), Arc::new(ConSesion));
     assert_eq!(m.mcp.config()["sendAlways"], false);
-    m.mcp.interno().guardar_enviar_siempre("u1");
-    assert_eq!(guardado(&m)["enviarSiempre"], "u1");
+    m.mcp.interno().guardar_regla_envio("u1", &ChatConvRef::equipo(UUID));
+    assert_eq!(guardado(&m)["reglasEnvio"], json!([{"usuario": "u1", "destino": format!("team:{UUID}")}]));
     assert_eq!(m.mcp.config()["sendAlways"], true);
     assert!(m.env.emitidos.lock().unwrap().iter().any(|(c, v)| c == "mcpConfig" && v["sendAlways"] == true));
 }
@@ -431,13 +431,33 @@ fn guardar_el_siempre_de_enviar_lo_persiste_a_nombre_del_usuario_y_avisa_a_la_ui
 #[test]
 fn el_siempre_no_se_guarda_si_ya_se_apago_el_chat_o_cambio_el_usuario() {
     let apagado = mundo_con_nucleo("mm-sa-6", Some(json!({"v": 2, "enabled": false, "cuentas": ["a1"], "grants": [], "tokens": {}})), Arc::new(ConSesion));
-    apagado.mcp.interno().guardar_enviar_siempre("u1");
-    assert!(guardado(&apagado).get("enviarSiempre").is_none());
-    assert_eq!(bloquear(&apagado.mcp.interno().cfg).enviar_siempre, None);
+    apagado.mcp.interno().guardar_regla_envio("u1", &ChatConvRef::equipo(UUID));
+    assert!(guardado(&apagado).get("reglasEnvio").is_none());
+    assert!(bloquear(&apagado.mcp.interno().cfg).reglas_envio.is_empty());
 
     let otro = mundo_con_nucleo("mm-sa-7", Some(json!({"v": 2, "enabled": true, "cuentas": ["a1"], "grants": [], "tokens": {}})), Arc::new(ConSesion));
-    otro.mcp.interno().guardar_enviar_siempre("u2");
-    assert_eq!(bloquear(&otro.mcp.interno().cfg).enviar_siempre, None);
+    otro.mcp.interno().guardar_regla_envio("u2", &ChatConvRef::equipo(UUID));
+    assert!(bloquear(&otro.mcp.interno().cfg).reglas_envio.is_empty());
+}
+
+#[test]
+fn quitar_una_regla_valida_el_indice_y_solo_toca_las_propias() {
+    let regla = |u: &str, d: &str| json!({"usuario": u, "destino": d});
+    let propia = format!("dm:{UUID}");
+    let config = json!({"version": 2, "enabled": false, "cuentas": [], "grants": [], "tokens": {}, "reglasEnvio": [regla("u2", "todos"), regla("u1", "todos"), regla("u1", &propia)]});
+    let m = mundo_con_nucleo("mm-sa-8", Some(config.clone()), Arc::new(ConSesion));
+    assert_eq!(m.mcp.config()["sendRules"].as_array().unwrap().len(), 2);
+    for malo in [json!("0"), json!(-1), json!(1.5), json!(null)] {
+        assert_eq!(m.mcp.quitar_regla(&malo), Err("Regla inválida.".to_string()));
+    }
+    assert_eq!(m.mcp.quitar_regla(&json!(2)), Err("Esa regla ya no existe.".to_string()));
+    let v = m.mcp.quitar_regla(&json!(0)).unwrap();
+    assert_eq!(v["sendRules"][0]["destino"], propia.as_str());
+    assert_eq!(guardado(&m)["reglasEnvio"], json!([regla("u2", "todos"), regla("u1", &propia)]));
+
+    let sin_sesion = mundo_con("mm-sa-9", Some(config));
+    assert_eq!(sin_sesion.mcp.config()["sendRules"], json!([]));
+    assert_eq!(sin_sesion.mcp.quitar_regla(&json!(0)), Err("Iniciá sesión en el chat.".to_string()));
 }
 
 #[test]
@@ -458,8 +478,9 @@ fn la_config_vieja_con_v2_se_lee_se_respalda_y_se_guarda_con_version() {
     let m = mundo("mm-18");
     sincronizar(&m);
     let g = guardado(&m);
-    assert_eq!(g["version"], 1);
+    assert_eq!(g["version"], 2);
     assert!(g.get("v").is_none());
+    assert_eq!(g["reglasEnvio"], json!([]));
     assert_eq!(g["cuentas"], json!(["a1"]));
     assert!(g["tokens"]["a1"].as_str().is_some_and(|h| h.len() == 64));
     let respaldos = std::fs::read_dir(&m.features_dir).unwrap().filter_map(Result::ok).filter(|e| e.file_name().to_string_lossy().starts_with("chat-mcp.json.bak-")).count();
@@ -467,10 +488,27 @@ fn la_config_vieja_con_v2_se_lee_se_respalda_y_se_guarda_con_version() {
 }
 
 #[test]
+fn la_config_v1_se_respalda_tal_cual_y_el_siempre_pasa_a_ser_una_regla() {
+    let v1: Value = serde_json::from_str(include_str!("fixtures/chat-mcp-v1.json")).unwrap();
+    let m = mundo_con_nucleo("mm-v1v2", Some(v1.clone()), Arc::new(ConSesion));
+    assert_eq!(m.mcp.config()["sendRules"][0]["destino"], "todos");
+    let respaldo = std::fs::read_dir(&m.features_dir).unwrap().filter_map(Result::ok).find(|e| e.file_name().to_string_lossy().starts_with("chat-mcp.json.bak-")).expect("antes de migrar se respalda");
+    assert_eq!(serde_json::from_str::<Value>(&std::fs::read_to_string(respaldo.path()).unwrap()).unwrap(), v1);
+    m.mcp.revocar_todo().unwrap();
+    let g = guardado(&m);
+    assert_eq!((g["version"].clone(), g["reglasEnvio"].clone()), (json!(2), json!([{"usuario": "u1", "destino": "todos"}])));
+    assert!(g.get("enviarSiempre").is_none());
+    assert_eq!(g["algoDeOtraVersion"], json!({"x": 1}));
+}
+
+#[test]
 fn una_config_de_una_version_mas_nueva_se_usa_y_no_se_pisa() {
-    let futura = json!({"version": 9, "enabled": true, "cuentas": ["a1"], "grants": [], "tokens": {}, "nuevo": 1});
-    let m = mundo_con("mm-18b", Some(futura.clone()));
+    let regla = json!([{"usuario": "u1", "destino": "todos"}]);
+    let futura = json!({"version": 9, "enabled": true, "cuentas": ["a1"], "grants": [], "tokens": {}, "enviarSiempre": "u1", "reglasEnvio": regla, "nuevo": 1});
+    let m = mundo_con_nucleo("mm-18b", Some(futura.clone()), Arc::new(ConSesion));
     assert_eq!(m.mcp.config()["enabled"], true);
+    // No se sabe qué más pide esa versión para mandar solo: se pregunta.
+    assert_eq!(m.mcp.config()["sendAlways"], false);
     sincronizar(&m);
     assert_eq!(guardado(&m), futura);
 }

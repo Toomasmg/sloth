@@ -430,6 +430,7 @@ fn registrar_canales(router: &mut Router, c: &Arc<Chat>) {
     canal!("mcpRevoke", |p, a| p.mcp.revocar(arg(&a, 0), arg(&a, 1)));
     canal!("mcpRevokeAll", |p, a| p.mcp.revocar_todo());
     canal!("mcpSendAlwaysOff", |p, a| p.mcp.apagar_enviar_siempre());
+    canal!("mcpRemoveRule", |p, a| p.mcp.quitar_regla(arg(&a, 0)));
     canal!("mcpPending", |p, a| Ok(p.mcp.pendientes()));
     canal!("mcpAnswer", |p, a| nulo(p.mcp.responder(arg(&a, 0), arg(&a, 1))));
 }

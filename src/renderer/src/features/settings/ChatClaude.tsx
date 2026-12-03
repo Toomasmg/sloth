@@ -101,7 +101,7 @@ export function ChatClaudeGroup(): React.JSX.Element {
           title="Claude puede mandar mensajes sin preguntar"
           hint={
             view.sendAlways
-              ? `Lo activaste desde el aviso «Permitir siempre». Vale para todas las conversaciones y para todas tus cuentas de Claude, hasta ${view.limits.enviarAutoPorMinuto} por minuto en total (pasado ese tope vuelve a preguntar). Se apaga si cerrás sesión del chat o apagás Claude en el chat. Los mensajes salen con la marca «vía Claude» y cada uno queda en el log de Sloth.`
+              ? `Solo a los destinos de la lista, desde todas tus cuentas de Claude, hasta ${view.limits.enviarAutoPorMinuto} por minuto en total (pasado ese tope vuelve a preguntar). Se quitan si apagás esto, cerrás sesión del chat o apagás Claude en el chat. Los mensajes salen con la marca «vía Claude» y cada uno queda en el log de Sloth.`
               : 'Apagado: Claude te pregunta antes de cada mensaje.'
           }
           checked={view.sendAlways}
@@ -110,6 +110,22 @@ export function ChatClaudeGroup(): React.JSX.Element {
             if (view.sendAlways) void run('feat:chat:mcpSendAlwaysOff')
           }}
         />
+      )}
+      {view && view.sendRules.length > 0 && (
+        <Row title="Destinos sin preguntar" hint="Al resto Claude te sigue preguntando antes de cada mensaje." stack>
+          <ul className="f-set-chatclaude-list">
+            {view.sendRules.map((r, i) => (
+              <li key={r.destino}>
+                <strong>{r.label}</strong>
+                <span className="f-set-chatclaude-ops">
+                  <Button variant="ghost" size="xs" disabled={busy} aria-label={`Volver a preguntar antes de mandar a ${r.label}`} onClick={() => void run('feat:chat:mcpRemoveRule', i)}>
+                    Quitar
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Row>
       )}
       {view && view.accounts.length > 0 && (
         <Row
@@ -143,7 +159,7 @@ export function ChatClaudeGroup(): React.JSX.Element {
       {view && (view.enabled || grants.length > 0) && (
         <Row
           title="Conversaciones que Claude puede leer sin preguntar"
-          hint={`${grants.length === 0 ? 'Ninguna. ' : ''}${view.sendAlways ? 'Mandar mensajes está en «sin preguntar» (arriba).' : 'Mandar mensajes siempre te pide confirmación.'}`}
+          hint={`${grants.length === 0 ? 'Ninguna. ' : ''}${view.sendAlways ? 'Hay destinos a los que se manda sin preguntar (arriba).' : 'Mandar mensajes siempre te pide confirmación.'}`}
           stack
         >
           {grants.length > 0 && (

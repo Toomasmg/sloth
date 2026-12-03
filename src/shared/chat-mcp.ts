@@ -9,7 +9,8 @@
  *   mcpSetAccounts(ids: string[])            → ChatMcpView   (cuentas donde se registra el MCP)
  *   mcpRevoke(accountId: string, convKey: string) → ChatMcpView
  *   mcpRevokeAll()                           → ChatMcpView
- *   mcpSendAlwaysOff()                       → ChatMcpView   (Claude vuelve a preguntar antes de cada envío)
+ *   mcpSendAlwaysOff()                       → ChatMcpView   (quita todas las reglas: vuelve a preguntar antes de cada envío)
+ *   mcpRemoveRule(index: number)             → ChatMcpView   (quita la regla en ese lugar de `sendRules`)
  *   mcpPending()                             → ChatMcpAsk[]
  *   mcpAnswer(id: string, choice: ChatMcpChoice) → void
  * Eventos: «mcpAsks» (ChatMcpAsk[]) cuando cambian los pedidos pendientes; «mcpConfig» (ChatMcpView)
@@ -19,8 +20,8 @@ import type { ChatConvRef } from './chat'
 
 export type ChatMcpOp = 'leer' | 'enviar'
 /**
- * «always» vale para leer (esa conversación desde esa cuenta) y para enviar (todas las conversaciones, mientras sea el
- * mismo usuario del chat que lo activó). Sin «siempre» cuando la cuenta corre en un modo riesgoso (`sinSiempre`).
+ * «always» al leer vale para esa conversación desde esa cuenta; al enviar, deja una regla para ese destino, a nombre del
+ * usuario del chat. Sin «siempre» cuando la cuenta corre en un modo riesgoso (`sinSiempre`).
  */
 export type ChatMcpChoice = 'once' | 'always' | 'deny'
 
@@ -30,6 +31,13 @@ export interface ChatMcpGrant {
   conv: ChatConvRef
   nombre: string
   at: number
+}
+
+/** Un destino al que Claude puede mandar sin preguntar. */
+export interface ChatMcpSendRule {
+  /** `todos`, `team:<uuid>` o `dm:<uuid>`. */
+  destino: string
+  label: string
 }
 
 export type ChatMcpRegState = 'revisando' | 'ok' | 'pendiente' | 'conflicto' | 'sin-node' | 'sin-cli' | 'error' | 'no-soportado'
@@ -50,12 +58,14 @@ export interface ChatMcpView {
   accounts: ChatMcpAccountReg[]
   /** El servidor tiene la 0005: la marca va en columna; si no, como prefijo en el texto. */
   viaColumn: boolean
-  /**
-   * Claude manda sin preguntar desde cualquiera de las cuentas habilitadas, hasta `limits.enviarAutoPorMinuto` por minuto en
-   * total (pasado el tope pregunta). Cada envío automático queda en el log de Sloth, sin el texto.
-   * Lo activó el usuario actual del chat: si cierra sesión o entra otro, vuelve a false.
-   */
+  /** El usuario actual del chat tiene alguna regla en `sendRules`. */
   sendAlways: boolean
+  /**
+   * A estos destinos Claude manda sin preguntar desde cualquiera de las cuentas habilitadas, hasta
+   * `limits.enviarAutoPorMinuto` por minuto en total (pasado el tope pregunta). Cada envío automático queda en el log de
+   * Sloth, sin el texto. Son del usuario actual del chat: al cerrar sesión se borran.
+   */
+  sendRules: ChatMcpSendRule[]
 }
 
 export type ModoRiesgoso = 'bypassPermissions' | 'acceptEdits'

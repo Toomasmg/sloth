@@ -185,7 +185,7 @@ async fn estan_todos_los_canales_del_typescript() {
         "state", "getConfig", "setConfig", "acceptTeamConfig", "test", "validate", "previewInvite", "joinInvite", "clipboardInvite", "inviteText", "signIn", "cancelSignIn", "signOut",
         "setView", "messages", "send", "edit", "remove", "react", "search", "typing", "clear", "setRetention", "markRead", "createTeam", "updateTeam", "members", "inviteByLogin",
         "regenerateCode", "joinByCode", "acceptInvite", "declineInvite", "leaveTeam", "removeMember", "openDm", "mcpConfig", "mcpSetEnabled", "mcpSetAccounts", "mcpRevoke",
-        "mcpRevokeAll", "mcpSendAlwaysOff", "mcpPending", "mcpAnswer",
+        "mcpRevokeAll", "mcpSendAlwaysOff", "mcpRemoveRule", "mcpPending", "mcpAnswer",
     ];
     let esperados: Vec<String> = ops.iter().map(|o| format!("feat:chat:{o}")).collect();
     let mut esperados_ord = esperados.clone();
