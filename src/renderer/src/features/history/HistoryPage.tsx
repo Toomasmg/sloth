@@ -1,20 +1,20 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useUi } from '../host'
-import { cleanError } from '../../format'
-import { getSettings } from '../settings/store'
-import { CheckIcon, DoneIcon, IdleIcon, PermissionIcon } from '../../icons/SlothIcons'
+import { cleanError, fmtTok } from '../../format'
+import { getSettings, resolveAccountColor } from '../settings/store'
+import { CheckIcon, HistoryIcon, IdleIcon, PermissionIcon, PinIcon, RefreshIcon } from '../../icons/SlothIcons'
 import { View } from '../../ui/View'
-import { Button, EmptyState, PageHead, Skeleton } from '../../ui'
-import { HistoryIcon } from '../../icons/SlothIcons'
+import { Button, EmptyState, IconButton, Select, Skeleton } from '../../ui'
+import { timeAgo } from '../tickets/model'
 import { marks, wordsOf } from '../help/text'
 import { capacidadesDe, motivoSinCapacidad } from '../../../../shared/proveedores'
 import { SessionDetail } from './SessionDetail'
 import { ListaVirtual } from '../tickets/ListaVirtual'
 import {
   conEnlazada,
+  durLabel,
   filasDeGrupos,
   filterRows,
-  fmtTime,
   groupRows,
   plural,
   RANGES,
@@ -51,11 +51,11 @@ export function HistoryPage({ onClose, initialSpace, enlazada }: { onClose: () =
   const todo = range === 'todo'
   const pedido = useRef(0)
   const [showHidden, setShowHidden] = useState(DEFAULTS.showHidden)
+  const [soloFijadas, setSoloFijadas] = useState(false)
   const [sel, setSel] = useState<string | null>(enlazada ? rowKey(enlazada) : null)
   const [delEnlace, setDelEnlace] = useState(enlazada)
   const [textHits, setTextHits] = useState<Record<string, TextHit>>({})
   const [searching, setSearching] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
   const [toast, setToast] = useState('')
   const toastTimer = useRef<number | undefined>(undefined)
   const searchId = useRef<string | null>(null)
@@ -150,11 +150,11 @@ export function HistoryPage({ onClose, initialSpace, enlazada }: { onClose: () =
   const all = rows ?? []
   const total = all.filter((r) => !hidden.has(rowKey(r))).length
   const filters: Filters = { q, space, acc, range, showHidden }
-  const filtersOn = q.trim() !== '' || space !== 'todos' || acc !== 'todas' || range !== defaultRange()
+  const filtersOn = q.trim() !== '' || space !== 'todos' || acc !== 'todas' || range !== defaultRange() || soloFijadas
   const visible = useMemo(
-    () => (rows ? conEnlazada(filterRows(rows, filters, hidden, textKeys), delEnlace, filtersOn) : []),
+    () => (rows ? conEnlazada(filterRows(rows, filters, hidden, textKeys).filter((r) => !soloFijadas || pinned.has(rowKey(r))), delEnlace, filtersOn) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rows, q, space, acc, range, showHidden, hidden, textKeys, delEnlace, filtersOn]
+    [rows, q, space, acc, range, showHidden, soloFijadas, pinned, hidden, textKeys, delEnlace, filtersOn]
   )
   const resumen = useMemo(() => resumenDe(visible, pinned, livePerm), [visible, pinned, livePerm])
   const filas = useMemo(() => filasDeGrupos(groupRows(visible, pinned)), [visible, pinned])
@@ -172,16 +172,16 @@ export function HistoryPage({ onClose, initialSpace, enlazada }: { onClose: () =
   const effSel = sel !== null && ids.includes(sel) ? sel : (ids[0] ?? null)
   const selRow = filas.find((f) => rowKey(f.row) === effSel)?.row ?? null
   const words = useMemo(() => wordsOf(q), [q])
-  const elegir = useCallback((key: string) => {
-    setSel(key)
-    setNotice(null)
-  }, [])
+  const elegir = useCallback((key: string) => setSel(key), [])
+  const ahora = Date.now()
+  const colorCuenta = (id: string): string => resolveAccountColor(id, Math.max(0, ui.accounts.findIndex((a) => a.id === id)))
 
   const clearFilters = (): void => {
     setQ('')
     setSpace(DEFAULTS.space)
     setAcc(DEFAULTS.acc)
     setRange(defaultRange())
+    setSoloFijadas(false)
     say('Filtros limpios')
   }
 
@@ -198,7 +198,6 @@ export function HistoryPage({ onClose, initialSpace, enlazada }: { onClose: () =
     if (delEnlace && key === rowKey(delEnlace)) setDelEnlace(undefined)
     setRows((cur) => (cur ? cur.filter((r) => rowKey(r) !== key) : cur))
     setSel(null)
-    setNotice(null)
     say('Conversación enviada a la Papelera')
   }
 
@@ -250,6 +249,9 @@ export function HistoryPage({ onClose, initialSpace, enlazada }: { onClose: () =
               row={row}
               cabecera={cabecera?.label}
               cabeceraN={cabecera?.n}
+              color={colorCuenta(row.accountId)}
+              hace={timeAgo(row.start, ahora)}
+              isPinned={pinned.has(key)}
               on={key === effSel}
               hit={textHits[key]}
               status={statusOf(row, livePerm)}
@@ -265,130 +267,119 @@ export function HistoryPage({ onClose, initialSpace, enlazada }: { onClose: () =
     )
   }
 
+  const buscando = q.trim().length >= 2
+  const rangos = RANGES.filter((g) => !getSettings().settings.lightMode || (g.id !== '30' && g.id !== 'todo'))
+  const tarjetas = [
+    { rotulo: 'Tiempo con Claude', valor: resumen.tiempo, tono: 'tiempo', trazo: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5V12l3 2' },
+    { rotulo: 'Uso total', valor: resumen.usoTotal, tono: 'uso', trazo: 'M4.5 17a8 8 0 1 1 15 0M12 17l3.5-5' },
+    { rotulo: 'Completadas', valor: resumen.completadas, tono: 'ok', trazo: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM8.5 12.3l2.5 2.5 4.5-5' },
+    { rotulo: 'Fijadas', valor: resumen.fijadas, tono: 'fijadas', trazo: 'M9 3.5h6l-.8 5.5 3.3 3.3H6.5L9.8 9zM12 12.3v8.2' }
+  ]
+
   return (
     <View
       labelId="hist-view-title"
-      title="Historial"
+      title={
+        <>
+          Historial {countLabel && <span className="ui-view-tag">{countLabel}</span>}
+        </>
+      }
       onClose={onClose}
-      actions={<span className="hist-head-count">{rows ? plural(total, 'sesión guardada', 'sesiones guardadas') : ''}</span>}
+      actions={
+        <>
+          <span className="hist-estado" role="status">{`Cada sesión con Claude queda guardada acá${topeLabel}`}</span>
+          <IconButton label="Actualizar el historial" icon={<RefreshIcon size={16} />} onClick={() => void load()} />
+        </>
+      }
     >
       <div className="hist-wrap">
-        <PageHead titleId="hist-title" title="Historial de sesiones" description="Cada vez que trabajaste con Claude en un espacio queda una sesión. Retomala cuando quieras." />
-
         {rows && (
           <dl className="hist-sum" aria-label="Resumen">
-            {[
-              ['Sesiones', resumen.sesiones],
-              ['Tiempo con Claude', resumen.tiempo],
-              ['Uso (tokens)', resumen.usoTotal],
-              ['Completadas', resumen.completadas],
-              ['Fijadas', resumen.fijadas]
-            ].map(([rotulo, valor]) => (
-              <div key={rotulo} className="hist-sum-card">
-                <dt>{rotulo}</dt>
-                <dd>{valor}</dd>
+            {tarjetas.map((t) => (
+              <div key={t.rotulo} className="hist-sum-card" data-tono={t.tono}>
+                <dt>{t.rotulo}</dt>
+                <dd>{t.valor}</dd>
+                <svg className="hist-sum-ico" width={18} height={18} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+                  <path d={t.trazo} />
+                </svg>
               </div>
             ))}
           </dl>
         )}
 
-        <div className="hist-cols">
-          <aside className="hist-aside" aria-label="Filtros">
-            <label className="hist-field">
-              <span>Buscar</span>
-              <input
-                ref={searchInput}
-                className="hist-search"
-                type="search"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Título, espacio o archivo"
-                aria-describedby="hist-search-status"
-                autoComplete="off"
-              />
-              <span id="hist-search-status" className="hint" role="status">
-                {q.trim().length >= 2 && searching
-                  ? 'Buscando en los mensajes…'
-                  : q.trim().length >= 2
-                    ? `Coincide en ${Object.keys(textHits).length} ${Object.keys(textHits).length === 1 ? 'conversación' : 'conversaciones'} por texto`
-                    : 'No distingue mayúsculas ni tildes.'}
-              </span>
-            </label>
-
-            <fieldset className="hist-fs">
-              <legend>Espacio</legend>
-              <button type="button" className="hist-opt" aria-pressed={space === 'todos'} onClick={() => setSpace('todos')}>
-                <span className="hist-dot" style={{ background: 'var(--placeholder)' }} aria-hidden="true" />
-                <span className="hist-opt-name">Todos los espacios</span>
-                <span className="hist-opt-n">{spaces.reduce((n, s) => n + s.n, 0)}</span>
+        <div className="hist-filtros" role="group" aria-label="Filtros">
+          <div className="seg hist-seg" role="group" aria-label="Cuenta">
+            <button type="button" aria-pressed={acc === 'todas'} onClick={() => setAcc('todas')}>
+              Todas
+            </button>
+            {ui.accounts.map((a) => {
+              const motivo = capacidadesDe(a)?.historial === true ? undefined : motivoSinCapacidad(a, 'historial')
+              return (
+                <button key={a.id} type="button" aria-pressed={acc === a.id} disabled={!!motivo} title={motivo} aria-label={motivo ? `${a.label}: ${motivo}` : undefined} onClick={() => setAcc(a.id)}>
+                  <span className="hist-dot" style={{ background: colorCuenta(a.id) }} aria-hidden="true" />
+                  {a.label}
+                </button>
+              )
+            })}
+          </div>
+          <div className="seg hist-seg" role="group" aria-label="Rango">
+            {rangos.map((g) => (
+              <button key={g.id} type="button" aria-pressed={range === g.id} onClick={() => setRange(g.id)}>
+                {g.name}
               </button>
-              {spaces.map((s) => (
-                <button key={s.key} type="button" className="hist-opt" aria-pressed={space === s.key} onClick={() => setSpace(s.key)}>
-                  <span className="hist-dot" style={{ background: s.color }} aria-hidden="true" />
-                  <span className="hist-opt-name">{s.name}</span>
-                  <span className="hist-opt-n">{s.n}</span>
-                </button>
-              ))}
-            </fieldset>
+            ))}
+          </div>
+          <Select className="hist-espacio" aria-label="Espacio" value={space} onChange={(e) => setSpace(e.target.value)}>
+            <option value="todos">Todos los espacios</option>
+            {spaces.map((s) => (
+              <option key={s.key} value={s.key}>
+                {s.name} ({s.n})
+              </option>
+            ))}
+            {space !== 'todos' && !spaces.some((s) => s.key === space) && <option value={space}>{all.find((r) => r.spaceKey === space)?.spaceName ?? 'Espacio elegido'} (0)</option>}
+          </Select>
+          <input
+            ref={searchInput}
+            className="hist-search"
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Título, espacio o archivo"
+            aria-label="Buscar"
+            aria-describedby="hist-search-status"
+            autoComplete="off"
+          />
+          {hidden.size > 0 && (
+            <button type="button" className="hist-pill" aria-pressed={showHidden} onClick={() => setShowHidden((v) => !v)}>
+              {showHidden ? 'Ocultar las ocultas' : `Mostrar las ocultas (${hidden.size})`}
+            </button>
+          )}
+          <button type="button" className="hist-pill" aria-pressed={soloFijadas} onClick={() => setSoloFijadas((v) => !v)}>
+            <PinIcon size={14} />
+            Solo fijadas
+          </button>
+          {filtersOn && (
+            <button type="button" className="hist-pill hist-limpiar" onClick={clearFilters}>
+              Limpiar filtros
+            </button>
+          )}
+        </div>
+        <p id="hist-search-status" className={buscando ? 'hint hist-busca' : 'sr-only'} role="status">
+          {!buscando
+            ? 'La búsqueda no distingue mayúsculas ni tildes.'
+            : searching
+              ? 'Buscando en los mensajes…'
+              : `Coincide en ${plural(Object.keys(textHits).length, 'conversación', 'conversaciones')} por texto`}
+        </p>
 
-            <div className="hist-field">
-              <span>Cuenta</span>
-              <div className="seg hist-seg" role="group" aria-label="Cuenta">
-                <button type="button" aria-pressed={acc === 'todas'} onClick={() => setAcc('todas')}>
-                  Todas
-                </button>
-                {ui.accounts.map((a) => {
-                  const motivo = capacidadesDe(a)?.historial === true ? undefined : motivoSinCapacidad(a, 'historial')
-                  return (
-                    <button key={a.id} type="button" aria-pressed={acc === a.id} disabled={!!motivo} title={motivo} aria-label={motivo ? `${a.label}: ${motivo}` : undefined} onClick={() => setAcc(a.id)}>
-                      {a.label}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
+        {loadErr && (
+          <p className="form-error" role="alert">
+            {loadErr}
+          </p>
+        )}
 
-            <div className="hist-field">
-              <span>Rango</span>
-              <div className="seg hist-seg" role="group" aria-label="Rango">
-                {RANGES.filter((g) => !getSettings().settings.lightMode || (g.id !== '30' && g.id !== 'todo')).map((g) => (
-                  <button key={g.id} type="button" aria-pressed={range === g.id} onClick={() => setRange(g.id)}>
-                    {g.name}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {filtersOn && (
-              <Button look="classic" className="hist-clear" onClick={clearFilters}>
-                Limpiar filtros
-              </Button>
-            )}
-          </aside>
-
+        <div className="hist-cols">
           <section className="hist-list" aria-label="Sesiones">
-            <div className="hist-list-head">
-              <span className="hist-list-count">{countLabel && countLabel + topeLabel}</span>
-              <span className="hist-grow" />
-              {hidden.size > 0 && (
-                <Button look="classic" size="sm" variant="ghost" aria-pressed={showHidden} onClick={() => setShowHidden((v) => !v)}>
-                  {showHidden ? 'Ocultar las ocultas' : `Mostrar las ocultas (${hidden.size})`}
-                </Button>
-              )}
-              <Button look="classic" size="sm" variant="ghost" onClick={() => void load()}>
-                Actualizar
-              </Button>
-            </div>
-            {loadErr && (
-              <p className="form-error" role="alert">
-                {loadErr}
-              </p>
-            )}
-            {notice && (
-              <p className="hist-notice" role="note">
-                {notice}
-              </p>
-            )}
             {renderList()}
           </section>
 
@@ -403,7 +394,6 @@ export function HistoryPage({ onClose, initialSpace, enlazada }: { onClose: () =
                 onPrefs={applyPrefs}
                 onResumed={onClose}
                 onDeleted={(p) => onDeleted(rowKey(selRow), p)}
-                onNotice={setNotice}
                 say={say}
               />
             ) : (
@@ -425,9 +415,12 @@ export function HistoryPage({ onClose, initialSpace, enlazada }: { onClose: () =
 
 interface FilaProps {
   row: SessionRow
-  /** Título del grupo (día o «Fijadas»): solo en la primera fila de cada uno. */
+  /** Título del grupo («Fijadas», HOY…): solo en la primera fila de cada uno. */
   cabecera?: string
   cabeceraN?: number
+  color: string
+  hace: string
+  isPinned: boolean
   on: boolean
   hit: TextHit | undefined
   status: 'perm' | 'ok' | 'int'
@@ -439,7 +432,7 @@ interface FilaProps {
 }
 
 /** Memo: cada lote de resultados de la búsqueda solo vuelve a dibujar las filas cuyo resultado cambió. */
-const FilaHistorial = memo(function FilaHistorial({ row: r, cabecera, cabeceraN, on, hit, status, isHidden, words, pos, total, onSelect }: FilaProps): React.JSX.Element {
+const FilaHistorial = memo(function FilaHistorial({ row: r, cabecera, cabeceraN, color, hace, isPinned, on, hit, status, isHidden, words, pos, total, onSelect }: FilaProps): React.JSX.Element {
   const key = rowKey(r)
   return (
     <li data-tid={key} aria-setsize={total} aria-posinset={pos}>
@@ -449,65 +442,49 @@ const FilaHistorial = memo(function FilaHistorial({ row: r, cabecera, cabeceraN,
         </h3>
       )}
       <button type="button" className={`hist-card ${on ? 'on' : ''} ${isHidden ? 'is-hidden' : ''}`} aria-current={on ? 'true' : undefined} onClick={() => onSelect(key)}>
-        <span className="hist-title">
-          {marks(r.title, words).map((p, i) =>
-            p.hit ? (
-              <mark key={i} className="hist-mark">
-                {p.t}
-              </mark>
-            ) : (
-              <Fragment key={i}>{p.t}</Fragment>
-            )
+        <span className="hist-dot" style={{ background: color }} title={r.accountLabel} aria-hidden="true" />
+        <span className="hist-card-body">
+          <span className="hist-title">
+            {marks(r.title, words).map((p, i) =>
+              p.hit ? (
+                <mark key={i} className="hist-mark">
+                  {p.t}
+                </mark>
+              ) : (
+                <Fragment key={i}>{p.t}</Fragment>
+              )
+            )}
+          </span>
+          {hit && (
+            <span className="hist-snip">
+              {hit.before}
+              <mark className="hist-mark">{hit.match}</mark>
+              {hit.after}
+            </span>
           )}
+          <span className="hist-meta">
+            {[r.spaceName, hace, durLabel(r.start, r.end), ...(r.tokens === undefined ? [] : [fmtTok(r.tokens)])].join(' · ')}
+            <span className="sr-only">, cuenta {r.accountLabel}</span>
+          </span>
         </span>
-        {hit && (
-          <span className="hist-snip">
-            {hit.before}
-            <mark className="hist-mark">{hit.match}</mark>
-            {hit.after}
+        {isPinned && (
+          <span className="hist-pin" title="Fijada">
+            <PinIcon size={14} />
+            <span className="sr-only">Fijada</span>
           </span>
         )}
-        <span className="hist-line">
-          <span className="hist-space">
-            <span className="hist-dot" style={{ background: spaceColor(r.spaceKey) }} aria-hidden="true" />
-            {r.spaceName}
-          </span>
-          <span className="hist-sep" aria-hidden="true">·</span>
-          <span>{r.accountLabel}</span>
-          <span className="hist-sep" aria-hidden="true">·</span>
-          <span>{fmtTime(r.start)}</span>
-        </span>
-        <span className="hist-line hist-line-2">
-          <span>{plural(r.messages, 'mensaje', 'mensajes')}</span>
-          <span>{plural(r.files.length, 'archivo', 'archivos')}</span>
-          <span className="hist-grow" />
-          {isHidden && <span className="chip chip-idle">Oculta</span>}
-          <StatusChip s={status} />
-        </span>
+        {isHidden && <span className="chip chip-idle">Oculta</span>}
+        {status !== 'ok' && <StatusChip s={status} />}
       </button>
     </li>
   )
 })
 
-function StatusChip({ s }: { s: 'perm' | 'ok' | 'int' }): React.JSX.Element {
-  if (s === 'perm')
-    return (
-      <span className="chip chip-perm">
-        <PermissionIcon size={12} />
-        {STATUS_LABEL.perm}
-      </span>
-    )
-  if (s === 'ok')
-    return (
-      <span className="chip chip-done">
-        <DoneIcon size={12} />
-        {STATUS_LABEL.ok}
-      </span>
-    )
+function StatusChip({ s }: { s: 'perm' | 'int' }): React.JSX.Element {
   return (
-    <span className="chip chip-idle">
-      <IdleIcon size={12} />
-      {STATUS_LABEL.int}
+    <span className={`chip ${s === 'perm' ? 'chip-perm' : 'chip-idle'}`}>
+      {s === 'perm' ? <PermissionIcon size={12} /> : <IdleIcon size={12} />}
+      {STATUS_LABEL[s]}
     </span>
   )
 }

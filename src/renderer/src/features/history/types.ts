@@ -29,8 +29,8 @@ export interface SessionRow {
 }
 
 export type DetailItem =
-  | { k: 'msg'; role: 'user' | 'assistant'; text: string }
-  | { k: 'tool'; kind: 'read' | 'edit' | 'run' | 'other'; title: string; cmd: string; meta: string; err: boolean; lines: string[] }
+  | { k: 'msg'; role: 'user' | 'assistant'; text: string; ts?: number }
+  | { k: 'tool'; kind: 'read' | 'edit' | 'run' | 'other'; title: string; cmd: string; meta: string; err: boolean; lines: string[]; ts?: number }
 
 export interface SessionInfo extends SessionRow {
   lastAnswer: string

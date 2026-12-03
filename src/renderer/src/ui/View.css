@@ -80,6 +80,22 @@
   line-height: var(--lh-title);
 }
 
+/* Conteo al lado del nombre de la página (Historial, Tickets). */
+.ui-view-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  margin-left: var(--s-2);
+  padding: 0 9px;
+  border-radius: var(--r-md);
+  background: var(--btn-2);
+  color: var(--text-2);
+  font-size: var(--fs-12);
+  font-weight: 500;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
 .ui-view-grow {
   flex: 1;
 }
