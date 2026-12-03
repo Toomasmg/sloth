@@ -884,6 +884,7 @@ export function Board(): React.JSX.Element {
                 snap ? <p className="f-tickets-muted">Elegí un ticket de la lista.</p> : <Skeleton rows={3} label="Cargando…" />
               ) : (
                 <Detail
+                  key={current.id}
                   t={current}
                   ws={wsOf(current)}
                   mine={isMineT(current)}
