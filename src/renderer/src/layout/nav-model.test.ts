@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { NAV_FOOT, NAV_MAIN, NAV_RAIL_LABEL, destOf, navDestForKey } from './nav-model'
+import { NAV_FOOT, NAV_LABEL, NAV_MAIN, NAV_RAIL_LABEL, conPanel, destOf, esPaginaPrincipal, navDestForKey } from './nav-model'
 
 const key = (code: string, mods: Partial<{ ctrlKey: boolean; shiftKey: boolean; altKey: boolean; metaKey: boolean }> = {}) => ({
   code,
@@ -43,4 +43,16 @@ test('el riel tiene una etiqueta corta por destino', () => {
     assert.ok(t.length > 0 && t.length <= 9, `${d}: «${t}»`)
   }
   assert.equal(Object.keys(NAV_RAIL_LABEL).length, NAV_MAIN.length + NAV_FOOT.length)
+})
+
+test('solo Ayuda se queda sin el panel «Espacios»', () => {
+  assert.equal(conPanel('ayuda'), false)
+  for (const d of [...NAV_MAIN, 'ajustes' as const]) assert.equal(conPanel(d), true, d)
+})
+
+test('las páginas principales son las del riel; las que se abren desde otra no', () => {
+  assert.equal(esPaginaPrincipal('hist-view-title'), true)
+  assert.equal(esPaginaPrincipal('rp-view-title'), false)
+  assert.equal(esPaginaPrincipal('f-ei-view-title'), false)
+  assert.equal(NAV_LABEL.ramas, 'Ramas')
 })
