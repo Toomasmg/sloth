@@ -345,7 +345,7 @@ test('Celu: sin conectar dice qué hacer; con el código regenerado, por qué qu
     const page = await ctx.newPage()
     await page.goto(`http://127.0.0.1:${fuente.puerto()}/`)
     await expect(page.getByRole('heading', { level: 1, name: 'Conectá este celu' })).toBeVisible()
-    await expect(page.getByRole('listitem').filter({ hasText: 'buscá «Celular» con Ctrl K' })).toBeVisible()
+    await expect(page.getByRole('listitem').filter({ hasText: 'tocá el ícono del celular' })).toBeVisible()
     await page.screenshot({ path: test.info().outputPath('sin-conectar.png') })
 
     // Cambiar solo el # no recarga la página.

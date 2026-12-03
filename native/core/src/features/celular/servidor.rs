@@ -78,7 +78,7 @@ const ICONOS: [(&str, &str); 3] = [("/icono.png", "icono-192.png"), ("/icono-512
 
 const SEGURIDAD: [(&str, &str); 3] = [("cache-control", "no-store"), ("x-content-type-options", "nosniff"), ("referrer-policy", "no-referrer")];
 
-const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 struct Respuesta {
     status: u16,
@@ -324,6 +324,9 @@ fn atender(c: &Compartido, p: &Pedido, ip_remota: &str, cancelada: &dyn Fn() -> 
             Some((js, _)) if ruta == "/xterm.js" => estatico(p, "text/javascript; charset=utf-8", js.into_bytes()),
             Some((_, css)) => estatico(p, "text/css; charset=utf-8", css.into_bytes()),
         },
+        "/logo.png" => estatico(p, "image/png", include_bytes!("pagina/logo.png").to_vec()),
+        "/inter.woff2" => estatico(p, "font/woff2", include_bytes!("pagina/inter.woff2").to_vec()),
+        "/mono.woff2" => estatico(p, "font/woff2", include_bytes!("pagina/mono.woff2").to_vec()),
         "/manifest.webmanifest" => con_cuerpo(200, "application/manifest+json; charset=utf-8", manifiesto().into_bytes()),
         _ => match ICONOS.iter().find(|(r, _)| *r == ruta) {
             Some((_, archivo)) => c.proveedor.icono(Some(archivo)).map_or_else(|| vacia(404), |png| estatico(p, "image/png", png)),

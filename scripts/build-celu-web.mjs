@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const CSP =
   "default-src 'none'; script-src 'self'; style-src 'self'; " +
-  "img-src 'self'; connect-src 'self' https: wss:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"
+  "img-src 'self'; font-src 'self'; connect-src 'self' https: wss:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"
 
 function reemplazar(html, de, a) {
   if (!html.includes(de)) throw new Error(`build-celu-web: la página del celu (native/core/src/features/celular/pagina/index.html) ya no tiene «${de}»; revisá armarIndex`)
@@ -31,6 +31,7 @@ export function armarIndex(html) {
   h = reemplazar(h, '<link rel="apple-touch-icon" href="/icono.png">', '<link rel="apple-touch-icon" href="./iconos/apple-touch-icon.png">')
   h = reemplazar(h, '<link rel="icon" href="/icono.png">', '<link rel="icon" type="image/png" sizes="32x32" href="./iconos/favicon-32.png">')
   h = reemplazar(h, '<link rel="stylesheet" href="/app.css">', '<link rel="stylesheet" href="./app.css">\n<link rel="stylesheet" href="./remoto.css">')
+  h = reemplazar(h, '<img src="/logo.png"', '<img src="./logo.png"')
   h = reemplazar(h, '<script src="/app.js"></script>', '<script src="./remoto.js"></script>\n<script src="./app.js"></script>')
   h = reemplazar(h, '<meta charset="utf-8">', `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${CSP}">`)
   if (!h.includes('name="theme-color" content="#08090B"')) throw new Error('build-celu-web: falta el theme-color #08090B en la página')
@@ -62,6 +63,8 @@ async function main() {
   writeFileSync(join(out, 'index.html'), armarIndex(pagina.html))
   for (const f of ['remoto.css', 'manifest.webmanifest']) cpSync(join(web, f), join(out, f))
   cpSync(join(web, 'iconos'), join(out, 'iconos'), { recursive: true })
+  const dirPagina = join(root, 'native', 'core', 'src', 'features', 'celular', 'pagina')
+  for (const f of ['logo.png', 'inter.woff2', 'mono.woff2']) cpSync(join(dirPagina, f), join(out, f))
   writeFileSync(join(out, '.nojekyll'), '')
 
   // El nombre del cache cambia con el contenido: un deploy nuevo borra el cache viejo al activarse.
