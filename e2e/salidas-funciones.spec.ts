@@ -8,8 +8,8 @@ interface Pantalla {
   /** Abre la pantalla; devuelve el botón que la abrió si queda en pantalla (el foco tiene que volver ahí). */
   abrir: (page: Page) => Promise<Locator | null>
   dialogo: string | RegExp
-  /** Nombre accesible del botón de salida. */
-  salida: string | RegExp
+  /** Nombre accesible del botón de salida; `null` si se sale por «Espacios» del riel. */
+  salida: string | RegExp | null
 }
 
 async function porPaleta(page: Page, texto: string): Promise<null> {
@@ -29,7 +29,7 @@ const PANTALLAS: Pantalla[] = [
       return b
     },
     dialogo: /.+/,
-    salida: 'Volver a los espacios'
+    salida: null
   },
   { nombre: 'Plantillas', abrir: (p) => porPaleta(p, 'Nueva plantilla'), dialogo: 'Plantillas de espacio', salida: 'Cerrar' },
   { nombre: 'Acerca de Sloth (actualizaciones)', abrir: (p) => porPaleta(p, 'Buscar actualizaciones'), dialogo: 'Acerca de Sloth', salida: 'Cerrar' },
@@ -68,6 +68,7 @@ for (const p of PANTALLAS) {
       expect(await adentro(dlg), 'el foco entra al diálogo').toBe(true)
 
       if (via === 'Esc') await page.keyboard.press('Escape')
+      else if (p.salida === null) await page.locator('.sl-rail [data-nav="espacios"]').click()
       else await dlg.getByRole('button', { name: p.salida }).first().click()
 
       await expect(dlg).toBeHidden()

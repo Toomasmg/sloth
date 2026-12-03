@@ -68,7 +68,7 @@ function HelpGlobal(): React.JSX.Element {
       if (e.key !== '?' || e.ctrlKey || e.altKey || e.metaKey) return
       const a = document.activeElement
       if (a instanceof HTMLElement && (a.matches('input, textarea, select, [contenteditable]') || a.closest('.xterm'))) return
-      if (document.querySelector('[aria-modal="true"]')) return
+      if (document.querySelector('[aria-modal="true"], .ui-view')) return
       e.preventDefault()
       setDialog((cur) => cur ?? { kind: 'ayuda' })
     }

@@ -9,7 +9,7 @@ export const NAV_LABEL: Record<NavDest, string> = {
   tickets: 'Tickets',
   equipo: 'Equipo',
   historial: 'Historial',
-  ramas: 'Ramas aparte',
+  ramas: 'Ramas',
   prs: 'PRs',
   ayuda: 'Ayuda',
   ajustes: 'Configuración'
@@ -46,6 +46,14 @@ const VIEW_DEST: Record<string, NavDest> = {
 
 /** Destino activo según la Vista de arriba; sin Vista (o una que no es destino) se está en Espacios. */
 export const destOf = (viewId: string | null): NavDest => (viewId ? (VIEW_DEST[viewId] ?? 'espacios') : 'espacios')
+
+/** Ayuda (con Reportar y Primeros pasos) se lee a pantalla entera; el resto convive con el panel «Espacios». */
+export const conPanel = (dest: NavDest): boolean => dest !== 'ayuda'
+
+const PAGINAS_PRINCIPALES: readonly string[] = ['f-tickets-view-title', 'f-team-title', 'hist-view-title', 'f-wt-view-title', 'f-prs-view-title', 'f-set-view-title']
+
+/** Las seis páginas del riel: con el panel al lado no necesitan botón de volver. */
+export const esPaginaPrincipal = (viewId: string): boolean => PAGINAS_PRINCIPALES.includes(viewId)
 
 /** Ctrl+Shift+1…6 → destino. `code` es el de la tecla (Digit1…), así no depende de lo que escribe Shift. */
 export function navDestForKey(e: { code: string; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; metaKey: boolean }): NavDest | null {

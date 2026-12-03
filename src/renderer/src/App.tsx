@@ -19,7 +19,7 @@ import { resolveAccountColor, useSettings } from './features/settings/store'
 import { openChat, useChatAttach, useChatSnapshot, useDrawer } from './features/chat/store'
 import { chatButtonLabel } from './features/chat/alerts'
 import { Badge, Button, EmptyState as EmptyStateBase } from './ui'
-import { openSettings } from './features/settings/bus'
+import { dropAlVolver, openSettings } from './features/settings/bus'
 import { openHelp } from './features/help/bus'
 import { seAtiende } from './atajos-terminal'
 import { captureOpener } from './return-focus'
@@ -74,7 +74,9 @@ import { openRamas } from './features/worktrees/store'
 import { openHistory } from './features/history/index'
 import { NavRail } from './layout/NavRail'
 import { useNavDest } from './layout/nav'
-import { NAV_LABEL } from './layout/nav-model'
+import { NAV_LABEL, conPanel } from './layout/nav-model'
+import { closeAllViews, getViews, subscribeViews, topViewId } from './ui/view-stack'
+import { setPanelAlLado } from './ui/panel-lado'
 import { sortPaneActions, type PaneAction } from './layout/pane-actions'
 import { cartelFantasma, sigueFantasma, type Fantasma } from './layout/pane-ghost'
 import { lineaCuenta, pildora, textoPermiso, tokensCorto } from './layout/pane-head-model'
@@ -196,16 +198,7 @@ export function App(): React.JSX.Element {
     eligioEspacio.current = false
     const restore = captureOpener()
     document.querySelector<HTMLElement>('.sl-side [data-nav][tabindex="0"]')?.focus()
-    const onKey = (e: KeyboardEvent): void => {
-      // Con el foco en la terminal, Esc es de la shell: solo cierra si el foco está en la hoja.
-      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.modal-backdrop')) return
-      if (!document.activeElement?.closest('.sl-side')) return
-      e.preventDefault()
-      setSideNarrowOpen(false)
-    }
-    window.addEventListener('keydown', onKey)
     return () => {
-      window.removeEventListener('keydown', onKey)
       if (!eligioEspacio.current) {
         restore()
         return
@@ -214,7 +207,32 @@ export function App(): React.JSX.Element {
       setTimeout(() => document.querySelector<HTMLElement>('.pane.focused .xterm-helper-textarea')?.focus(), 0)
     }
   }, [sideMode])
+  // Va después del efecto que marca is-animating-side: así la página acompaña a la columna.
+  useEffect(() => {
+    const root = document.documentElement.style
+    if (sideMode === 'fijo') root.setProperty('--side-view-w', `${sideWidth}px`)
+    else root.removeProperty('--side-view-w')
+    setPanelAlLado(sideMode === 'fijo')
+  }, [sideMode, sideWidth])
+  // Imperativo y no por estado: al cerrarse una página el foco vuelve a la terminal en la misma limpieza.
+  useEffect(() => {
+    const sync = (): void => {
+      const main = document.querySelector<HTMLElement>('.sl-main')
+      if (main) main.inert = getViews().length > 0
+    }
+    sync()
+    return subscribeViews(sync)
+  }, [])
+  // onKeyDown de React y no un listener global: corre después de renombrar y del filtro, y antes que el Esc de las páginas.
+  const escDeLaHoja = (e: React.KeyboardEvent): void => {
+    // Con el foco en la terminal, Esc es de la shell: solo cierra si el foco está en la hoja.
+    if (sideMode !== 'hoja' || e.key !== 'Escape' || e.defaultPrevented || !(e.target as Element).closest('.sl-side')) return
+    e.preventDefault()
+    e.stopPropagation()
+    setSideNarrowOpen(false)
+  }
   const sideBodyRef = useRef<HTMLDivElement>(null)
+  const pidioDesdePanel = useRef(false)
   const setSideWidth = (w: number): void => {
     const v = clampSide(w, window.innerWidth)
     setSideW(v)
@@ -230,6 +248,11 @@ export function App(): React.JSX.Element {
   })
   const docVisible = useDocumentVisible()
   const navDest = useNavDest()
+  // La hoja no se queda tapando el destino nuevo, y su cierre no le saca el foco.
+  useEffect(() => {
+    eligioEspacio.current = true
+    setSideNarrowOpen(false)
+  }, [navDest])
   // Un solo lugar para los avisos de error: la cola de ui/Toast (se quedan hasta que se cierran).
   const notifyError = useCallback((m: string): void => void toast({ tone: 'danger', message: m, duration: 0 }), [])
 
@@ -319,6 +342,21 @@ export function App(): React.JSX.Element {
     setOpenPanes((p) => (p.includes(id) ? p : [...p, id]))
     setFocused(id)
     if (maximized && maximized !== id) setMaximized(id)
+  }
+  /** Desde el panel «Espacios» con una página abierta: la cierra (si pregunta, no navega) y va a la terminal. */
+  const irAlEspacio = (id: string): void => {
+    if (navDest === 'espacios') return openPane(id)
+    if (!closeAllViews()) return
+    dropAlVolver()
+    openPane(id)
+    // La salida anima: los paneles siguen inertes hasta que la última página se desmonta.
+    const enfocar = (): void => {
+      if (topViewId() !== null) return
+      soltar()
+      setTimeout(() => document.querySelector<HTMLElement>('.pane.focused .xterm-helper-textarea')?.focus(), 0)
+    }
+    const soltar = subscribeViews(enfocar)
+    enfocar()
   }
   const closePane = (id: string): void => {
     setOpenPanes((p) => p.filter((x) => x !== id))
@@ -726,6 +764,7 @@ export function App(): React.JSX.Element {
   // Atajos de la ventana, todos configurables (matchShortcut). Con una terminal enfocada solo andan las que
   // la shell no usa (ver atajos-terminal.ts). Ctrl+K y Ctrl+, están en su propio componente.
   const toggleSide = (): void => {
+    if (!conPanel(navDest)) return
     const next = !sideShown
     if (window.innerWidth < SIDE_SHEET_BELOW_PX) return setSideNarrowOpen(next)
     setSideShown(next)
@@ -744,8 +783,8 @@ export function App(): React.JSX.Element {
     side: toggleSide,
     newWs: () => setNewWsMode('normal'),
     rename: () => {
-      // Renombra el panel activo (no un terminal de cuenta ni un espacio ya borrado).
-      if (!focused || isLoginPane(focused) || !wsById.has(focused)) return false
+      // Renombra el panel activo (no un terminal de cuenta ni un espacio ya borrado, ni uno tapado por una página).
+      if (topViewId() !== null || !focused || isLoginPane(focused) || !wsById.has(focused)) return false
       setRenaming({ id: focused, from: 'pane' })
       return true
     },
@@ -1035,9 +1074,9 @@ export function App(): React.JSX.Element {
           </div>
         </header>
 
-        <NavRail sideShown={sideShown} sideDisabled={navDest !== 'espacios'} onToggleSide={toggleSide} />
+        <NavRail sideShown={sideShown} sideDisabled={!conPanel(navDest)} onToggleSide={toggleSide} />
 
-        <div ref={sideBodyRef} className={`sl-body ${sideMode === 'oculto' ? 'no-side' : sideMode === 'hoja' ? 'is-sheet' : ''}`} style={{ '--side-w': `${sideWidth}px` } as CSSProperties}>
+        <div ref={sideBodyRef} onKeyDown={escDeLaHoja} className={`sl-body ${sideMode === 'oculto' ? 'no-side' : sideMode === 'hoja' ? 'is-sheet' : ''}`} style={{ '--side-w': `${sideWidth}px` } as CSSProperties}>
           <Sidebar
             oculto={sideMode === 'oculto'}
             accounts={accounts}
@@ -1054,7 +1093,7 @@ export function App(): React.JSX.Element {
             permisos={(id) => permsByWs.get(id)?.length ?? 0}
             colorOf={colorOf}
             onOpen={(id) => {
-              openPane(id)
+              irAlEspacio(id)
               if (sideMode === 'hoja') {
                 eligioEspacio.current = true
                 setSideNarrowOpen(false)
@@ -1064,6 +1103,7 @@ export function App(): React.JSX.Element {
             onRenameDone={(ws, next) => endRename(ws, 'side', next)}
             onMenu={openSideMenu}
             onNewWorkspace={(accountId) => {
+              pidioDesdePanel.current = true
               if (accountId) setNewWsPreset({ accountId })
               setNewWsMode('normal')
             }}
@@ -1323,7 +1363,7 @@ export function App(): React.JSX.Element {
             </div>
           </main>
           {sideMode === 'hoja' && <div className="sl-scrim" aria-hidden="true" onClick={() => setSideNarrowOpen(false)} />}
-          {sideMode === 'fijo' && <SideResizer width={sideWidth} max={sideMax(winW)} bodyRef={sideBodyRef} onChange={setSideWidth} />}
+          {sideMode === 'fijo' && navDest === 'espacios' && <SideResizer width={sideWidth} max={sideMax(winW)} bodyRef={sideBodyRef} onChange={setSideWidth} />}
         </div>
 
         <GlobalSlot />
@@ -1340,6 +1380,7 @@ export function App(): React.JSX.Element {
             defaultRepo={newWsPreset?.repoPath ?? workspaces[workspaces.length - 1]?.repoPath ?? ''}
             preset={newWsPreset}
             onClose={() => {
+              pidioDesdePanel.current = false
               setNewWsMode(null)
               setNewWsPreset(undefined)
             }}
@@ -1347,7 +1388,9 @@ export function App(): React.JSX.Element {
               setWorkspaces((w) => [...w, ws])
               setNewWsMode(null)
               setNewWsPreset(undefined)
-              openPane(ws.id)
+              if (pidioDesdePanel.current) irAlEspacio(ws.id)
+              else openPane(ws.id)
+              pidioDesdePanel.current = false
             }}
           />
         )}

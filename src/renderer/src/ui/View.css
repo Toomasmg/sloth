@@ -1,4 +1,4 @@
-/* Vista: ocupa el lugar de la barra lateral y los paneles; quedan a la vista la barra superior, el riel y la de estado. */
+/* Vista: ocupa el lugar de los paneles (y el de la barra lateral si no está fija al lado); quedan a la vista la barra superior, el riel y la de estado. */
 /* Contenedor «ui-view»: las páginas miden su ancho real (la ventana menos el riel y el panel lateral abierto),
    no el de la ventana. Los @container de cada página usan el umbral de antes menos 48 px del riel. */
 .ui-view {
@@ -20,6 +20,20 @@
   --view-max-wide: 1400px;
   --view-pad-x: clamp(16px, 4vw, 40px);
   --view-pad-top: clamp(20px, 4vw, 36px);
+}
+
+.ui-view.al-lado {
+  left: calc(var(--rail-w) + var(--side-view-w, 0px));
+}
+/* Solo mientras el panel se pliega o despliega: acompaña a su columna. */
+@media (prefers-reduced-motion: no-preference) {
+  body.is-animating-side .ui-view {
+    transition: left 0.24s var(--ease-panel);
+  }
+}
+/* La raíz toma el foco cuando no hay botón de volver: un anillo alrededor de toda la página no dice nada. */
+.ui-view:focus-visible {
+  outline: none;
 }
 
 .ui-view-head {
