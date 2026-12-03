@@ -918,3 +918,80 @@ kbd,
     background-position: -100% 0;
   }
 }
+
+/* Desplegables con la lista dibujada por la app: la nativa de Windows no toma el tema. */
+@supports (appearance: base-select) {
+  select,
+  select.ui-select,
+  select::picker(select) {
+    appearance: base-select;
+  }
+  select {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-2);
+    min-block-size: 0;
+    min-inline-size: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  select.ui-select {
+    padding-block: 0;
+  }
+  select.ui-select::picker-icon {
+    display: none;
+  }
+  /* El select va dentro de la caja con relleno: la lista se alinea con la caja, no con el texto. */
+  select.ui-select::picker(select) {
+    min-inline-size: calc(anchor-size(width) + var(--s-2) * 2 + 2px);
+    margin-inline-start: calc(var(--s-2) * -1 - 1px);
+  }
+  select::picker-icon {
+    color: var(--text-3);
+  }
+  select::picker(select) {
+    min-inline-size: anchor-size(width);
+    max-block-size: min(320px, 60vh);
+    margin-block: var(--s-1);
+    padding: var(--s-1);
+    border: 1px solid var(--divider-strong);
+    border-radius: var(--r-md);
+    background: var(--overlay);
+    color: var(--text);
+    box-shadow: var(--e-2);
+    font-size: var(--fs-13);
+  }
+  select option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-3);
+    min-block-size: var(--h-md);
+    padding: 0 var(--s-2);
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--text-body);
+    outline: none;
+    cursor: pointer;
+  }
+  select option:hover,
+  select option:focus-visible {
+    background: var(--hover);
+    color: var(--text);
+  }
+  select option:checked {
+    background: var(--hv-13);
+    color: var(--text);
+    font-weight: 600;
+  }
+  select option:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  select option::checkmark {
+    order: 1;
+    color: var(--accent);
+  }
+}

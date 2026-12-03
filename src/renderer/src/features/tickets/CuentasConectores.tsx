@@ -5,6 +5,7 @@ import { cleanError } from '../../format'
 import type { Disponibilidad, EstadoPrueba, ResultadoPrueba } from '../../../../shared/tickets'
 import { setSnapshot, timeAgo, type Snapshot } from './model'
 import { Button, Select } from '../../ui'
+import { Group, Row } from '../settings/ui'
 
 export function textoDisponibilidad(nombreConector: string, d: Disponibilidad | undefined): string {
   if (!d || d.tipo === 'sin_revisar') return 'sin revisar'
@@ -43,10 +44,9 @@ function queHacer(d: Disponibilidad | undefined): string | null {
 }
 
 /** Qué conectores tiene cada cuenta de Claude, y desde dónde volver a revisarlo. */
-export function CuentasConectores({ snap }: { snap: Snapshot }): React.JSX.Element {
+export function CuentasConectores({ snap, children }: { snap: Snapshot; children?: React.ReactNode }): React.JSX.Element {
   const ui = useUi()
   const [err, setErr] = useState<string | null>(null)
-  const [manual, setManual] = useState<boolean | null>(null)
   // Lo último que dijo «Probar» por cuenta; no se guarda: es un diagnóstico del momento.
   const [pruebas, setPruebas] = useState<Record<string, ResultadoPrueba>>({})
   const [probando, setProbando] = useState<string | null>(null)
@@ -55,9 +55,7 @@ export function CuentasConectores({ snap }: { snap: Snapshot }): React.JSX.Eleme
   const logueadas = ui.accounts.filter((a) => ui.statuses[a.id]?.loggedIn && capacidadesDe(a)?.ticketsHeadless === true)
   const sinTickets = ui.accounts.filter((a) => ui.statuses[a.id]?.loggedIn && capacidadesDe(a)?.ticketsHeadless !== true)
   const hayCodex = logueadas.some((a) => proveedorIdDe(a) === 'codex')
-  const elegida = snap.config.queryAccountId
-  const dElegida = elegida ? snap.cuentas[elegida]?.conectores[cid] : undefined
-  const autoAbierto = (!!dElegida && dElegida.tipo !== 'tiene') || !logueadas.some((a) => snap.cuentas[a.id]?.revisadaEn)
+  const elegida = logueadas.find((a) => a.id === snap.config.queryAccountId) ?? logueadas[0]
   const ocupado = snap.revisando || snap.running || probando !== null
 
   const revisar = (id?: string): void => {
@@ -85,9 +83,8 @@ export function CuentasConectores({ snap }: { snap: Snapshot }): React.JSX.Eleme
   const conServidor = logueadas.filter((o) => snap.cuentas[o.id]?.conectores[cid]?.tipo === 'tiene').map((o) => o.label)
 
   return (
-    <details className="f-tickets-cuentas" open={manual ?? autoAbierto} onToggle={(e) => setManual(e.currentTarget.open)}>
-      <summary>Conectores por cuenta</summary>
-      <div className="f-tickets-cuentas-cuerpo">
+    <>
+      <Group id="g-tk-cuentas" title="Conectores por cuenta">
         {logueadas.length === 0 && <p className="f-tickets-cuentas-nota">Ninguna cuenta tiene la sesión iniciada.</p>}
         {sinTickets.map((a) => (
           <p key={a.id} className="f-tickets-cuentas-nota">
@@ -103,18 +100,15 @@ export function CuentasConectores({ snap }: { snap: Snapshot }): React.JSX.Eleme
             const accion = queHacer(d)
             return (
               <li key={a.id} className="f-tickets-cuentas-item">
-                <div className="f-tickets-cuentas-fila">
-                  <strong>{a.label}</strong>
+                <Row title={a.label} hint={v?.revisadaEn ? `revisada ${timeAgo(v.revisadaEn)}` : 'sin revisar'}>
                   <span className={`f-tickets-cuentas-estado ${tonoDe(d)}`}>{textoDisponibilidad(nombre, d)}</span>
-                  <span className="f-tickets-cuentas-nota">{v?.revisadaEn ? `revisada ${timeAgo(v.revisadaEn)}` : 'sin revisar'}</span>
-                  <span className="f-tickets-grow" />
                   <Button size="sm" onClick={() => revisar(a.id)} disabled={ocupado} aria-label={`Revisar los conectores de ${a.label}`}>
                     Revisar
                   </Button>
                   <Button size="sm" onClick={() => probar(a.id)} disabled={ocupado} aria-label={`Probar ${nombre} con ${a.label}`} title="Revisa la cuenta y hace una consulta mínima de lectura para ver que responde">
                     {probando === a.id ? 'Probando…' : 'Probar'}
                   </Button>
-                </div>
+                </Row>
                 {pruebas[a.id] && (
                   <div className="f-tickets-cuentas-prueba" role="status">
                     <p className="f-tickets-cuentas-nota">
@@ -167,22 +161,33 @@ export function CuentasConectores({ snap }: { snap: Snapshot }): React.JSX.Eleme
             Con Codex, Sloth solo lee los nombres de los servidores del config.toml de la cuenta: no sabe si andan. Para sumar el conector, registralo vos con «codex mcp add» en esa cuenta.
           </p>
         )}
-        <div className="f-tickets-cuentas-pie">
-          <Button size="sm" onClick={() => revisar()} disabled={ocupado}>
-            Revisar los conectores
+        <Row
+          title="Revisar los conectores"
+          hint={<span role="status">{snap.revisando ? 'Revisando…' : 'Abre Claude sin ventana con Haiku en cada cuenta para ver sus conectores, sin usar ninguno. Cuesta unos centavos por cuenta.'}</span>}
+        >
+          <Button size="sm" aria-label="Revisar los conectores" onClick={() => revisar()} disabled={ocupado}>
+            Revisar
           </Button>
-          <span className="f-tickets-cuentas-nota" role="status">
-            {snap.revisando
-              ? 'Revisando…'
-              : 'Abre Claude sin ventana con Haiku en cada cuenta para ver sus conectores, sin usar ninguno. Cuesta unos centavos por cuenta.'}
-          </span>
-        </div>
+        </Row>
         {err && (
           <p className="form-error" role="alert">
             {err}
           </p>
         )}
-      </div>
-    </details>
+      </Group>
+      <Group id="g-tk-conexion" title="Conexión">
+        {children}
+        <Row title="Probar la conexión" hint={elegida ? `Consulta mínima de lectura con «${elegida.label}».` : 'Primero iniciá sesión en una cuenta.'}>
+          <Button size="sm" aria-label="Probar la conexión" onClick={() => elegida && probar(elegida.id)} disabled={!elegida || ocupado}>
+            {probando !== null && probando === elegida?.id ? 'Probando…' : 'Probar'}
+          </Button>
+        </Row>
+        {elegida && pruebas[elegida.id] && (
+          <Row title="Resultado">
+            <span className={`f-tickets-cuentas-estado ${tonoPrueba(pruebas[elegida.id].estado)}`}>{ETIQUETA_PRUEBA[pruebas[elegida.id].estado]}</span>
+          </Row>
+        )}
+      </Group>
+    </>
   )
 }

@@ -1,18 +1,17 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { CupoMedidor } from '../../../CupoMedidor'
 import { textoCupo, textoSeRenueva } from '../../../cupo-texto'
-import { MoreIcon, WarningIcon } from '../../../icons/SlothIcons'
-import { fmtTok, totalTok, usageTitle } from '../../../format'
+import { CheckIcon, MoreIcon, WarningIcon } from '../../../icons/SlothIcons'
+import { fmtTok, usageTitle } from '../../../format'
 import type { Cupo } from '../../../../../shared/cupo'
 import { topeDePlan } from '../../../../../shared/cupo'
 import { categoriaDeCuenta } from '../../../../../shared/cuenta-categoria'
 import { capacidadesDe, motivoSinCapacidad, nombreProveedor } from '../../../../../shared/proveedores'
 import type { Account, AccountStatus, AccountUsage } from '../../../../../shared/types'
 import type { LecturaLimitesCodex } from '../../../../../shared/celular'
-import { ACCOUNT_PALETTE, PLAN_SUGGESTIONS, type CategoriaCuenta } from '../../../../../shared/settings-model'
+import { ACCOUNT_PALETTE, type CategoriaCuenta } from '../../../../../shared/settings-model'
 import { TITULO_LIMITES, filasLimites, textoSinLimites } from '../agente-form'
 import { PREAJUSTES, opcionDePlan, preajusteDe, topeDePreajuste, type OpcionPlan, type PreajusteActual } from '../cupo-preajuste'
-import { Button, IconButton, Segmented, Select, Tag } from '../../../ui'
+import { Button, IconButton, Menu, Segmented, Tag, type MenuItem } from '../../../ui'
 
 export interface CuentaTarjetaProps {
   cuenta: Account
@@ -61,6 +60,9 @@ export function CuentaTarjeta(p: CuentaTarjetaProps): React.JSX.Element {
   // Claude avisa por sus hooks siempre; solo el agente que avisa por notify tiene este switch.
   const conAviso = capacidades?.avisoTurno === true && capacidades?.hooks !== true
   const leyendoLimites = conLimites && a.limitesExperimentales === true
+  const categoria = NOMBRE_CATEGORIA[categoriaDeCuenta(p.categoria, p.plan)]
+  const preajuste = preajusteDe(p.tope, topeDePlan(p.plan))
+  const nombreTope = PREAJUSTES.find((o) => o.value === preajuste)?.label ?? fmtTok(p.tope ?? 0)
   const filasL = leyendoLimites ? filasLimites(p.limites?.tipo === 'datos' ? p.limites.limites : null) : []
 
   const quitarRef = useRef<HTMLButtonElement>(null)
@@ -80,62 +82,47 @@ export function CuentaTarjeta(p: CuentaTarjetaProps): React.JSX.Element {
         <div className="f-set-cuenta-quien">
           <div className="f-set-cuenta-nombre">
             <h3>{a.label}</h3>
-            <Tag>{NOMBRE_CATEGORIA[categoriaDeCuenta(p.categoria, p.plan)]}</Tag>
+            <CategoriaMenu label={a.label} texto={categoria} value={p.categoria} onChange={p.onCategoria} />
             {conUso && p.plan && <span className="f-set-cuenta-plan">{p.plan}</span>}
           </div>
           <div className="f-set-cuenta-datos">
-            <span>{nombreProveedor(a)}</span>
-            {logged && p.estado?.email && <span className="f-set-cuenta-email">{p.estado.email}</span>}
-            <span>{p.espacios === 1 ? '1 espacio' : `${p.espacios} espacios`}</span>
-            <span className={`f-set-state ${logged ? 'ok' : 'warn'}`}>
-              <span className="f-set-dot" aria-hidden="true" />
-              {logged ? 'Sesión iniciada' : 'Hay que iniciar sesión'}
+            <span className="f-set-cuenta-email">
+              {nombreProveedor(a)} · {(logged && p.estado?.email) || `cuenta ${categoria === 'Trabajo' ? 'de trabajo' : 'personal'}`}
             </span>
+            {!logged && (
+              <span className="f-set-state warn">
+                <span className="f-set-dot" aria-hidden="true" />
+                Hay que iniciar sesión
+              </span>
+            )}
           </div>
         </div>
-        {cupo && pct !== undefined && (
-          <div className={`f-set-cuenta-pct cupo is-${cupo.nivel}`}>
-            <span>Cupo de 5 h · estimado</span>
+        {cupo && (
+          <div className={`f-set-cuenta-pct cupo is-${cupo.nivel}`} title={u ? usageTitle(u) : undefined}>
+            <span>Cupo de 5 h</span>
             <strong>
               {avisoCupo && <WarningIcon size={14} aria-hidden="true" />}
-              {pct} %
+              {pct === undefined ? '—' : `${pct} %`}
             </strong>
           </div>
         )}
       </header>
 
-      {cupo && pct !== undefined && (
+      {cupo && (
         <div className={`f-set-cuenta-cupo cupo is-${cupo.nivel}`} title={textoCupo(cupo, p.ahora, fmtTok).largo}>
-          <div className="f-set-cuenta-barra" role="progressbar" aria-label={`Cupo estimado usado de ${a.label}`} aria-valuenow={Math.min(100, pct)} aria-valuemin={0} aria-valuemax={100} aria-valuetext={textoCupo(cupo, p.ahora, fmtTok).etiqueta}>
-            <span style={{ '--cupo-pct': `${Math.min(100, pct)}%` } as CSSProperties} />
+          <div className="f-set-cuenta-barra" role="progressbar" aria-label={`Cupo estimado usado de ${a.label}`} aria-valuenow={Math.min(100, pct ?? 0)} aria-valuemin={0} aria-valuemax={100} aria-valuetext={textoCupo(cupo, p.ahora, fmtTok).etiqueta}>
+            <span style={{ '--cupo-pct': `${Math.min(100, pct ?? 0)}%` } as CSSProperties} />
           </div>
           <div className="f-set-cuenta-pie-cupo">
-            <span>{textoSeRenueva(cupo.renueva, p.ahora)}</span>
-            {cupo.tope !== undefined && <span>Tope: {fmtTok(cupo.tope)} (estimado)</span>}
+            <span>{pct === undefined ? textoCupo(cupo, p.ahora, fmtTok).etiqueta : textoSeRenueva(cupo.renueva, p.ahora)}</span>
+            <span>Tope: {nombreTope}</span>
           </div>
         </div>
       )}
 
-      {(u || leyendoLimites) && (
+      {leyendoLimites && (
         <div className="f-set-cuenta-lecturas">
-          {cupo && pct === undefined && <CupoMedidor cupo={cupo} ahora={p.ahora} className="f-set-cupo" />}
-          {u && (
-            <dl className="sl-usage" title={usageTitle(u)}>
-              <div>
-                <dt>5 h</dt>
-                <dd>{fmtTok(totalTok(u.last5h))}</dd>
-              </div>
-              <div>
-                <dt>Hoy</dt>
-                <dd>{fmtTok(totalTok(u.today))}</dd>
-              </div>
-              <div>
-                <dt>7 días</dt>
-                <dd>{fmtTok(totalTok(u.last7d))}</dd>
-              </div>
-            </dl>
-          )}
-          {leyendoLimites && filasL.length > 0 && (
+          {filasL.length > 0 ? (
             <dl className="sl-usage" title={TITULO_LIMITES}>
               {filasL.map((f) => (
                 <div key={f.nombre}>
@@ -144,8 +131,9 @@ export function CuentaTarjeta(p: CuentaTarjetaProps): React.JSX.Element {
                 </div>
               ))}
             </dl>
+          ) : (
+            <span className="f-set-hint">{textoSinLimites(p.limites)}</span>
           )}
-          {leyendoLimites && filasL.length === 0 && <span className="f-set-hint">{textoSinLimites(p.limites)}</span>}
         </div>
       )}
 
@@ -160,17 +148,12 @@ export function CuentaTarjeta(p: CuentaTarjetaProps): React.JSX.Element {
             <PlanCampo label={a.label} value={p.plan} onCommit={p.onPlan} />
           </div>
         )}
-        <div>
-          <h4>Categoría</h4>
-          <CategoriaField label={a.label} value={p.categoria} onChange={p.onCategoria} />
-        </div>
         {conUso && (
           <div className="f-set-cuenta-ancho">
             <h4>Cuánto cupo tiene esta cuenta</h4>
             <p className="f-set-hint">Es una estimación: Claude no informa el cupo exacto. «Automático» usa el de tu plan.</p>
             <TopePreajuste label={a.label} value={p.tope} topePlan={topeDePlan(p.plan)} onPick={p.onTope} />
             {topeDePlan(p.plan) === undefined && <p className="f-set-hint">Para usar Bajo, Medio o Alto elegí un plan Pro, Max o Team: sin eso no hay un tope del que partir.</p>}
-            <TopeField key={p.tope ?? ''} label={a.label} value={p.tope} porDefecto={topeDePlan(p.plan)} onCommit={p.onTope} />
           </div>
         )}
       </div>
@@ -214,7 +197,7 @@ export function CuentaTarjeta(p: CuentaTarjetaProps): React.JSX.Element {
               </Button>
             </>
           ) : (
-            <Button key="quitar" ref={quitarRef} variant="danger" size="sm" onClick={p.onPreguntar}>
+            <Button key="quitar" ref={quitarRef} variant="ghost" className="f-set-cuenta-borrar" size="sm" onClick={p.onPreguntar}>
               Quitar cuenta
             </Button>
           )}
@@ -231,6 +214,7 @@ export function CuentaTarjeta(p: CuentaTarjetaProps): React.JSX.Element {
             <span className="switch-track" aria-hidden="true" />
           </label>
           {motivoSetup && <span className="f-set-hint">{motivoSetup}</span>}
+          {conUso && <TopeField key={p.tope ?? ''} label={a.label} value={p.tope} porDefecto={topeDePlan(p.plan)} onCommit={p.onTope} />}
           {conLimites && (
             <>
               <label className="switch" role="menuitem" title="Sloth abre Codex un momento para preguntarle cuánto usaste. Solo lo hace si esa cuenta no tiene una terminal abierta.">
@@ -261,17 +245,32 @@ export function CuentaTarjeta(p: CuentaTarjetaProps): React.JSX.Element {
   )
 }
 
-/** Etiqueta TRABAJO/PERSONAL de la cuenta. «Automática» la deduce del plan. */
-function CategoriaField({ label, value, onChange }: { label: string; value: CategoriaCuenta | undefined; onChange(cat: CategoriaCuenta | null): void }): React.JSX.Element {
+/** La etiqueta de la cabecera cambia la categoría. «Automática» la deduce del plan. */
+function CategoriaMenu({ label, texto, value, onChange }: { label: string; texto: string; value: CategoriaCuenta | undefined; onChange(cat: CategoriaCuenta | null): void }): React.JSX.Element {
+  const opciones: [CategoriaCuenta | null, string][] = [
+    [null, 'Automática'],
+    ['TRABAJO', 'Trabajo'],
+    ['PERSONAL', 'Personal']
+  ]
+  const items = opciones.map(
+    ([cat, nombre]): MenuItem => ({
+      id: cat ?? 'auto',
+      label: nombre,
+      fin: (value ?? null) === cat ? <CheckIcon size={14} aria-label="Elegida" /> : undefined,
+      onSelect: () => onChange(cat)
+    })
+  )
   return (
-    <label className="f-set-plan">
-      <span className="sr-only">Categoría de {label}</span>
-      <Select size="sm" value={value ?? ''} onChange={(e) => onChange(e.target.value === 'TRABAJO' || e.target.value === 'PERSONAL' ? e.target.value : null)}>
-        <option value="">Automática</option>
-        <option value="TRABAJO">Trabajo</option>
-        <option value="PERSONAL">Personal</option>
-      </Select>
-    </label>
+    <Menu
+      aria-label={`Categoría de ${label}`}
+      align="start"
+      items={items}
+      trigger={(t) => (
+        <button {...t} type="button" className="f-set-cuenta-cat" aria-label={`Categoría de ${label}: ${texto}`} title="Cambiar la categoría">
+          <Tag>{texto}</Tag>
+        </button>
+      )}
+    />
   )
 }
 
@@ -279,8 +278,7 @@ const PLAN_DE: Record<Exclude<OpcionPlan, 'otro'>, string> = { pro: 'Pro', max: 
 
 /** Botones para los planes conocidos y, en «Otro», el texto libre. */
 function PlanCampo({ label, value, onCommit }: { label: string; value: string | undefined; onCommit(plan: string | null): void }): React.JSX.Element {
-  const [escribiendo, setEscribiendo] = useState(false)
-  const actual: OpcionPlan | '' = escribiendo ? 'otro' : (opcionDePlan(value) ?? '')
+  const actual: OpcionPlan | '' = opcionDePlan(value) ?? ''
   return (
     <div className="f-set-cuenta-fila">
       <Segmented<OpcionPlan | ''>
@@ -292,12 +290,10 @@ function PlanCampo({ label, value, onCommit }: { label: string; value: string | 
           { value: 'pro', label: 'Pro' },
           { value: 'max', label: 'Max' },
           { value: 'team', label: 'Team' },
-          { value: 'otro', label: 'Otro' }
+          ...(actual === 'otro' ? [{ value: 'otro' as const, label: 'Otro' }] : [])
         ]}
         onChange={(o) => {
-          if (o === '') return
-          setEscribiendo(o === 'otro')
-          if (o !== 'otro' && PLAN_DE[o] !== value) onCommit(PLAN_DE[o])
+          if (o !== '' && o !== 'otro' && PLAN_DE[o] !== value) onCommit(PLAN_DE[o])
         }}
       />
       {actual === 'otro' && <PlanField key={value ?? ''} label={label} value={value ?? ''} onCommit={(plan) => onCommit(plan || null)} />}
@@ -305,7 +301,7 @@ function PlanCampo({ label, value, onCommit }: { label: string; value: string | 
   )
 }
 
-/** Plan escrito a mano: etiqueta opcional, con sugerencias. Se guarda al salir del campo o al Enter. */
+/** Plan escrito a mano: etiqueta opcional. Se guarda al salir del campo o al Enter. */
 function PlanField({ label, value, onCommit }: { label: string; value: string; onCommit(plan: string): void }): React.JSX.Element {
   const [draft, setDraft] = useState(value)
   const commit = (): void => {
@@ -317,7 +313,6 @@ function PlanField({ label, value, onCommit }: { label: string; value: string; o
       <span className="sr-only">Nombre del plan de {label}</span>
       <input
         className="f-set-input f-set-plan-input"
-        list="f-set-plan-list"
         value={draft}
         maxLength={20}
         placeholder="Plan"
@@ -331,16 +326,6 @@ function PlanField({ label, value, onCommit }: { label: string; value: string; o
         }}
       />
     </label>
-  )
-}
-
-export function ListaDePlanes(): React.JSX.Element {
-  return (
-    <datalist id="f-set-plan-list">
-      {PLAN_SUGGESTIONS.map((x) => (
-        <option key={x} value={x} />
-      ))}
-    </datalist>
   )
 }
 
@@ -412,12 +397,12 @@ function TopeField({ label, value, porDefecto, onCommit }: { label: string; valu
 function Colores({ label, automatico, propio, onPick }: { label: string; automatico: string; propio: string | undefined; onPick(hex: string | null): void }): React.JSX.Element {
   return (
     <div className="f-set-swatches f-set-cuenta-colores" role="group" aria-label={`Color de ${label}`}>
-      <button type="button" aria-pressed={!propio} aria-label="Automático" title="Automático" className={`f-set-sw ${!propio ? 'on' : ''}`} onClick={() => onPick(null)}>
-        <span style={{ background: automatico }} />
+      <button type="button" aria-pressed={!propio} aria-label="Automático" title="Automático" className={`f-set-sw ${!propio ? 'on' : ''}`} style={{ '--sw': automatico } as CSSProperties} onClick={() => onPick(null)}>
+        <span />
       </button>
       {ACCOUNT_PALETTE.map((c) => (
-        <button key={c.hex} type="button" aria-pressed={propio === c.hex} aria-label={c.name} title={c.name} className={`f-set-sw ${propio === c.hex ? 'on' : ''}`} onClick={() => onPick(c.hex)}>
-          <span style={{ background: c.hex }} />
+        <button key={c.hex} type="button" aria-pressed={propio === c.hex} aria-label={c.name} title={c.name} className={`f-set-sw ${propio === c.hex ? 'on' : ''}`} style={{ '--sw': c.hex } as CSSProperties} onClick={() => onPick(c.hex)}>
+          <span />
         </button>
       ))}
     </div>

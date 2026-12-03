@@ -2,10 +2,10 @@
 import { raiseView } from '../../ui/view-stack'
 
 /** Secciones de la pantalla (ids estables). */
-export type SectionId = 'general' | 'cuentas' | 'perfiles' | 'apariencia' | 'terminal' | 'rendimiento' | 'atajos' | 'notif' | 'plantillas' | 'tickets' | 'equipo' | 'updates' | 'backup' | 'about'
+export type SectionId = 'general' | 'cuentas' | 'perfiles' | 'apariencia' | 'terminal' | 'rendimiento' | 'atajos' | 'notif' | 'tickets' | 'equipo' | 'updates' | 'backup' | 'about'
 
-/** Acepta también los nombres de antes: «comportamiento» → General y «datos» → Equipo y chat. */
-export type SettingsTab = SectionId | 'comportamiento' | 'datos'
+/** Acepta también los nombres de antes: «comportamiento» → General y «datos» y «plantillas» → Equipo y plantillas. */
+export type SettingsTab = SectionId | 'comportamiento' | 'datos' | 'plantillas'
 
 const listeners = new Set<(tab?: SettingsTab) => void>()
 export const onOpenSettings = (cb: (tab?: SettingsTab) => void): (() => void) => {

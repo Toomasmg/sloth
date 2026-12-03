@@ -5,11 +5,10 @@ import type { ChatCheck, ChatCheckEstado, ChatConfigView, ChatSnapshot } from '.
 import { esHostSupabase } from '../../../../../shared/chat-text'
 import { openJoinInvite } from '../../chat/store'
 import { runFeatureCommand } from '../../palette'
-import { errText, Group } from '../ui'
+import { errText, Group, Row } from '../ui'
 import { Button, InlineAlert, Input } from '../../../ui'
 import { ChatClaudeGroup } from '../ChatClaude'
-import { goAfterClose, ToggleLikeButton } from './comunes'
-/* ---------- Equipo y chat ---------- */
+import { goAfterClose } from './comunes'
 
 const CHECK_ICONO: Record<ChatCheckEstado, string> = { ok: '✔', fallo: '✖', aviso: '!', 'sin-datos': '?' }
 const CHECK_ETIQUETA: Record<ChatCheckEstado, string> = { ok: 'Bien', fallo: 'Falló', aviso: 'Atención', 'sin-datos': 'Sin datos' }
@@ -165,8 +164,26 @@ export function TeamSection({ onClose }: { onClose(): void }): React.JSX.Element
     void act(() => ui.invoke(fn), ok)
   }
 
+  const plantillas = (cmd: string): (() => void) => goAfterClose(onClose, () => runFeatureCommand(cmd, ui))
+
   return (
     <>
+      <Group id="g-tc" title="Plantillas del equipo">
+        <Row title="Importar o actualizar las plantillas del equipo" hint="Las trae del archivo .sloth/team.json del repo de tus espacios.">
+          <Button size="sm" aria-label="Importar o actualizar las plantillas del equipo" onClick={plantillas('team-config:import')}>
+            Importar
+          </Button>
+        </Row>
+        <Row title="Exportar mi configuración como la del equipo" hint="Genera team.json en el repo con tus plantillas (sin cuentas ni rutas).">
+          <Button size="sm" aria-label="Exportar mi configuración como la del equipo" onClick={plantillas('team-config:export')}>
+            Exportar
+          </Button>
+        </Row>
+      </Group>
+
+      <ChatClaudeGroup />
+
+      <h2 className="f-set-group-h">Conexión del chat</h2>
       <div className="f-set-card f-set-status">
         <span className="f-set-status-ico" style={{ background: toneColor[0], color: toneColor[1] }} aria-hidden="true">
           <TeamIcon size={18} />
@@ -320,20 +337,6 @@ export function TeamSection({ onClose }: { onClose(): void }): React.JSX.Element
         </p>
       )}
 
-      <ChatClaudeGroup />
-
-      <Group id="g-tc" title="Plantillas del equipo">
-        <ToggleLikeButton
-          title="Importar o actualizar las plantillas del equipo"
-          hint="Las trae del archivo .sloth/team.json del repo de tus espacios."
-          onClick={goAfterClose(onClose, () => runFeatureCommand('team-config:import', ui))}
-        />
-        <ToggleLikeButton
-          title="Exportar mi configuración como la del equipo"
-          hint="Genera team.json en el repo con tus plantillas (sin cuentas ni rutas)."
-          onClick={goAfterClose(onClose, () => runFeatureCommand('team-config:export', ui))}
-        />
-      </Group>
     </>
   )
 }

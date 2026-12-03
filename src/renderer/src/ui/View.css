@@ -135,9 +135,9 @@
 
 .ui-view button:focus-visible,
 .ui-view a:focus-visible,
-.ui-view input:focus-visible,
-.ui-view textarea:focus-visible,
-.ui-view select:focus-visible {
+.ui-view input:not(.ui-input):focus-visible,
+.ui-view textarea:not(.ui-input):focus-visible,
+.ui-view select:not(.ui-input):focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }

@@ -193,7 +193,7 @@ export const SHORTCUT_IDS: readonly ShortcutId[] = ['palette', 'new', 'sidebar',
 
 export const UI_FONT = { min: 10, max: 20 } as const
 export const VOLUME = { min: 0, max: 100, default: 100 } as const
-export const LIST_WIDTH = { min: 280, max: 440, step: 10, default: 336 } as const
+export const LIST_WIDTH = { min: 280, max: 440, step: 10, default: 300 } as const
 export const TERM_FONT = { min: 11, max: 18 } as const
 export const LINE_HEIGHT = { min: 1, max: 1.4, step: 0.05 } as const
 export const SCROLLBACK = { min: 1000, max: 20000, step: 500, default: 5000 } as const

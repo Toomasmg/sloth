@@ -2,7 +2,7 @@ import { useRef, type RefObject } from 'react'
 import { requestPanesFit } from './store'
 
 /** Ancho de la barra lateral: por defecto (el de siempre), mínimo y tope absoluto. */
-export const SIDE_DEFAULT = 336
+export const SIDE_DEFAULT = 300
 export const SIDE_MIN = 220
 const SIDE_CAP = 520
 /** Paso de las flechas (px). */

@@ -5,12 +5,12 @@ test('General muestra «Preguntar antes de cerrar» y «Dormir espacios inactivo
   await page.getByRole('button', { name: /^General/ }).first().click()
 
   await expect(page.getByText('Preguntar antes de cerrar Sloth')).toBeVisible()
-  const sleep = page.getByLabel('Dormir espacios inactivos')
-  await expect(sleep).toHaveValue('0')
-  await expect(sleep.locator('option')).toHaveText(['Nunca', 'Tras 15 minutos', 'Tras 30 minutos', 'Tras 1 hora', 'Tras 2 horas'])
+  const sleep = page.getByRole('radiogroup', { name: 'Dormir espacios inactivos' })
+  await expect(sleep.getByRole('radio')).toHaveText(['Nunca', '15 min', '30 min', '1 h', '2 h'])
+  await expect(sleep.getByRole('radio', { name: 'Nunca' })).toBeChecked()
 
-  await sleep.selectOption('30')
-  await expect(sleep).toHaveValue('30')
+  await sleep.getByRole('radio', { name: '30 min' }).click()
+  await expect(sleep.getByRole('radio', { name: '30 min' })).toBeChecked()
   await expect(page.getByText('Guardado', { exact: true })).toBeVisible()
   // Se tapa lo que cambia de PC a PC (la carpeta de proyectos) y el aviso «Guardado», que se va solo.
   await expect(page).toHaveScreenshot('configuracion-general.png', {

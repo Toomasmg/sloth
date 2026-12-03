@@ -10,9 +10,9 @@ import { formularioCuenta } from '../agente-form'
 import type { LecturaLimitesCodex } from '../../../../../shared/celular'
 import { resolveAccountColor, updateSettings, useSettings } from '../store'
 import { PLAN_SUGGESTIONS } from '../../../../../shared/settings-model'
-import { Group, Row, ToggleRow, useSave, SectionHint } from '../ui'
+import { Group, Row, ToggleRow, useSave } from '../ui'
 import { Button, Input, Select, Tag } from '../../../ui'
-import { CuentaTarjeta, ListaDePlanes } from './CuentaTarjeta'
+import { CuentaTarjeta } from './CuentaTarjeta'
 /* ---------- Cuentas ---------- */
 
 export function AccountsSection({ onClose, adding, setAdding }: { onClose(): void; adding: boolean; setAdding(v: boolean | ((v: boolean) => boolean)): void }): React.JSX.Element {
@@ -195,9 +195,8 @@ export function AccountsSection({ onClose, adding, setAdding }: { onClose(): voi
         </form>
       )}
 
-      <ListaDePlanes />
       <section id="g-cuentas" className="f-set-group f-set-cuentas" aria-labelledby="g-cuentas-h">
-        <h2 id="g-cuentas-h" className="f-set-group-h">
+        <h2 id="g-cuentas-h" className="sr-only">
           Tus cuentas · {ui.accounts.length}
         </h2>
         {ui.accounts.length === 0 && <p className="f-set-hint">Todavía no agregaste cuentas.</p>}
@@ -240,29 +239,30 @@ export function AccountsSection({ onClose, adding, setAdding }: { onClose(): voi
           />
         ))}
       </section>
-      <Group id="g-cuentas-opciones" title="Opciones de las cuentas">
-        <ToggleRow
-          title="Pasar la sesión a otra cuenta cuando se acaba el cupo"
-          hint="Siempre te pregunta antes de pasarla."
-          checked={p.settings.relevoCupo}
-          onChange={(relevoCupo) => save({ relevoCupo })}
-        />
-        <Row title="Enlazar con ~/.claude" hint={enlazadas ? 'Todas las cuentas ya usan tu setup de ~/.claude.' : 'Skills, agents, hooks, plugins, settings y MCP de ~/.claude en todas las cuentas.'}>
-          {enlazadas ? (
-            <Tag>Enlazado</Tag>
-          ) : (
-            <Button size="sm" loading={enlazando} onClick={() => void enlazarTodas()}>
-              Enlazar ahora
-            </Button>
+      <div className="f-set-enlaces">
+        <Group id="g-cuentas-opciones" label="Enlaces">
+          <Row title="Enlazar con ~/.claude" hint={enlazadas ? 'Todas las cuentas ya usan tu setup de ~/.claude.' : 'Enlaza tus skills, agents, hooks, plugins, settings y MCP con cada cuenta.'}>
+            {enlazadas ? (
+              <Tag>Enlazado</Tag>
+            ) : (
+              <Button size="sm" loading={enlazando} onClick={() => void enlazarTodas()}>
+                Enlazar ahora
+              </Button>
+            )}
+          </Row>
+          <ToggleRow
+            title="Pasar la sesión a otra cuenta cuando se acaba el cupo"
+            hint="Siempre te pregunta antes de pasarla."
+            checked={p.settings.relevoCupo}
+            onChange={(relevoCupo) => save({ relevoCupo })}
+          />
+          {avisoEnlace && (
+            <p role="alert" className="f-set-hint">
+              {avisoEnlace}
+            </p>
           )}
-        </Row>
-        {avisoEnlace && (
-          <p role="alert" className="f-set-hint">
-            {avisoEnlace}
-          </p>
-        )}
-      </Group>
-      <SectionHint>Sloth nunca lee tus contraseñas ni tus tokens. Para pasar un espacio a otra cuenta usá «Mover a otra cuenta» en el menú del espacio.</SectionHint>
+        </Group>
+      </div>
     </>
   )
 }

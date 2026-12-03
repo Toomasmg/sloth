@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Modal } from '../../Modal'
 import { cleanError } from '../../format'
-import { Button, InlineAlert, Input, Select, Skeleton } from '../../ui'
+import { Button, InlineAlert, Input, Menu, Skeleton, type MenuItem } from '../../ui'
+import { CheckIcon } from '../../icons/SlothIcons'
 import { useUi } from '../host'
-import { Group, Row } from '../settings/ui'
 import { ACCOUNT_PALETTE } from '../../../../shared/settings-model'
 import { MAX_NOMBRE_PERFIL, type EntradaActividad, type PerfilVista } from '../../../../shared/perfiles'
 import { Avatar } from './Avatar'
@@ -46,21 +46,41 @@ function Actividad({ perfilId }: { perfilId: string }): React.JSX.Element {
   if (items.length === 0) return <p className="f-perfil-vacio">Todavía no hay actividad.</p>
   const grupos = agruparActividadPorDia(items, Date.now())
   return (
-    <div className="f-perfil-actividad">
-      {grupos.map((g) => (
-        <section key={g.dia} aria-label={g.dia}>
-          <h3 className="f-perfil-dia">{g.dia}</h3>
-          <ul>
-            {g.items.map((e, i) => (
-              <li key={`${e.t}-${i}`}>
-                <span className="f-perfil-hora">{new Date(e.t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</span>
-                <span>{textoActividad(e)}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-    </div>
+    <ul className="f-perfil-actividad">
+      {grupos.flatMap((g) =>
+        g.items.map((e, i) => (
+          <li key={`${e.t}-${i}`}>
+            {g.dia.toLowerCase()} {new Date(e.t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} · {textoActividad(e)}
+          </li>
+        ))
+      )}
+    </ul>
+  )
+}
+
+/** El avatar abre los colores: la fila queda como el diseño sin perder la elección. */
+function ColorMenu({ perfil, onColor }: { perfil: PerfilVista; onColor: (hex: string | null) => void }): React.JSX.Element {
+  const opciones: { hex: string | null; name: string }[] = [{ hex: null, name: 'Automático' }, ...ACCOUNT_PALETTE]
+  const items = opciones.map(
+    (o): MenuItem => ({
+      id: o.hex ?? 'auto',
+      label: o.name,
+      icon: <span className="f-perfil-muestra" style={{ background: o.hex ?? 'var(--accent)' }} />,
+      fin: (perfil.color ?? null) === o.hex ? <CheckIcon size={14} aria-label="Elegido" /> : undefined,
+      onSelect: () => onColor(o.hex)
+    })
+  )
+  return (
+    <Menu
+      aria-label={`Color de ${perfil.nombre}`}
+      align="start"
+      items={items}
+      trigger={(t) => (
+        <button {...t} type="button" className="f-perfil-color" aria-label={`Color de ${perfil.nombre}`} title="Cambiar el color">
+          <Avatar perfil={perfil} size={40} />
+        </button>
+      )}
+    />
   )
 }
 
@@ -139,8 +159,8 @@ function FilaPerfil({
 
   return (
     <li className="f-perfil-fila">
-      <Avatar perfil={perfil} size={32} />
-      <div className="f-perfil-fila-main">
+      <div className="f-perfil-cab">
+        <ColorMenu perfil={perfil} onColor={(c) => void colorear(c)} />
         {editando ? (
           <form className="f-perfil-form" onSubmit={(e) => void guardar(e)} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), cerrarEdicion())}>
             <Input ref={inputRef} size="sm" aria-label={`Nombre nuevo para ${perfil.nombre}`} value={nombre} onChange={(e) => setNombre(e.target.value)} error={error ?? undefined} autoFocus />
@@ -152,52 +172,42 @@ function FilaPerfil({
             </Button>
           </form>
         ) : (
-          <>
+          <div className="f-perfil-quien">
             <span className="f-perfil-nombre">
               {perfil.nombre}
               {perfil.activo && <span className="f-perfil-activo">Activo</span>}
             </span>
-            {perfil.ghLogin && <span className="f-set-hint">GitHub: {perfil.ghLogin}</span>}
-            <div className="f-set-swatches f-perfil-colores" role="radiogroup" aria-label={`Color de ${perfil.nombre}`}>
-              <button type="button" role="radio" aria-checked={!perfil.color} aria-label="Automático" title="Automático" className={`f-set-sw ${!perfil.color ? 'on' : ''}`} onClick={() => void colorear(null)}>
-                <span className="f-perfil-sw-auto" />
-              </button>
-              {ACCOUNT_PALETTE.map((c) => (
-                <button key={c.hex} type="button" role="radio" aria-checked={perfil.color === c.hex} aria-label={c.name} title={c.name} className={`f-set-sw ${perfil.color === c.hex ? 'on' : ''}`} onClick={() => void colorear(c.hex)}>
-                  <span style={{ background: c.hex }} />
-                </button>
-              ))}
-            </div>
-          </>
+            <span className="f-set-hint">{perfil.ghLogin ? `GitHub: ${perfil.ghLogin}` : perfil.activo ? 'El que está abierto ahora' : 'Datos propios, separados del resto'}</span>
+          </div>
         )}
-        {!editando && error && (
-          <p role="alert" className="f-perfil-error">
-            {error}
-          </p>
-        )}
-        {aviso && (
-          <p role="status" className="f-set-hint">
-            {aviso}
-          </p>
+        {!editando && !perfil.activo && (
+          <Button size="sm" variant="secondary" onClick={onCambiar}>
+            Cambiar a este perfil
+          </Button>
         )}
       </div>
       {!editando && (
         <div className="f-perfil-acciones">
-          {!perfil.activo && (
-            <Button size="sm" variant="secondary" onClick={onCambiar}>
-              Cambiar a este
-            </Button>
-          )}
           <Button ref={botonRenombrar} size="sm" variant="ghost" aria-label={`Renombrar ${perfil.nombre}`} onClick={() => setEditando(true)}>
             Renombrar
           </Button>
           <Button size="sm" variant="ghost" loading={trabajando} aria-label={`Traer nombre y foto de GitHub para ${perfil.nombre}`} onClick={() => void traer()}>
-            Traer de GitHub
+            Traer nombre y foto de GitHub
           </Button>
-          <Button size="sm" variant="ghost" disabled={perfil.activo || unico} aria-label={`Borrar ${perfil.nombre}`} title={perfil.activo ? 'No se puede borrar el perfil activo' : undefined} onClick={onBorrar}>
+          <Button size="sm" variant="ghost" className="f-perfil-borrar" disabled={perfil.activo || unico} aria-label={`Borrar ${perfil.nombre}`} title={perfil.activo ? 'No se puede borrar el perfil activo' : undefined} onClick={onBorrar}>
             Borrar
           </Button>
         </div>
+      )}
+      {!editando && error && (
+        <p role="alert" className="f-perfil-error">
+          {error}
+        </p>
+      )}
+      {aviso && (
+        <p role="status" className="f-set-hint">
+          {aviso}
+        </p>
       )}
     </li>
   )
@@ -254,13 +264,11 @@ export function PerfilesSection(): React.JSX.Element {
   const [creando, setCreando] = useState(false)
   const [aCambiar, setACambiar] = useState<string | null>(null)
   const [aBorrar, setABorrar] = useState<string | null>(null)
-  const [actividadDe, setActividadDe] = useState<string | null>(null)
   const [cerrando, setCerrando] = useState(false)
   const [errorAjenas, setErrorAjenas] = useState<string | null>(null)
 
   if (!payload) return <Skeleton rows={3} />
 
-  const perfilActividad = payload.perfiles.some((p) => p.id === actividadDe) ? (actividadDe as string) : payload.activo
   const destino = payload.perfiles.find((p) => p.id === aCambiar)
   const borrando = payload.perfiles.find((p) => p.id === aBorrar)
 
@@ -298,50 +306,54 @@ export function PerfilesSection(): React.JSX.Element {
     <>
       {payload.modoRaiz && <InlineAlert tone="warning">Los perfiles no se pudieron preparar; Sloth usa tus datos de siempre.</InlineAlert>}
 
-      <Group id="g-perfiles" title="Tus perfiles">
+      <section id="g-perfiles" className="f-perfil-caja f-perfil-caja-lista" aria-labelledby="g-perfiles-h">
+        <h2 id="g-perfiles-h" className="f-perfil-rotulo">
+          Tus perfiles
+        </h2>
         <ul className="f-perfil-lista">
           {payload.perfiles.map((p) => (
             <FilaPerfil key={p.id} perfil={p} unico={payload.perfiles.length <= 1} onCambiar={() => setACambiar(p.id)} onBorrar={() => setABorrar(p.id)} />
           ))}
         </ul>
+      </section>
+
+      <section className="f-perfil-caja" aria-labelledby="g-perfiles-nuevo-h">
+        <h2 id="g-perfiles-nuevo-h" className="f-perfil-rotulo">
+          Perfil nuevo
+        </h2>
         <form className="f-perfil-crear" onSubmit={(e) => void crear(e)}>
           <Input size="sm" aria-label="Nombre del perfil nuevo" placeholder="Nombre del perfil nuevo" value={nuevo} onChange={(e) => setNuevo(e.target.value)} error={errorNuevo ?? undefined} maxLength={MAX_NOMBRE_PERFIL * 2} />
           <Button type="submit" size="sm" variant="primary" loading={creando}>
             Crear perfil
           </Button>
         </form>
-      </Group>
+      </section>
 
       {payload.ajenas.cantidad > 0 && (
-        <Group id="g-perfiles-ajenas" title="Terminales de otros perfiles en segundo plano">
-          <Row
-            title={payload.ajenas.cantidad === 1 ? '1 terminal sigue abierta' : `${payload.ajenas.cantidad} terminales siguen abiertas`}
-            hint="Quedaron abiertas cuando cambiaste de perfil. Podés cerrarlas si ya no las necesitás."
-          >
-            <Button size="sm" variant="secondary" loading={cerrando} onClick={() => void cerrarAjenas()}>
-              Cerrarlas
-            </Button>
-          </Row>
-          {errorAjenas && (
-            <p role="alert" className="f-perfil-error">
-              {errorAjenas}
-            </p>
-          )}
-        </Group>
+        <section id="g-perfiles-ajenas" className="f-perfil-caja f-perfil-ajenas" aria-labelledby="g-perfiles-ajenas-h">
+          <div className="f-perfil-quien">
+            <h2 id="g-perfiles-ajenas-h" className="f-perfil-nombre">
+              Terminales de otros perfiles en segundo plano
+            </h2>
+            <span className="f-set-hint">Quedaron abiertas cuando cambiaste de perfil. Podés cerrarlas si ya no las necesitás.</span>
+            {errorAjenas && (
+              <p role="alert" className="f-perfil-error">
+                {errorAjenas}
+              </p>
+            )}
+          </div>
+          <Button size="sm" variant="secondary" loading={cerrando} onClick={() => void cerrarAjenas()}>
+            Cerrarlas
+          </Button>
+        </section>
       )}
 
-      <Group id="g-perfiles-act" title="Actividad">
-        <div className="f-perfil-act-head">
-          <Select
-            size="sm"
-            aria-label="Ver la actividad de"
-            value={perfilActividad}
-            onChange={(e) => setActividadDe(e.target.value)}
-            options={payload.perfiles.map((p) => ({ value: p.id, label: p.nombre }))}
-          />
-        </div>
-        <Actividad perfilId={perfilActividad} />
-      </Group>
+      <section id="g-perfiles-act" className="f-perfil-caja" aria-labelledby="g-perfiles-act-h">
+        <h2 id="g-perfiles-act-h" className="f-perfil-rotulo">
+          Actividad
+        </h2>
+        <Actividad perfilId={payload.activo} />
+      </section>
 
       {destino && <CambiarDialog payload={payload} destino={destino} onClose={() => setACambiar(null)} />}
       {borrando && <BorrarDialog perfil={borrando} onClose={() => setABorrar(null)} />}

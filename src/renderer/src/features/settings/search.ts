@@ -1,4 +1,3 @@
-import type { SlothIconName } from '../../icons/SlothIcons'
 import { SHORTCUT_ACTIONS } from '../../shortcuts'
 import type { SectionId } from './bus'
 import { visibles } from './sections/atajos-lista'
@@ -8,53 +7,34 @@ export interface NavItem {
   id: SectionId
   name: string
   sub: string
-  /** Color del ícono de la fila (el diseño lo usa como fondo del ícono). */
-  color: string
-  icon: SlothIconName
-  /** Separador antes de esta sección. */
-  sepBefore?: boolean
 }
 
 export const NAV: readonly NavItem[] = [
   {
     id: 'cuentas',
     name: 'Cuentas',
-    sub: 'Tus cuentas de Claude Code: color, plan y tope de cupo. Cada una tiene su terminal y su repo.',
-    color: 'var(--tpl-cielo)',
-    icon: 'Account'
+    sub: 'Tus cuentas de Claude Code: color, plan y tope de cupo. Cada una tiene su terminal y su repo.'
   },
-  { id: 'general', name: 'General', sub: 'Qué pasa cuando abrís y cerrás Sloth, y con qué carpetas y editor trabaja.', color: 'var(--tile-gris)', icon: 'Settings' },
+  { id: 'general', name: 'General', sub: 'Qué pasa cuando abrís y cerrás Sloth, y con qué carpetas y editor trabaja.' },
   {
     id: 'perfiles',
     name: 'Perfiles',
-    sub: 'Cada perfil guarda sus propias cuentas, espacios y ajustes, para separar por ejemplo el trabajo de lo personal.',
-    color: 'var(--tpl-cielo)',
-    icon: 'Account'
+    sub: 'Cada perfil guarda sus propias cuentas, espacios y ajustes, para separar por ejemplo el trabajo de lo personal.'
   },
-  { id: 'apariencia', name: 'Apariencia', sub: 'Tema, color de acento y tamaño del texto.', color: 'var(--tpl-lila)', icon: 'Theme' },
-  { id: 'terminal', name: 'Terminal', sub: 'Fuente, cursor y shell de cada espacio.', color: 'var(--tpl-hoja)', icon: 'Editor' },
-  { id: 'notif', name: 'Notificaciones', sub: 'Qué te avisa Sloth y cómo suena.', color: 'var(--tpl-ambar)', icon: 'Bell' },
-  { id: 'atajos', name: 'Atajos', sub: 'Cambiá cualquier atajo a tu gusto.', color: 'var(--tile-plata)', icon: 'Keyboard' },
-  {
-    id: 'plantillas',
-    name: 'Plantillas',
-    sub: 'Espacios que se arman solos: carpeta, cuenta, rama y primer mensaje.',
-    color: 'var(--tpl-ambar)',
-    icon: 'Templates',
-    sepBefore: true
-  },
-  { id: 'tickets', name: 'Tickets', sub: 'De dónde salen tus tickets y con qué cuenta se leen.', color: 'var(--tile-agua)', icon: 'Ticket' },
+  { id: 'apariencia', name: 'Apariencia', sub: 'Cómo se ve Sloth.' },
+  { id: 'terminal', name: 'Terminal', sub: 'Texto y cursor de las terminales. La vista previa cambia mientras ajustás.' },
+  { id: 'notif', name: 'Notificaciones', sub: 'Cuándo te avisa Sloth y con qué sonido.' },
+  { id: 'atajos', name: 'Atajos', sub: 'Qué hace cada tecla. Tocá «Cambiar» para elegir otra combinación.' },
+  { id: 'tickets', name: 'Tickets', sub: 'De dónde trae Sloth tus tickets y los del equipo.' },
   {
     id: 'equipo',
-    name: 'Equipo y chat',
-    sub: 'Conexión del chat del equipo (Supabase) y tu sesión de GitHub.',
-    color: 'var(--tpl-lila)',
-    icon: 'Team'
+    name: 'Equipo y plantillas',
+    sub: 'Plantillas de sesión y la configuración que se comparte con el equipo.'
   },
-  { id: 'rendimiento', name: 'Rendimiento', sub: 'Cuánta RAM y cuántos núcleos usan las terminales, enchufada y a batería.', color: 'var(--tpl-ambar)', icon: 'Gauge' },
-  { id: 'updates', name: 'Actualizaciones', sub: 'Cómo se actualiza Sloth.', color: 'var(--tpl-hoja)', icon: 'Update' },
-  { id: 'backup', name: 'Copia de seguridad', sub: 'Pasá tu configuración a otra PC o guardala de respaldo.', color: 'var(--tile-agua)', icon: 'Export' },
-  { id: 'about', name: 'Acerca de Sloth', sub: 'Varias cuentas de Claude Code, cada una en su terminal y su repo.', color: 'var(--tile-gris)', icon: 'Help', sepBefore: true }
+  { id: 'rendimiento', name: 'Rendimiento', sub: 'Entre todas las terminales y lo que corre en ellas (Claude, npm, tests).' },
+  { id: 'updates', name: 'Actualizaciones', sub: 'Cómo se actualiza Sloth.' },
+  { id: 'backup', name: 'Copia de seguridad', sub: 'Pasá tu configuración a otra PC o guardala de respaldo.' },
+  { id: 'about', name: 'Acerca de Sloth', sub: 'Varias cuentas de Claude Code, cada una en su terminal y su repo.' }
 ]
 
 export const navOf = (id: SectionId): NavItem => NAV.find((n) => n.id === id) ?? NAV[0]
@@ -62,7 +42,7 @@ export const navOf = (id: SectionId): NavItem => NAV.find((n) => n.id === id) ??
 /** Pasa los nombres de antes a las secciones nuevas. */
 export function normalizeTab(t: string | undefined): SectionId {
   if (t === 'comportamiento') return 'general'
-  if (t === 'datos') return 'equipo'
+  if (t === 'datos' || t === 'plantillas') return 'equipo'
   return NAV.some((n) => n.id === t) ? (t as SectionId) : 'apariencia'
 }
 
@@ -144,9 +124,9 @@ const INDEX: readonly [string, SectionId][] = [
   ['Claude en el chat', 'equipo'],
   ['Dejar que Claude use el chat', 'equipo'],
   ['Plantillas del equipo', 'equipo'],
-  ['Plantillas de espacio', 'plantillas'],
-  ['Nueva plantilla', 'plantillas'],
-  ['Editar una plantilla', 'plantillas'],
+  ['Plantillas de espacio', 'equipo'],
+  ['Nueva plantilla', 'equipo'],
+  ['Editar una plantilla', 'equipo'],
   ['Conector de tickets', 'tickets'],
   ['Cuenta para consultar tickets', 'tickets'],
   ['Modelo para leer tickets', 'tickets'],
