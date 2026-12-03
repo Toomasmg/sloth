@@ -84,6 +84,10 @@ input { width: 100%; padding: 0 0.875rem; border: 1px solid var(--borde-control)
 .portada { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; padding: 2rem; text-align: center; overflow: hidden; user-select: none; touch-action: none; background: radial-gradient(120% 70% at 50% 38%, #151b2e, var(--fondo) 70%); transition: opacity 400ms ease, scale 400ms ease; }
 .portada.fuera { opacity: 0; scale: 1.04; pointer-events: none; }
 /* Las líneas de circuito de la rama del logo llegan desde los bordes y lo encienden. */
+.version p { margin-top: 0.5rem; color: var(--texto-2); }
+.version p b { color: var(--texto); }
+.version div { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem; margin-top: 0.875rem; }
+
 .escena { position: relative; width: min(24rem, 100vw); aspect-ratio: 9 / 5; display: grid; place-items: center; }
 .escena::before { content: ''; position: absolute; inset: -14% 8%; background: radial-gradient(closest-side, rgba(110, 150, 255, 0.3), transparent); }
 .circuito { position: absolute; inset: 0; width: 100%; height: 100%; stroke-width: 1.2; }
