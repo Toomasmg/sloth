@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useUi } from '../host'
 import { cleanError } from '../../format'
-import { CloseIcon } from '../../icons/SlothIcons'
 import { SIN_CONECTOR, type ConectorPropioVista, type ConectorResumen, type UsoAcum } from '../../../../shared/tickets'
 import { capacidadesDe, nombreProveedor, proveedorIdDe, TICKETS_EXPERIMENTAL } from '../../../../shared/proveedores'
 import { diaLocal, VUELTAS_DEFECTO, VUELTAS_MAX } from '../../../../shared/tickets-uso'
@@ -9,7 +8,7 @@ import { fmtCosto, resumenUso, setSnapshot, type Snapshot } from './model'
 import { CuentasConectores, textoDisponibilidad } from './CuentasConectores'
 import { aceptarYUsar, AvisoHerramientas, deDondeViene, etiquetaOrigen, Propios } from './Propios'
 import { Button, Select } from '../../ui'
-
+import { Group, Row } from '../settings/ui'
 
 function grupos(cs: readonly ConectorResumen[]): { etiqueta: string; conectores: ConectorResumen[] }[] {
   const out: { etiqueta: string; conectores: ConectorResumen[] }[] = []
@@ -28,7 +27,8 @@ const ningunaLoTiene = (snap: Snapshot, c: ConectorResumen): boolean => {
   return revisadas.length > 0 && revisadas.every((v) => v.conectores[c.id]?.tipo === 'falta')
 }
 
-function CampoTope({ etiqueta, valor, vacio, min, max, paso, nota, onGuardar }: {
+function CampoTope({ id, etiqueta, valor, vacio, min, max, paso, nota, onGuardar }: {
+  id: string
   etiqueta: string
   valor: number | undefined
   vacio: string
@@ -52,9 +52,10 @@ function CampoTope({ etiqueta, valor, vacio, min, max, paso, nota, onGuardar }: 
     if (n !== valor) onGuardar(n)
   }
   return (
-    <label className="field f-tickets-ajustes-campo">
-      <span>{etiqueta}</span>
+    <Row title={etiqueta} htmlFor={id} hint={nota}>
       <input
+        id={id}
+        className="f-tickets-ajustes-num"
         type="number"
         inputMode="decimal"
         value={txt}
@@ -66,8 +67,7 @@ function CampoTope({ etiqueta, valor, vacio, min, max, paso, nota, onGuardar }: 
         onBlur={guardar}
         onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
       />
-      {nota && <small className="f-tickets-ajustes-nota">{nota}</small>}
-    </label>
+    </Row>
   )
 }
 
@@ -81,14 +81,12 @@ function resumenDeUso(snap: Snapshot): { total: ReturnType<typeof resumenUso>; p
 }
 
 /** De qué sistema salen los tickets y, según la vía, con qué cuenta de Claude o qué repo de GitHub. */
-export function Ajustes({ snap, onClose }: { snap: Snapshot; onClose?: () => void }): React.JSX.Element {
+export function Ajustes({ snap }: { snap: Snapshot }): React.JSX.Element {
   const ui = useUi()
   const [err, setErr] = useState<string | null>(null)
   // Cambiar de conector borra la lista: si hay tickets, se confirma antes.
   const [pendiente, setPendiente] = useState<string | null>(null)
   const [revisar, setRevisar] = useState<ConectorPropioVista | null>(null)
-  // Una vez abierto queda montado: así cerrar Ajustes o plegar no descarta un asistente a medias.
-  const [propiosVistos, setPropiosVistos] = useState(false)
   const via = snap.conector.via
 
   const set = (p: Record<string, unknown>): void => {
@@ -154,30 +152,60 @@ export function Ajustes({ snap, onClose }: { snap: Snapshot; onClose?: () => voi
           </Button>
         </div>
       )}
-      <div className="f-tickets-ajustes-fila">
-        <label className="field f-tickets-ajustes-campo">
-          <span>Conector</span>
-          <Select value={pendiente ?? snap.config.conectorId} onChange={(e) => elegirConector(e.target.value)} disabled={snap.running}>
-            <option value={SIN_CONECTOR}>Ninguno</option>
-            {grupos(snap.conectores).map((g) => (
-              <optgroup key={g.etiqueta} label={g.etiqueta}>
-                {g.conectores.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nombre}
-                    {ningunaLoTiene(snap, c) ? ' (ninguna cuenta lo tiene)' : ''}
-                    {c.origen.tipo === 'equipo' && !c.aceptado ? ' (sin aceptar)' : c.verificado || c.origen.tipo !== 'incluido' ? '' : ' (sin probar: solo lectura)'}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </Select>
-        </label>
+      <Row title="Conector de tickets" htmlFor="f-tk-conector" hint="Elegí otro conector para traer tus tickets.">
+        <Select id="f-tk-conector" value={pendiente ?? snap.config.conectorId} onChange={(e) => elegirConector(e.target.value)} disabled={snap.running}>
+          <option value={SIN_CONECTOR}>Ninguno</option>
+          {grupos(snap.conectores).map((g) => (
+            <optgroup key={g.etiqueta} label={g.etiqueta}>
+              {g.conectores.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nombre}
+                  {ningunaLoTiene(snap, c) ? ' (ninguna cuenta lo tiene)' : ''}
+                  {c.origen.tipo === 'equipo' && !c.aceptado ? ' (sin aceptar)' : c.verificado || c.origen.tipo !== 'incluido' ? '' : ' (sin probar: solo lectura)'}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </Select>
+      </Row>
 
-        {via === 'mcp' ? (
-          <>
-            <label className="field f-tickets-ajustes-campo">
-              <span>Cuenta para consultar</span>
-              <Select value={snap.config.queryAccountId ?? ''} onChange={(e) => set({ queryAccountId: e.target.value })}>
+      {pendiente !== null && (
+        <div className="f-tickets-alert f-tickets-confirm" role="alertdialog" aria-label="Confirmar cambio de conector">
+          <span className="f-tickets-alert-text">Cambiar de conector borra la lista actual. ¿Seguimos?</span>
+          <Button variant="primary" size="sm" onClick={confirmar}>
+            Cambiar
+          </Button>
+          <Button size="sm" autoFocus onClick={() => setPendiente(null)}>
+            Cancelar
+          </Button>
+        </div>
+      )}
+
+      {revisar && (
+        <AvisoHerramientas
+          origen={deDondeViene(revisar.origen)}
+          herramientas={revisar.herramientas}
+          aceptar="Aceptar y usar"
+          onAceptar={() => aceptar(revisar)}
+          onCancelar={() => setRevisar(null)}
+        />
+      )}
+
+      {err && (
+        <p className="form-error" role="alert">
+          {err}
+        </p>
+      )}
+
+      <Group id="g-tk-propios" title="Conectores armados por vos">
+        <Propios snap={snap} />
+      </Group>
+
+      {via === 'mcp' ? (
+        <>
+          <CuentasConectores snap={snap}>
+            <Row title="Cuenta para consultar" htmlFor="f-tk-cuenta" hint="Usa tokens de esa cuenta.">
+              <Select id="f-tk-cuenta" value={snap.config.queryAccountId ?? ''} onChange={(e) => set({ queryAccountId: e.target.value })}>
                 <option value="">La de menos uso</option>
                 {ui.accounts.map((a) => {
                   const logueada = !!ui.statuses[a.id]?.loggedIn
@@ -193,72 +221,55 @@ export function Ajustes({ snap, onClose }: { snap: Snapshot; onClose?: () => voi
                   )
                 })}
               </Select>
-            </label>
-            <label className="field f-tickets-ajustes-campo">
-              <span>Modelo</span>
-              <Select value={snap.config.model} onChange={(e) => set({ model: e.target.value })}>
+            </Row>
+          </CuentasConectores>
+          <Group id="g-tk-consultas" title="Consultas">
+            <Row title="Modelo" htmlFor="f-tk-modelo" hint={snap.motorExperimental ? 'Con Codex se usa el modelo de la cuenta.' : undefined}>
+              <Select id="f-tk-modelo" value={snap.config.model} onChange={(e) => set({ model: e.target.value })}>
                 <option value="haiku">Haiku (económico)</option>
                 <option value="sonnet">Sonnet</option>
                 <option value="opus">Opus</option>
               </Select>
-              {snap.motorExperimental && <small className="f-tickets-experimental">Con Codex se usa el modelo de la cuenta.</small>}
-            </label>
+            </Row>
+            <CampoTope id="f-tk-vueltas" etiqueta="Cuántas veces puede consultar Claude" valor={snap.config.maxTurns} vacio={String(VUELTAS_DEFECTO)} min={1} max={VUELTAS_MAX} paso={1} onGuardar={(v) => set({ maxTurns: v })} />
+            <CampoTope
+              id="f-tk-costo"
+              etiqueta="Tope de costo por consulta (US$)"
+              valor={snap.config.maxCostUsd}
+              vacio="Sin tope"
+              min={0.01}
+              max={100}
+              paso={0.01}
+              nota="Claude lo revisa entre vueltas: puede pasarse un poco."
+              onGuardar={(v) => set({ maxCostUsd: v })}
+            />
             {snap.motorExperimental && (
               <p className="f-tickets-experimental" role="note">
                 <strong>Experimental.</strong> Las consultas con Codex todavía no se probaron con todas las versiones: si algo falla, el mensaje lo dice. Las acciones (escribir en el ticket) todavía no andan con Codex: es solo lectura. Durante la consulta Sloth le apaga a Codex el shell, la búsqueda web, las apps y los plugins, lo deja en solo lectura y corta si usa algo que no sea el conector; un servidor MCP de la cuenta con un nombre raro (con puntos o espacios) frena la consulta, y lo que configure un administrador de Codex no se puede apagar desde acá. El conector lo registrás vos en esa cuenta con «codex mcp add».
               </p>
             )}
-          </>
-        ) : (
-          <div className="field f-tickets-ajustes-campo f-tickets-ajustes-repo">
-            <span>Carpeta del repo</span>
-            <div className="f-tickets-ajustes-ruta">
-              <code title={snap.config.defaultRepo ?? snap.lastRepo}>{snap.config.defaultRepo ?? snap.lastRepo ?? 'Sin elegir'}</code>
-              <Button size="sm" onClick={() => void elegirCarpeta()}>
-                Elegir carpeta…
+          </Group>
+        </>
+      ) : (
+        <Group id="g-tk-conexion" title="Conexión">
+          <Row title="Carpeta del repo" hint={<code title={snap.config.defaultRepo ?? snap.lastRepo}>{snap.config.defaultRepo ?? snap.lastRepo ?? 'Sin elegir'}</code>}>
+            <Button size="sm" onClick={() => void elegirCarpeta()}>
+              Elegir carpeta…
+            </Button>
+            {snap.config.defaultRepo && (
+              <Button size="sm" onClick={() => set({ defaultRepo: '' })} title="Usar la carpeta del último espacio">
+                Usar la del último espacio
               </Button>
-              {snap.config.defaultRepo && (
-                <Button size="sm" onClick={() => set({ defaultRepo: '' })} title="Usar la carpeta del último espacio">
-                  Usar la del último espacio
-                </Button>
-              )}
-            </div>
-          </div>
-        )}
-
-        <span className="f-tickets-grow" />
-        {onClose && (
-          <Button size="sm" onClick={onClose} aria-label="Cerrar ajustes de tickets">
-            <CloseIcon size={14} />
-          </Button>
-        )}
-      </div>
-
-      {via === 'mcp' && (
-        <div className="f-tickets-ajustes-fila">
-          <CampoTope
-            etiqueta="Cuántas veces puede consultar Claude"
-            valor={snap.config.maxTurns}
-            vacio={String(VUELTAS_DEFECTO)}
-            min={1}
-            max={VUELTAS_MAX}
-            paso={1}
-            onGuardar={(v) => set({ maxTurns: v })}
-          />
-          <CampoTope
-            etiqueta="Tope de costo por consulta (US$)"
-            valor={snap.config.maxCostUsd}
-            vacio="Sin tope"
-            min={0.01}
-            max={100}
-            paso={0.01}
-            nota="Claude lo revisa entre vueltas: puede pasarse un poco."
-            onGuardar={(v) => set({ maxCostUsd: v })}
-          />
-        </div>
+            )}
+          </Row>
+          {via === 'gh' && (
+            <p className="f-tickets-ajustes-nota">
+              Usa gh con tu sesión de GitHub: no gasta Claude.
+              {!snap.config.defaultRepo && snap.lastRepo ? ' Sin carpeta elegida, usa la del último espacio.' : ''}
+            </p>
+          )}
+        </Group>
       )}
-
-      {via === 'mcp' && <CuentasConectores snap={snap} />}
 
       {resumen && (
         <div className="f-tickets-uso" aria-label="Uso estimado">
@@ -273,46 +284,6 @@ export function Ajustes({ snap, onClose }: { snap: Snapshot; onClose?: () => voi
           ))}
           {snap.motorExperimental && <span>Con Codex el costo aparece como «sin dato» y el tope de costo no aplica; el límite de consultas cuenta llamadas al conector.</span>}
         </div>
-      )}
-
-      <details className="f-tickets-propios" onToggle={(e) => e.currentTarget.open && setPropiosVistos(true)}>
-        <summary>Tus propias conexiones</summary>
-        {propiosVistos && <Propios snap={snap} />}
-      </details>
-
-      {revisar && (
-        <AvisoHerramientas
-          origen={deDondeViene(revisar.origen)}
-          herramientas={revisar.herramientas}
-          aceptar="Aceptar y usar"
-          onAceptar={() => aceptar(revisar)}
-          onCancelar={() => setRevisar(null)}
-        />
-      )}
-
-      {via === 'gh' && (
-        <p className="f-tickets-ajustes-nota">
-          Usa gh con tu sesión de GitHub: no gasta Claude.
-          {!snap.config.defaultRepo && snap.lastRepo ? ' Sin carpeta elegida, usa la del último espacio.' : ''}
-        </p>
-      )}
-
-      {pendiente !== null && (
-        <div className="f-tickets-alert f-tickets-confirm" role="alertdialog" aria-label="Confirmar cambio de conector">
-          <span className="f-tickets-alert-text">Cambiar de conector borra la lista actual. ¿Seguimos?</span>
-          <Button variant="primary" size="sm" onClick={confirmar}>
-            Cambiar
-          </Button>
-          <Button size="sm" autoFocus onClick={() => setPendiente(null)}>
-            Cancelar
-          </Button>
-        </div>
-      )}
-
-      {err && (
-        <p className="form-error" role="alert">
-          {err}
-        </p>
       )}
     </section>
   )

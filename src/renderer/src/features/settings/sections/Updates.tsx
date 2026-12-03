@@ -9,7 +9,6 @@ import { Group, Row, Seg, ToggleRow, useSave } from '../ui'
 import { Button } from '../../../ui'
 import { goAfterClose } from './comunes'
 import { faseDeEstado, textoBusqueda, type FaseBusqueda } from './updates-estado'
-/* ---------- Actualizaciones ---------- */
 
 interface UpdateStatus {
   state: 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'error'
@@ -66,7 +65,7 @@ export function UpdatesSection({ onClose }: { onClose(): void }): React.JSX.Elem
           </Button>
         </div>
       )}
-      <Group id="g-upd" title="Cómo se actualiza Sloth">
+      <Group id="g-upd" label="Actualizaciones">
         <Row title="Canal de actualizaciones" hint="«Estable» recibe solo versiones probadas.">
           <Seg
             label="Canal de actualizaciones"
@@ -75,20 +74,13 @@ export function UpdatesSection({ onClose }: { onClose(): void }): React.JSX.Elem
             onPick={(updateChannel) => save({ updateChannel })}
           />
         </Row>
-        <ToggleRow
-          title="Instalar las actualizaciones al cerrar Sloth"
-          hint="Si hay una versión ya descargada, se instala sola al salir, cuando tus terminales ya están resueltas. Con «Salir» de la bandeja solo si no queda ninguna abierta. No instala al cambiar de perfil ni al apagar la PC, y al terminar el instalador Sloth se vuelve a abrir."
-          checked={p.settings.installOnQuit}
-          onChange={(installOnQuit) => save({ installOnQuit })}
-        />
         <Row
           title="Buscar actualizaciones"
           hint={
             <>
-              Mira si hay una versión nueva y la baja sola. Sloth busca solo cada 6 horas. Versión instalada: {st?.current ?? '…'}.
+              Mira si hay una versión nueva y la baja sola. Sloth busca solo cada 6 horas.
               {texto && (
-                <span role="status" className="f-set-ok">
-                  {' '}
+                <span role="status" className="f-set-ok f-set-bloque">
                   {texto}
                 </span>
               )}
@@ -110,6 +102,7 @@ export function UpdatesSection({ onClose }: { onClose(): void }): React.JSX.Elem
             Ver novedades
           </Button>
         </Row>
+        <ToggleRow title="Instalar las actualizaciones al cerrar Sloth" checked={p.settings.installOnQuit} onChange={(installOnQuit) => save({ installOnQuit })} />
       </Group>
     </>
   )

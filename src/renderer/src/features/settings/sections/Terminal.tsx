@@ -3,11 +3,11 @@ import { fuenteInstalada, hayFuenteNerd, termFontStack, useSettings } from '../s
 import { ansiDe } from '../apariencia'
 import { LINE_HEIGHT, MAX_FUENTE_PROPIA, SCROLLBACK, SHELLS, TERM_FONTS, TERM_FONT, TERM_PALETTES, type CursorShape, type ShellChoice, type TermFont, type TermPalette } from '../../../../../shared/settings-model'
 import { Group, Row, Slider, ToggleRow, useSave } from '../ui'
-import { Segmented, Select } from '../../../ui'
-/* ---------- Terminal ---------- */
+import { Segmented } from '../../../ui'
 
-const CURSOR_LABEL: Record<CursorShape, string> = { bloque: 'Bloque', barra: 'Línea', subrayado: 'Subrayado' }
-const CURSOR_ORDER: CursorShape[] = ['bloque', 'barra', 'subrayado']
+const CURSOR_LABEL: Record<CursorShape, string> = { bloque: 'Bloque', barra: 'Barra', subrayado: 'Subrayado' }
+const CURSOR_ORDER: CursorShape[] = ['barra', 'bloque', 'subrayado']
+const SHELL_LABEL: Record<ShellChoice, string> = { 'PowerShell 7': 'PowerShell 7', 'Windows PowerShell': 'Win PowerShell', 'Git Bash': 'Git Bash', 'Símbolo del sistema': 'CMD' }
 const PALETTE_LABEL: Record<TermPalette, string> = { sloth: 'Sloth', clasica: 'Clásica', contraste: 'Alto contraste' }
 
 export function TerminalSection(): React.JSX.Element {
@@ -32,11 +32,9 @@ export function TerminalSection(): React.JSX.Element {
         aria-label="Vista previa de la terminal"
         style={{ fontFamily: termFontStack(t.fontFamily, t.fuentePropia), fontSize: `${t.fontSize}px`, lineHeight: t.lineHeight, background: th.background, color: th.foreground }}
       >
-        <span style={{ color: th.brightBlack }}>~/mi-app/front</span>
-        {'\n'}
-        <span style={{ color: th.blue }}>›</span> Corré los tests de la tabla{'\n'}
-        <span style={{ color: th.green }}>●</span> PASS TicketTable.test.tsx (12){'\n'}
-        <span style={{ color: th.blue }}>›</span>{' '}
+        <span style={{ color: th.green }}>●</span> Voy a correr la suite de tests.{'\n'}
+        <span style={{ color: th.brightBlack }}>⎿ Esperando tu permiso…</span>{'\n'}
+        <span style={{ color: th.blue }}>❯</span> npm test{' '}
         <span
           className={`f-set-cursor ${t.cursorBlink ? 'blink' : ''}`}
           style={{ display: 'inline-block', verticalAlign: 'text-bottom', width: cursor.w, height: cursor.h, background: th.cursor }}
@@ -46,22 +44,15 @@ export function TerminalSection(): React.JSX.Element {
       )}
       <Group id="g-term" title="Texto y cursor">
         <Row
-          title={<label htmlFor="f-set-tfont">Fuente</label>}
+          title="Fuente"
           hint={
             conNerd
               ? undefined
               : 'Si el prompt muestra recuadros en lugar de íconos, instalá una fuente Nerd (por ejemplo «Symbols Nerd Font Mono») en Windows: Sloth la usa sola.'
           }
         >
-          <Select id="f-set-tfont" value={t.fontFamily} onChange={(e) => save({ terminal: { fontFamily: e.target.value as TermFont } })}>
-            {TERM_FONTS.map((f) => (
-              <option key={f} value={f}>
-                {f}
-              </option>
-            ))}
-          </Select>
+          <Segmented<TermFont> aria-label="Fuente" size="sm" value={t.fontFamily} options={TERM_FONTS.map((f) => ({ value: f, label: f }))} onChange={(fontFamily) => save({ terminal: { fontFamily } })} />
         </Row>
-        <FuentePropiaRow value={t.fuentePropia} onCommit={(fuentePropia) => save({ terminal: { fuentePropia } })} />
         <Row title={<label htmlFor="f-set-tsize">Tamaño de letra</label>}>
           <Slider id="f-set-tsize" label="Tamaño de letra de la terminal" value={t.fontSize} min={TERM_FONT.min} max={TERM_FONT.max} format={(v) => `${String(v).replace('.', ',')} px`} onChange={(fontSize) => save({ terminal: { fontSize } })} />
         </Row>
@@ -77,12 +68,15 @@ export function TerminalSection(): React.JSX.Element {
             onChange={(v) => save({ terminal: { lineHeight: Math.round(v * 100) / 100 } })}
           />
         </Row>
-        <Row title="Cursor">
+        <Row title="Forma del cursor">
           <Segmented<CursorShape> aria-label="Forma del cursor" value={t.cursorStyle} options={CURSOR_ORDER.map((c) => ({ value: c, label: CURSOR_LABEL[c] }))} onChange={(cursorStyle) => save({ terminal: { cursorStyle } })} />
         </Row>
         <ToggleRow title="Cursor que parpadea" checked={t.cursorBlink} onChange={(cursorBlink) => save({ terminal: { cursorBlink } })} />
       </Group>
       <Group id="g-shell" title="Shell e historial">
+        <Row title="Shell" hint="Se aplica a los espacios nuevos.">
+          <Segmented<ShellChoice> aria-label="Shell" size="sm" value={t.shell} options={SHELLS.map((x) => ({ value: x, label: SHELL_LABEL[x] }))} onChange={(shell) => save({ terminal: { shell } })} />
+        </Row>
         <Row title={<label htmlFor="f-set-tscroll">Historial</label>} hint="Líneas que se guardan para subir con la rueda. Más líneas, más memoria.">
           <Slider
             id="f-set-tscroll"
@@ -95,27 +89,19 @@ export function TerminalSection(): React.JSX.Element {
             onChange={(scrollback) => save({ terminal: { scrollback } })}
           />
         </Row>
-        <Row title={<label htmlFor="f-set-shell">Shell</label>} hint="Se aplica a los espacios nuevos.">
-          <Select id="f-set-shell" value={t.shell} onChange={(e) => save({ terminal: { shell: e.target.value as ShellChoice } })}>
-            {SHELLS.map((x) => (
-              <option key={x} value={x}>
-                {x}
-              </option>
-            ))}
-          </Select>
-        </Row>
       </Group>
       <Group id="g-mas" title="Más">
+        <Row title="Paleta de colores de la terminal">
+          <Segmented<TermPalette> aria-label="Paleta de colores de la terminal" value={t.palette} options={TERM_PALETTES.map((x) => ({ value: x, label: PALETTE_LABEL[x] }))} onChange={(palette) => save({ terminal: { palette } })} />
+        </Row>
+        <ToggleRow title="Copiar al seleccionar" hint="Al soltar el mouse con texto seleccionado, se copia solo." checked={t.copyOnSelect} onChange={(copyOnSelect) => save({ terminal: { copyOnSelect } })} />
+        <FuentePropiaRow value={t.fuentePropia} onCommit={(fuentePropia) => save({ terminal: { fuentePropia } })} />
         <ToggleRow
           title="Dictado más preciso"
           hint="Usa un modelo más grande: se equivoca mucho menos, pero tarda bastante más en transcribir. La primera vez baja 574 MB."
           checked={t.dictadoPreciso}
           onChange={(dictadoPreciso) => save({ terminal: { dictadoPreciso } })}
         />
-        <Row title="Paleta de colores de la terminal">
-          <Segmented<TermPalette> aria-label="Paleta de colores de la terminal" value={t.palette} options={TERM_PALETTES.map((x) => ({ value: x, label: PALETTE_LABEL[x] }))} onChange={(palette) => save({ terminal: { palette } })} />
-        </Row>
-        <ToggleRow title="Copiar al seleccionar" hint="Al soltar el mouse con texto seleccionado, se copia solo." checked={t.copyOnSelect} onChange={(copyOnSelect) => save({ terminal: { copyOnSelect } })} />
       </Group>
     </>
   )

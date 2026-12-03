@@ -2,8 +2,8 @@ import { test, expect } from './sloth'
 import { shellReady, termText } from './terminal'
 
 /**
- * «Rendimiento» pone un tope a las terminales con un Job Object de Windows. Se baja a 1 núcleo desde la
- * Configuración y se le pregunta a la PowerShell del panel su afinidad real; al volver a «Todos», se libera.
+ * «Rendimiento» pone un tope a las terminales con un Job Object de Windows. Se baja a 2 núcleos desde la
+ * Configuración y se le pregunta a la PowerShell del panel su afinidad real; al volver a «Automático», se libera.
  */
 test.describe('rendimiento', () => {
   test.use({ seed: { workspaces: [{ id: 'ws-rend', name: 'web', open: true }] } })
@@ -28,20 +28,17 @@ test.describe('rendimiento', () => {
 
     await page.getByRole('navigation', { name: 'Navegación' }).getByRole('button', { name: 'Configuración' }).click()
     await page.getByRole('button', { name: /^Rendimiento/ }).first().click()
-    const nucleos = page.getByLabel('Núcleos', { exact: true })
-    await nucleos.focus()
-    await page.keyboard.press('Home')
-    await expect(page.locator('output[for="f-rend-ac-cpu"]')).toHaveText(/^1 de \d+$/)
-    await expect(page.getByText(/1 de \d+ núcleos · \d+ proceso/)).toBeVisible({ timeout: 30_000 })
+    const nucleos = page.getByRole('radiogroup', { name: 'Núcleos', exact: true })
+    await nucleos.getByRole('radio', { name: '2', exact: true }).click()
+    await expect(page.getByText(/2 de \d+ núcleos · \d+ proceso/)).toBeVisible({ timeout: 30_000 })
     await page.keyboard.press('Escape')
     // Con la Configuración todavía cerrándose, el clic en la terminal no le llega.
     await expect(page.locator('.f-set-view')).toBeHidden()
-    expect(await afinidad('uno')).toBe(1)
+    expect(await afinidad('dos')).toBe(3)
 
     await page.getByRole('navigation', { name: 'Navegación' }).getByRole('button', { name: 'Configuración' }).click()
     await page.getByRole('button', { name: /^Rendimiento/ }).first().click()
-    await page.getByLabel('Núcleos', { exact: true }).focus()
-    await page.keyboard.press('End')
+    await page.getByRole('radiogroup', { name: 'Núcleos', exact: true }).getByRole('radio', { name: 'Automático' }).click()
     await expect(page.getByText(/todos los núcleos · \d+ proceso/)).toBeVisible({ timeout: 30_000 })
     await page.keyboard.press('Escape')
     // Con la Configuración todavía cerrándose, el clic en la terminal no le llega.

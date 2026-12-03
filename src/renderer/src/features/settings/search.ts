@@ -21,17 +21,17 @@ export const NAV: readonly NavItem[] = [
     name: 'Perfiles',
     sub: 'Cada perfil guarda sus propias cuentas, espacios y ajustes, para separar por ejemplo el trabajo de lo personal.'
   },
-  { id: 'apariencia', name: 'Apariencia', sub: 'Tema, color de acento y tamaño del texto.' },
-  { id: 'terminal', name: 'Terminal', sub: 'Fuente, cursor y shell de cada espacio.' },
-  { id: 'notif', name: 'Notificaciones', sub: 'Qué te avisa Sloth y cómo suena.' },
-  { id: 'atajos', name: 'Atajos', sub: 'Cambiá cualquier atajo a tu gusto.' },
-  { id: 'tickets', name: 'Tickets', sub: 'De dónde salen tus tickets y con qué cuenta se leen.' },
+  { id: 'apariencia', name: 'Apariencia', sub: 'Cómo se ve Sloth.' },
+  { id: 'terminal', name: 'Terminal', sub: 'Texto y cursor de las terminales. La vista previa cambia mientras ajustás.' },
+  { id: 'notif', name: 'Notificaciones', sub: 'Cuándo te avisa Sloth y con qué sonido.' },
+  { id: 'atajos', name: 'Atajos', sub: 'Qué hace cada tecla. Tocá «Cambiar» para elegir otra combinación.' },
+  { id: 'tickets', name: 'Tickets', sub: 'De dónde trae Sloth tus tickets y los del equipo.' },
   {
     id: 'equipo',
     name: 'Equipo y plantillas',
-    sub: 'El chat del equipo, tu sesión de GitHub y los espacios que se arman solos.'
+    sub: 'Plantillas de sesión y la configuración que se comparte con el equipo.'
   },
-  { id: 'rendimiento', name: 'Rendimiento', sub: 'Cuánta RAM y cuántos núcleos usan las terminales, enchufada y a batería.' },
+  { id: 'rendimiento', name: 'Rendimiento', sub: 'Entre todas las terminales y lo que corre en ellas (Claude, npm, tests).' },
   { id: 'updates', name: 'Actualizaciones', sub: 'Cómo se actualiza Sloth.' },
   { id: 'backup', name: 'Copia de seguridad', sub: 'Pasá tu configuración a otra PC o guardala de respaldo.' },
   { id: 'about', name: 'Acerca de Sloth', sub: 'Varias cuentas de Claude Code, cada una en su terminal y su repo.' }

@@ -1,26 +1,21 @@
 import { request as requestExportImport } from '../../export-import/bus'
-import { Group, SectionHint } from '../ui'
-import { goAfterClose, ToggleLikeButton } from './comunes'
-/* ---------- Copia de seguridad ---------- */
+import { Group, Row } from '../ui'
+import { Button } from '../../../ui'
+import { goAfterClose } from './comunes'
 
 export function BackupSection({ onClose }: { onClose(): void }): React.JSX.Element {
   return (
-    <>
-      <Group id="g-bk" title="Exportar e importar">
-        <ToggleLikeButton
-          title="Exportar configuración…"
-          hint="Guarda tus ajustes, atajos y plantillas en un archivo .sloth, con tus espacios y reglas de permisos."
-          onClick={goAfterClose(onClose, () => requestExportImport({ kind: 'export' }))}
-        />
-        <ToggleLikeButton
-          title="Importar configuración…"
-          hint="Reemplaza lo que coincide con lo del archivo; antes te muestra qué va a agregar y guarda un respaldo."
-          onClick={goAfterClose(onClose, () => requestExportImport({ kind: 'import' }))}
-        />
-      </Group>
-      <SectionHint>
-        Se lleva: espacios, plantillas, apariencia, atajos y reglas de permisos. Las sesiones de Claude nunca se exportan: en la otra PC vas a iniciar sesión de nuevo, y las credenciales de las cuentas tampoco viajan.
-      </SectionHint>
-    </>
+    <Group id="g-bk" label="Exportar e importar">
+      <Row title="Exportar configuración…" hint="Guarda tus ajustes, atajos y plantillas en un archivo. Las sesiones y credenciales nunca viajan.">
+        <Button size="sm" aria-label="Exportar configuración…" onClick={goAfterClose(onClose, () => requestExportImport({ kind: 'export' }))}>
+          Exportar
+        </Button>
+      </Row>
+      <Row title="Importar configuración…" hint="Reemplaza la actual; antes se guarda un respaldo.">
+        <Button size="sm" aria-label="Importar configuración…" onClick={goAfterClose(onClose, () => requestExportImport({ kind: 'import' }))}>
+          Importar
+        </Button>
+      </Row>
+    </Group>
   )
 }

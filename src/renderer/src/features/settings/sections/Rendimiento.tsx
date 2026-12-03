@@ -1,46 +1,42 @@
 import { useEffect, useState } from 'react'
 import { useUi } from '../../host'
 import { useSettings } from '../store'
-import { Group, Row, Slider, ToggleRow, useSave } from '../ui'
-import { Button, InlineAlert } from '../../../ui'
-import { RAM_MB, type PerfilRendimiento, type RendimientoSettings } from '../../../../../shared/settings-model'
+import { Group, Row, ToggleRow, useSave } from '../ui'
+import { Button, InlineAlert, Segmented } from '../../../ui'
+import { type PerfilRendimiento, type RendimientoSettings } from '../../../../../shared/settings-model'
 import type { EstadoRendimiento } from '../../../../../shared/rendimiento-core'
 
 const GB = 1024
 const fmtGB = (mb: number): string => `${Math.round((mb / GB) * 10) / 10} GB`
 
-/**
- * RAM y núcleos de un perfil. Los dos controles van de lo mínimo a «todo»: llevarlos al tope es sin
- * límite (se guarda 0), así no hay un interruptor aparte para prenderlo.
- */
-function Perfil({ id, perfil, estado, onChange }: { id: string; perfil: PerfilRendimiento; estado: EstadoRendimiento; onChange(p: PerfilRendimiento): void }): React.JSX.Element {
-  const maxGB = Math.max(RAM_MB.min / GB, Math.floor(estado.ramTotalMB / GB))
-  const ramGB = perfil.ramMB > 0 ? Math.min(maxGB, Math.round(perfil.ramMB / GB)) : maxGB
-  const nucleos = perfil.nucleos > 0 ? Math.min(perfil.nucleos, estado.nucleosTotales) : estado.nucleosTotales
+/** 0 es «sin límite». Un valor guardado que no está entre los botones se agrega para no perderlo de vista. */
+function opciones(valores: number[], actual: number, tope: number, texto: (v: number) => string): { value: string; label: string }[] {
+  const lista = valores.filter((v) => v < tope)
+  if (actual > 0 && !lista.includes(actual)) lista.push(actual)
+  return [{ value: '0', label: 'Automático' }, ...lista.sort((a, b) => a - b).map((v) => ({ value: String(v), label: texto(v) }))]
+}
+
+function Perfil({ bateria, perfil, estado, onChange }: { bateria?: boolean; perfil: PerfilRendimiento; estado: EstadoRendimiento; onChange(p: PerfilRendimiento): void }): React.JSX.Element {
+  const ram = bateria ? 'RAM máxima con batería' : 'RAM máxima'
+  const nucleos = bateria ? 'Núcleos con batería' : 'Núcleos'
   return (
     <>
-      <Row title="RAM máxima" hint="Tope de memoria para todas las terminales." htmlFor={`${id}-ram`}>
-        <Slider
-          id={`${id}-ram`}
-          label="RAM máxima"
-          wide
-          value={ramGB}
-          min={RAM_MB.min / GB}
-          max={maxGB}
-          format={(v) => (v >= maxGB ? 'Sin límite' : `${v} GB`)}
-          onChange={(v) => onChange({ ...perfil, ramMB: v >= maxGB ? 0 : v * GB })}
+      <Row title={ram} hint={bateria ? undefined : 'Tope de memoria para todas las terminales. Si se llega, el programa que pide más puede cerrarse: dejá margen.'}>
+        <Segmented<string>
+          aria-label={ram}
+          size="sm"
+          value={String(perfil.ramMB)}
+          options={opciones((bateria ? [2, 4, 8] : [4, 8, 16]).map((g) => g * GB), perfil.ramMB, estado.ramTotalMB, fmtGB)}
+          onChange={(v) => onChange({ ...perfil, ramMB: Number(v) })}
         />
       </Row>
-      <Row title="Núcleos" hint="Cuántos núcleos puede usar Sloth. Con menos, la PC va más fresca y gasta menos batería." htmlFor={`${id}-cpu`}>
-        <Slider
-          id={`${id}-cpu`}
-          label="Núcleos"
-          wide
-          value={nucleos}
-          min={1}
-          max={estado.nucleosTotales}
-          format={(v) => (v >= estado.nucleosTotales ? `Todos (${v})` : `${v} de ${estado.nucleosTotales}`)}
-          onChange={(v) => onChange({ ...perfil, nucleos: v >= estado.nucleosTotales ? 0 : v })}
+      <Row title={nucleos} hint={bateria ? undefined : 'Cuántos núcleos puede usar Sloth.'}>
+        <Segmented<string>
+          aria-label={nucleos}
+          size="sm"
+          value={String(perfil.nucleos)}
+          options={opciones(bateria ? [1, 2, 4] : [2, 4, 8], perfil.nucleos, estado.nucleosTotales, String)}
+          onChange={(v) => onChange({ ...perfil, nucleos: Number(v) })}
         />
       </Row>
     </>
@@ -82,29 +78,34 @@ export function RendimientoSection(): React.JSX.Element {
   return (
     <>
       <Group id="g-rend-ahora" title="Ahora">
-        <Row title="Estado de la PC" hint={`${estado.enBateria ? 'Con batería' : 'Enchufada'} · ${resumen(estado)}`}>
-          <Button size="sm" disabled={estado.aplicando} onClick={() => save(() => ui.invoke('feat:rendimiento:reaplicar'))}>
-            Volver a aplicar
-          </Button>
+        <Row title="Estado de la PC">
+          <span className="f-set-ok" role="status">
+            {estado.enBateria ? 'Con batería' : 'Enchufada'} · {resumen(estado)}
+          </span>
         </Row>
-        {estado.error && <InlineAlert tone="danger">No se pudieron aplicar los límites: {estado.error}</InlineAlert>}
+        {estado.error && (
+          <InlineAlert
+            tone="danger"
+            action={
+              <Button size="sm" disabled={estado.aplicando} onClick={() => save(() => ui.invoke('feat:rendimiento:reaplicar'))}>
+                Volver a aplicar
+              </Button>
+            }
+          >
+            No se pudieron aplicar los límites: {estado.error}
+          </InlineAlert>
+        )}
       </Group>
-      <Group id="g-rend-enchufada" title={r.bateriaDistinta ? 'Enchufada' : 'Límites'}>
-        <Perfil id="f-rend-ac" perfil={r.enchufada} estado={estado} onChange={(enchufada) => guardar({ enchufada })} />
-      </Group>
-      <Group id="g-rend-bateria" title="Con batería">
+      <Group id="g-rend-limites" title="Límites">
+        <Perfil perfil={r.enchufada} estado={estado} onChange={(enchufada) => guardar({ enchufada })} />
         <ToggleRow
           title="Otro límite con batería"
           hint="Al desenchufar la notebook cambia solo a estos valores, y vuelve a los de arriba al enchufarla."
           checked={r.bateriaDistinta}
           onChange={(bateriaDistinta) => guardar({ bateriaDistinta })}
         />
-        {r.bateriaDistinta && <Perfil id="f-rend-bat" perfil={r.bateria} estado={estado} onChange={(bateria) => guardar({ bateria })} />}
+        {r.bateriaDistinta && <Perfil bateria perfil={r.bateria} estado={estado} onChange={(bateria) => guardar({ bateria })} />}
       </Group>
-      <InlineAlert tone="warning">
-        Si las terminales llegan al tope de RAM, el programa que pide más memoria falla y se puede cerrar (por ejemplo, Claude a mitad de
-        una tarea). Dejá margen. La ventana de Sloth no entra en el límite.
-      </InlineAlert>
     </>
   )
 }

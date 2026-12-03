@@ -299,6 +299,9 @@ button.f-set-toggle:disabled {
   flex-direction: column;
   align-items: stretch;
 }
+.f-set-row.stack .f-set-row-text {
+  flex: none;
+}
 .f-set-link {
   padding: 4px 0;
   min-height: 24px;
@@ -450,10 +453,6 @@ button.f-set-toggle:disabled {
   box-shadow: inset 0 0 0 1px var(--divider-strong);
 }
 .f-set-input.mono,
-.f-set-key {
-  font-family: var(--font-mono);
-  font-size: var(--fs-12);
-}
 .f-set-page .f-set-input:focus {
   outline: none;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 70%, transparent), 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
@@ -913,31 +912,6 @@ button.f-set-toggle:disabled {
 }
 
 /* ---------- Atajos ---------- */
-.f-set-key {
-  min-width: 120px;
-  height: 30px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--r-md);
-  background: var(--input-bg);
-  color: var(--text);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  cursor: pointer;
-  box-shadow: inset 0 0 0 1px var(--divider-strong);
-}
-.f-set-key:disabled {
-  cursor: default;
-  color: var(--text-3);
-}
-.f-set-key.capturing {
-  background: var(--accent-soft);
-  color: var(--text);
-  font-family: inherit;
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
 
 /* ---------- Equipo y chat / Actualizaciones ---------- */
 .f-set-status {
@@ -1076,6 +1050,10 @@ button.f-set-toggle:disabled {
   cursor: pointer;
 }
 .f-set-chatclaude-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  box-shadow: none;
   accent-color: var(--accent);
 }
 .f-set-chatclaude-check:has(input:disabled) {
@@ -1234,4 +1212,17 @@ button.f-set-toggle:disabled {
 }
 .f-set-cuenta-quitar .f-set-cuenta-borrar {
   color: var(--danger);
+}
+
+.f-set-enlaces {
+  padding: 6px 22px;
+  border-radius: var(--r-lg);
+  box-shadow: inset 0 0 0 1px var(--divider-strong);
+}
+.f-set-escuchando {
+  color: var(--waiting);
+  font-size: var(--fs-12);
+}
+.f-set-bloque {
+  display: block;
 }

@@ -168,8 +168,8 @@ export function SettingsModal({ initialTab, onClose }: { initialTab: SettingsTab
                 {sec === 'tickets' && <TicketsSection onClose={onClose} />}
                 {sec === 'equipo' && (
                   <>
-                    <TeamSection onClose={onClose} />
                     <TemplatesSection />
+                    <TeamSection onClose={onClose} />
                   </>
                 )}
                 {sec === 'updates' && <UpdatesSection onClose={onClose} />}
