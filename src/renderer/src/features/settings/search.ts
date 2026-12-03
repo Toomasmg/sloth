@@ -16,20 +16,20 @@ export const NAV: readonly NavItem[] = [
     sub: 'Tus cuentas de Claude Code: color, plan y tope de cupo. Cada una tiene su terminal y su repo.'
   },
   { id: 'general', name: 'General', sub: 'Qué pasa cuando abrís y cerrás Sloth, y con qué carpetas y editor trabaja.' },
-  {
-    id: 'perfiles',
-    name: 'Perfiles',
-    sub: 'Cada perfil guarda sus propias cuentas, espacios y ajustes, para separar por ejemplo el trabajo de lo personal.'
-  },
-  { id: 'apariencia', name: 'Apariencia', sub: 'Cómo se ve Sloth.' },
   { id: 'terminal', name: 'Terminal', sub: 'Texto y cursor de las terminales. La vista previa cambia mientras ajustás.' },
   { id: 'notif', name: 'Notificaciones', sub: 'Cuándo te avisa Sloth y con qué sonido.' },
+  { id: 'apariencia', name: 'Apariencia', sub: 'Cómo se ve Sloth.' },
   { id: 'atajos', name: 'Atajos', sub: 'Qué hace cada tecla. Tocá «Cambiar» para elegir otra combinación.' },
   { id: 'tickets', name: 'Tickets', sub: 'De dónde trae Sloth tus tickets y los del equipo.' },
   {
     id: 'equipo',
     name: 'Equipo y plantillas',
     sub: 'Plantillas de sesión y la configuración que se comparte con el equipo.'
+  },
+  {
+    id: 'perfiles',
+    name: 'Perfiles',
+    sub: 'Cada perfil guarda sus propias cuentas, espacios y ajustes, para separar por ejemplo el trabajo de lo personal.'
   },
   { id: 'rendimiento', name: 'Rendimiento', sub: 'Entre todas las terminales y lo que corre en ellas (Claude, npm, tests).' },
   { id: 'updates', name: 'Actualizaciones', sub: 'Cómo se actualiza Sloth.' },
