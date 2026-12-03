@@ -62,7 +62,7 @@ pub fn por_defecto() -> Objeto {
         "density": "compacta",
         "uiFontSize": 13,
         "accent": "cielo",
-        "terminal": { "fontSize": 12.5, "fontFamily": "JetBrains Mono", "lineHeight": 1, "cursorStyle": "barra", "cursorBlink": true, "shell": "PowerShell 7", "scrollback": 5000, "dictadoPreciso": false, "palette": "sloth", "copyOnSelect": false },
+        "terminal": { "fontSize": 12.5, "fontFamily": "JetBrains Mono", "fuentePropia": "", "lineHeight": 1, "cursorStyle": "barra", "cursorBlink": true, "shell": "PowerShell 7", "scrollback": 5000, "dictadoPreciso": false, "palette": "sloth", "copyOnSelect": false },
         "accountColors": {},
         "accountPlans": {},
         "accountCategorias": {},
@@ -239,6 +239,17 @@ fn tiene_control(s: &str) -> bool {
     s.chars().any(|c| matches!(c, '\u{0}'..='\u{1f}'))
 }
 
+pub const MAX_FUENTE_PROPIA: usize = 64;
+
+/// Va entre comillas en el `font-family` de la terminal: solo letras, números, espacios, guiones, guiones bajos y puntos.
+fn fuente_propia(v: &Value) -> Result<String, String> {
+    let t = v.as_str().ok_or("La fuente propia tiene que ser texto.")?.trim_matches(es_blanco_js);
+    if t.encode_utf16().count() > MAX_FUENTE_PROPIA || !t.chars().all(|c| c.is_alphanumeric() || matches!(c, ' ' | '.' | '_' | '-')) {
+        return Err(format!("La fuente propia puede tener hasta {MAX_FUENTE_PROPIA} letras, números, espacios, guiones o puntos."));
+    }
+    Ok(t.to_string())
+}
+
 fn texto_plan(v: &Value) -> Result<String, String> {
     let t = v.as_str().ok_or("El plan tiene que ser texto.")?.trim_matches(es_blanco_js);
     if t.encode_utf16().count() > MAX_PLAN || tiene_control(t) {
@@ -343,13 +354,16 @@ pub fn aplicar_cambio(actual: &Objeto, patch: &Value, existe_cuenta: Option<&dyn
     }
     if let Some(t) = p.get("terminal") {
         let t = t.as_object().ok_or("terminal tiene que ser un objeto.")?;
-        revisar_claves(t, &["fontSize", "fontFamily", "lineHeight", "cursorStyle", "cursorBlink", "shell", "scrollback", "dictadoPreciso", "palette", "copyOnSelect"], "terminal.")?;
+        revisar_claves(t, &["fontSize", "fontFamily", "fuentePropia", "lineHeight", "cursorStyle", "cursorBlink", "shell", "scrollback", "dictadoPreciso", "palette", "copyOnSelect"], "terminal.")?;
         let term = sub(&mut next, "terminal");
         if let Some(v) = t.get("fontSize") {
             term.insert("fontSize".into(), entero_en(v, TERM_FONT.0, TERM_FONT.1, "El tamaño de la terminal")?);
         }
         if let Some(v) = t.get("fontFamily") {
             term.insert("fontFamily".into(), Value::String(uno_de(v, &TERM_FONTS, "La fuente")?));
+        }
+        if let Some(v) = t.get("fuentePropia") {
+            term.insert("fuentePropia".into(), Value::String(fuente_propia(v)?));
         }
         if let Some(v) = t.get("lineHeight") {
             term.insert("lineHeight".into(), altura_de_linea(v)?);
