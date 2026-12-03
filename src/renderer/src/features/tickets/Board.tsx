@@ -719,17 +719,7 @@ export function Board(): React.JSX.Element {
                       ))}
                     </select>
                   </label>
-                  <button type="button" className={`f-tickets-chipf ${soloAlta ? 'on' : ''}`} aria-pressed={soloAlta} onClick={() => setSoloAlta((v) => !v)}>
-                    Solo alta prioridad
-                  </button>
                   <span className="f-tickets-grow" />
-                  <div role="group" aria-label="Cómo ver los tickets" className="f-tickets-toggle">
-                    {(['lista', 'columnas'] as const).map((v) => (
-                      <button key={v} type="button" className={`f-tickets-chipf ${vista === v ? 'on' : ''}`} aria-pressed={vista === v} onClick={() => setVista(v)}>
-                        {v === 'lista' ? 'Lista' : 'Columnas'}
-                      </button>
-                    ))}
-                  </div>
                   {filtersOn && (
                     <button
                       type="button"
@@ -754,6 +744,18 @@ export function Board(): React.JSX.Element {
                     {ultimaConsulta}
                   </span>
                 )}
+                <div className="f-tickets-vista">
+                  <button type="button" className={`f-tickets-chipf ${soloAlta ? 'on' : ''}`} aria-pressed={soloAlta} onClick={() => setSoloAlta((v) => !v)}>
+                    Solo alta prioridad
+                  </button>
+                  <div role="group" aria-label="Cómo ver los tickets" className="f-tickets-toggle">
+                    {(['lista', 'columnas'] as const).map((v) => (
+                      <button key={v} type="button" className={`f-tickets-chipf ${vista === v ? 'on' : ''}`} aria-pressed={vista === v} onClick={() => setVista(v)}>
+                        {v === 'lista' ? 'Lista' : 'Columnas'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
 
               <div aria-busy={running} className="f-tickets-body">
