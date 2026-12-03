@@ -3,6 +3,7 @@
 use crate::avisos::Avisos;
 use crate::git_ops::*;
 use crate::git_run::{is_dir, norm_path, rama_segura, Ejecutor, Git, GitError};
+use crate::git_squash::Vistas;
 use crate::persistencia::{con_version, es_objeto, guardar_json_con, leer_json, OpcionesLectura};
 use crate::versionado::Migraciones;
 use serde_json::{json, Map, Value};
@@ -61,6 +62,7 @@ pub struct GitFeature<E: Ejecutor, C: ContextoGit> {
     /// Base elegida por repo (clave: ruta normalizada del top).
     bases: Mutex<BTreeMap<String, String>>,
     ocupados: Mutex<HashSet<String>>,
+    vistas: Vistas,
 }
 
 impl<E: Ejecutor, C: ContextoGit> GitFeature<E, C> {
@@ -76,7 +78,7 @@ impl<E: Ejecutor, C: ContextoGit> GitFeature<E, C> {
             .and_then(Value::as_object)
             .map(|o| o.iter().filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string()))).collect())
             .unwrap_or_default();
-        GitFeature { git, ctx, archivo, bases: Mutex::new(bases), ocupados: Mutex::new(HashSet::new()) }
+        GitFeature { git, ctx, archivo, bases: Mutex::new(bases), ocupados: Mutex::new(HashSet::new()), vistas: Vistas::default() }
     }
 
     /// La foto de las bases se toma bajo el cerrojo del archivo: con dos `git:setBase` a la vez, la última escritura
@@ -291,7 +293,7 @@ impl<E: Ejecutor, C: ContextoGit> GitFeature<E, C> {
         }
         let mut local = local_branches(&self.git, &cwd)?;
         let mut remote = remote_branches(&self.git, &cwd, &local)?;
-        marcar_mergeadas(&self.git, &cwd, &mut local, &mut remote);
+        marcar_mergeadas(&self.git, &cwd, &mut local, &mut remote, &self.vistas);
         Ok(json!({ "local": local, "remote": remote }))
     }
 
