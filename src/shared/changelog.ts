@@ -9,6 +9,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.10.0',
+    date: '2026-12-03',
+    title: 'Sloth con diseño nuevo',
+    items: [
+      'Diseño nuevo en toda la app. El panel de espacios queda a la vista en Tickets, Equipo, Historial, Ramas, PRs y Ajustes.',
+      'Ajustes y Ayuda van por secciones, con la lista a la izquierda, y cualquier ajuste se encuentra desde el buscador de arriba. Hay 12 colores de acento y más opciones de apariencia y de avisos, como el volumen y «No molestar de noche».',
+      'La terminal activa tiene una luz que recorre su borde (la frenan «Reducir animaciones» y el modo liviano). La barra de desplazamiento se fue y el historial se mueve más suave.',
+      'Tickets en columnas, con vencimiento, horas y detalle con rama y PR. En PRs ves cuánto tardó cada chequeo y qué archivos están en conflicto.',
+      'Historial rediseñado, con rango «Todo» y enlaces a una conversación. Ramas muestra la vista de git del espacio y reconoce las que entraron con squash.',
+      'Chat del equipo: color y emoji del grupo, última línea de cada conversación, las personas en la paleta (Ctrl+K) y Miembros, Invitar y Editar a la vista.',
+      'Celular con panel nuevo. Si el puerto está ocupado se usa el siguiente, y los botones del celular y del chat abren y cierran su panel.',
+      'En Rendimiento podés poner un tope de RAM y de núcleos a tu medida. Y se puede instalar la actualización al cerrar Sloth.'
+    ]
+  },
+  {
     version: '0.9.1',
     date: '2026-11-30',
     title: 'Más firme y más prolijo',
