@@ -29,6 +29,9 @@ class MainActivity : TauriActivity() {
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
     webView.settings.userAgentString = webView.settings.userAgentString + " SlothApp"
+    // Sin esto Android agranda la letra según el ajuste del sistema y la grilla de la terminal sale encimada.
+    // Para leer más grande está «Tamaño del texto» en los ajustes de la página.
+    webView.settings.textZoom = 100
     webView.addJavascriptInterface(Puente(this, webView), "SlothAvisos")
   }
 }

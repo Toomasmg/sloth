@@ -321,6 +321,20 @@ html.quieto *, html.quieto *::before, html.quieto *::after, html.quieto ::backdr
 .term-teclas .term-a-texto { display: none; }
 .term.bajo .term-teclas .term-a-texto { display: inline-block; }
 .term button:disabled { opacity: 0.5; cursor: default; }
+.term { background: radial-gradient(120% 40% at 50% 0, #141926, var(--fondo) 70%); }
+.term-top { padding: 8px 10px; border-bottom: 0; }
+.term-volver { background: rgba(255,255,255,.06); }
+.term-quien { line-height: 1.25; }
+.term-vista { min-height: 44px; border-radius: 999px; padding: 0 14px; font-size: 12px; background: rgba(255,255,255,.06); }
+.term-pantalla { margin: 0 8px; padding: 10px 8px; border: 1px solid rgba(255,255,255,.1); border-radius: 16px; background: #0B0D10; box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 10px 30px rgba(0,0,0,.35); }
+.term-escribir { align-items: center; gap: 8px; padding: 10px 10px 0; border-top: 0; }
+.term-escribir input { min-height: 48px; padding: 0 18px; border-radius: 24px; background: #151925; }
+.term-escribir input:focus { outline: none; border-color: #8ab4ff; box-shadow: 0 0 0 3px rgba(138,180,255,.18); }
+.term-hist { width: 44px; border-radius: 50%; background: rgba(255,255,255,.06); border-color: transparent; }
+.term-mandar { width: 48px; min-height: 48px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: linear-gradient(135deg, #a9c8ff, #8ab4ff); box-shadow: 0 6px 18px rgba(138,180,255,.35); }
+.term-teclas { gap: 6px; padding: 10px 10px 8px; border-top: 0; }
+.term-teclas button { border-radius: 12px; border-color: transparent; background: #171b27; font-size: 12.5px; box-shadow: inset 0 -2px 0 rgba(0,0,0,.35); }
+.term-teclas button:active { background: #2b3242; }
 html.con-term, html.con-term body { overflow: hidden; overscroll-behavior: none; }
 @media (min-width: 720px) and (min-height: 601px) {
   .app {

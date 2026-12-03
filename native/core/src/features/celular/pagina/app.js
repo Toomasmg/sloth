@@ -975,6 +975,13 @@
     return xtermCargando;
   }
 
+  // xterm mide la celda con la letra que haya al abrirse: si la suya llega después, las letras quedan encimadas.
+  function fuenteLista() {
+    if (!document.fonts || !document.fonts.load) return Promise.resolve();
+    var espera = new Promise(function (listo) { setTimeout(listo, 1500); });
+    return Promise.race([document.fonts.load('12px "JetBrains Mono"').then(null, function () { /* queda la del sistema */ }), espera]);
+  }
+
   function avisoTerm(texto) {
     $('term-aviso').hidden = !texto;
     $('term-aviso').textContent = texto || '';
@@ -1036,7 +1043,9 @@
   }
   // La elección se recuerda por orientación: acostado conviene otra que parado.
   function elegirVista() {
-    termVista = leer(claveVista()) === 'celu' ? 'celu' : 'pc';
+    var guardada = leer(claveVista());
+    // En la app y parado, ajustar todas las columnas de la PC deja una letra ilegible: se arranca con la cómoda.
+    termVista = guardada === 'celu' || (!guardada && enSlothApp && !termHoriz) ? 'celu' : 'pc';
     pintarVista();
   }
 
@@ -1426,7 +1435,7 @@
       window.addEventListener('popstate', function () { if (termId) cerrarTerminal(true); });
     }
     try { history.pushState({ terminal: id }, ''); } catch (e) { /* sin historial */ }
-    cargarXterm().then(function () {
+    Promise.all([cargarXterm(), fuenteLista()]).then(function () {
       if (termId !== id) return;
       if (!term) {
         term = new window.Terminal({
