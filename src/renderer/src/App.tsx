@@ -27,6 +27,8 @@ import { comboLabel, isCapturingShortcut, keyTokenOf, matchShortcut } from './sh
 import type { ShortcutId } from '../../shared/settings-model'
 import { GlobalSlot, PaneBannerSlot, PaneHeaderSlot, TitlebarOnly } from './features/slots'
 import { openPermissionReview } from './features/permissions/store'
+import { openDrawer } from './features/git/store'
+import { PanePermisoAcciones } from './layout/PanePermisoAcciones'
 import { toolLabel } from './features/permissions/cajon-core'
 import { PaletteBar } from './features/palette'
 import { TerminalView } from './TerminalView'
@@ -1250,8 +1252,20 @@ export function App(): React.JSX.Element {
                             {permiso.texto}
                             {permiso.comando && <code className="pane-perm-cmd">{permiso.comando}</code>}
                           </span>
-                          <button type="button" className="pane-perm-review" onClick={() => openPermissionReview(perm.id)}>
-                            Revisar pedido
+                          <PanePermisoAcciones perm={perm} onError={notifyError} />
+                        </span>
+                      )}
+                      {!perm && estado?.tono === 'working' && (
+                        <span className="pane-perm-ask">
+                          <button type="button" className="pane-perm-secondary" title="Interrumpe a Claude (Esc)" onClick={() => api.ptyWrite(paneId, '')}>
+                            Detener
+                          </button>
+                        </span>
+                      )}
+                      {!perm && estado?.tono === 'done' && ws && (
+                        <span className="pane-perm-ask">
+                          <button type="button" className="pane-perm-review" onClick={() => openDrawer(ws.id, 'changes')}>
+                            Ver cambios
                           </button>
                         </span>
                       )}

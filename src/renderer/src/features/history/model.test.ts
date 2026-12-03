@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { filasDeGrupos, groupRows, resumenDe, tilesDe } from './model'
+import { filasDeGrupos, groupRows, resumenDe, tiempoConClaude, tilesDe } from './model'
 import type { SessionRow } from './types'
 
 const DIA = 86_400_000
@@ -56,7 +56,7 @@ test('filasDeGrupos: mantiene todas las filas y en el orden de los grupos', () =
 })
 
 test('resumenDe: sin filas, todo en cero', () => {
-  assert.deepEqual(resumenDe([], new Set(), new Set()), { sesiones: 0, usoTotal: '—', completadas: 0, fijadas: 0 })
+  assert.deepEqual(resumenDe([], new Set(), new Set()), { sesiones: 0, tiempo: '—', completadas: 0, fijadas: 0 })
 })
 
 test('resumenDe: cuenta fijadas y no cuenta como completada la interrumpida ni la que espera permiso', () => {
@@ -76,4 +76,12 @@ test('tilesDe: suma lo agregado y lo borrado de los archivos', () => {
   const files = [{ path: 'x', add: 3, del: 1 }, { path: 'y', add: 2, del: 4 }]
   const t = tilesDe({ files }, { ...fila('a', AHORA), branch: 'feat/x', end: AHORA + 5 * 60_000 })
   assert.deepEqual(t.map((x) => x.valor), ['5 min', '—', '+5 −5', 'feat/x'])
+})
+
+test('tiempoConClaude suma las duraciones y dice «—» sin sesiones', () => {
+  const m = (min: number): { start: number; end: number } => ({ start: 0, end: min * 60_000 })
+  assert.equal(tiempoConClaude([]), '—')
+  assert.equal(tiempoConClaude([m(20), m(25)]), '45 min')
+  assert.equal(tiempoConClaude([m(90), m(30)]), '2 h')
+  assert.equal(tiempoConClaude([m(90)]), '1 h 30 min')
 })

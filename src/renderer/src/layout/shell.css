@@ -930,6 +930,27 @@ body.is-resizing-side .panes {
 .pane-perm-review:hover {
   opacity: 0.9;
 }
+.pane-perm-review:disabled,
+.pane-perm-secondary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.pane-perm-secondary {
+  flex: none;
+  height: 36px;
+  padding: 0 var(--s-4);
+  border: 1px solid var(--ln-10);
+  border-radius: var(--r-8);
+  background: none;
+  color: var(--text-body);
+  font-size: var(--fs-13);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pane-perm-secondary:hover:not(:disabled) {
+  background: var(--hover);
+}
 /* Cabecera compacta (2 o más paneles a la vista): más baja y sin el ícono del estado. */
 .pane-head.is-compact {
   --pane-pill-h: 24px;

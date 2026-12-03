@@ -31,7 +31,7 @@ const GRUPOS: { id: Grupo; label: string }[] = [
   { id: 'atencion', label: 'Necesitan atención' },
   { id: 'listos', label: 'Listos para mergear' },
   { id: 'corriendo', label: 'Corriendo checks' },
-  { id: 'revision', label: 'Esperando revisión' }
+  { id: 'revision', label: 'Esperan tu revisión' }
 ]
 
 const msg = (e: unknown): string => (e instanceof Error ? e.message : String(e))
