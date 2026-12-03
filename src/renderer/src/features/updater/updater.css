@@ -107,11 +107,6 @@
   color: var(--text-2);
   line-height: 1.5;
 }
-.f-updater-logo {
-  height: 44px;
-  width: auto;
-  flex: none;
-}
 .f-updater-ico {
   width: 40px;
   height: 40px;
@@ -150,10 +145,31 @@
   overflow-y: auto;
   padding-right: 4px;
 }
+.f-updater-kicker {
+  margin: 0;
+  font-size: var(--fs-12);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--text-3);
+}
 .f-updater-group {
+  --tono-fg: var(--text-2);
+  --tono-bg: var(--raised);
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+.f-updater-group.nuevo {
+  --tono-fg: var(--info);
+  --tono-bg: var(--info-soft);
+}
+.f-updater-group.mejoras {
+  --tono-fg: var(--success-fg);
+  --tono-bg: var(--done-soft);
+}
+.f-updater-group.arreglos {
+  --tono-fg: var(--warn-fg);
+  --tono-bg: var(--waiting-soft);
 }
 .f-updater-group h3 {
   margin: 0;
@@ -162,6 +178,7 @@
   gap: 8px;
   font-size: var(--fs-12);
   font-weight: 600;
+  color: var(--tono-fg);
 }
 .f-updater-gdot {
   width: 22px;
@@ -170,6 +187,8 @@
   border-radius: var(--r-md);
   display: grid;
   place-items: center;
+  background: var(--tono-bg);
+  color: var(--tono-fg);
 }
 .f-updater-group ul {
   margin: 0;
@@ -192,6 +211,7 @@
   margin-top: 8px;
   flex: none;
   border-radius: 50%;
+  background: var(--tono-fg);
 }
 .f-updater-muted {
   margin: 0;
@@ -212,7 +232,7 @@
   height: 100%;
   border-radius: var(--r-sm);
   background: var(--info);
-  transition: width var(--t-med) var(--ease);
+  transition: width 300ms ease;
 }
 .f-updater-nums {
   display: flex;

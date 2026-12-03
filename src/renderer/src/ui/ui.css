@@ -58,7 +58,7 @@
   text-decoration: none; /* también sirve para un <a> con aspecto de botón */
   cursor: pointer;
   user-select: none;
-  transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+  transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
 }
 .ui-btn--xs {
   height: var(--h-xs);
@@ -79,15 +79,19 @@
   width: 100%;
 }
 .ui-btn--primary {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--primary);
+  color: var(--on-primary);
   font-weight: 600;
 }
 .ui-btn--primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+  background: color-mix(in srgb, var(--primary) 88%, var(--text));
 }
 .ui-btn--primary:active:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 80%, var(--text));
+  background: color-mix(in srgb, var(--primary) 80%, var(--text));
+}
+/* Al apretar, todo botón se achica apenas (hoja «Estados»). */
+.ui-btn:active:not(:disabled) {
+  transform: scale(0.98);
 }
 .ui-btn--secondary {
   background: var(--raised);
@@ -146,9 +150,10 @@
 .ui-icon-btn:disabled,
 .ui-switch:disabled,
 .ui-seg-item:disabled,
+.ui-seg-item[aria-disabled='true'],
 .ui-tab:disabled,
 .ui-chip-main:disabled {
-  opacity: 0.5;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 .ui-btn.is-loading,
@@ -296,7 +301,7 @@ kbd,
   border-color: var(--danger);
 }
 .ui-input-wrap.is-disabled {
-  opacity: 0.5;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 .ui-input {
@@ -384,8 +389,8 @@ kbd,
   transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
 }
 .ui-switch-track.is-on {
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: var(--primary);
+  background: var(--primary);
 }
 .ui-switch-knob {
   position: absolute;
@@ -398,7 +403,7 @@ kbd,
   transition: transform var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
 }
 .ui-switch-track.is-on .ui-switch-knob {
-  background: var(--on-accent);
+  background: var(--on-primary);
   transform: translateX(14px);
 }
 .ui-switch:hover:not(:disabled) .ui-switch-track:not(.is-on) {
@@ -439,7 +444,7 @@ kbd,
   padding: 0 var(--s-2);
   font-size: var(--fs-12);
 }
-.ui-seg-item:hover:not(:disabled):not(.is-on) {
+.ui-seg-item:hover:not(:disabled):not([aria-disabled='true']):not(.is-on) {
   background: color-mix(in srgb, var(--text) 8%, transparent);
   color: var(--text);
 }
@@ -632,6 +637,13 @@ kbd,
   width: var(--s-7);
   height: var(--s-7);
 }
+.ui-empty-art {
+  width: 150px;
+  height: auto;
+  opacity: 0.5;
+  pointer-events: none;
+  user-select: none;
+}
 .ui-empty-title {
   margin: 0;
   color: var(--text);
@@ -653,6 +665,33 @@ kbd,
 }
 .ui-empty-action {
   margin-top: var(--s-2);
+}
+
+.ui-error-icon {
+  display: grid;
+  place-items: center;
+  color: var(--danger);
+}
+.ui-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s-2);
+}
+.ui-error-detail {
+  margin: var(--s-2) 0 0;
+  max-width: 100%;
+  max-height: 160px;
+  overflow: auto;
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-md);
+  background: var(--sunken);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-12);
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 /* ---------- Toast e InlineAlert ---------- */
@@ -860,7 +899,7 @@ kbd,
 @media (prefers-reduced-motion: no-preference) {
   .ui-skel-bar {
     background: linear-gradient(90deg, var(--shimmer-a), var(--shimmer-b), var(--shimmer-a)) 0 0 / 200% 100%;
-    animation: ui-shimmer 1.4s linear 3;
+    animation: ui-shimmer 1.6s linear 3;
   }
 }
 @keyframes ui-shimmer {

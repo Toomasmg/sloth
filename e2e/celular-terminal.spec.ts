@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { test, expect, abrirVentana, carpetaDeDatos } from './sloth'
 import { shellReady } from './terminal'
 import { elegirIp } from './celu/red'
+import { abrirMas } from './celular-celu'
 
 test.use({ seed: { workspaces: [{ id: 'ws-web', name: 'web', open: true }] } })
 
@@ -20,6 +21,7 @@ test('Celular: la terminal del espacio se abre desde el celu, se escribe y vuelv
   await page.getByRole('combobox').first().fill('Ver Sloth en el celular')
   await page.keyboard.press('Enter')
   const panel = page.getByRole('dialog', { name: 'Celular' })
+  await abrirMas(panel)
   await panel.getByLabel('Puerto').fill('47389')
   await panel.getByRole('button', { name: 'Guardar' }).first().click()
   await panel.getByRole('switch', { name: 'Ver Sloth en el celu' }).click()
@@ -46,7 +48,7 @@ test('Celular: la terminal del espacio se abre desde el celu, se escribe y vuelv
   // Apagada en la PC, el celu no ofrece la terminal.
   await expect(celu.getByRole('button', { name: 'Abrir la terminal de web' })).toHaveCount(0)
 
-  await panel.getByRole('switch', { name: 'Abrir las terminales desde el celu' }).click()
+  await panel.getByRole('radio', { name: 'Con terminal', exact: true }).click()
   await celu.getByRole('button', { name: 'Abrir la terminal de web' }).click()
   const term = celu.getByRole('dialog', { name: 'web' })
   await expect(term).toBeVisible()
@@ -99,6 +101,6 @@ test('Celular: la terminal del espacio se abre desde el celu, se escribe y vuelv
   await page.keyboard.press('Control+k')
   await page.getByRole('combobox').first().fill('Ver Sloth en el celular')
   await page.keyboard.press('Enter')
-  await panel.getByRole('switch', { name: 'Abrir las terminales desde el celu' }).click()
+  await panel.getByRole('radio', { name: 'Solo ver', exact: true }).click()
   await celu.getByRole('button', { name: 'Abrir la terminal de web' }).waitFor({ state: 'detached' })
 })

@@ -1,14 +1,15 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useUi } from '../host'
 import { cleanError, shortPath } from '../../format'
 import { applyVars, BRANCH_VARS, TEMPLATE_COLOR_KEYS, TEMPLATE_ICON_KEYS, SUGGESTED, today, unknownVars, validBranch, varsIn, type VarValues } from '../../../../shared/templates-shared'
+import { etiquetaSugerida, textoSugerida } from './sugerida'
 import { colorHex, iconPath, TEMPLATE_COLORS, TEMPLATE_ICONS, VAR_CHIPS } from './catalog'
 import { estadoLista, textoConteo, textoVacio } from './templates-vista'
 import { loadTemplates, openDialog, setPreselect, useTemplates, type TemplateDto } from './store'
 import { openTeamDialog } from '../team-config/store'
 import { Modal } from '../../Modal'
 import { SearchIcon } from '../../icons/SlothIcons'
-import { Button, Chip, EmptyState, Input, Select, Textarea, toast as showToast } from '../../ui'
+import { Button, Chip, EmptyState, ErrorState, Input, Select, Textarea, toast as showToast } from '../../ui'
 
 /** Campos que se editan en el formulario (lo que el usuario puede cambiar de una plantilla propia). */
 interface Fields {
@@ -101,7 +102,24 @@ export function TemplatesScreen({ initialId, onClose }: Props): React.JSX.Elemen
   const [newErr, setNewErr] = useState('')
   const [share, setShare] = useState<ShareState | null>(null)
   const [err, setErr] = useState('')
+  const [sugerida, setSugerida] = useState<string | null>(null)
   const promptRef = useRef<HTMLTextAreaElement | null>(null)
+
+  // Solo lectura: qué cuenta elegiría «Sugerida» ahora. Sin respuesta queda el texto genérico.
+  const invokeRef = useRef(ctx.invoke)
+  invokeRef.current = ctx.invoke
+  useEffect(() => {
+    let vigente = true
+    invokeRef.current('feat:templates:suggestion').then(
+      (r) => {
+        if (vigente) setSugerida(etiquetaSugerida(r))
+      },
+      () => undefined
+    )
+    return () => {
+      vigente = false
+    }
+  }, [])
 
   const cur = list.find((t) => t.id === sel) ?? list[0] ?? null
   const base = cur ? toFields(cur) : null
@@ -142,7 +160,7 @@ export function TemplatesScreen({ initialId, onClose }: Props): React.JSX.Elemen
   }
 
   const accountLabel = (id: string): string =>
-    id === SUGGESTED ? 'Sugerida (con sesión y menos uso en 5 h)' : (ctx.accounts.find((a) => a.id === id)?.label ?? 'Cuenta borrada')
+    id === SUGGESTED ? textoSugerida(sugerida) : (ctx.accounts.find((a) => a.id === id)?.label ?? 'Cuenta borrada')
 
   const payloadOf = (t: TemplateDto, f: Fields, over: Record<string, unknown> = {}): Record<string, unknown> => ({
     id: t.id,
@@ -495,14 +513,7 @@ export function TemplatesScreen({ initialId, onClose }: Props): React.JSX.Elemen
             </div>
           )}
           {loadError && !loaded && (
-            <div className="tp-load-err">
-              <p className="tp-err" role="alert">
-                {loadError}
-              </p>
-              <Button size="sm" onClick={() => void loadTemplates(ctx)}>
-                Reintentar
-              </Button>
-            </div>
+            <ErrorState size="md" title="No pudimos cargar las plantillas" cause={loadError} onRetry={() => void loadTemplates(ctx)} />
           )}
           {vacioTxt && (
             <div role="status">
@@ -656,7 +667,7 @@ export function TemplatesScreen({ initialId, onClose }: Props): React.JSX.Elemen
                             aria-label={TEMPLATE_COLORS[k].name}
                             title={TEMPLATE_COLORS[k].name}
                             className={`tp-color-pick${on ? ' on' : ''}`}
-                            style={{ background: TEMPLATE_COLORS[k].hex, color: TEMPLATE_COLORS[k].hex }}
+                            style={{ background: TEMPLATE_COLORS[k].css, color: TEMPLATE_COLORS[k].css }}
                             onClick={() => setField('color', k)}
                           />
                         )
@@ -667,7 +678,7 @@ export function TemplatesScreen({ initialId, onClose }: Props): React.JSX.Elemen
                   <div className="field">
                     <label htmlFor="tp-acc">Cuenta sugerida</label>
                     <Select id="tp-acc" value={ed.accountId} onChange={(e) => setField('accountId', e.target.value)}>
-                      <option value={SUGGESTED}>Sugerida (con sesión y menos uso en 5 h)</option>
+                      <option value={SUGGESTED}>{textoSugerida(sugerida)}</option>
                       {ctx.accounts.map((a) => (
                         <option key={a.id} value={a.id}>
                           {a.label}

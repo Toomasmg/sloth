@@ -1,13 +1,28 @@
 /* ---------- Layout de paneles: barra, separadores, arrastre y pestañas ---------- */
 
-/* Cada panel se ubica por fracciones (--x --y --w --h) dentro del área; 4px de margen por lado
-   + 4px de padding del área = 8px entre paneles y contra los bordes, como antes. */
+/* Cada panel se ubica por fracciones (--x --y --w --h) dentro del área; 6px de margen por lado
+   dan los 12px entre paneles del board, y el padding de .panes (10px) completa los 16px contra los bordes. */
 .panes-area > .pane {
   position: absolute;
-  left: calc(var(--x, 0) * 100% + 4px);
-  top: calc(var(--y, 0) * 100% + 4px);
-  width: calc(var(--w, 1) * 100% - 8px);
-  height: calc(var(--h, 1) * 100% - 8px);
+  left: calc(var(--x, 0) * 100% + 6px); /* lint-css-ok: medida del board */
+  top: calc(var(--y, 0) * 100% + 6px); /* lint-css-ok: medida del board */
+  width: calc(var(--w, 1) * 100% - 12px); /* lint-css-ok: medida del board */
+  height: calc(var(--h, 1) * 100% - 12px); /* lint-css-ok: medida del board */
+}
+/* En ventanas angostas el aire del board le saca columnas a la terminal: se achica a 8 entre paneles. */
+@media (max-width: 1100px) {
+  :root .panes-area > .pane {
+    left: calc(var(--x, 0) * 100% + 4px); /* lint-css-ok: angosto */
+    top: calc(var(--y, 0) * 100% + 4px); /* lint-css-ok: angosto */
+    width: calc(var(--w, 1) * 100% - 8px); /* lint-css-ok: angosto */
+    height: calc(var(--h, 1) * 100% - 8px); /* lint-css-ok: angosto */
+  }
+  :root .panes {
+    padding: 0 4px 4px; /* lint-css-ok: angosto */
+  }
+  :root .panes-area {
+    margin-top: -4px; /* lint-css-ok: angosto */
+  }
 }
 .panes-area > .pane.dragging {
   opacity: 0.45;
@@ -41,7 +56,6 @@ body.is-resizing-row * {
 /* ---------- Pestañas (una por panel abierto) ---------- */
 .pane-tabs {
   display: flex;
-  align-items: stretch;
   gap: 2px;
   flex: 1 1 auto;
   min-width: 0;
@@ -54,53 +68,78 @@ body.is-resizing-row * {
 .pane-tabs::-webkit-scrollbar {
   display: none;
 }
+/* El fondo y la barra de estado van en el contenedor: la × queda dentro de la pestaña. */
 .pane-tab-wrap {
+  --tab-state: var(--text-3);
   position: relative;
   display: flex;
+  align-items: center;
   flex: 0 1 auto;
   /* Con menos, el título queda en una letra: mejor que la tira se desplace. */
   min-width: 96px;
   max-width: 220px;
-  height: var(--s-6);
+  height: 40px;
+  padding-right: var(--s-4);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  transition: background var(--t-fast) var(--ease);
+}
+.pane-tab-wrap[data-tono='waiting'] {
+  --tab-state: var(--waiting);
+}
+.pane-tab-wrap[data-tono='working'] {
+  --tab-state: var(--working);
+}
+.pane-tab-wrap[data-tono='done'] {
+  --tab-state: var(--done);
+}
+.pane-tab-wrap:hover {
+  background: var(--hv-5);
+}
+.pane-tab-wrap:not(.is-active):active {
+  background: var(--hv-10);
+}
+/* La activa se funde con la cabecera del panel; la barra de arriba lleva el color del estado. */
+.pane-tab-wrap.is-active {
+  height: 44px;
+  padding-right: 14px; /* lint-css-ok: medida del board */
+  background: var(--surface);
+}
+.pane-tab-wrap.is-active::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  background: var(--tab-state);
+  pointer-events: none;
 }
 .pane-tab {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: var(--s-2);
+  align-self: stretch;
+  gap: 10px; /* lint-css-ok: medida del board */
   flex: 1 1 auto;
   min-width: 0;
-  padding: 0 var(--s-6) 0 var(--s-3);
+  padding: 0 0 0 var(--s-4);
   border: none;
   background: transparent;
-  color: var(--text-3);
-  font-size: var(--fs-13);
-  border-radius: var(--r-md) var(--r-md) 0 0;
-  cursor: pointer;
-  transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
-}
-/* Las que se ven en la grilla, un poco más claras que las que esperan en pestañas. */
-.pane-tab.on-screen {
   color: var(--text-2);
+  font-size: var(--fs-13);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  cursor: pointer;
+  transition: color var(--t-fast) var(--ease);
+}
+.pane-tab .ic {
+  flex: none;
 }
 .pane-tab:hover {
-  background: var(--row-hover);
   color: var(--text);
 }
-/* La enfocada: subrayado de acento (forma, no solo color). */
 .pane-tab.active {
-  background: var(--open-bg);
-  color: var(--text);
-}
-.pane-tab.active::after {
-  content: '';
-  position: absolute;
-  left: var(--s-2);
-  right: var(--s-2);
-  bottom: 0;
-  height: 2px;
-  border-radius: var(--r-full);
-  background: var(--accent);
+  color: var(--text-hi);
 }
 .pane-tab:focus-visible {
   outline: 2px solid var(--focus);
@@ -117,45 +156,69 @@ body.is-resizing-row * {
   font-weight: 600;
 }
 .pane-tab-x {
-  position: absolute;
-  top: 50%;
-  right: var(--s-2);
-  transform: translateY(-50%);
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: var(--h-xs);
   height: var(--h-xs);
+  margin-left: 6px; /* lint-css-ok: medida del board */
   padding: 0;
   border: 0;
   border-radius: var(--r-md);
   background: transparent;
   color: var(--text-3);
   cursor: pointer;
+}
+/* En la pestaña que no es la activa la × no ocupa lugar (el board no la dibuja): aparece encima al pasar el mouse. */
+.pane-tab-wrap:not(.is-active) .pane-tab-x {
+  position: absolute;
+  top: 50%;
+  right: var(--s-1);
+  margin: 0;
+  translate: 0 -50%;
+  background: var(--bg);
+  opacity: 0;
+}
+/* En la activa el hueco entre el título y la × es el del board: 10 del gap del botón más 6 de la ×. */
+.pane-tab-wrap.is-active .pane-tab-x {
+  margin-left: 16px; /* lint-css-ok: medida del board */
+}
+.pane-tab-x svg {
+  stroke-width: 1.6;
+}
+.pane-tab-wrap:hover .pane-tab-x,
+.pane-tab-wrap:focus-within .pane-tab-x {
+  opacity: 1;
 }
 .pane-tab-x:hover {
   background: var(--hover);
   color: var(--text);
 }
+.pane-tab-x:active {
+  background: var(--hv-13);
+}
 .pane-tab-new {
   flex: none;
-  align-self: center;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--h-sm);
-  height: var(--h-sm);
-  margin-left: var(--s-1);
+  width: 36px;
+  height: 36px;
+  margin: 0 0 var(--s-1) 6px; /* lint-css-ok: medida del board */
   padding: 0;
   border: 0;
-  border-radius: var(--r-md);
+  border-radius: var(--r-8);
   background: transparent;
-  color: var(--text-3);
+  color: var(--text-2);
   cursor: pointer;
 }
 .pane-tab-new:hover {
-  background: var(--hover);
+  background: var(--hv-7);
   color: var(--text);
+}
+.pane-tab-new:active {
+  background: var(--hv-13);
 }
 .pane-tab-new:focus-visible,
 .pane-tab-x:focus-visible {

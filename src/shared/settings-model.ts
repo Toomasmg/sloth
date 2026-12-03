@@ -9,11 +9,17 @@ export type ThemeChoice = 'oscuro' | 'noche' | 'claro' | 'sistema'
 export type Density = 'compacta' | 'cómoda'
 export type TermFont = 'JetBrains Mono' | 'Cascadia Code' | 'Consolas'
 export type CursorShape = 'barra' | 'bloque' | 'subrayado'
-export type AccentChoice = 'cielo' | 'hoja' | 'lila' | 'ambar'
+export type AccentChoice = 'cielo' | 'hoja' | 'lila' | 'ambar' | 'hielo'
 export type ShellChoice = 'PowerShell 7' | 'Windows PowerShell' | 'Git Bash' | 'Símbolo del sistema'
 export type EditorChoice = 'VS Code' | 'Cursor' | 'Windsurf' | 'Bloc de notas'
 export type SoundName = 'Gota' | 'Campana suave' | 'Clic'
 export type UpdateChannel = 'estable' | 'beta'
+export type UiContrast = 'normal' | 'alto'
+export type UiIntensity = 'suave' | 'normal' | 'fuerte'
+export type UiCorners = 'cuadradas' | 'suaves' | 'redondas'
+export type UiFace = 'inter' | 'sistema' | 'mono'
+export type UiChips = 'texto' | 'numeros'
+export type TermPalette = 'sloth' | 'clasica' | 'contraste'
 /** Atajos que se pueden cambiar (ids estables: los usa shortcuts.ts y el main los guarda tal cual). */
 export type ShortcutId = 'palette' | 'new' | 'sidebar' | 'layout' | 'settings' | 'chat' | 'history' | 'rename' | 'help' | 'focus1' | 'focus2' | 'focus3' | 'focus4' | 'dictado'
 
@@ -29,6 +35,31 @@ export interface TerminalSettings {
   scrollback: number
   /** Dictado con el modelo grande (turbo): más preciso, pero tarda bastante más en transcribir. */
   dictadoPreciso: boolean
+  palette: TermPalette
+  /** Al soltar el mouse con texto seleccionado, se copia solo al portapapeles. */
+  copyOnSelect: boolean
+}
+
+/** Retoques visuales de la interfaz. Los aplica features/settings/store.ts como atributos del <html>. */
+export interface UiSettings {
+  /** Quita transiciones y giros. */
+  reduceMotion: boolean
+  /** Anima el ícono de «Trabajando». */
+  workingAnim: boolean
+  contrast: UiContrast
+  /** Qué tan fuertes se ven los fondos con el color de acento. */
+  intensity: UiIntensity
+  corners: UiCorners
+  uiFont: UiFace
+  /** Ancho de la lista de espacios, en px. */
+  listWidth: number
+  /** Nombres bajo los íconos de la columna lateral. */
+  labels: boolean
+  /** Perezoso de fondo en la lista de espacios. */
+  watermark: boolean
+  chips: UiChips
+  /** Rama en el encabezado de cada sesión. */
+  branch: boolean
 }
 
 /** Qué avisa Sloth. «No molestar» es `SlothSettings.noMolestar`. */
@@ -43,6 +74,8 @@ export interface NotifySettings {
   soundIn: boolean
   /** Suena (más suave) al enviar un mensaje propio del chat. */
   soundOut: boolean
+  /** Volumen de los sonidos, de 0 a 100. */
+  volume: number
 }
 
 /** Tope de las terminales (y de lo que corre en ellas: Claude, builds, tests) en un perfil de energía. */
@@ -68,6 +101,8 @@ export const NUCLEOS_MAX = 64
 export const SLEEP_MINUTES = [0, 15, 30, 60, 120] as const
 export type SleepMinutes = (typeof SLEEP_MINUTES)[number]
 
+export type CategoriaCuenta = 'TRABAJO' | 'PERSONAL'
+
 export interface SlothSettings {
   theme: ThemeChoice
   density: Density
@@ -78,8 +113,12 @@ export interface SlothSettings {
   accountColors: Record<string, string>
   /** accountId → plan escrito a mano («Pro», «Max»…). Es una etiqueta: Sloth nunca la lee de credenciales. */
   accountPlans: Record<string, string>
+  /** accountId → etiqueta propia TRABAJO/PERSONAL. Sin entrada se deduce del plan (ver cuenta-categoria.ts). */
+  accountCategorias: Record<string, CategoriaCuenta>
   /** accountId → tope propio de la ventana de 5 h, en tokens (ver cupo.ts). Sin entrada: el del plan. */
   accountCupos: Record<string, number>
+  /** Ofrecer pasar la sesión a otra cuenta cuando a la suya se le acaba el cupo. Siempre pregunta antes. */
+  relevoCupo: boolean
   openAtLogin: boolean
   confirmClosePanes: boolean
   /** Reabrir los espacios que estaban abiertos al iniciar (lo aplica la app al arrancar). */
@@ -99,9 +138,14 @@ export interface SlothSettings {
   soundName: SoundName
   /** «No molestar»: silencia sonidos y avisos hasta que se apague. Lo lee también el paquete de permisos. */
   noMolestar: boolean
+  /** «No molestar de noche»: lo mismo que «No molestar», pero solo de 22:00 a 08:00 (`enSilencioNocturno`). */
+  noMolestarNoche: boolean
   notify: NotifySettings
+  ui: UiSettings
   /** Canal del updater: estable (recomendado) o beta. */
   updateChannel: UpdateChannel
+  /** «Instalar al cerrar Sloth»: al salir instala una versión ya descargada (nunca baja ni instala a ciegas). */
+  installOnQuit: boolean
   /**
    * Modo liviano para PCs con pocos recursos: menos efectos (sin animaciones, sombras ni fotos) y menos
    * trabajo en segundo plano (consultas al doble de intervalo, historial de 7 días, scrollback mínimo).
@@ -131,14 +175,22 @@ export const MAX_PLAN = 20
 export const DENSITIES: readonly Density[] = ['compacta', 'cómoda']
 export const TERM_FONTS: readonly TermFont[] = ['JetBrains Mono', 'Cascadia Code', 'Consolas']
 export const CURSORS: readonly CursorShape[] = ['barra', 'bloque', 'subrayado']
-export const ACCENTS: readonly AccentChoice[] = ['cielo', 'hoja', 'lila', 'ambar']
+export const ACCENTS: readonly AccentChoice[] = ['cielo', 'hoja', 'lila', 'ambar', 'hielo']
 export const SHELLS: readonly ShellChoice[] = ['PowerShell 7', 'Windows PowerShell', 'Git Bash', 'Símbolo del sistema']
 export const EDITORS: readonly EditorChoice[] = ['VS Code', 'Cursor', 'Windsurf', 'Bloc de notas']
 export const SOUND_NAMES: readonly SoundName[] = ['Gota', 'Campana suave', 'Clic']
 export const UPDATE_CHANNELS: readonly UpdateChannel[] = ['estable', 'beta']
+export const UI_CONTRASTS: readonly UiContrast[] = ['normal', 'alto']
+export const UI_INTENSITIES: readonly UiIntensity[] = ['suave', 'normal', 'fuerte']
+export const UI_CORNERS: readonly UiCorners[] = ['cuadradas', 'suaves', 'redondas']
+export const UI_FACES: readonly UiFace[] = ['inter', 'sistema', 'mono']
+export const UI_CHIPS: readonly UiChips[] = ['texto', 'numeros']
+export const TERM_PALETTES: readonly TermPalette[] = ['sloth', 'clasica', 'contraste']
 export const SHORTCUT_IDS: readonly ShortcutId[] = ['palette', 'new', 'sidebar', 'layout', 'settings', 'chat', 'history', 'rename', 'help', 'focus1', 'focus2', 'focus3', 'focus4', 'dictado']
 
-export const UI_FONT = { min: 12, max: 16 } as const
+export const UI_FONT = { min: 10, max: 20 } as const
+export const VOLUME = { min: 0, max: 100, default: 100 } as const
+export const LIST_WIDTH = { min: 280, max: 440, step: 10, default: 336 } as const
 export const TERM_FONT = { min: 11, max: 18 } as const
 export const LINE_HEIGHT = { min: 1, max: 1.4, step: 0.05 } as const
 export const SCROLLBACK = { min: 1000, max: 20000, step: 500, default: 5000 } as const
@@ -180,11 +232,15 @@ export const DEFAULT_SETTINGS: SlothSettings = {
     cursorBlink: true,
     shell: 'PowerShell 7',
     scrollback: SCROLLBACK.default,
-    dictadoPreciso: false
+    dictadoPreciso: false,
+    palette: 'sloth',
+    copyOnSelect: false
   },
   accountColors: {},
   accountPlans: {},
+  accountCategorias: {},
   accountCupos: {},
+  relevoCupo: true,
   openAtLogin: false,
   confirmClosePanes: true,
   reopenSpaces: true,
@@ -196,8 +252,23 @@ export const DEFAULT_SETTINGS: SlothSettings = {
   sounds: false,
   soundName: 'Gota',
   noMolestar: false,
-  notify: { done: true, perm: true, team: true, soundIn: true, soundOut: true },
+  noMolestarNoche: false,
+  notify: { done: true, perm: true, team: true, soundIn: true, soundOut: true, volume: VOLUME.default },
+  ui: {
+    reduceMotion: false,
+    workingAnim: true,
+    contrast: 'normal',
+    intensity: 'normal',
+    corners: 'suaves',
+    uiFont: 'inter',
+    listWidth: LIST_WIDTH.default,
+    labels: true,
+    watermark: true,
+    chips: 'texto',
+    branch: true
+  },
   updateChannel: 'estable',
+  installOnQuit: false,
   lightMode: false,
   shortcuts: {},
   rendimiento: { enchufada: { ramMB: 0, nucleos: 0 }, bateria: { ramMB: 0, nucleos: 0 }, bateriaDistinta: false }
@@ -212,8 +283,10 @@ export const cloneSettings = (s: SlothSettings): SlothSettings => ({
   terminal: { ...s.terminal },
   accountColors: { ...s.accountColors },
   accountPlans: { ...s.accountPlans },
+  accountCategorias: { ...s.accountCategorias },
   accountCupos: { ...s.accountCupos },
   notify: { ...s.notify },
+  ui: { ...s.ui },
   shortcuts: { ...s.shortcuts },
   rendimiento: { ...s.rendimiento, enchufada: { ...s.rendimiento.enchufada }, bateria: { ...s.rendimiento.bateria } }
 })
@@ -330,23 +403,24 @@ export interface PatchOptions {
 /**
  * Aplica un cambio parcial validado. Cualquier clave desconocida o valor fuera de rango tira
  * un Error (no se aplica nada a medias). Los mapas son parches: `accountColors` y `shortcuts`
- * asignan con un valor y quitan con null; `terminal` y `notify` se fusionan campo por campo.
+ * asignan con un valor y quitan con null; `terminal`, `notify` y `ui` se fusionan campo por campo.
  */
 export function applyPatch(current: SlothSettings, patch: unknown, opts: PatchOptions = {}): SlothSettings {
   if (!isObj(patch)) throw new Error('El cambio de configuración tiene que ser un objeto.')
   checkKeys(
     patch,
     [
-      'theme', 'density', 'uiFontSize', 'accent', 'terminal', 'accountColors', 'accountPlans', 'accountCupos', 'openAtLogin', 'confirmClosePanes',
-      'reopenSpaces', 'keepTerminalsAlive', 'confirmQuit', 'sleepAfterMin', 'editor', 'projectsDir', 'sounds', 'soundName', 'noMolestar', 'notify', 'updateChannel', 'lightMode', 'shortcuts', 'rendimiento'
+      'theme', 'density', 'uiFontSize', 'accent', 'terminal', 'accountColors', 'accountPlans', 'accountCategorias', 'accountCupos', 'relevoCupo', 'openAtLogin', 'confirmClosePanes',
+      'reopenSpaces', 'keepTerminalsAlive', 'confirmQuit', 'sleepAfterMin', 'editor', 'projectsDir', 'sounds', 'soundName', 'noMolestar', 'noMolestarNoche', 'notify', 'ui', 'updateChannel', 'installOnQuit', 'lightMode', 'shortcuts', 'rendimiento'
     ],
     ''
   )
   const next = cloneSettings(current)
   if ('theme' in patch) next.theme = oneOf(patch.theme, THEMES, 'El tema')
   if ('density' in patch) next.density = oneOf(patch.density, DENSITIES, 'La densidad')
-  if ('uiFontSize' in patch) next.uiFontSize = intIn(patch.uiFontSize, UI_FONT.min, UI_FONT.max, 'El tamaño de letra')
+  if ('uiFontSize' in patch) next.uiFontSize = intIn(patch.uiFontSize, UI_FONT.min, UI_FONT.max, 'El tamaño de la interfaz')
   if ('accent' in patch) next.accent = oneOf(patch.accent, ACCENTS, 'El color de acento')
+  if ('relevoCupo' in patch) next.relevoCupo = bool(patch.relevoCupo, '«Pasar la sesión a otra cuenta»')
   if ('openAtLogin' in patch) next.openAtLogin = bool(patch.openAtLogin, '«Abrir al iniciar Windows»')
   if ('confirmClosePanes' in patch) next.confirmClosePanes = bool(patch.confirmClosePanes, '«Confirmar al cerrar»')
   if ('reopenSpaces' in patch) next.reopenSpaces = bool(patch.reopenSpaces, '«Reabrir los espacios»')
@@ -362,30 +436,51 @@ export function applyPatch(current: SlothSettings, patch: unknown, opts: PatchOp
   if ('sounds' in patch) next.sounds = bool(patch.sounds, '«Sonidos»')
   if ('soundName' in patch) next.soundName = oneOf(patch.soundName, SOUND_NAMES, 'El sonido')
   if ('noMolestar' in patch) next.noMolestar = bool(patch.noMolestar, '«No molestar»')
+  if ('noMolestarNoche' in patch) next.noMolestarNoche = bool(patch.noMolestarNoche, '«No molestar de noche»')
   if ('updateChannel' in patch) next.updateChannel = oneOf(patch.updateChannel, UPDATE_CHANNELS, 'El canal de actualizaciones')
+  if ('installOnQuit' in patch) next.installOnQuit = bool(patch.installOnQuit, '«Instalar al cerrar Sloth»')
   if ('lightMode' in patch) next.lightMode = bool(patch.lightMode, '«Modo liviano»')
   if ('terminal' in patch) {
     const t = patch.terminal
     if (!isObj(t)) throw new Error('terminal tiene que ser un objeto.')
-    checkKeys(t, ['fontSize', 'fontFamily', 'lineHeight', 'cursorStyle', 'cursorBlink', 'shell', 'scrollback', 'dictadoPreciso'], 'terminal.')
+    checkKeys(t, ['fontSize', 'fontFamily', 'lineHeight', 'cursorStyle', 'cursorBlink', 'shell', 'scrollback', 'dictadoPreciso', 'palette', 'copyOnSelect'], 'terminal.')
     if ('fontSize' in t) next.terminal.fontSize = intIn(t.fontSize, TERM_FONT.min, TERM_FONT.max, 'El tamaño de la terminal')
     if ('fontFamily' in t) next.terminal.fontFamily = oneOf(t.fontFamily, TERM_FONTS, 'La fuente')
     if ('lineHeight' in t) next.terminal.lineHeight = lineHeight(t.lineHeight)
     if ('cursorStyle' in t) next.terminal.cursorStyle = oneOf(t.cursorStyle, CURSORS, 'El cursor')
     if ('cursorBlink' in t) next.terminal.cursorBlink = bool(t.cursorBlink, 'El parpadeo')
     if ('dictadoPreciso' in t) next.terminal.dictadoPreciso = bool(t.dictadoPreciso, '«Dictado más preciso»')
+    if ('palette' in t) next.terminal.palette = oneOf(t.palette, TERM_PALETTES, 'La paleta de la terminal')
+    if ('copyOnSelect' in t) next.terminal.copyOnSelect = bool(t.copyOnSelect, '«Copiar al seleccionar»')
     if ('shell' in t) next.terminal.shell = oneOf(t.shell, SHELLS, 'El shell')
     if ('scrollback' in t) next.terminal.scrollback = intIn(t.scrollback, SCROLLBACK.min, SCROLLBACK.max, 'El historial de la terminal')
   }
   if ('notify' in patch) {
     const n = patch.notify
     if (!isObj(n)) throw new Error('notify tiene que ser un objeto.')
-    checkKeys(n, ['done', 'perm', 'team', 'soundIn', 'soundOut'], 'notify.')
+    checkKeys(n, ['done', 'perm', 'team', 'soundIn', 'soundOut', 'volume'], 'notify.')
+    if ('volume' in n) next.notify.volume = intIn(n.volume, VOLUME.min, VOLUME.max, 'El volumen')
     if ('done' in n) next.notify.done = bool(n.done, '«Claude termina una tarea»')
     if ('perm' in n) next.notify.perm = bool(n.perm, '«Claude pide permiso»')
     if ('team' in n) next.notify.team = bool(n.team, '«Mensajes del equipo»')
     if ('soundIn' in n) next.notify.soundIn = bool(n.soundIn, '«Sonido al recibir mensajes»')
     if ('soundOut' in n) next.notify.soundOut = bool(n.soundOut, '«Sonido al enviar mensajes»')
+  }
+  if ('ui' in patch) {
+    const u = patch.ui
+    if (!isObj(u)) throw new Error('ui tiene que ser un objeto.')
+    checkKeys(u, ['reduceMotion', 'workingAnim', 'contrast', 'intensity', 'corners', 'uiFont', 'listWidth', 'labels', 'watermark', 'chips', 'branch'], 'ui.')
+    if ('reduceMotion' in u) next.ui.reduceMotion = bool(u.reduceMotion, '«Reducir animaciones»')
+    if ('workingAnim' in u) next.ui.workingAnim = bool(u.workingAnim, '«Animar el ícono de Trabajando»')
+    if ('labels' in u) next.ui.labels = bool(u.labels, '«Nombres bajo los íconos»')
+    if ('watermark' in u) next.ui.watermark = bool(u.watermark, '«Perezoso de fondo»')
+    if ('branch' in u) next.ui.branch = bool(u.branch, '«Mostrar la rama»')
+    if ('contrast' in u) next.ui.contrast = oneOf(u.contrast, UI_CONTRASTS, 'El contraste')
+    if ('intensity' in u) next.ui.intensity = oneOf(u.intensity, UI_INTENSITIES, 'La intensidad del acento')
+    if ('corners' in u) next.ui.corners = oneOf(u.corners, UI_CORNERS, 'Las esquinas')
+    if ('uiFont' in u) next.ui.uiFont = oneOf(u.uiFont, UI_FACES, 'La fuente de la interfaz')
+    if ('chips' in u) next.ui.chips = oneOf(u.chips, UI_CHIPS, 'Los estados de la barra superior')
+    if ('listWidth' in u) next.ui.listWidth = intIn(u.listWidth, LIST_WIDTH.min, LIST_WIDTH.max, 'El ancho de la lista')
   }
   if ('rendimiento' in patch) {
     const r = patch.rendimiento
@@ -423,6 +518,21 @@ export function applyPatch(current: SlothSettings, patch: unknown, opts: PatchOp
       next.accountPlans[id] = planText(plan)
     }
     if (Object.keys(next.accountPlans).length > MAX_ACCOUNT_COLORS) throw new Error('Demasiados planes de cuenta.')
+  }
+  if ('accountCategorias' in patch) {
+    const ca = patch.accountCategorias
+    if (!isObj(ca)) throw new Error('accountCategorias tiene que ser un objeto.')
+    for (const [id, cat] of Object.entries(ca)) {
+      if (!ACCOUNT_ID.test(id)) throw new Error('Id de cuenta inválido.')
+      if (cat === null || cat === '') {
+        delete next.accountCategorias[id]
+        continue
+      }
+      if (cat !== 'TRABAJO' && cat !== 'PERSONAL') throw new Error('La categoría tiene que ser TRABAJO o PERSONAL.')
+      if (opts.accountExists && !opts.accountExists(id)) throw new Error('Esa cuenta no existe.')
+      next.accountCategorias[id] = cat
+    }
+    if (Object.keys(next.accountCategorias).length > MAX_ACCOUNT_COLORS) throw new Error('Demasiadas categorías de cuenta.')
   }
   if ('accountCupos' in patch) {
     const cu = patch.accountCupos
@@ -470,12 +580,13 @@ export function normalize(raw: unknown): SlothSettings {
     }
   }
   const scalars = [
-    'theme', 'density', 'uiFontSize', 'accent', 'openAtLogin', 'confirmClosePanes', 'reopenSpaces', 'keepTerminalsAlive',
-    'confirmQuit', 'sleepAfterMin', 'editor', 'projectsDir', 'sounds', 'soundName', 'noMolestar', 'updateChannel', 'lightMode'
+    'theme', 'density', 'uiFontSize', 'accent', 'relevoCupo', 'openAtLogin', 'confirmClosePanes', 'reopenSpaces', 'keepTerminalsAlive',
+    'confirmQuit', 'sleepAfterMin', 'editor', 'projectsDir', 'sounds', 'soundName', 'noMolestar', 'noMolestarNoche', 'updateChannel', 'installOnQuit', 'lightMode'
   ] as const
   for (const k of scalars) if (k in src) tryPatch({ [k]: src[k] })
   if (isObj(src.terminal)) for (const [k, v] of Object.entries(src.terminal)) tryPatch({ terminal: { [k]: v } })
   if (isObj(src.notify)) for (const [k, v] of Object.entries(src.notify)) tryPatch({ notify: { [k]: v } })
+  if (isObj(src.ui)) for (const [k, v] of Object.entries(src.ui)) tryPatch({ ui: { [k]: v } })
   if (isObj(src.rendimiento)) {
     const r = src.rendimiento
     if ('bateriaDistinta' in r) tryPatch({ rendimiento: { bateriaDistinta: r.bateriaDistinta } })
@@ -486,6 +597,8 @@ export function normalize(raw: unknown): SlothSettings {
     for (const [id, v] of Object.entries(src.accountColors).slice(0, MAX_ACCOUNT_COLORS)) tryPatch({ accountColors: { [id]: v } })
   if (isObj(src.accountPlans))
     for (const [id, v] of Object.entries(src.accountPlans).slice(0, MAX_ACCOUNT_COLORS)) tryPatch({ accountPlans: { [id]: v } })
+  if (isObj(src.accountCategorias))
+    for (const [id, v] of Object.entries(src.accountCategorias).slice(0, MAX_ACCOUNT_COLORS)) tryPatch({ accountCategorias: { [id]: v } })
   if (isObj(src.accountCupos))
     for (const [id, v] of Object.entries(src.accountCupos).slice(0, MAX_ACCOUNT_COLORS)) tryPatch({ accountCupos: { [id]: v } })
   if (isObj(src.shortcuts))
@@ -504,6 +617,7 @@ export function resetSection(current: SlothSettings, section: unknown): SlothSet
       next.uiFontSize = d.uiFontSize
       next.accent = d.accent
       next.lightMode = d.lightMode
+      next.ui = { ...d.ui }
       break
     case 'terminal':
       next.terminal = { ...d.terminal }
@@ -511,7 +625,9 @@ export function resetSection(current: SlothSettings, section: unknown): SlothSet
     case 'cuentas':
       next.accountColors = {}
       next.accountPlans = {}
+      next.accountCategorias = {}
       next.accountCupos = {}
+      next.relevoCupo = d.relevoCupo
       break
     case 'general':
       next.reopenSpaces = d.reopenSpaces
@@ -526,6 +642,7 @@ export function resetSection(current: SlothSettings, section: unknown): SlothSet
     case 'notif':
       next.notify = { ...d.notify }
       next.noMolestar = d.noMolestar
+      next.noMolestarNoche = d.noMolestarNoche
       next.sounds = d.sounds
       next.soundName = d.soundName
       break
@@ -534,6 +651,7 @@ export function resetSection(current: SlothSettings, section: unknown): SlothSet
       break
     case 'updates':
       next.updateChannel = d.updateChannel
+      next.installOnQuit = d.installOnQuit
       break
     case 'rendimiento':
       next.rendimiento = cloneSettings(d).rendimiento
@@ -547,3 +665,20 @@ export function resetSection(current: SlothSettings, section: unknown): SlothSet
 /** Tema efectivo: «Oscuro» y «Más oscuro» son siempre oscuros; «Según Windows» sigue al sistema. */
 export const resolveDark = (theme: ThemeChoice, systemDark: boolean): boolean =>
   theme === 'sistema' ? systemDark : theme !== 'claro'
+
+export const NOCHE_DESDE_MIN = 22 * 60
+export const NOCHE_HASTA_MIN = 8 * 60
+
+/** De 22:00 a 08:00 cruza la medianoche, así que no alcanza con un solo rango. */
+export function enSilencioNocturno(minutosDelDia: number): boolean {
+  return minutosDelDia >= NOCHE_DESDE_MIN || minutosDelDia < NOCHE_HASTA_MIN
+}
+
+/** «No molestar de noche» silencia exactamente lo mismo que «No molestar»: sonidos y avisos, sin excepciones. */
+export function avisosSilenciados(s: { noMolestar: boolean; noMolestarNoche: boolean }, minutosDelDia: number): boolean {
+  return s.noMolestar || (s.noMolestarNoche && enSilencioNocturno(minutosDelDia))
+}
+
+export function minutosDelReloj(d: Date): number {
+  return d.getHours() * 60 + d.getMinutes()
+}

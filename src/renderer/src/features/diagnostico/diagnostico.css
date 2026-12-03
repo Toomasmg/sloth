@@ -1,0 +1,24 @@
+.f-diag-lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin: 0;
+}
+.f-diag-lista > div {
+  display: flex;
+  gap: var(--s-3);
+}
+.f-diag-lista dt {
+  flex: none;
+  width: 84px;
+  color: var(--text-3);
+}
+.f-diag-lista dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.f-diag-nota {
+  margin: var(--s-3) 0 0;
+  color: var(--text-3);
+}

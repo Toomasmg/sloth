@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use sloth_core::git_run::{Ejecutor, OpcionesRun, ProcesoEjecutor, Programa};
 use sloth_core::perfiles_actividad::leer_actividad;
 use sloth_core::perfiles_core::{id_perfil_valido, nombre_libre, IndicePerfiles, NOMBRE_INICIAL};
-use sloth_core::perfiles_fs::{borrar_perfil_fs, crear_perfil_fs, guardar_foto, guardar_gh_login, leer_foto_data_url, leer_indice_vigente, preparar_cambio_fs, renombrar_perfil_fs, rutas_perfiles, tiene_foto};
+use sloth_core::perfiles_fs::{borrar_perfil_fs, crear_perfil_fs, guardar_color, guardar_foto, guardar_gh_login, leer_foto_data_url, leer_indice_vigente, preparar_cambio_fs, renombrar_perfil_fs, rutas_perfiles, tiene_foto};
 use sloth_core::perfiles_github::{leer_foto_con_tope, parsear_usuario_gh, url_avatar_con_tamano};
 use std::collections::HashSet;
 use std::path::Path;
@@ -159,6 +159,19 @@ impl Perfiles {
     pub fn renombrar(&self, n: &Nucleo, id: &Value, nombre: &Value) -> Result<Value, String> {
         let id = self.existente(n, id)?;
         let p = renombrar_perfil_fs(&n.arranque.raiz, &id, nombre.as_str().unwrap_or_default())?;
+        self.cambio(n);
+        Ok(p.a_json())
+    }
+
+    /// `color` es un hex de la paleta o `null` para volver al automático.
+    pub fn colorear(&self, n: &Nucleo, id: &Value, color: &Value) -> Result<Value, String> {
+        let id = self.existente(n, id)?;
+        let color = match color {
+            Value::Null => None,
+            Value::String(c) => Some(c.as_str()),
+            _ => return Err("Ese color no está en la lista.".into()),
+        };
+        let p = guardar_color(&n.arranque.raiz, &id, color)?;
         self.cambio(n);
         Ok(p.a_json())
     }

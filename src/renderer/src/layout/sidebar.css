@@ -7,6 +7,22 @@
   min-width: 0;
   background: var(--surface);
   box-shadow: inset -1px 0 0 var(--divider);
+  position: relative;
+  isolation: isolate;
+}
+/* Perezoso del board: fijo abajo, la lista pasa por encima. */
+.sl-side-mark {
+  position: absolute;
+  left: 20px; /* lint-css-ok: hueco de 296 en el panel de 336 */
+  right: 20px; /* lint-css-ok: idem */
+  bottom: 84px; /* lint-css-ok: medida del board */
+  width: 296px; /* lint-css-ok: medida del board */
+  max-width: calc(100% - 40px);
+  height: auto;
+  margin: 0 auto;
+  opacity: var(--watermark-op);
+  pointer-events: none;
+  z-index: -1; /* lint-css-ok: bajo el contenido, dentro del isolation del panel */
 }
 /* Siempre de 40 px: el título y el filtro se turnan el mismo lugar, así que abrir el filtro no mueve nada. */
 .sl-side-head {
@@ -14,8 +30,9 @@
   display: flex;
   align-items: center;
   gap: var(--s-1);
+  box-sizing: content-box;
   height: var(--h-lg);
-  padding: 0 var(--s-2) 0 var(--s-3);
+  padding: var(--s-5) var(--s-4) var(--s-1);
 }
 .sl-side-title {
   flex: 1;
@@ -24,16 +41,29 @@
   align-items: baseline;
   gap: var(--s-2);
   margin: 0;
-  font-size: var(--fs-11);
+  font-size: var(--fs-15);
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-3);
+  letter-spacing: -0.005em;
+  color: var(--text);
 }
 .sl-side-count {
-  font-weight: 500;
+  font-family: var(--font-mono);
+  font-size: var(--fs-11);
+  font-weight: 400;
   letter-spacing: 0;
   font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+.sl-side-head .sl-side-search {
+  width: var(--h-lg);
+  height: var(--h-lg);
+  border: 0;
+  border-radius: var(--r-8);
+  color: var(--text-2);
+}
+/* Íconos del panel: el trazo de .ic del board (1,5) en vez del escalón por tamaño. */
+.sl-side svg {
+  stroke-width: 1.5;
 }
 .sl-filter {
   flex: 1;
@@ -64,7 +94,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   container-type: scroll-state;
-  padding: 0 var(--s-2) var(--s-2);
+  padding: 20px var(--s-4) 0; /* lint-css-ok: 20 del board */
 }
 .sl-groups::before,
 .sl-groups::after {
@@ -73,7 +103,7 @@
   position: sticky;
   z-index: var(--z-sticky);
   height: var(--s-4);
-  margin-inline: calc(-1 * var(--s-2));
+  margin-inline: calc(-1 * var(--s-4));
   pointer-events: none;
   opacity: 0;
   transition: opacity var(--t-med) var(--ease);
@@ -118,15 +148,14 @@
   }
 }
 
-/* Cuenta: sección con un degradado de su color (--acc), que también pinta el avatar y la línea del árbol.
+/* Cuenta: tarjeta con un degradado de su color (--acc), que también pinta el avatar y la línea del árbol.
    --bar es ese color para la línea: en tema claro se oscurece para que se note sobre el fondo. */
 .sl-acc {
   --acc: var(--accent);
   --bar: var(--acc);
-  /* Donde empieza el avatar: flecha y márgenes del encabezado. Las filas se alinean con él. */
-  --sl-indent: calc(var(--s-1) * 2 + var(--s-4));
-  --sl-avatar: 44px;
-  padding-bottom: var(--s-2);
+  --sl-avatar: 34px; /* lint-css-ok: más chico que el board, pedido de Tomy */
+  margin: 0 calc(-1 * var(--s-2));
+  padding: 10px var(--s-2) 14px; /* lint-css-ok: medida del board */
   border-radius: var(--r-2xl);
   background: linear-gradient(165deg, color-mix(in srgb, var(--acc) 18%, transparent), transparent 85%);
 }
@@ -134,77 +163,63 @@ html[data-theme='light'] .sl-acc {
   --bar: color-mix(in srgb, var(--acc) 55%, var(--text));
 }
 .sl-acc + .sl-acc {
-  margin-top: var(--s-3);
+  margin-top: var(--s-4);
 }
-/* El contenedor permite que el plan se acomode según el ancho real del panel, no el de la ventana. */
+/* El contenedor deja decidir según el ancho real del panel, no el de la ventana. */
 .sl-acc-head {
   display: flex;
   align-items: center;
-  min-height: calc(var(--sl-avatar) + var(--s-3));
+  gap: var(--s-3);
   container: sl-acc-head / inline-size;
 }
 .sl-acc-toggle {
   flex: 1;
   min-width: 0;
-  align-self: stretch;
   display: flex;
   align-items: center;
-  gap: var(--s-1);
-  padding: 2px var(--s-1);
+  gap: var(--s-3);
+  padding: 0;
   border: 0;
-  border-radius: var(--r-md);
+  border-radius: var(--r-lg);
   background: transparent;
   color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.sl-acc-toggle:hover {
-  background: var(--hover);
-}
 .sl-acc-toggle.is-static {
   cursor: default;
   color: var(--text-2);
-  padding-left: var(--sl-indent);
-}
-.sl-acc-toggle.is-static:hover {
-  background: transparent;
 }
 .sl-acc-toggle:focus-visible {
   outline: 2px solid var(--focus);
-  outline-offset: -2px;
+  outline-offset: 2px;
 }
-/* Sin esto no se vería que el grupo se pliega: la flecha apunta a la derecha cuando está plegado. */
+/* Sin esto no se vería que el grupo se pliega: el chevron apunta a la derecha cuando está plegado. */
 .sl-acc-chev {
   flex: none;
-  width: var(--s-4);
-  color: var(--text-3);
+  /* El board lo pone en un botón de 32 de ancho con el ícono de 18 al medio: 7 de aire a cada lado. */
+  margin: 0 7px; /* lint-css-ok: medida del board */
+  color: var(--text-2);
   transition: transform var(--t-fast) var(--ease);
 }
 .sl-acc-toggle[aria-expanded='false'] .sl-acc-chev {
   transform: rotate(-90deg);
 }
-.sl-acc-toggle:hover .sl-acc-chev {
-  color: var(--text-2);
-}
 .sl-avatar {
   position: relative;
   width: var(--sl-avatar);
   height: var(--sl-avatar);
-  margin-right: var(--s-2);
   flex: none;
   display: grid;
   place-items: center;
-  border-radius: var(--r-xl);
-  font-size: var(--fs-18);
+  border-radius: var(--r-9);
+  font-size: var(--fs-15);
   font-weight: 700;
-  color: var(--on-accent);
+  color: var(--accent-fg);
   background: var(--acc);
 }
-.sl-acc-toggle[aria-expanded='false'] .sl-avatar {
-  opacity: 0.7;
-}
-/* Sin sesión se ve también cuando la píldora no entra: un punto ámbar en la esquina del avatar. */
+/* Sin sesión se ve también cuando el texto no entra: un punto ámbar en la esquina del avatar. */
 .sl-avatar.is-off::after {
   content: '';
   position: absolute;
@@ -216,83 +231,67 @@ html[data-theme='light'] .sl-acc {
   background: var(--waiting);
   box-shadow: 0 0 0 2px var(--surface);
 }
-/* Nombre y plan: si el plan no entra al lado del nombre completo, baja a una segunda línea chica en vez
-   de cortar el nombre o desaparecer. Con «Sin sesión» (estado accionable) pasa al revés: la pastilla nunca
-   baja ni se esconde y es el nombre el que se trunca. */
 .sl-acc-id {
   flex: 1;
   min-width: 0;
   display: flex;
-  flex-wrap: wrap;
-  align-content: center;
-  gap: 2px var(--s-2);
+  flex-direction: column;
   overflow: hidden;
-  line-height: 20px;
-}
-.sl-acc-id .sl-acc-plan {
-  align-self: center;
-  padding: 0;
-  box-shadow: none;
-  color: color-mix(in srgb, var(--bar) 80%, var(--text));
-  background: transparent;
-}
-.sl-acc-id.is-off {
-  flex-wrap: nowrap;
-  align-items: center;
-}
-/* Solo se ve cuando el panel es tan angosto que la pastilla no entra: queda el punto, igual que en el avatar. */
-.sl-acc-id.is-off::before {
-  content: '';
-  display: none;
-  flex: none;
-  width: var(--s-2);
-  height: var(--s-2);
-  margin-right: var(--s-1);
-  border-radius: var(--r-full);
-  background: var(--waiting);
-}
-/* El cupo baja siempre a su propia línea: ocupa todo el ancho del bloque de nombre y plan. */
-.sl-acc-cupo {
-  flex: 1 1 100%;
-  line-height: 14px;
-  margin-top: var(--s-1);
 }
 .sl-acc-name {
-  flex: 0 1 auto;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-14);
+  font-weight: 650;
+  letter-spacing: -0.005em;
+}
+/* Categoría, punto y plan: una sola línea. Si el plan no entra entero pasa a una segunda línea que queda oculta, así nunca se ve «T…»: el nombre y la categoría tienen prioridad. */
+.sl-acc-meta {
+  display: flex;
+  flex-wrap: wrap;
+  max-height: 1lh;
+  overflow: hidden;
+  align-items: center;
+  gap: 6px; /* lint-css-ok: medida del board */
+  min-width: 0;
+  margin-top: 2px; /* lint-css-ok: medida del board */
+  white-space: nowrap;
+}
+.sl-acc-cat {
+  flex: none;
+  font-size: var(--fs-10);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--bar);
+}
+.sl-acc-dot {
+  flex: none;
+  width: 3px; /* lint-css-ok: punto del board */
+  height: 3px; /* lint-css-ok: punto del board */
+  border-radius: var(--r-full);
+  background: var(--dot-sep);
+}
+.sl-acc-plan {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--fs-13);
-  font-weight: 600;
+  font-size: var(--fs-11);
+  color: var(--text-2);
 }
-.sl-acc-plan,
 .sl-acc-warn {
   flex: none;
-  align-self: center;
-  height: var(--s-4);
   padding: 0 var(--s-2);
   border-radius: var(--r-full);
   font-size: var(--fs-11);
   font-weight: 600;
   line-height: var(--s-4);
-  white-space: nowrap;
-}
-.sl-acc-plan {
-  color: var(--text-2);
-  box-shadow: inset 0 0 0 1px var(--divider-strong);
-}
-.sl-acc-plan.is-team {
-  color: var(--team);
-  background: var(--team-soft);
-  box-shadow: none;
-}
-.sl-acc-warn {
   color: var(--waiting);
   background: var(--waiting-soft);
 }
-/* Resumen de la cuenta: queda a la vista también plegada. Íconos y números, nunca solo color. */
+/* Resumen de la cuenta plegada: abierta, las filas ya dicen el estado. Íconos y números, nunca solo color. */
 .sl-acc-sum {
   flex: none;
   display: flex;
@@ -313,174 +312,198 @@ html[data-theme='light'] .sl-acc {
 .sl-acc-stat.is-working {
   color: var(--working);
 }
-/* Con el panel angosto se saca el avatar y se aprieta el resumen: el nombre y el resumen son lo que no puede faltar.
-   En densidad cómoda los márgenes son más grandes y el avatar se va un poco antes. */
-@container sl-acc-head (max-width: 216px) {
-  .sl-avatar,
+/* Categoría y plan van primero: sin lugar para la píldora, avisa el punto ámbar del avatar. */
+@container sl-acc-head (max-width: 330px) {
   .sl-acc-warn {
     display: none;
   }
-  .sl-acc-id.is-off::before {
-    display: block;
-  }
-  .sl-acc-sum {
-    gap: var(--s-1);
-  }
-  .sl-acc-toggle {
-    padding-inline: 0 var(--s-1);
-    gap: 2px;
-  }
-  .sl-acc-chev {
-    width: 14px;
-  }
 }
-@container sl-acc-head (max-width: 252px) {
-  html[data-density='comfortable'] .sl-avatar {
+/* Con el panel angosto se saca el avatar: el nombre, el plan y los botones son lo que no puede faltar. */
+@container sl-acc-head (max-width: 236px) {
+  .sl-avatar {
     display: none;
   }
+  .sl-acc-toggle {
+    gap: var(--s-2);
+  }
 }
-/* «+» de la cuenta: siempre a la vista pero tenue (los íconos de color atenuado no pierden contraste); pleno al pasar o con foco. */
 .sl-acc-head .sl-acc-add {
-  width: var(--h-xs);
-  height: var(--h-xs);
-  color: var(--text-3);
+  width: var(--h-md);
+  height: var(--h-md);
+  border: 1px solid var(--ln-10);
+  border-radius: var(--r-lg);
+  background: var(--open-bg);
+  color: var(--silver);
 }
-.sl-acc-head:hover .sl-acc-add,
-.sl-acc-head .sl-acc-add:hover,
-.sl-acc-head:focus-within .sl-acc-add {
-  color: var(--text);
+.sl-acc-head .sl-acc-add:hover:not(:disabled) {
+  background: var(--hv-10);
+  color: var(--text-hi);
+}
+.sl-acc-head .sl-acc-add:active:not(:disabled) {
+  background: var(--hv-16);
+}
+/* Cupo sin tope: el medidor de texto, alineado con el nombre como la barra. */
+.sl-acc > .sl-acc-cupo {
+  margin: 14px 0 0 46px; /* lint-css-ok: 34 del avatar más 12 de hueco */
 }
 .sl-acc-empty {
-  margin: 0;
-  padding: var(--s-1) var(--s-2) var(--s-2) calc(var(--sl-indent) + 20px + var(--s-2));
+  margin: var(--s-4) 0 0 56px; /* lint-css-ok: alineado con el nombre */
   font-size: var(--fs-12);
   color: var(--text-3);
 }
 
+/* Árbol: una guía por espacio (vertical y codo) del color de la cuenta; 22 px es el centro del avatar. */
 .sl-list {
   list-style: none;
-  margin: 0 var(--s-2) 0 calc(var(--sl-indent) + var(--sl-avatar) / 2 - 1px);
+  margin: var(--s-4) 0 0 22px; /* lint-css-ok: centro del avatar */
   padding: 0;
-  border-left: 1.5px solid var(--bar);
-}
-.sl-list .sl-row {
-  padding-left: var(--s-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
 }
 .sl-li {
+  --guia: color-mix(in srgb, var(--bar) 35%, transparent);
   position: relative;
   min-width: 0;
+  padding-left: 30px; /* lint-css-ok: medida del board */
 }
-/* Espacio: una línea de 32 px. Nada cambia de ancho entre estados: la columna del ícono (20 px, alineada
-   con el avatar) y la del estado (16 px) son fijas. La ruta va en el tooltip. */
+.sl-li::before,
+.sl-li::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  pointer-events: none;
+}
+.sl-li::before {
+  top: 0;
+  bottom: 0;
+  border-left: 1.5px solid var(--guia);
+}
+.sl-li:last-child::before {
+  bottom: 50%;
+}
+.sl-li::after {
+  top: 50%;
+  width: 26px; /* lint-css-ok: medida del board */
+  border-top: 1.5px solid var(--guia);
+}
+/* Espacio: 50 px con ícono de estado, nombre con sub-línea y la palabra del estado a la derecha. El borde
+   de 1 px se reserva siempre (transparente) para que la fila no salte al enfocarse. */
 .sl-row {
   position: relative;
   width: 100%;
-  height: var(--h-md);
+  height: 50px; /* lint-css-ok: medida del board */
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: var(--s-2);
-  padding: 0 var(--s-2) 0 var(--sl-indent);
+  gap: 10px; /* lint-css-ok: medida del board */
+  padding: 0 10px 0 var(--s-2); /* lint-css-ok: medida del board */
   border: 0;
-  border-radius: var(--r-md);
+  border-radius: var(--r-9);
   background: transparent;
-  color: var(--text-2);
+  color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 .sl-row:hover {
-  background: var(--hover);
-  color: var(--text);
-}
-/* Abierto: barra con el color de la cuenta y texto pleno. Enfocado: además el fondo. */
-.sl-row::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: var(--s-2);
-  bottom: var(--s-2);
-  width: 2px;
-  border-radius: var(--r-full);
-  background: var(--bar);
-  opacity: 0;
-}
-.sl-row.open {
-  color: var(--text);
-}
-.sl-row.open::before {
-  opacity: 1;
+  background: var(--hv-5);
 }
 .sl-row.focused {
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.sl-row.focused.is-waiting {
+  background: color-mix(in srgb, var(--waiting) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--waiting) 50%, transparent);
+}
+.sl-row.focused.is-working {
+  border: 1px solid color-mix(in srgb, var(--working) 40%, transparent);
+}
+.sl-row.focused:hover {
+  background: var(--hv-waiting);
+}
+.sl-row:active,
+.sl-row.focused:active {
+  background: var(--hv-12);
 }
 .sl-row:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
-/* Ícono del espacio: el emoji, o una muestra de su color (gris si no tiene). Es un cuadradito y no un
-   círculo para no confundirse con el estado de Claude, que va a la derecha y es un círculo: muchos
-   colores de espacio son azules como el de «trabajando». */
-.sl-ico {
-  --ws: var(--text-3);
-  width: 20px;
-  height: var(--s-4);
+.sl-st-ico {
   flex: none;
   display: grid;
   place-items: center;
-  font-size: var(--fs-12);
+  width: var(--s-4);
+  height: var(--s-4);
+  color: var(--text-3);
+}
+.sl-st-ico.is-waiting {
+  color: var(--waiting);
+}
+.sl-st-ico.is-working {
+  color: var(--working);
+}
+.sl-st-ico.is-working svg {
+  animation: sl-giro var(--t-spin) linear infinite;
+}
+.sl-st-ico.is-done {
+  color: var(--done);
+}
+.sl-st-ico.is-danger {
+  color: var(--danger);
+}
+@keyframes sl-giro {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sl-st-ico.is-working svg {
+    animation: none;
+  }
+}
+.sl-emoji {
+  flex: none;
+  font-size: var(--fs-13);
   line-height: 1;
 }
-.sl-ico:not(.has-emoji)::before {
-  content: '';
-  width: var(--s-2);
-  height: var(--s-2);
-  border-radius: calc(var(--r-sm) / 2);
-  background: var(--ws);
-}
-html[data-theme='light'] .sl-ico:not(.has-emoji)::before {
-  background: color-mix(in srgb, var(--ws) 78%, var(--text));
+.sl-center {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 .sl-name {
-  flex: 1 1 auto;
   min-width: 6ch;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: var(--fs-13);
   font-weight: 500;
 }
-/* La rama es lo que distingue a dos espacios del mismo repo. Ocupa solo lo que sobra después del nombre y
-   del ticket (base 0 y sin ancho propio: no les quita lugar), así que se recorta primero, con elipsis, y
-   desaparece entera si queda menos de 64 px. El margen negativo se come el hueco del gap cuando no se ve. */
-.sl-branch {
-  flex: 1000 1 0;
-  min-width: 0;
-  margin-left: calc(var(--s-2) * -1);
-  overflow: hidden;
-  container: sl-branch / inline-size;
+.sl-row.is-idle .sl-name {
+  color: var(--text-idle);
 }
-.sl-branch-in {
-  display: flex;
-  align-items: center;
-  gap: var(--s-1);
-  padding-left: var(--s-2);
-  font-family: var(--font-mono);
-  font-size: var(--fs-11);
-  color: var(--text-3);
-  white-space: nowrap;
+.sl-row.focused .sl-name {
+  font-weight: 600;
+  color: var(--text-hi);
 }
-.sl-branch-in svg {
-  flex: none;
-}
-.sl-branch-text {
+.sl-sub {
+  /* En el board la sub-línea es texto en línea dentro de la caja de 13 px del nombre: queda 2,4 px más abajo. */
+  margin-top: 2.4px; /* lint-css-ok: medida del board */
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-10-5);
+  color: var(--text-3);
 }
-@container sl-branch (max-width: 63px) {
-  .sl-branch-in {
-    display: none;
-  }
+.sl-sub.is-mono {
+  font-family: var(--font-mono);
+}
+.sl-row.is-waiting .sl-sub {
+  color: var(--waiting-text);
 }
 /* El ticket se recorta antes de comerse el nombre. */
 .sl-row .ui-tag {
@@ -496,25 +519,39 @@ html[data-theme='light'] .sl-ico:not(.has-emoji)::before {
   box-shadow: inset 0 0 0 1px var(--divider-strong);
   color: var(--text-3);
 }
-/* Columna fija del estado: ocupa lugar aunque esté vacía, así el ticket no baila cuando Claude cambia de estado. */
-.sl-glyph {
-  position: relative;
+.sl-state {
   flex: none;
-  width: var(--s-4);
-  height: var(--s-4);
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  font-size: var(--fs-11);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.sl-state.is-working {
+  font-weight: 500;
+  color: var(--working);
+}
+.sl-state.is-done {
+  color: var(--done);
+}
+.sl-state.is-danger {
+  color: var(--danger);
+}
+.sl-state.is-pill {
+  padding: 1px var(--s-2); /* lint-css-ok: medida del board */
+  border-radius: var(--r-full);
+  font-size: var(--fs-10-5);
+  font-weight: 700;
+  color: var(--on-waiting);
+  background: var(--waiting);
 }
 .sl-perm-n {
   min-width: var(--s-4);
-  height: var(--s-4);
   padding: 0 var(--s-1);
   border-radius: var(--r-full);
-  background: var(--waiting);
-  color: var(--bg);
-  font-size: var(--fs-11);
-  font-weight: 700;
-  line-height: var(--s-4);
+  background: var(--on-waiting);
+  color: var(--waiting);
   text-align: center;
 }
 .sl-hint {

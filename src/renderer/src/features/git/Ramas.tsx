@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useUi } from '../host'
 import { BranchIcon, SearchIcon } from '../../icons/SlothIcons'
 import { ArrowDownGlyph, ArrowUpGlyph, CheckGlyph, SpinGlyph } from './glyphs'
 import { errText, plural, type BranchesRes, type GitShared, type StashRes, type StatusRes, type SyncRes } from './util'
 import { Button, Select } from '../../ui'
-import { filtrarRamas, RAMAS_DE_A, UMBRAL_BUSCADOR } from './ramas-filtro'
+import { filtrarRamas, RAMAS_DE_A, soloConPr, UMBRAL_BUSCADOR } from './ramas-filtro'
+import { openRamas } from '../worktrees/store'
+import type { PrsSnapshot } from '../../../../shared/prs'
 
 interface Props {
   g: GitShared
@@ -29,6 +31,17 @@ export function Ramas({ g, st, sync, stash, branches, onGoCambios }: Props): Rea
   const [brErr, setBrErr] = useState('')
   const [q, setQ] = useState('')
   const [cuantas, setCuantas] = useState(RAMAS_DE_A)
+  const [ver, setVer] = useState<'todas' | 'pr'>('todas')
+  const [prs, setPrs] = useState<PrsSnapshot | null>(null)
+  const uiRef = useRef(ui)
+  uiRef.current = ui
+
+  useEffect(() => {
+    const { invoke, on } = uiRef.current
+    const off = on('feat:prs:updated', (s: PrsSnapshot) => setPrs(s))
+    invoke<PrsSnapshot>('feat:prs:list').then(setPrs, () => setPrs(null))
+    return off
+  }, [])
 
   const ahead = sync?.ahead ?? 0
   const behind = sync?.behind ?? 0
@@ -37,8 +50,16 @@ export function Ramas({ g, st, sync, stash, branches, onGoCambios }: Props): Rea
   const todasLasOtras = locals.filter((b) => !b.current)
   const todasLasRemotas = branches?.remote ?? []
   const conBuscador = todasLasOtras.length + todasLasRemotas.length > UMBRAL_BUSCADOR
-  const others = useMemo(() => filtrarRamas((branches?.local ?? []).filter((b) => !b.current), q), [branches, q])
-  const remotasFiltradas = useMemo(() => filtrarRamas(branches?.remote ?? [], q), [branches, q])
+  const conPr = Boolean(prs && !prs.problem)
+  const soloPr = ver === 'pr' && conPr
+  const others = useMemo(() => {
+    const l = filtrarRamas((branches?.local ?? []).filter((b) => !b.current), q)
+    return soloPr && prs ? soloConPr(l, prs.repos) : l
+  }, [branches, q, soloPr, prs])
+  const remotasFiltradas = useMemo(() => {
+    const l = filtrarRamas(branches?.remote ?? [], q)
+    return soloPr && prs ? soloConPr(l, prs.repos) : l
+  }, [branches, q, soloPr, prs])
   const remotes = remotasFiltradas.slice(0, cuantas)
   const faltan = remotasFiltradas.length - remotes.length
   const buscar = (v: string): void => {
@@ -235,6 +256,22 @@ export function Ramas({ g, st, sync, stash, branches, onGoCambios }: Props): Rea
         </div>
       </section>
 
+      <div className="g-hist-top">
+        {conPr && (
+          <div className="g-seg" role="group" aria-label="Qué ramas ver">
+            <button type="button" aria-pressed={ver === 'todas'} onClick={() => setVer('todas')}>
+              Todas
+            </button>
+            <button type="button" aria-pressed={ver === 'pr'} onClick={() => setVer('pr')}>
+              Con PR
+            </button>
+          </div>
+        )}
+        <Button look="git" onClick={() => openRamas('limpiar', ui.workspaces.find((w) => w.id === g.wsId)?.repoPath ?? null, g.wsId)} title="Borra las ramas ya mergeadas o borradas en origin que no tienen espacio ni cambios">
+          Limpiar mergeadas
+        </Button>
+      </div>
+
       {conBuscador && (
         <div className="g-hist-top">
           <label className="g-search">
@@ -287,10 +324,10 @@ export function Ramas({ g, st, sync, stash, branches, onGoCambios }: Props): Rea
                   type="button"
                   look="git"
                   onClick={() => goBranch(r.name, true)}
-                  aria-label={`Cambiar a origin/${r.name}`}
+                  aria-label={`${r.hasLocal ? 'Cambiar' : 'Traer y cambiar'} a origin/${r.name}`}
                   disabled={bsy || isCur}
                 >
-                  Cambiar
+                  {r.hasLocal ? 'Cambiar' : 'Traer y cambiar'}
                 </Button>
               </div>
             )

@@ -1,11 +1,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  ACCENTS,
   ACCOUNT_PALETTE,
   applyPatch,
   canonicalCombo,
   cloneSettings,
   DEFAULT_SETTINGS,
+  avisosSilenciados,
+  enSilencioNocturno,
+  minutosDelReloj,
   MAX_ACCOUNT_COLORS,
   MAX_PLAN,
   MAX_SHORTCUTS,
@@ -55,6 +59,26 @@ test('normalize limita la cantidad de colores y planes', () => {
   assert.equal(Object.keys(s.accountPlans).length, MAX_ACCOUNT_COLORS)
 })
 
+test('applyPatch: categoría TRABAJO o PERSONAL, vacío o null la quita, otra cosa se rechaza', () => {
+  assert.equal(applyPatch(D, { accountCategorias: { a1: 'TRABAJO' } }).accountCategorias.a1, 'TRABAJO')
+  const con = applyPatch(D, { accountCategorias: { a1: 'PERSONAL' } })
+  assert.deepEqual(applyPatch(con, { accountCategorias: { a1: null } }).accountCategorias, {})
+  assert.deepEqual(applyPatch(con, { accountCategorias: { a1: '' } }).accountCategorias, {})
+  for (const x of ['trabajo', 'OTRA', 3, {}]) assert.throws(() => applyPatch(D, { accountCategorias: { a1: x } }), /TRABAJO o PERSONAL/)
+  assert.throws(() => applyPatch(D, { accountCategorias: { 'a b': 'TRABAJO' } }), /Id/)
+  assert.throws(() => applyPatch(D, { accountCategorias: { a1: 'TRABAJO' } }, { accountExists: () => false }), /no existe/)
+})
+
+test('normalize: un settings.json viejo sin accountCategorias carga con {}, y valores inválidos se descartan', () => {
+  assert.deepEqual(normalize({ theme: 'claro' }).accountCategorias, {})
+  assert.deepEqual(normalize({ accountCategorias: { a: 'TRABAJO', b: 'x', c: 4 } }).accountCategorias, { a: 'TRABAJO' })
+})
+
+test('resetSection cuentas vacía también las categorías', () => {
+  const s = applyPatch(D, { accountCategorias: { a1: 'TRABAJO' } })
+  assert.deepEqual(resetSection(s, 'cuentas').accountCategorias, {})
+})
+
 test('normalize canoniza atajos y descarta los inválidos', () => {
   const s = normalize({ shortcuts: { palette: 'ctrl shift k', new: 'K', help: null } })
   assert.deepEqual(s.shortcuts, { palette: 'Ctrl Shift K' })
@@ -86,15 +110,20 @@ test('applyPatch no muta el original y no aplica nada a medias', () => {
 })
 
 test('applyPatch valida enteros en rango', () => {
-  assert.equal(applyPatch(D, { uiFontSize: 12 }).uiFontSize, 12)
-  assert.equal(applyPatch(D, { uiFontSize: 16 }).uiFontSize, 16)
-  for (const v of [11, 17, 13.5, '13', NaN, Infinity, null]) assert.throws(() => applyPatch(D, { uiFontSize: v }))
+  assert.equal(applyPatch(D, { uiFontSize: 10 }).uiFontSize, 10)
+  assert.equal(applyPatch(D, { uiFontSize: 20 }).uiFontSize, 20)
+  for (const v of [9, 21, 13.5, '13', NaN, Infinity, null]) assert.throws(() => applyPatch(D, { uiFontSize: v }))
   assert.throws(() => applyPatch(D, { terminal: { fontSize: 10 } }))
   assert.throws(() => applyPatch(D, { terminal: { scrollback: 999 } }))
   assert.equal(applyPatch(D, { terminal: { scrollback: 20000 } }).terminal.scrollback, 20000)
 })
 
 test('applyPatch valida listas cerradas y booleanos', () => {
+  assert.equal(D.relevoCupo, true)
+  assert.equal(applyPatch(D, { relevoCupo: false }).relevoCupo, false)
+  assert.throws(() => applyPatch(D, { relevoCupo: 'no' }), /Pasar la sesión/)
+  assert.equal(normalize({ theme: 'claro' }).relevoCupo, true)
+  assert.equal(resetSection(applyPatch(D, { relevoCupo: false }), 'cuentas').relevoCupo, true)
   assert.throws(() => applyPatch(D, { theme: 'rojo' }))
   assert.throws(() => applyPatch(D, { editor: 3 }))
   assert.throws(() => applyPatch(D, { sounds: 'si' }))
@@ -268,4 +297,163 @@ test('dictadoPreciso: apagado por defecto, se prende con un patch y sobrevive a 
   assert.equal(normalize(JSON.parse(JSON.stringify(s))).terminal.dictadoPreciso, true)
   assert.equal(normalize({ terminal: { fontSize: 14 } }).terminal.dictadoPreciso, false)
   assert.throws(() => applyPatch(DEFAULT_SETTINGS, { terminal: { dictadoPreciso: 'sí' } }))
+})
+
+test('ui y paleta de terminal traen sus defectos', () => {
+  assert.deepEqual(DEFAULT_SETTINGS.ui, {
+    reduceMotion: false,
+    workingAnim: true,
+    contrast: 'normal',
+    intensity: 'normal',
+    corners: 'suaves',
+    uiFont: 'inter',
+    listWidth: 336,
+    labels: true,
+    watermark: true,
+    chips: 'texto',
+    branch: true
+  })
+  assert.equal(DEFAULT_SETTINGS.terminal.palette, 'sloth')
+  assert.equal(DEFAULT_SETTINGS.terminal.copyOnSelect, false)
+})
+
+test('applyPatch: ui fusiona campo por campo', () => {
+  const s = applyPatch(D, { ui: { corners: 'redondas' } })
+  assert.deepEqual(s.ui, { ...D.ui, corners: 'redondas' })
+  const t = applyPatch(s, { ui: { listWidth: 440, chips: 'numeros', reduceMotion: true } })
+  assert.deepEqual([t.ui.corners, t.ui.listWidth, t.ui.chips, t.ui.reduceMotion], ['redondas', 440, 'numeros', true])
+})
+
+test('applyPatch rechaza ui y terminal nuevos fuera de lista o de rango, sin mutar', () => {
+  const antes = JSON.stringify(D)
+  const malos: unknown[] = [
+    { ui: { contrast: 'x' } },
+    { ui: { contrast: 'suave' } },
+    { ui: { intensity: 1 } },
+    { ui: { uiFont: 'Comic Sans' } },
+    { ui: { chips: true } },
+    { ui: { listWidth: 279 } },
+    { ui: { listWidth: 441 } },
+    { ui: { listWidth: 300.5 } },
+    { ui: { listWidth: '300' } },
+    { ui: { labels: 'sí' } },
+    { ui: { foo: 1 } },
+    { ui: 1 },
+    { ui: [] },
+    { terminal: { palette: 'x' } },
+    { terminal: { copyOnSelect: 'sí' } },
+    { ui: { corners: 'redondas', listWidth: 100 } }
+  ]
+  for (const p of malos) assert.throws(() => applyPatch(D, p), JSON.stringify(p))
+  assert.throws(() => applyPatch(D, { ui: { foo: 1 } }), /ui\.foo/)
+  assert.throws(() => applyPatch(D, { ui: { listWidth: 100 } }), /280/)
+  assert.equal(JSON.stringify(D), antes)
+})
+
+test('el acento hielo es válido', () => {
+  assert.equal(applyPatch(D, { accent: 'hielo' }).accent, 'hielo')
+  assert.ok(ACCENTS.includes('hielo'))
+  assert.throws(() => applyPatch(D, { accent: 'rosa' }))
+})
+
+test('terminal acepta paleta y copiar al seleccionar', () => {
+  const s = applyPatch(D, { terminal: { palette: 'contraste', copyOnSelect: true } })
+  assert.deepEqual([s.terminal.palette, s.terminal.copyOnSelect, s.terminal.fontSize], ['contraste', true, D.terminal.fontSize])
+})
+
+test('normalize: un archivo viejo sin ui completa los defectos y conserva lo válido', () => {
+  const s = normalize({ version: 1, theme: 'claro', accent: 'lila', terminal: { fontSize: 14, shell: 'Git Bash' }, notify: { done: false } })
+  assert.deepEqual(s.ui, D.ui)
+  assert.equal(s.terminal.palette, 'sloth')
+  assert.equal(s.terminal.copyOnSelect, false)
+  assert.deepEqual([s.theme, s.accent, s.terminal.fontSize, s.notify.done], ['claro', 'lila', 14, false])
+})
+
+test('normalize: ui descarta solo el campo inválido', () => {
+  const s = normalize({ ui: { corners: 'redondas', contrast: 'x', listWidth: 9999, branch: false, futura: 1 }, terminal: { palette: 'clasica', copyOnSelect: 3 } })
+  assert.deepEqual([s.ui.corners, s.ui.contrast, s.ui.listWidth, s.ui.branch], ['redondas', 'normal', 336, false])
+  assert.ok(!('futura' in s.ui))
+  assert.deepEqual([s.terminal.palette, s.terminal.copyOnSelect], ['clasica', false])
+})
+
+test('resetSection: apariencia vuelve ui a sus defectos y terminal restaura la paleta', () => {
+  const s = applyPatch(D, { ui: { corners: 'redondas', reduceMotion: true }, terminal: { palette: 'clasica' }, accent: 'hielo' })
+  const a = resetSection(s, 'apariencia')
+  assert.deepEqual(a.ui, D.ui)
+  assert.equal(a.accent, 'cielo')
+  assert.equal(a.terminal.palette, 'clasica')
+  assert.equal(resetSection(s, 'terminal').terminal.palette, 'sloth')
+})
+
+test('avisos nuevos: volumen 100 y noche apagada por defecto', () => {
+  assert.equal(D.notify.volume, 100)
+  assert.equal(D.noMolestarNoche, false)
+})
+
+test('volumen: acepta 0 y 100 enteros y rechaza el resto', () => {
+  for (const n of [0, 50, 100]) assert.equal(applyPatch(D, { notify: { volume: n } }).notify.volume, n)
+  for (const x of [-1, 101, 50.5, '70', null]) assert.throws(() => applyPatch(D, { notify: { volume: x } }), /volumen/)
+})
+
+test('volumen: se fusiona sin pisar los otros avisos', () => {
+  const s = applyPatch(D, { notify: { done: false, perm: false } })
+  const t = applyPatch(s, { notify: { volume: 20 } })
+  assert.deepEqual([t.notify.volume, t.notify.done, t.notify.perm], [20, false, false])
+})
+
+test('noMolestarNoche: booleano estricto', () => {
+  assert.equal(applyPatch(D, { noMolestarNoche: true }).noMolestarNoche, true)
+  for (const x of ['true', 1, null]) assert.throws(() => applyPatch(D, { noMolestarNoche: x }), /No molestar de noche/)
+})
+
+test('normalize: un archivo viejo sin las claves nuevas queda con volumen 100 y noche apagada', () => {
+  const s = normalize({ version: 1, sounds: true, notify: { done: false, perm: true, team: true, soundIn: true, soundOut: true } })
+  assert.deepEqual([s.notify.volume, s.notify.done, s.noMolestarNoche], [100, false, false])
+  const c = normalize({ noMolestarNoche: true, notify: { volume: 30 } })
+  assert.deepEqual([c.noMolestarNoche, c.notify.volume], [true, 30])
+  assert.equal(normalize({ notify: { volume: 500 } }).notify.volume, 100)
+})
+
+test('resetSection: notif vuelve el volumen y la noche', () => {
+  const s = applyPatch(D, { noMolestarNoche: true, notify: { volume: 5 } })
+  assert.deepEqual(resetSection(s, 'notif'), D)
+})
+
+test('avisosSilenciados: la noche silencia igual que «No molestar» y solo en su tramo', () => {
+  const noche = { noMolestar: false, noMolestarNoche: true }
+  assert.equal(avisosSilenciados(noche, 23 * 60), true)
+  assert.equal(avisosSilenciados(noche, 12 * 60), false)
+  assert.equal(avisosSilenciados({ noMolestar: false, noMolestarNoche: false }, 23 * 60), false)
+  assert.equal(avisosSilenciados({ noMolestar: true, noMolestarNoche: false }, 12 * 60), true)
+})
+
+test('minutosDelReloj usa la hora local', () => {
+  assert.equal(minutosDelReloj(new Date(2026, 0, 1, 23, 5)), 23 * 60 + 5)
+})
+
+test('enSilencioNocturno: de 22:00 a 08:00 cruzando la medianoche', () => {
+  const hm = (h: number, m: number): number => h * 60 + m
+  assert.deepEqual(
+    [hm(21, 59), hm(22, 0), hm(23, 59), 0, hm(7, 59), hm(8, 0), hm(12, 0)].map(enSilencioNocturno),
+    [false, true, true, true, true, false, false]
+  )
+})
+
+test('installOnQuit: arranca apagado y es booleano estricto', () => {
+  assert.equal(D.installOnQuit, false)
+  for (const b of [true, false]) assert.equal(applyPatch(D, { installOnQuit: b }).installOnQuit, b)
+  for (const x of ['sí', 1, 0, 'true', null]) assert.throws(() => applyPatch(D, { installOnQuit: x }), /Instalar al cerrar/)
+})
+
+test('normalize: un archivo v1 sin installOnQuit queda apagado y conserva el resto', () => {
+  const s = normalize({ version: 1, updateChannel: 'beta' })
+  assert.deepEqual([s.installOnQuit, s.updateChannel], [false, 'beta'])
+  assert.equal(normalize({ installOnQuit: true }).installOnQuit, true)
+  assert.equal(normalize({ installOnQuit: 'sí' }).installOnQuit, false)
+})
+
+test('resetSection: updates apaga installOnQuit y vuelve el canal', () => {
+  const s = applyPatch(D, { installOnQuit: true, updateChannel: 'beta', theme: 'claro' })
+  const r = resetSection(s, 'updates')
+  assert.deepEqual([r.installOnQuit, r.updateChannel, r.theme], [false, 'estable', 'claro'])
 })

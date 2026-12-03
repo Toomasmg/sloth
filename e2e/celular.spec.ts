@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { test, expect, carpetaDeDatos } from './sloth'
 import { elegirIp } from './celu/red'
 import { abrirRespuesta, derivarClaves, sellarPedido } from './celu/sello'
-import { emparejar } from './celular-celu'
+import { abrirMas, emparejar } from './celular-celu'
 
 test.use({ seed: { workspaces: [{ id: 'ws-web', name: 'web', open: true }] } })
 
@@ -23,6 +23,7 @@ test('Celular: prende el servidor del Wi-Fi, muestra el QR y la API solo habla c
   await expect(panel).toBeVisible()
   await expect(panel.getByText('Apagado: nada se abre en la red')).toBeVisible()
 
+  await abrirMas(panel)
   const puerto = panel.getByLabel('Puerto')
   await puerto.fill('47388')
   await panel.getByRole('button', { name: 'Guardar' }).first().click()
@@ -64,15 +65,18 @@ test('Celular: prende el servidor del Wi-Fi, muestra el QR y la API solo habla c
   await page.screenshot({ path: test.info().outputPath('barra-con-celu.png'), clip: { x: 0, y: 0, width: page.viewportSize()?.width ?? 1280, height: 60 } })
   await chip.click()
   await expect(panel).toBeVisible()
+  await abrirMas(panel)
 
   expect((await llamar('/api/permiso', celu, { id: 'x', decision: 'allow' })).status).toBe(403)
 
   // Con nivel «Ver», el celu no ve la terminal aunque esté prendida en la PC.
-  await panel.getByRole('switch', { name: 'Abrir las terminales desde el celu' }).click()
+  await panel.getByRole('radio', { name: 'Con terminal', exact: true }).click()
+  await expect(panel.getByRole('radio', { name: 'Con terminal', exact: true })).toHaveAttribute('aria-checked', 'true')
   expect(((await llamar('/api/estado', celu)).datos as { terminal: boolean }).terminal).toBe(true)
   await panel.getByRole('combobox', { name: /^Qué puede hacer/ }).selectOption('ver')
   await expect.poll(async () => ((await llamar('/api/estado', celu)).datos as { terminal: boolean }).terminal).toBe(false)
   expect((await llamar('/api/terminal', celu, { id: 'ws-web', desde: -1 })).status).toBe(403)
+  expect((await llamar('/api/permiso', celu, { id: 'x', decision: 'allow' })).status).toBe(403)
 
   // Sacarlo lo deja afuera en el acto; otro celu emparejado sigue.
   const otro = await emparejar(panel, base, viejo)
@@ -93,5 +97,5 @@ test('Celular: prende el servidor del Wi-Fi, muestra el QR y la API solo habla c
 
   await page.keyboard.press('Escape')
   await expect(panel).toBeHidden()
-  await expect(page.getByRole('button', { name: /^Celular: / }), 'apagado, el chip se va').toBeHidden()
+  await expect(page.getByRole('button', { name: /^Celular: apagado/ }), 'apagado, el botón queda y lo dice').toBeVisible()
 })

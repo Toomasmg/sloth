@@ -27,6 +27,8 @@ import { comboLabel, isCapturingShortcut, keyTokenOf, matchShortcut } from './sh
 import type { ShortcutId } from '../../shared/settings-model'
 import { GlobalSlot, PaneBannerSlot, PaneHeaderSlot, TitlebarOnly } from './features/slots'
 import { openPermissionReview } from './features/permissions/store'
+import { openDrawer } from './features/git/store'
+import { PanePermisoAcciones } from './layout/PanePermisoAcciones'
 import { toolLabel } from './features/permissions/cajon-core'
 import { PaletteBar } from './features/palette'
 import { TerminalView } from './TerminalView'
@@ -35,7 +37,8 @@ import { ConfirmDialog, type ConfirmRequest } from './ConfirmDialog'
 import { EmptyState } from './EmptyState'
 import { FirstRun } from './features/onboarding/FirstRun'
 import { StateIcon } from './StateIcon'
-import { LogoMark } from './Logo'
+import { resumenCuenta } from './layout/cuenta-resumen'
+import { LogoApp } from './Logo'
 import { useCupos } from './use-cupos'
 import { setPaneVisible, useDocumentVisible, useVisiblePolling } from './visibility'
 import {
@@ -83,6 +86,7 @@ import { Sidebar } from './layout/Sidebar'
 import { readStorage, writeStorage } from './layout/storage'
 import { TabBar, type TabInfo } from './layout/TabBar'
 import { SOLTAR_MS, direccionDe, pasoSwipe, soltarSwipe, swipeInicial } from './layout/swipe'
+import { zoomActual } from './tauri-bridge'
 import { IconButton, Tag, ToastHost, Tooltip, toast } from './ui'
 import './layout/layout.css'
 import './layout/shell.css'
@@ -97,13 +101,19 @@ import {
   EditorIcon,
   FolderIcon,
   HideIcon,
+  GaugeIcon,
   HistoryIcon,
   MaximizeIcon,
+  FourPanesIcon,
+  OnePaneIcon,
   PencilIcon,
-  PermissionIcon,
+  ThreePanesIcon,
   TrashIcon,
+  TwoPanesIcon,
   UpdateIcon,
+  WaitingIcon,
   WarningIcon,
+  WorkingIcon,
   WorktreeIcon
 } from './icons/SlothIcons'
 
@@ -210,6 +220,14 @@ export function App(): React.JSX.Element {
     setSideW(v)
     writeStorage(SIDE_W_KEY, String(v))
   }
+  // Al cambiar «Ancho de la lista de espacios» en Ajustes la lista toma ese ancho; arrastrar el tirador sigue mandando después.
+  const anchoLista = useSettings().settings.ui.listWidth
+  const anchoListaPrev = useRef(anchoLista)
+  useEffect(() => {
+    if (anchoListaPrev.current === anchoLista) return
+    anchoListaPrev.current = anchoLista
+    setSideWidth(anchoLista)
+  })
   const docVisible = useDocumentVisible()
   const navDest = useNavDest()
   // Un solo lugar para los avisos de error: la cola de ui/Toast (se quedan hasta que se cierran).
@@ -643,7 +661,9 @@ export function App(): React.JSX.Element {
     const onWheel = (e: WheelEvent): void => {
       // Ctrl = pellizco (zoom) y Shift = rueda del mouse puesta de costado: no son el gesto.
       if (e.ctrlKey || e.shiftKey) return
-      const r = pasoSwipe(swipe.current, e.deltaX, e.deltaY, e.timeStamp)
+      // Los umbrales del gesto están en px de pantalla: con el zoom de la interfaz el mismo movimiento llega más grande.
+      const z = zoomActual()
+      const r = pasoSwipe(swipe.current, e.deltaX * z, e.deltaY * z, e.timeStamp)
       swipe.current = r.estado
       if (r.cambio) {
         quieto()
@@ -792,18 +812,24 @@ export function App(): React.JSX.Element {
     }
   })
   const countBy = (s: AgentStatus['state']): number => workspaces.filter((w) => agents[w.id]?.state === s).length
-  const needsYou = countBy('waiting')
-  const working = countBy('working')
   const done = countBy('done')
-  /** Pedidos de permiso vivos (uno o más por espacio). El chip del resumen los cuenta; no se repiten en otro lado. */
+  /** Pedidos de permiso vivos (uno o más por espacio): se cuentan dentro de «esperan», no aparte. */
   const pendingPerms = [...permsByWs.values()].reduce((n, q) => n + q.length, 0)
-  const permsLabel = pendingPerms === 1 ? '1 pide permiso' : `${pendingPerms} piden permiso`
-  const waitingLabel = `${needsYou} te ${needsYou === 1 ? 'espera' : 'esperan'}`
+  const { esperan: needsYou, trabajando: working } = resumenCuenta(
+    workspaces.map((w) => w.id),
+    (id) => agents[id]?.state,
+    (id) => permsByWs.get(id)?.length ?? 0
+  )
+  const waitingLabel = `${needsYou} ${needsYou === 1 ? 'sesión te espera' : 'sesiones te esperan'}`
   const workingLabel = `${working} trabajando`
   const doneLabel = `${done} ${done === 1 ? 'terminó' : 'terminaron'}`
-  const activeTerms = workspaces.filter((w) => agents[w.id] && agents[w.id].state !== 'exited' && agents[w.id].state !== 'sleeping').length
   /** Primer espacio con ese estado (para ir al tocar un resumen). */
   const firstWs = (s: AgentStatus['state']): Workspace | undefined => workspaces.find((w) => agents[w.id]?.state === s)
+  const irAlQueEspera = (): void => {
+    if (pendingPerms > 0) return openPermissionReview()
+    const w = firstWs('waiting')
+    if (w) openPane(w.id)
+  }
 
   const editorName = appSettings.settings.editor
   const editorLabel = editorName === 'Bloc de notas' ? 'carpeta' : editorName
@@ -942,64 +968,58 @@ export function App(): React.JSX.Element {
         <header className="sl-top">
           <h1 className="sr-only">Sloth</h1>
           <div className="sl-top-left">
-            <LogoMark size={36} />
-            <nav className="sl-where" aria-label="Ubicación">
-              {navDest !== 'espacios' ? (
-                <strong>{NAV_LABEL[navDest]}</strong>
-              ) : focused && openPanes.includes(focused) ? (
-                <>
-                  {crumbAccount && <span className="sl-where-acc">{crumbAccount}</span>}
-                  {crumbAccount && <span aria-hidden="true">›</span>}
-                  <strong>{paneName(focused)}</strong>
-                </>
-              ) : (
-                <strong>Espacios</strong>
-              )}
-            </nav>
+            <LogoApp size={36} />
           </div>
+          <nav className="sl-where sr-only" aria-label="Ubicación">
+            {navDest !== 'espacios' ? (
+              <strong>{NAV_LABEL[navDest]}</strong>
+            ) : focused && openPanes.includes(focused) ? (
+              <>
+                {crumbAccount && <span className="sl-where-acc">{crumbAccount}</span>}
+                {crumbAccount && <span aria-hidden="true">›</span>}
+                <strong>{paneName(focused)}</strong>
+              </>
+            ) : (
+              <strong>Espacios</strong>
+            )}
+          </nav>
           <div className="sl-top-search">
             <PaletteBar />
           </div>
           <div className="sl-top-right">
             <TitlebarOnly name="perfiles" />
             <div className="sl-top-status" role="status" aria-live="polite">
-              {pendingPerms > 0 && (
-                <button type="button" className="sl-sum is-waiting" onClick={() => openPermissionReview()} aria-label={permsLabel} title={`${permsLabel}. Revisar los pedidos de permiso`}>
-                  <PermissionIcon size={12} />
-                  <span>{pendingPerms}</span>
-                  <span className="sl-sum-t">{pendingPerms === 1 ? 'pide permiso' : 'piden permiso'}</span>
-                </button>
-              )}
               {needsYou > 0 && (
-                <button type="button" className="sl-sum is-waiting" onClick={() => { const w = firstWs('waiting'); if (w) openPane(w.id) }} aria-label={waitingLabel} title={`${waitingLabel}. Ir al que te espera`}>
-                  <StateIcon state="waiting" size={12} />
-                  <span>{needsYou}</span>
-                  <span className="sl-sum-t">te {needsYou === 1 ? 'espera' : 'esperan'}</span>
+                <button type="button" className="sl-sum is-waiting" onClick={irAlQueEspera} aria-label={waitingLabel} title={`${waitingLabel}. ${pendingPerms > 0 ? 'Revisar los pedidos de permiso' : 'Ir al que te espera'}`}>
+                  <WaitingIcon size={18} strokeWidth={1.6} />
+                  <b className="sl-sum-n">{needsYou}</b>
+                  <span className="sl-sum-t">{needsYou === 1 ? 'espera' : 'esperan'}</span>
                 </button>
               )}
               {working > 0 && (
                 <button type="button" className="sl-sum is-working" onClick={() => { const w = firstWs('working'); if (w) openPane(w.id) }} aria-label={workingLabel} title={`${workingLabel}. Ir al primero que está trabajando`}>
-                  <StateIcon state="working" size={12} />
-                  <span>{working}</span>
+                  <WorkingIcon size={18} strokeWidth={1.6} />
+                  <b className="sl-sum-n">{working}</b>
                   <span className="sl-sum-t">trabajando</span>
                 </button>
               )}
               {done > 0 && (
                 <button type="button" className="sl-sum is-done" onClick={() => { const w = firstWs('done'); if (w) openPane(w.id) }} aria-label={doneLabel} title={`${doneLabel}. Ir al que terminó`}>
-                  <StateIcon state="done" size={12} />
-                  <span>{done}</span>
+                  <StateIcon state="done" size={18} />
+                  <b className="sl-sum-n">{done}</b>
                   <span className="sl-sum-t">{done === 1 ? 'terminó' : 'terminaron'}</span>
                 </button>
               )}
               <TitlebarOnly name="prs" />
             </div>
+            <span className="sl-top-sep" aria-hidden="true" />
             <div className="sl-upd">
               <TitlebarOnly name="updater" />
             </div>
             <TitlebarOnly name="celular" />
             <Tooltip text="Chat del equipo" shortcut={comboLabel('chat')}>
               <button type="button" className="sl-chat" onClick={() => openChat()} aria-expanded={chatOpen} aria-label={chatButtonLabel(chatUnread)}>
-                <ChatIcon size={17} aria-hidden="true" />
+                <ChatIcon size={18} aria-hidden="true" />
                 {chatUnread > 0 && (
                   <span className="sl-chat-badge" aria-hidden="true">
                     <Badge count={chatUnread} tone="team" />
@@ -1025,6 +1045,7 @@ export function App(): React.JSX.Element {
             statuses={statuses}
             agents={agents}
             plans={appSettings.settings.accountPlans}
+            categorias={appSettings.settings.accountCategorias}
             cupos={cupos}
             ahora={ahora}
             openIds={openPanes}
@@ -1108,13 +1129,16 @@ export function App(): React.JSX.Element {
                     </span>
                   )}
                   <div className="sl-layout" role="group" aria-label="Distribución de paneles">
-                    {(['uno', 'dos', 'tres', 'cuatro'] as const).map((k, i) => (
+                    {(['uno', 'dos', 'tres', 'cuatro'] as const).map((k, i) => {
+                      const LayoutIcon = [OnePaneIcon, TwoPanesIcon, ThreePanesIcon, FourPanesIcon][i]
+                      return (
                       <Tooltip key={k} text={`${LAYOUT_LABEL[k]}: ${LAYOUT_CAP[k] === 1 ? '1 panel' : `hasta ${LAYOUT_CAP[k]} paneles`} a la vista${viewMode === k && modoVisto !== k ? ` (elegida; ahora se ven ${LAYOUT_CAP[modoVisto]})` : ''}${viewMode === k && anchoAviso ? `. ${anchoAviso}` : ''}`} shortcut={`Ctrl+Alt+${i + 1}`}>
                         <button type="button" aria-pressed={modoVisto === k} aria-label={`${LAYOUT_LABEL[k]}: ${LAYOUT_CAP[k] === 1 ? '1 panel' : `hasta ${LAYOUT_CAP[k]} paneles`} a la vista`} onClick={() => pickLayout(k)}>
-                          {i + 1}
+                          <LayoutIcon size={18} aria-hidden="true" />
                         </button>
                       </Tooltip>
-                    ))}
+                      )
+                    })}
                   </div>
                 </div>
               </div>
@@ -1139,6 +1163,7 @@ export function App(): React.JSX.Element {
                 const hidden = !rect
                 const paneQueue = ws ? permsByWs.get(ws.id) : undefined
                 const perm = paneQueue?.[0]
+                const permiso = textoPermiso(typeof perm?.input.command === 'string' ? perm.input.command : undefined)
                 const title = login ? 'Terminal de cuenta' : (ws?.name ?? '')
                 const estado = pildora(ag?.state, paneQueue?.length ?? 0)
                 const compacto = nVisible > 1 && !(ws && renaming?.id === ws.id && renaming.from === 'pane')
@@ -1203,19 +1228,19 @@ export function App(): React.JSX.Element {
                                   {title}
                                 </span>
                               )}
-                              {ws?.ticket && <Tag>{ws.ticket}</Tag>}
                               {ws?.branch && (
                                 <span className="pane-branch" title={`Rama ${ws.branch}`}>
                                   <BranchIcon size={12} aria-hidden="true" />
                                   <span className="pane-branch-text">{ws.branch}</span>
                                 </span>
                               )}
+                              {ws?.ticket && <Tag>{ws.ticket}</Tag>}
                             </span>
                             <span className="pane-account">{linea}</span>
                           </span>
                           {estado && (
                             <span className={`pane-state is-${estado.tono}`} role="status" title={ag?.detail}>
-                              <StateIcon state={estado.tono} size={12} />
+                              <StateIcon state={estado.tono} size={14} />
                               <span className="pane-state-label">{estado.texto}</span>
                             </span>
                           )}
@@ -1223,24 +1248,42 @@ export function App(): React.JSX.Element {
                       )}
                       {perm && (
                         <span className="pane-perm-ask">
-                          <span className="pane-perm-text">{textoPermiso(typeof perm.input.command === 'string' ? perm.input.command : undefined)}</span>
-                          <button type="button" className="pane-perm-review" onClick={() => openPermissionReview(perm.id)}>
-                            Revisar pedido
+                          <span className="pane-perm-text">
+                            {permiso.texto}
+                            {permiso.comando && <code className="pane-perm-cmd">{permiso.comando}</code>}
+                          </span>
+                          <PanePermisoAcciones perm={perm} onError={notifyError} />
+                        </span>
+                      )}
+                      {!perm && estado?.tono === 'working' && (
+                        <span className="pane-perm-ask">
+                          <button type="button" className="pane-perm-secondary" title="Interrumpe a Claude (Esc)" onClick={() => api.ptyWrite(paneId, '')}>
+                            Detener
+                          </button>
+                        </span>
+                      )}
+                      {!perm && estado?.tono === 'done' && ws && (
+                        <span className="pane-perm-ask">
+                          <button type="button" className="pane-perm-review" onClick={() => openDrawer(ws.id, 'changes')}>
+                            Ver cambios
                           </button>
                         </span>
                       )}
                       <span className="pane-actions">
                         {usoHoy > 0 && (
                           <button type="button" className="pane-chip" title="Tokens de hoy en esta cuenta. Abre Ajustes › Cuentas" onClick={() => openSettings('cuentas')}>
-                            {tokensCorto(usoHoy)} hoy
+                            <GaugeIcon size={18} aria-hidden="true" />
+                            <span>
+                              <b className="mono">{tokensCorto(usoHoy)}</b> hoy
+                            </span>
                           </button>
                         )}
                         <PaneHeaderSlot paneId={paneId} />
                         {cap > 1 && (
                           <IconButton
                             label={maximized === paneId ? 'Volver a la grilla' : 'Maximizar'}
-                            icon={maximized === paneId ? <ArrowsInIcon /> : <MaximizeIcon size={15} />}
-                            size="sm"
+                            icon={maximized === paneId ? <ArrowsInIcon /> : <MaximizeIcon size={18} />}
+                            className="pane-max"
                             onClick={() => setMaximized(maximized === paneId ? null : paneId)}
                           />
                         )}
@@ -1282,15 +1325,6 @@ export function App(): React.JSX.Element {
           {sideMode === 'hoja' && <div className="sl-scrim" aria-hidden="true" onClick={() => setSideNarrowOpen(false)} />}
           {sideMode === 'fijo' && <SideResizer width={sideWidth} max={sideMax(winW)} bodyRef={sideBodyRef} onChange={setSideWidth} />}
         </div>
-
-        <footer className="sl-status" aria-label="Estado">
-          <span className="sl-status-count">
-            <span className="sl-status-dot" aria-hidden="true" />
-            Terminales activas: {activeTerms}
-          </span>
-          <span className="sl-status-persist">Siguen corriendo aunque cierres la ventana</span>
-          <span className="sl-status-keys">{comboLabel('palette')} para todo lo demás</span>
-        </footer>
 
         <GlobalSlot />
         <ToastHost />
@@ -1376,7 +1410,7 @@ export function App(): React.JSX.Element {
 /** Ícono de «maximizado → volver» (flechas hacia adentro). */
 function ArrowsInIcon(): React.JSX.Element {
   return (
-    <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <path d="M9 4v5H4M15 20v-5h5M4 9l5-5M20 15l-5 5" />
     </svg>
   )

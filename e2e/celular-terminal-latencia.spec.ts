@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { chromium, devices, webkit, type BrowserContext, type Page } from '@playwright/test'
 import { test, expect, type SlothApp } from './sloth'
 import { shellReady } from './terminal'
-import { claveQr, emparejar } from './celular-celu'
+import { abrirMas, claveQr, emparejar } from './celular-celu'
 import { elegirIp } from './celu/red'
 
 /**
@@ -67,11 +67,12 @@ async function prepararPC(app: SlothApp, page: Page): Promise<string> {
   await page.getByRole('combobox').first().fill('Ver Sloth en el celular')
   await page.keyboard.press('Enter')
   const panel = page.getByRole('dialog', { name: 'Celular' })
+  await abrirMas(panel)
   await panel.getByLabel('Puerto').fill(PUERTO)
   await panel.getByRole('button', { name: 'Guardar' }).first().click()
   await panel.getByRole('switch', { name: 'Ver Sloth en el celu' }).click()
   await expect(panel.getByRole('img', { name: /Código QR/ })).toBeVisible()
-  await panel.getByRole('switch', { name: 'Abrir las terminales desde el celu' }).click()
+  await panel.getByRole('radio', { name: 'Con terminal', exact: true }).click()
   const clave = await emparejar(panel, `http://${ip}:${PUERTO}`, await claveQr(app))
   return `http://${ip}:${PUERTO}/#k=${clave}`
 }

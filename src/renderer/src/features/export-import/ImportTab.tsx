@@ -172,7 +172,7 @@ export function ImportTab({ ui, onClose }: { ui: UiCtx; onClose: () => void }): 
             errores.push(`Plantilla «${String(t.name)}»: ${errText(e)}`)
           }
         }
-        const ajustes = { ...(r.ajustes.apariencia ?? {}), ...(r.ajustes.accountColors ? { accountColors: r.ajustes.accountColors } : {}), ...(r.ajustes.accountPlans ? { accountPlans: r.ajustes.accountPlans } : {}), ...(r.ajustes.atajos ? { shortcuts: r.ajustes.atajos } : {}) }
+        const ajustes = { ...(r.ajustes.apariencia ?? {}), ...(r.ajustes.accountColors ? { accountColors: r.ajustes.accountColors } : {}), ...(r.ajustes.accountPlans ? { accountPlans: r.ajustes.accountPlans } : {}), ...(r.ajustes.accountCategorias ? { accountCategorias: r.ajustes.accountCategorias } : {}), ...(r.ajustes.atajos ? { shortcuts: r.ajustes.atajos } : {}) }
         if (Object.keys(ajustes).length) {
           try {
             await ui.invoke('feat:settings:set', ajustes)
@@ -608,7 +608,7 @@ function badgeOf(st: PlanSpace['status'], c: Conflicto): { label: string; tone: 
 }
 
 const THEME_NAMES: Record<string, string> = { oscuro: 'Oscuro', noche: 'Más oscuro', claro: 'Claro', sistema: 'Según Windows' }
-const ACCENT_NAMES: Record<string, string> = { cielo: 'Cielo', hoja: 'Hoja', lila: 'Lila', ambar: 'Ámbar' }
+const ACCENT_NAMES: Record<string, string> = { cielo: 'Cielo', hoja: 'Hoja', lila: 'Lila', ambar: 'Ámbar', hielo: 'Hielo' }
 
 /** Resumen de Apariencia como el artboard: «Más oscuro · Lila · Compacta · 14 px» (con «Modo liviano» si está). */
 function resumenApariencia(v: ImportPlan['aparienciaValores']): string {

@@ -1,4 +1,4 @@
-import { CircleNotch, WarningCircle } from '@phosphor-icons/react'
+import { SpinnerIcon, WarningIcon } from '../../icons/SlothIcons'
 import { GRUPO_TODOS, type Grupo } from './filtro-vista'
 
 interface Props {
@@ -34,9 +34,9 @@ export function Grupos({ grupos, total, sel, onSel, trayendo, errPorPersona }: P
           >
             <span className="f-tickets-grupo-n">{g.nombre}</span>
             {err ? (
-              <WarningCircle size={14} weight="fill" aria-hidden="true" />
+              <WarningIcon size={14} />
             ) : g.sinTraer && trayendo ? (
-              <CircleNotch size={14} className="spin" aria-hidden="true" />
+              <SpinnerIcon size={14} className="spin" />
             ) : g.sinTraer ? (
               <span className="f-tickets-grupo-sin" aria-hidden="true">
                 sin traer

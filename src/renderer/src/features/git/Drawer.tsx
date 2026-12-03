@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CloseIcon, BranchIcon, WorktreeIcon } from '../../icons/SlothIcons'
 import { SidePanel } from '../../ui/SidePanel'
+import { Skeleton } from '../../ui/Skeleton'
 import { CheckGlyph } from './glyphs'
 import { useUi } from '../host'
 import { isLoginPane } from '../../../../shared/types'
@@ -11,9 +12,10 @@ import { Cambios } from './Cambios'
 import { Historial } from './Historial'
 import { Ramas } from './Ramas'
 import { PrPanel } from './Pr'
+import { PrTab } from './PrTab'
 import { errText, type BranchesRes, type GitShared, type SessionPr, type StashRes, type StatusRes, type SyncRes } from './util'
 
-type Tab = 'cambios' | 'historial' | 'ramas'
+type Tab = 'cambios' | 'historial' | 'pr' | 'ramas'
 
 /** 600 px de siempre; en ventana angosta cede para que la terminal conserve ~400 px (unas 50 columnas) junto al riel. */
 function drawerWidth(winW: number): number {
@@ -135,6 +137,7 @@ export function Drawer(): React.JSX.Element | null {
   const tabs: { id: Tab; label: string; count?: string }[] = [
     { id: 'cambios', label: 'Cambios', count: String(nFiles) },
     { id: 'historial', label: 'Historial' },
+    { id: 'pr', label: 'PR' },
     { id: 'ramas', label: 'Ramas' }
   ]
 
@@ -202,10 +205,11 @@ export function Drawer(): React.JSX.Element | null {
             )}
             {tab === 'cambios' && <Cambios g={shared} st={st} sync={sync} onOpenPr={() => setPrOpen(true)} />}
             {tab === 'historial' && <Historial g={shared} rev={rev} />}
+            {tab === 'pr' && <PrTab branch={st.branch ?? ''} onCrear={() => setPrOpen(true)} />}
             {tab === 'ramas' && <Ramas g={shared} st={st} sync={sync} stash={stash} branches={branches} onGoCambios={() => setTab('cambios')} />}
           </div>
         )}
-        {!st && !loadErr && <p className="g-loading">Cargando…</p>}
+        {!st && !loadErr && <Skeleton rows={4} />}
 
         {toast && (
           <div role="status" className="g-toast">

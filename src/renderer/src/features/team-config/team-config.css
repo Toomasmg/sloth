@@ -225,3 +225,9 @@
 .f-team-config-add {
   align-self: flex-start;
 }
+
+@container ui-view (max-width: 592px) {
+  .f-team-config-link-row {
+    grid-template-columns: 1fr;
+  }
+}

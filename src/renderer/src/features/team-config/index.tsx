@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowSquareOut, CheckCircle, DownloadSimple, Export, Plus, Trash, UsersThree, Warning, X } from '@phosphor-icons/react'
+import { ArrowSquareOut, DownloadSimple } from '@phosphor-icons/react'
 import { useUi, type Command, type FeatureUi, type UiCtx } from '../host'
 import { Modal } from '../../Modal'
-import { SettingsIcon } from '../../icons/SlothIcons'
+import { SettingsIcon, CheckCircleIcon, ExportIcon, PlusIcon, TrashIcon, TeamIcon, WarningIcon, CloseIcon } from '../../icons/SlothIcons'
 import { useDocumentVisible } from '../../visibility'
 import {
   ACTION_LABEL,
@@ -65,7 +65,7 @@ function ImportBody({ repoPath, onClose }: { repoPath: string; onClose: () => vo
         <ul className="f-team-config-plan">
           {plan.items.map((it) => (
             <li key={it.key} className={it.error ? 'is-error' : it.action === 'same' ? 'is-same' : ''}>
-              {it.error ? <Warning size={14} weight="fill" aria-hidden="true" /> : it.action === 'same' ? <CheckCircle size={14} aria-hidden="true" /> : <DownloadSimple size={14} aria-hidden="true" />}
+              {it.error ? <WarningIcon size={14} /> : it.action === 'same' ? <CheckCircleIcon size={14} /> : <DownloadSimple size={14} aria-hidden="true" />}
               <span className="grow-min">
                 <span className="item-title">{it.savedName}</span>
                 {it.error && <span className="item-sub">{it.error}</span>}
@@ -82,7 +82,7 @@ function ImportBody({ repoPath, onClose }: { repoPath: string; onClose: () => vo
       )}
       {done && (
         <p className="f-team-config-ok" role="status">
-          <CheckCircle size={14} weight="fill" aria-hidden="true" /> {done}
+          <CheckCircleIcon size={14} /> {done}
         </p>
       )}
       {err && <p className="form-error f-team-config-pre-wrap" role="alert">{err}</p>}
@@ -206,7 +206,7 @@ function ExportBody({ initialRepo, onClose }: { initialRepo?: string; onClose: (
       {written ? (
         <>
           <p className="f-team-config-ok" role="status">
-            <CheckCircle size={14} weight="fill" aria-hidden="true" /> Guardado en <span className="mono">{written}</span>
+            <CheckCircleIcon size={14} /> Guardado en <span className="mono">{written}</span>
           </p>
           <p className="field-help">
             Para compartirlo con el equipo: <span className="mono">git add .sloth/team.json</span>. Tus compañeros lo ven al abrir un espacio en ese repo.
@@ -228,7 +228,7 @@ function ExportBody({ initialRepo, onClose }: { initialRepo?: string; onClose: (
           </pre>
           {preview.skipped.length > 0 && (
             <p className="field-help">
-              <Warning size={13} weight="fill" aria-hidden="true" className="f-team-config-warn" /> Quedan afuera:{' '}
+              <WarningIcon size={13} className="f-team-config-warn" /> Quedan afuera:{' '}
               {preview.skipped.map((s) => `«${s.name}» (${s.reason})`).join(', ')}.
             </p>
           )}
@@ -289,11 +289,11 @@ function ExportBody({ initialRepo, onClose }: { initialRepo?: string; onClose: (
               <div key={i} className="f-team-config-link-row">
                 <Input aria-label={`Nombre del link ${i + 1}`} value={l.nombre} maxLength={40} placeholder="Nombre" onChange={(e) => setLink(i, { nombre: e.target.value })} />
                 <Input aria-label={`URL del link ${i + 1}`} mono value={l.url} placeholder="https://…" onChange={(e) => setLink(i, { url: e.target.value })} />
-                <IconButton label={`Quitar link ${l.nombre || i + 1}`} icon={<Trash size={13} aria-hidden="true" />} variant="danger" onClick={() => (setLinks((ls) => ls.filter((_, j) => j !== i)), setPreview(null))} />
+                <IconButton label={`Quitar link ${l.nombre || i + 1}`} icon={<TrashIcon size={13} />} variant="danger" onClick={() => (setLinks((ls) => ls.filter((_, j) => j !== i)), setPreview(null))} />
               </div>
             ))}
             {links.length < 12 && (
-              <Button variant="ghost" size="sm" className="f-team-config-add" onClick={() => setLinks((ls) => [...ls, { nombre: '', url: '' }])} icon={<Plus size={12} weight="bold" aria-hidden="true" />}>
+              <Button variant="ghost" size="sm" className="f-team-config-add" onClick={() => setLinks((ls) => [...ls, { nombre: '', url: '' }])} icon={<PlusIcon size={12} />}>
                 Link
               </Button>
             )}
@@ -333,7 +333,7 @@ function TeamTabs({ dialog, onClose }: { dialog: { kind: 'import' | 'export'; re
   return (
     <Modal
       title="Plantillas del equipo"
-      icon={<UsersThree size={18} weight="duotone" aria-hidden="true" className="f-team-config-icon" />}
+      icon={<TeamIcon size={18} className="f-team-config-icon" />}
       onClose={onClose}
       backdropClose
       className="f-team-config-modal wide"
@@ -343,7 +343,7 @@ function TeamTabs({ dialog, onClose }: { dialog: { kind: 'import' | 'export'; re
         value={tab}
         onChange={pick}
         options={[
-          { value: 'export', label: 'Exportar', icon: <Export size={14} aria-hidden="true" /> },
+          { value: 'export', label: 'Exportar', icon: <ExportIcon size={14} /> },
           { value: 'import', label: 'Importar', icon: <DownloadSimple size={14} aria-hidden="true" /> }
         ]}
       />
@@ -381,7 +381,7 @@ function TeamBlock({ t }: { t: TeamStatus }): React.JSX.Element {
     return (
       <div className="f-team-config-block">
         <p className="f-team-config-invalid" title={t.repoPath}>
-          <Warning size={13} weight="fill" aria-hidden="true" />
+          <WarningIcon size={13} />
           <span>
             <span className="mono">{repoName(t.repoPath)}/.sloth/team.json</span> tiene un error: {t.error}
           </span>
@@ -392,7 +392,7 @@ function TeamBlock({ t }: { t: TeamStatus }): React.JSX.Element {
     <div className="f-team-config-block">
       {t.avisos?.map((a) => (
         <p key={a} className="f-team-config-invalid" title={t.repoPath}>
-          <Warning size={13} weight="fill" aria-hidden="true" />
+          <WarningIcon size={13} />
           <span>
             <span className="mono">{repoName(t.repoPath)}/.sloth/team.json</span>: {a}
           </span>
@@ -405,7 +405,7 @@ function TeamBlock({ t }: { t: TeamStatus }): React.JSX.Element {
             Hay plantillas nuevas del equipo
             <span className="count">{t.pending}</span>
           </button>
-          <IconButton label="Ahora no (avisar en el próximo cambio)" icon={<X size={12} aria-hidden="true" />} disabled={busy} onClick={() => void act(async () => setTeams(await ctx.invoke('feat:team-config:dismiss', t.repoPath)))} />
+          <IconButton label="Ahora no (avisar en el próximo cambio)" icon={<CloseIcon size={12} />} disabled={busy} onClick={() => void act(async () => setTeams(await ctx.invoke('feat:team-config:dismiss', t.repoPath)))} />
         </div>
       )}
       {t.settingsPending && t.ajustes && (
@@ -417,7 +417,7 @@ function TeamBlock({ t }: { t: TeamStatus }): React.JSX.Element {
           <Button variant="ghost" size="sm" disabled={busy} onClick={() => void act(() => applyTeamSettings(ctx, t.repoPath, t.ajustes!))}>
             Aplicar
           </Button>
-          <IconButton label="No aplicar los ajustes sugeridos" icon={<X size={12} aria-hidden="true" />} disabled={busy} onClick={() => void act(async () => setTeams(await ctx.invoke('feat:team-config:settingsDone', t.repoPath)))} />
+          <IconButton label="No aplicar los ajustes sugeridos" icon={<CloseIcon size={12} />} disabled={busy} onClick={() => void act(async () => setTeams(await ctx.invoke('feat:team-config:settingsDone', t.repoPath)))} />
         </div>
       )}
       {t.links.length > 0 && (
@@ -442,10 +442,10 @@ function Sidebar(): React.JSX.Element | null {
     <section className="section f-team-config" aria-labelledby="f-team-config-h">
       <div className="section-row">
         <h2 id="f-team-config-h" className="section-title">
-          <UsersThree size={13} aria-hidden="true" /> Equipo
+          <TeamIcon size={13} /> Equipo
           {names.length > 0 && <span className="f-team-config-name">{names.join(' · ')}</span>}
         </h2>
-        <IconButton label="Exportar mi configuración como la del equipo" icon={<Export size={14} aria-hidden="true" />} onClick={() => openTeamDialog({ kind: 'export', repoPath: teams[0]?.repoPath })} />
+        <IconButton label="Exportar mi configuración como la del equipo" icon={<ExportIcon size={14} />} onClick={() => openTeamDialog({ kind: 'export', repoPath: teams[0]?.repoPath })} />
       </div>
       {teams.map((t) => (
         <TeamBlock key={t.repoPath} t={t} />

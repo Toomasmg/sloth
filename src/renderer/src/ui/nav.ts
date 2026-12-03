@@ -30,6 +30,26 @@ export function moveIndex(count: number, current: number, move: Move, isDisabled
   return -1
 }
 
+export type Activacion = 'auto' | 'manual'
+
+/**
+ * Qué hace una tecla en un grupo de radios. En `manual` solo se mueve el foco y la opción se aplica con
+ * Enter, Espacio o clic: sirve cuando elegir una opción tiene consecuencias (no se cambia nada por pasar).
+ */
+export function teclaEnGrupo(
+  key: string,
+  count: number,
+  current: number,
+  activacion: Activacion,
+  isDisabled: (i: number) => boolean = () => false
+): { foco: number; activar: boolean } | null {
+  const move = keyToMove(key, 'horizontal') ?? keyToMove(key, 'vertical')
+  if (!move) return null
+  const foco = moveIndex(count, current, move, isDisabled)
+  if (foco < 0) return null
+  return { foco, activar: activacion === 'auto' }
+}
+
 /** Búsqueda por tecleo en menús: el primer ítem habilitado, después de `current`, que empiece con el texto. */
 export function typeaheadIndex(labels: string[], current: number, text: string, isDisabled: (i: number) => boolean = () => false): number {
   const q = text.trim().toLocaleLowerCase('es')

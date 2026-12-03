@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { MicrophoneIcon, XIcon } from '@phosphor-icons/react'
+import { MicrophoneIcon } from '@phosphor-icons/react'
+import { CloseIcon, MicIcon } from '../../icons/SlothIcons'
 import type { FeatureUi, UiCtx } from '../host'
 import { useUi } from '../host'
 import { IconButton } from '../../ui'
@@ -29,7 +30,7 @@ function BotonDictado({ paneId }: { paneId: string }): React.JSX.Element | null 
         data-estado={estado}
         label={label}
         shortcut={comboLabel('dictado')}
-        icon={<MicrophoneIcon size={16} weight={estado === 'inactivo' ? 'regular' : 'fill'} aria-hidden="true" />}
+        icon={estado === 'inactivo' ? <MicIcon size={18} /> : <MicrophoneIcon size={16} weight="fill" aria-hidden="true" />}
         loading={estado === 'transcribiendo'}
         // Sin robarle el foco a la terminal: se puede seguir escribiendo mientras se dicta.
         onMouseDown={(e) => e.preventDefault()}
@@ -59,7 +60,7 @@ function AvisosDictado({ paneId }: { paneId: string }): React.JSX.Element | null
             </button>
           )}
           <button type="button" className="dictado-x" aria-label="Cerrar aviso" onClick={() => cerrarAviso(paneId)}>
-            <XIcon size={12} aria-hidden="true" />
+            <CloseIcon size={12} />
           </button>
         </div>
       </div>

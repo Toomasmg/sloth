@@ -1,19 +1,19 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import type { Cupo } from '../../../shared/cupo'
 import type { Account, AccountStatus, AgentStatus, Workspace } from '../../../shared/types'
-import { CupoMedidor } from '../CupoMedidor'
+import { CupoCuentaBarra } from '../CupoMedidor'
 import { textoCupo } from '../cupo-texto'
 import { fmtTok } from '../format'
 import { openSettings } from '../features/settings/bus'
-import { colorHex } from '../features/templates/catalog'
 import { STATE_LABEL, shortPath } from '../format'
-import { BranchIcon, ChevronDownIcon, PermissionIcon, PlusIcon, SearchIcon, WaitingIcon, WorkingIcon } from '../icons/SlothIcons'
-import { StateIcon } from '../StateIcon'
+import { ChevronDownIcon, DoneIcon, ErrorIcon, IdleIcon, PlusIcon, SearchIcon, WaitingIcon, WorkingIcon } from '../icons/SlothIcons'
+import slothLogo from '../assets/sloth-logo.png'
 import { IconButton, Tag } from '../ui'
+import { categoriaCuenta, type CategoriaCuenta } from './cuenta-categoria'
 import { estiloCuenta, inicial } from './cuenta-estilo'
 import { resumenCuenta } from './cuenta-resumen'
 import { RenameInput } from './RenameInput'
-import { armarModelo, leerPlegadas, normalizarFiltro } from './sidebar-model'
+import { armarModelo, filaEspacio, leerPlegadas, normalizarFiltro, type TonoFila } from './sidebar-model'
 import { accionNav, claveCuenta, claveEspacio, idDeCuenta, itemActivo, itemsNav } from './sidebar-nav'
 import { readStorage, writeStorage } from './storage'
 import './sidebar.css'
@@ -28,6 +28,7 @@ export interface SidebarProps {
   agents: Readonly<Record<string, AgentStatus>>
   /** Plan de cada cuenta tal como lo escribió el usuario en Configuración. */
   plans: Readonly<Record<string, string>>
+  categorias?: Readonly<Record<string, CategoriaCuenta>>
   /** Cupo estimado de la ventana de 5 h por cuenta; sin entrada, la cuenta no lleva cuenta de uso. */
   cupos: Readonly<Record<string, Cupo>>
   ahora: number
@@ -95,6 +96,7 @@ export function Sidebar(p: SidebarProps): React.JSX.Element {
 
   return (
     <aside className="sl-side" aria-label="Cuentas y espacios" inert={p.oculto}>
+      <img className="sl-side-mark" src={slothLogo} alt="" aria-hidden="true" draggable={false} />
       <div className="sl-side-head">
         {/* El filtro ocupa el lugar del título: abrirlo no mueve la lista. */}
         {filtroAbierto ? (
@@ -128,8 +130,9 @@ export function Sidebar(p: SidebarProps): React.JSX.Element {
         )}
         <IconButton
           label="Buscar un espacio"
-          icon={<SearchIcon size={15} />}
-          size="sm"
+          icon={<SearchIcon size={20} />}
+          size="md"
+          className="sl-side-search"
           pressed={filtroAbierto}
           onClick={() => {
             if (filtroAbierto) setConsulta('')
@@ -173,16 +176,19 @@ export function Sidebar(p: SidebarProps): React.JSX.Element {
                   title={[st?.email ? `${acc.label} · ${st.email}` : acc.label, loggedOut ? 'Sin sesión: iniciá sesión' : '', `${abierto ? 'Ocultar' : 'Mostrar'} sus espacios`].filter(Boolean).join('\n')}
                   onClick={() => setPlegadas((c) => ({ ...c, [acc.id]: abierto }))}
                 >
-                  <ChevronDownIcon size={14} className="sl-acc-chev" />
                   <span className={`sl-avatar${loggedOut ? ' is-off' : ''}`} aria-hidden="true">
                     {inicial(acc.label)}
                   </span>
                   <span className={`sl-acc-id${loggedOut ? ' is-off' : ''}`}>
                     <span className="sl-acc-name">{acc.label}</span>
-                    {loggedOut ? <span className="sl-acc-warn">Sin sesión</span> : plan && <span className={`sl-acc-plan${plan.trim().toLowerCase() === 'team' ? ' is-team' : ''}`}>{plan}</span>}
-                    {cupo && <CupoMedidor cupo={cupo} ahora={p.ahora} className="sl-acc-cupo" />}
+                    <span className="sl-acc-meta">
+                      <span className="sl-acc-cat">{categoriaCuenta(plan, p.categorias?.[acc.id])}</span>
+                      {plan && <span className="sl-acc-dot" aria-hidden="true" />}
+                      {plan && <span className="sl-acc-plan">{plan}</span>}
+                      {loggedOut && <span className="sl-acc-warn">Sin sesión</span>}
+                    </span>
                   </span>
-                  {sum.texto && (
+                  {!abierto && sum.texto && (
                     <span className="sl-acc-sum" aria-hidden="true">
                       {sum.esperan > 0 && (
                         <span className="sl-acc-stat is-waiting">
@@ -198,9 +204,11 @@ export function Sidebar(p: SidebarProps): React.JSX.Element {
                       )}
                     </span>
                   )}
+                  <ChevronDownIcon size={18} className="sl-acc-chev" />
                 </button>
-                <IconButton label={`Nuevo espacio en ${acc.label}`} icon={<PlusIcon size={14} />} size="sm" className="sl-acc-add" onClick={() => p.onNewWorkspace(acc.id)} />
+                <IconButton label={`Nuevo espacio en ${acc.label}`} icon={<PlusIcon size={18} />} size="md" className="sl-acc-add" onClick={() => p.onNewWorkspace(acc.id)} />
               </div>
+              {cupo && <CupoCuentaBarra cupo={cupo} ahora={p.ahora} cuenta={acc.label} />}
               {abierto && (
                 <div id={bodyId}>
                   {visibles.length > 0 ? <ul className="sl-list">{visibles.map(fila)}</ul> : <p className="sl-acc-empty">Sin espacios. Usá el + de la cuenta para crear uno.</p>}
@@ -243,10 +251,9 @@ interface FilaProps {
 }
 
 function FilaEspacio({ ws, cuenta, agente, abierto, enfocado, editando, permisos, tabStop, onFocusItem, p }: FilaProps): React.JSX.Element {
-  // En reposo no hay glifo: solo se marca lo que pide mirar (trabaja, espera, terminó, permiso).
-  const glyph = permisos > 1 ? <span className="sl-perm-n">{permisos}</span> : permisos > 0 ? <PermissionIcon size={14} className="ic ic-waiting" /> : agente && agente.state !== 'idle' ? <StateIcon state={agente.state} size={14} /> : null
   const where = ws.branch ?? shortPath(ws.cwd)
   const actual = enfocado && abierto
+  const est = filaEspacio({ branch: ws.branch, cwdCorto: shortPath(ws.cwd) }, agente, permisos)
   return (
     <li
       className="sl-li"
@@ -263,7 +270,7 @@ function FilaEspacio({ ws, cuenta, agente, abierto, enfocado, editando, permisos
       ) : (
         <button
           type="button"
-          className={`sl-row ${abierto ? 'open' : ''} ${actual ? 'focused' : ''}`}
+          className={`sl-row is-${est.tono}${abierto ? ' open' : ''}${actual ? ' focused' : ''}`}
           aria-current={actual ? 'true' : undefined}
           data-ws-btn={ws.id}
           data-nav={claveEspacio(ws.id)}
@@ -284,24 +291,40 @@ function FilaEspacio({ ws, cuenta, agente, abierto, enfocado, editando, permisos
           aria-label={`${ws.icon ? `${ws.icon} ` : ''}${ws.name}, ${cuenta ?? 'cuenta borrada'}${ws.branch ? `, rama ${ws.branch}` : ''}, ${agente ? STATE_LABEL[agente.state] : 'sin abrir'}${abierto ? ', abierto' : ''}${permisos ? `, ${permisos === 1 ? 'permiso pendiente' : `${permisos} permisos pendientes`}` : ''}`}
           title={`${ws.name} · ${where}\nDoble clic o F2 para renombrar · clic derecho para más opciones`}
         >
-          <span className={`sl-ico${ws.icon ? ' has-emoji' : ''}`} aria-hidden="true" style={ws.color ? ({ '--ws': colorHex(ws.color) } as CSSProperties) : undefined}>
-            {ws.icon ?? null}
+          <span className={`sl-st-ico is-${est.tono}`} aria-hidden="true">
+            <IconoEstado tono={est.tono} />
           </span>
-          <span className="sl-name">{ws.name}</span>
-          {ws.branch && (
-            <span className="sl-branch" aria-hidden="true">
-              <span className="sl-branch-in">
-                <BranchIcon size={11} />
-                <span className="sl-branch-text">{ws.branch}</span>
-              </span>
+          {ws.icon && (
+            <span className="sl-emoji" aria-hidden="true">
+              {ws.icon}
             </span>
           )}
+          <span className="sl-center">
+            <span className="sl-name">{ws.name}</span>
+            <span className={`sl-sub${est.mono ? ' is-mono' : ''}`}>{est.sub}</span>
+          </span>
           {ws.ticket && <Tag title={ws.ticket}>{ws.ticket}</Tag>}
-          <span className="sl-glyph" aria-hidden="true">
-            {glyph}
+          <span className={`sl-state is-${est.tono}${est.pildora ? ' is-pill' : ''}`} aria-hidden="true">
+            {est.palabra}
+            {permisos > 1 && <span className="sl-perm-n">{permisos}</span>}
           </span>
         </button>
       )}
     </li>
   )
+}
+
+function IconoEstado({ tono }: { tono: TonoFila }): React.JSX.Element {
+  switch (tono) {
+    case 'waiting':
+      return <WaitingIcon size={16} />
+    case 'working':
+      return <WorkingIcon size={16} />
+    case 'done':
+      return <DoneIcon size={16} />
+    case 'danger':
+      return <ErrorIcon size={16} />
+    default:
+      return <IdleIcon size={16} />
+  }
 }

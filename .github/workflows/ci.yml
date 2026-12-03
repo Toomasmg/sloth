@@ -73,20 +73,32 @@ jobs:
       - run: cargo test --manifest-path src-tauri/Cargo.toml
 
   # Los e2e sobre el ejecutable de Tauri (sin instalador). Cada test usa una carpeta de datos temporal.
+  # En un PR a staging corren solo los del área que toca (scripts/e2e-por-area.mjs); lo compartido, el PR a main y el
+  # push a staging después del merge corren todos.
   e2e:
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
-      - run: npx playwright install chromium webkit
-      - run: npm run build:tauri
+      - id: areas
+        shell: bash
+        run: node scripts/e2e-por-area.mjs ${{ github.event_name == 'pull_request' && github.base_ref == 'staging' && 'origin/staging' || '' }}
+      - if: steps.areas.outputs.specs != 'nada'
+        run: npm ci
+      - if: steps.areas.outputs.specs != 'nada'
+        run: npx playwright install chromium webkit
+      - if: steps.areas.outputs.specs != 'nada'
+        run: npm run build:tauri
       # Si la app no arranca fallan todos: se corta a las 10 en vez de esperar el tope del job.
-      - run: npx playwright test --max-failures=10
+      - if: steps.areas.outputs.specs != 'nada'
+        shell: bash
+        run: npx playwright test --max-failures=10 ${{ steps.areas.outputs.specs != 'todo' && steps.areas.outputs.specs || '' }}
       - if: ${{ !cancelled() && failure() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

@@ -4,10 +4,10 @@
   justify-content: center;
   flex: none;
   overflow: hidden;
-  border-radius: var(--r-full);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 600;
+  border-radius: var(--r-7);
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 700;
   line-height: 1;
 }
 .f-perfil-avatar img {
@@ -19,19 +19,21 @@
   display: inline-flex;
   align-items: center;
   gap: var(--s-2);
-  height: var(--h-md);
-  padding: 0 var(--s-2) 0 5px;
-  border-radius: var(--r-full);
-  background: var(--raised);
-  box-shadow: inset 0 0 0 1px var(--divider-strong);
+  height: 36px; /* lint-css-ok: medida del board */
+  padding: 0 10px 0 6px; /* lint-css-ok: medida del board */
+  border: 1px solid var(--ln-10);
+  border-radius: var(--r-lg);
+  background: var(--surface);
   color: var(--text);
   font-size: var(--fs-13);
+  font-weight: 400;
 }
 .f-perfil-chip:hover {
   background: var(--hover);
 }
 .f-perfil-chip > svg {
   color: var(--text-3);
+  stroke-width: 1.6;
 }
 .f-perfil-chip:focus-visible {
   outline: 2px solid var(--accent);
@@ -42,6 +44,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+@container sl-top (max-width: 1099px) {
+  .f-perfil-chip-nombre {
+    display: none;
+  }
 }
 .f-perfil-texto {
   margin: 0;
@@ -139,4 +146,15 @@
   flex: none;
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
+}
+
+.f-perfil-colores {
+  padding: var(--s-2) 0 0;
+}
+.f-perfil-sw-auto {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--accent);
 }

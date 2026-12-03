@@ -2,14 +2,20 @@
    el resto del CSS usa var(--…) (lo verifica `npm run lint:css`). Se carga antes que styles.css.
    El contraste de los pares texto/fondo lo prueba tokens.test.ts.
    Atributos que pone features/settings/store.ts en <html>: data-theme="dark|light", data-density,
-   data-accent y --ui-font-size (12–15), que mueve toda la escala tipográfica. */
+   data-accent. El tamaño de la interfaz (10–16) no pasa por acá: escala toda la webview (tauri-bridge.ts). */
 
 :root {
-  /* ---------- Tipografía: 6 tamaños, todos relativos a --ui-font-size ---------- */
+  /* ---------- Tipografía: escala, toda relativos a --ui-font-size ---------- */
+  --fs-10: calc(var(--ui-font-size, 13px) - 3px);
+  --fs-10-5: calc(var(--ui-font-size, 13px) - 2.5px);
   --fs-11: calc(var(--ui-font-size, 13px) - 2px);
+  --fs-11-5: calc(var(--ui-font-size, 13px) - 1.5px);
   --fs-12: calc(var(--ui-font-size, 13px) - 1px);
+  --fs-12-5: calc(var(--ui-font-size, 13px) - 0.5px);
   --fs-13: var(--ui-font-size, 13px);
+  --fs-14: calc(var(--ui-font-size, 13px) + 1px);
   --fs-15: calc(var(--ui-font-size, 13px) + 2px);
+  --fs-16: calc(var(--ui-font-size, 13px) + 3px);
   --fs-18: calc(var(--ui-font-size, 13px) + 5px);
   --fs-24: calc(var(--ui-font-size, 13px) + 11px);
   --lh-body: 1.45;
@@ -36,12 +42,16 @@
   /* Marco de la ventana: barra superior, riel de navegación y barra de estado. */
   --top-h: 56px;
   --rail-w: 64px;
-  --status-h: 28px;
 
   /* ---------- Radios ---------- */
   --r-sm: 4px;
   --r-md: 6px;
+  --r-5: 5px;
+  --r-7: 7px;
+  --r-8: 8px;
+  --r-9: 9px;
   --r-lg: 10px;
+  --r-12: 12px;
   --r-xl: 14px;
   --r-2xl: 16px;
   --r-full: 999px;
@@ -57,6 +67,15 @@
   --shimmer-b: var(--overlay);
   /* Para salir: arranca lento y se va rápido, al revés que --ease. */
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  /* Paneles que entran desde el borde (chat, permisos, celular): más largos y más lejos que un menú. */
+  --t-panel: 280ms;
+  --slide-x: 36px;
+  /* Despliegue de la paleta de la barra superior y del panel de espacios (hoja «Estados» del diseño). */
+  --t-pop: 260ms;
+  --ease-panel: cubic-bezier(0.3, 0.7, 0.2, 1);
+  /* Giro de los íconos de «Trabajando» y latido de lo que está en vivo. */
+  --t-spin: 2400ms;
+  --t-pulse: 1200ms;
 
   /* ---------- Capas ---------- */
   --z-pane: 1;
@@ -83,6 +102,10 @@
   /* ---------- Color: bordes ---------- */
   --divider: rgba(255, 255, 255, 0.07);
   --divider-strong: rgba(255, 255, 255, 0.12);
+  /* Alfas de borde del board que no son el divisor de 7 ni el de 12: riel (6), separadores internos (8) y chips (10). */
+  --ln-6: rgba(255, 255, 255, 0.06);
+  --ln-8: rgba(255, 255, 255, 0.08);
+  --ln-10: rgba(255, 255, 255, 0.1);
   --control-border: #6b7283;
 
   /* ---------- Color: acción y estados de Claude ---------- */
@@ -90,14 +113,39 @@
   --accent-fg: #0b1020;
   --on-accent: var(--accent-fg);
   --accent-soft: rgba(138, 180, 255, 0.14);
-  --focus: var(--accent);
+  --ice: #9feaf9;
+  --ice-deep: #47848f;
+  --silver: #d0d3d8;
+  --primary: var(--silver);
+  --on-primary: var(--ink);
+  --focus: var(--silver);
   --working: #8ab4ff;
   --working-soft: rgba(138, 180, 255, 0.14);
   --waiting: #f0b45a;
+  --on-waiting: #241703;
   --waiting-soft: rgba(240, 180, 90, 0.14);
   --done: #5fd4a6;
   --done-soft: rgba(95, 212, 166, 0.14);
   --danger: #ff8a8a;
+  --on-danger: #2a0a0a;
+  --text-hi: #f4f5f7;
+  --text-body: #d6d9e0;
+  --text-idle: #c4c9d1;
+  --waiting-text: #d9b97c;
+  --dot-sep: #4a505a;
+  --btn-ink: #12142a;
+  --rail-on: rgba(255, 255, 255, 0.07);
+  /* Reacciones del board: blanco con alfa sobre cualquier fondo (pasar el mouse y apretar). */
+  --hv-5: rgba(255, 255, 255, 0.05);
+  --hv-6: rgba(255, 255, 255, 0.06);
+  --hv-7: rgba(255, 255, 255, 0.07);
+  --hv-10: rgba(255, 255, 255, 0.1);
+  --hv-12: rgba(255, 255, 255, 0.12);
+  --hv-13: rgba(255, 255, 255, 0.13);
+  --hv-16: rgba(255, 255, 255, 0.16);
+  --hv-waiting: rgba(240, 180, 90, 0.15);
+  --hv-danger: rgba(255, 138, 138, 0.2);
+  --watermark-op: 0.22;
   --danger-soft: rgba(255, 138, 138, 0.14);
   --team: #b59cff;
   --team-soft: rgba(181, 156, 255, 0.14);
@@ -155,16 +203,54 @@
   --knob-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   --e-side: -16px 0 48px rgba(0, 0, 0, 0.4);
   --pane-ring-focus: 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent);
-  --ink: #0b0d12;
+  --ink: #1c1f29;
   --amber: #f0b45a;
   --amber-fg: #1c1406;
 
   /* Terminal: settings/store.ts arma el tema de xterm leyendo estos. */
-  --term-bg: #0f1117;
-  --term-fg: #c9cdd6;
+  --term-bg: #090a0e;
+  --term-fg: #d6d9e0;
   --term-cursor: #8ab4ff;
   --term-selection: rgba(138, 180, 255, 0.3);
   /* Logo (Logo.tsx). */
+
+  /* ---------- Paletas de identidad (cuentas, personas, avatares, plantillas, secciones) ---------- */
+  --acc-1: #9FEAF9;
+  --acc-2: #C4A7FF;
+  --acc-3: #F9A8D4;
+  --acc-4: #86EFAC;
+  --acc-5: #FCD34D;
+  --acc-6: #7DD3FC;
+  --acc-7: #FDBA74;
+  --acc-8: #BEF264;
+  --hue-1: #9FEAF9;
+  --hue-2: #C4A7FF;
+  --hue-3: #F9A8D4;
+  --hue-4: #86EFAC;
+  --hue-5: #FCD34D;
+  --hue-6: #7DD3FC;
+  --hue-7: #FDBA74;
+  --hue-8: #BEF264;
+  --hue-9: #F0ABFC;
+  --hue-10: #A5B4FC;
+  --tint-1-fg: #a9c7ff;
+  --tint-1-bg: rgba(138, 180, 255, 0.18);
+  --tint-2-fg: #c9b8ff;
+  --tint-2-bg: rgba(181, 156, 255, 0.18);
+  --tint-3-fg: #7fe0b9;
+  --tint-3-bg: rgba(95, 212, 166, 0.16);
+  --tint-4-fg: #f5c77e;
+  --tint-4-bg: rgba(240, 180, 90, 0.16);
+  --tint-5-fg: #c9cdd6;
+  --tint-5-bg: #262b37;
+  --tpl-cielo: #8ab4ff;
+  --tpl-hoja: #5fd4a6;
+  --tpl-lila: #b59cff;
+  --tpl-ambar: #f0b45a;
+  --tpl-coral: #ff7a7a;
+  --tile-gris: #a6abb8;
+  --tile-plata: #c9cdd6;
+  --tile-agua: #7fc8e8;
 }
 
 /* ---------- Densidad «cómoda»: más aire y controles más altos ---------- */
@@ -198,18 +284,42 @@ html[data-theme='light'] {
 
   --divider: rgba(16, 22, 34, 0.08);
   --divider-strong: rgba(16, 22, 34, 0.14);
+  --ln-6: rgba(16, 22, 34, 0.07);
+  --ln-8: rgba(16, 22, 34, 0.09);
+  --ln-10: rgba(16, 22, 34, 0.11);
   --control-border: #808591;
 
   --accent: #2862d0;
   --accent-fg: #ffffff;
   --accent-soft: rgba(40, 98, 208, 0.12);
+  --silver: #4a5160;
+  --on-primary: #ffffff;
   --working: #2862d0;
   --working-soft: rgba(40, 98, 208, 0.12);
   --waiting: #915207;
+  --on-waiting: #ffffff;
   --waiting-soft: rgba(145, 82, 7, 0.12);
   --done: #0a7350;
   --done-soft: rgba(10, 115, 80, 0.12);
   --danger: #c42f2f;
+  --on-danger: #ffffff;
+  --text-hi: var(--text);
+  --text-body: var(--text-2);
+  --text-idle: var(--text-2);
+  --waiting-text: var(--waiting);
+  --dot-sep: #b4bac6;
+  --btn-ink: var(--on-primary);
+  --rail-on: rgba(16, 22, 34, 0.06);
+  --hv-5: rgba(16, 22, 34, 0.04);
+  --hv-6: rgba(16, 22, 34, 0.05);
+  --hv-7: rgba(16, 22, 34, 0.06);
+  --hv-10: rgba(16, 22, 34, 0.08);
+  --hv-12: rgba(16, 22, 34, 0.1);
+  --hv-13: rgba(16, 22, 34, 0.11);
+  --hv-16: rgba(16, 22, 34, 0.14);
+  --hv-waiting: rgba(145, 82, 7, 0.14);
+  --hv-danger: rgba(196, 47, 47, 0.16);
+  --watermark-op: 0.1;
   --danger-soft: rgba(196, 47, 47, 0.12);
   --team: #6a4bd6;
   --team-soft: rgba(106, 75, 214, 0.12);
@@ -262,6 +372,47 @@ html[data-theme='light'] {
   --e-side: -16px 0 48px rgba(16, 22, 34, 0.16);
   --pane-ring-focus: 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent);
 
+  /* Ícono sobre los tiles de color: en claro los tiles son oscuros, así que el ícono es blanco. */
+  --ink: #ffffff;
+
+  /* ---------- Paletas de identidad: más oscuras para dar ≥3:1 sobre el fondo claro ---------- */
+  --acc-1: #0c7e95;
+  --acc-2: #844ff1;
+  --acc-3: #da127f;
+  --acc-4: #12853c;
+  --acc-5: #8e6f0b;
+  --acc-6: #0e7bae;
+  --acc-7: #ab5e0e;
+  --acc-8: #557f0b;
+  --hue-1: #0c7e95;
+  --hue-2: #844ff1;
+  --hue-3: #da127f;
+  --hue-4: #12853c;
+  --hue-5: #8e6f0b;
+  --hue-6: #0e7bae;
+  --hue-7: #ab5e0e;
+  --hue-8: #557f0b;
+  --hue-9: #c112e0;
+  --hue-10: #4865f0;
+  --tint-1-fg: #1d4fb0;
+  --tint-1-bg: rgba(40, 98, 208, 0.14);
+  --tint-2-fg: #5a3cc0;
+  --tint-2-bg: rgba(111, 79, 214, 0.14);
+  --tint-3-fg: #0d6a47;
+  --tint-3-bg: rgba(24, 119, 82, 0.14);
+  --tint-4-fg: #8a4f00;
+  --tint-4-bg: rgba(158, 87, 0, 0.14);
+  --tint-5-fg: #3d4352;
+  --tint-5-bg: #e3e6ec;
+  --tpl-cielo: #2862d0;
+  --tpl-hoja: #187752;
+  --tpl-lila: #6f4fd6;
+  --tpl-ambar: #9e5700;
+  --tpl-coral: #c42f2f;
+  --tile-gris: #5b6170;
+  --tile-plata: #656b7a;
+  --tile-agua: #1d7ba4;
+
   --term-bg: #ffffff;
   --term-fg: #1f2430;
   --term-cursor: #2862d0;
@@ -281,16 +432,30 @@ html[data-accent='hoja'] {
   --accent: #5fd4a6;
   --accent-fg: #0b1020;
   --accent-soft: rgba(95, 212, 166, 0.14);
+  --primary: var(--accent);
+  --on-primary: var(--accent-fg);
+  --focus: var(--accent);
 }
 html[data-accent='lila'] {
   --accent: #b59cff;
   --accent-fg: #0b1020;
   --accent-soft: rgba(181, 156, 255, 0.14);
+  --primary: var(--accent);
+  --on-primary: var(--accent-fg);
+  --focus: var(--accent);
 }
 html[data-accent='ambar'] {
   --accent: #f0b45a;
   --accent-fg: #0b1020;
   --accent-soft: rgba(240, 180, 90, 0.14);
+  --primary: var(--accent);
+  --on-primary: var(--accent-fg);
+  --focus: var(--accent);
+}
+html[data-accent='hielo'] {
+  --accent: #9feaf9;
+  --accent-fg: #0b1020;
+  --accent-soft: rgba(159, 234, 249, 0.14);
 }
 html[data-theme='light'][data-accent='cielo'] {
   --accent: #2862d0;
@@ -301,16 +466,30 @@ html[data-theme='light'][data-accent='hoja'] {
   --accent: #187752;
   --accent-fg: #ffffff;
   --accent-soft: rgba(26, 127, 87, 0.12);
+  --primary: var(--accent);
+  --on-primary: var(--accent-fg);
+  --focus: var(--accent);
 }
 html[data-theme='light'][data-accent='lila'] {
   --accent: #6f4fd6;
   --accent-fg: #ffffff;
   --accent-soft: rgba(111, 79, 214, 0.12);
+  --primary: var(--accent);
+  --on-primary: var(--accent-fg);
+  --focus: var(--accent);
 }
 html[data-theme='light'][data-accent='ambar'] {
   --accent: #9e5700;
   --accent-fg: #ffffff;
   --accent-soft: rgba(163, 90, 0, 0.12);
+  --primary: var(--accent);
+  --on-primary: var(--accent-fg);
+  --focus: var(--accent);
+}
+html[data-theme='light'][data-accent='hielo'] {
+  --accent: #0b6a80;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(11, 106, 128, 0.12);
 }
 
 /* ---------- «Más oscuro» (data-night): solo fondos y superficies; no aplica en claro ---------- */
@@ -327,5 +506,45 @@ html[data-night='true']:not([data-theme='light']) {
     --t-fast: 0ms;
     --t-med: 0ms;
     --t-exit: 0ms;
+    --t-panel: 0ms;
+    --t-pop: 0ms;
   }
+}
+
+/* ---------- Contraste alto (Configuración › Apariencia): texto secundario, bordes y controles más marcados ---------- */
+html[data-contrast='alto']:not([data-theme='light']) {
+  --text-2: #d3d6df;
+  --text-3: #c2c6d1;
+  --placeholder: #aab0c0;
+  --divider: rgba(255, 255, 255, 0.2);
+  --divider-strong: rgba(255, 255, 255, 0.34);
+  --control-border: #9aa1b2;
+}
+html[data-contrast='alto'][data-theme='light'] {
+  --text-2: #2c313e;
+  --text-3: #3a4050;
+  --placeholder: #474d5c;
+  --divider: rgba(16, 22, 34, 0.24);
+  --divider-strong: rgba(16, 22, 34, 0.38);
+  --control-border: #5c6270;
+}
+
+/* ---------- Intensidad del acento: cuánto color llevan los fondos de estado («normal» deja los valores de arriba) ---------- */
+:root[data-intensity='suave'][data-theme] {
+  --accent-soft: color-mix(in srgb, var(--accent) 8%, transparent);
+  --working-soft: color-mix(in srgb, var(--working) 8%, transparent);
+  --waiting-soft: color-mix(in srgb, var(--waiting) 8%, transparent);
+  --done-soft: color-mix(in srgb, var(--done) 8%, transparent);
+  --danger-soft: color-mix(in srgb, var(--danger) 8%, transparent);
+  --team-soft: color-mix(in srgb, var(--team) 8%, transparent);
+  --info-soft: color-mix(in srgb, var(--info) 8%, transparent);
+}
+:root[data-intensity='fuerte'][data-theme] {
+  --accent-soft: color-mix(in srgb, var(--accent) 24%, transparent);
+  --working-soft: color-mix(in srgb, var(--working) 24%, transparent);
+  --waiting-soft: color-mix(in srgb, var(--waiting) 24%, transparent);
+  --done-soft: color-mix(in srgb, var(--done) 24%, transparent);
+  --danger-soft: color-mix(in srgb, var(--danger) 24%, transparent);
+  --team-soft: color-mix(in srgb, var(--team) 24%, transparent);
+  --info-soft: color-mix(in srgb, var(--info) 24%, transparent);
 }

@@ -1,4 +1,4 @@
-import { ChatsCircle, Ticket } from '@phosphor-icons/react'
+import { ChatIcon, TicketIcon } from '../../icons/SlothIcons'
 import type { Command, FeatureUi } from '../host'
 import { useUi } from '../host'
 import { ChatDrawer } from './ChatDrawer'
@@ -22,7 +22,7 @@ function ChatChip(): React.JSX.Element {
       aria-label={n > 0 ? `Chat, ${n} sin leer` : 'Chat'}
       title="Chat del equipo"
     >
-      <ChatsCircle size={14} aria-hidden="true" />
+      <ChatIcon size={14} />
       Chat
       {n > 0 && (
         <span className="f-chat-badge f-chat-badge-top" aria-hidden="true">
@@ -59,7 +59,7 @@ const feature: FeatureUi = {
       subtitle: 'Pegar la invitación del chat del equipo',
       group: 'Equipo',
       keywords: 'chat invitación unirme sumarme equipo código pegar supabase',
-      icon: <Ticket size={16} aria-hidden="true" />,
+      icon: <TicketIcon size={16} />,
       run: () => openJoinInvite()
     }
   ]

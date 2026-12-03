@@ -57,6 +57,13 @@ textarea {
 ::selection {
   background: var(--selection);
 }
+/* Reacción de todo botón (hoja «Estados»): 120 ms. Con :where() no pesa nada, así que cada componente puede fijar la suya. */
+:where(button) {
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+}
+:where(button:disabled) {
+  cursor: not-allowed;
+}
 
 /* ---------- Layout ---------- */
 .shell {
@@ -436,9 +443,23 @@ textarea {
 .spin {
   animation: spin 0.9s linear infinite;
 }
+/* El ícono de «Trabajando» (flechas de sincronizar) gira despacio, 2,4 s por vuelta como en el diseño. */
+.ic-working.spin {
+  animation-duration: var(--t-spin);
+}
 .ring {
   animation: ring 1.6s var(--ease) infinite;
   transform-origin: 50% 10%;
+}
+/* Latido de lo que está en vivo (grabando): la opacidad baja a 40 % y vuelve. */
+@keyframes latido {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
 }
 @keyframes spin {
   to {
@@ -478,13 +499,14 @@ textarea {
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: background var(--t-fast) var(--ease), box-shadow var(--t-fast), filter var(--t-fast);
+  transition: background var(--t-fast) var(--ease), box-shadow var(--t-fast), filter var(--t-fast), transform var(--t-fast) var(--ease);
 }
 .btn:hover:not(:disabled) {
   background: var(--muted);
 }
 .btn:active:not(:disabled) {
   background: var(--muted);
+  transform: scale(0.98);
 }
 .btn.sm {
   height: var(--h-sm);
@@ -680,14 +702,14 @@ textarea:disabled {
 
 /* ---------- Paneles ---------- */
 /* Columna: barra de vista/pestañas + área donde cada panel se ubica por fracciones
-   (ver layout/layout.css). 4px de padding + 4px de margen por panel = 8px entre paneles. */
+   (ver layout/layout.css). */
 .panes {
   display: flex;
   flex-direction: column;
-  padding: 4px;
+  padding: 0 10px 10px; /* lint-css-ok: con los 6 del margen del panel, 16 contra los bordes */
   min-width: 0;
   min-height: 0;
-  background: var(--bg);
+  background: var(--panes-bg);
 }
 .panes.is-empty {
   justify-content: center;
@@ -696,6 +718,8 @@ textarea:disabled {
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
+  /* Los 6 px de margen de cada panel arrancan ya pegados a la barra de pestañas: el board no deja aire arriba. */
+  margin-top: -6px; /* lint-css-ok: medida del board */
 }
 .panes.is-empty .panes-area {
   display: none;
@@ -708,34 +732,26 @@ textarea:disabled {
   min-height: 0;
   container-type: inline-size;
   background: var(--term-bg);
-  border-radius: var(--r-lg);
-  /* Contorno de 1px por fuera: el hueco de 8 px entre paneles queda igual con y sin foco. */
-  box-shadow: 0 0 0 1px var(--divider);
+  border-radius: var(--r-12);
+  /* Borde real: el color sigue al estado y al foco (--pane-edge). */
+  border: 1px solid var(--pane-edge, var(--divider));
   /* clip y no hidden: hidden se deja desplazar por código (el dictado de Windows corría la terminal). */
   overflow: clip;
-  transition: box-shadow var(--t-med) var(--ease);
+  transition: border-color var(--t-med) var(--ease);
 }
 .pane.hidden {
   display: none;
 }
-/* Foco: el mismo aro de 1px, en acento. Sin halo: se cortaba contra el vecino a 8 px. */
+/* Con foco el borde toma el color del estado: ámbar si te necesita, azul si trabaja, acento en el resto. */
 .pane.focused {
-  box-shadow: var(--pane-ring-focus);
+  --pane-edge: color-mix(in srgb, var(--accent) 45%, transparent);
 }
-/* «Te necesita»: una línea ámbar arriba, nada de marco grueso ni brillo. */
-.pane::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 2px;
-  background: transparent;
-  pointer-events: none;
+.pane.focused.pane-working {
+  --pane-edge: color-mix(in srgb, var(--working) 40%, transparent);
 }
-.pane.pane-waiting::after,
-.pane.pane-perm::after {
-  background: var(--waiting);
+.pane.focused.pane-waiting,
+.pane.focused.pane-perm {
+  --pane-edge: color-mix(in srgb, var(--waiting) 50%, transparent);
 }
 .pane-head {
   display: flex;
@@ -775,7 +791,7 @@ textarea:disabled {
 .terminal-host {
   flex: 1;
   min-height: 0;
-  padding: var(--s-2) var(--s-1) 0 var(--s-3);
+  padding: 20px var(--s-4) 0 24px;
   overflow: clip;
 }
 /* Barra de desplazamiento de xterm: una línea fina al borde en vez del bloque gris de 14 px

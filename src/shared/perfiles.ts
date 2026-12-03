@@ -3,6 +3,8 @@ export interface PerfilVista {
   nombre: string
   creado: number
   ghLogin?: string
+  /** Hex de la paleta de cuentas; sin él, el avatar usa el acento. */
+  color?: string
   tieneFoto: boolean
   activo: boolean
 }

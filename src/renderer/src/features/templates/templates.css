@@ -290,7 +290,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .tp-row.skeleton {
     background: linear-gradient(90deg, var(--shimmer-a), var(--shimmer-b), var(--shimmer-a)) 0 0 / 200% 100%;
-    animation: ui-shimmer 1.4s linear 3;
+    animation: ui-shimmer 1.6s linear 3;
   }
 }
 .tp-load-err {

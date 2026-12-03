@@ -136,7 +136,7 @@
   background: var(--raised);
   box-shadow: var(--e-3), inset 1px 0 0 var(--divider-strong);
   outline: none;
-  animation: pdr-in var(--t-med) var(--ease);
+  animation: pdr-in var(--t-panel) var(--ease);
 }
 .pdr.is-closing {
   animation: pdr-out var(--t-exit) var(--ease-in) forwards;
@@ -145,13 +145,13 @@
 @keyframes pdr-in {
   from {
     opacity: 0;
-    transform: translateX(24px);
+    transform: translateX(var(--slide-x));
   }
 }
 @keyframes pdr-out {
   to {
     opacity: 0;
-    transform: translateX(24px);
+    transform: translateX(var(--slide-x));
   }
 }
 .pdr .switch input:not(:checked) + .switch-track {
@@ -197,7 +197,7 @@
 }
 .pdr-queue {
   flex: none;
-  width: 250px;
+  width: clamp(180px, 30%, 250px);
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
@@ -526,3 +526,15 @@
   }
 }
 
+
+@container ui-view (max-width: 560px) {
+  .pdr-cols {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .pdr-queue {
+    width: 100%;
+    max-height: 200px;
+    box-shadow: inset 0 -1px 0 var(--divider);
+  }
+}

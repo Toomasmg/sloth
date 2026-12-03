@@ -17,7 +17,7 @@ export function WorkspaceMenuButton({ name, actions }: { name: string; actions: 
     <Menu
       aria-label={`Acciones de ${name}`}
       items={toItems(actions)}
-      trigger={(p) => <IconButton {...p} label={`Más acciones de ${name}`} icon={<MoreIcon size={16} />} size="sm" className="pane-more" />}
+      trigger={(p) => <IconButton {...p} label={`Más acciones de ${name}`} icon={<MoreIcon size={18} />} className="pane-more" />}
     />
   )
 }

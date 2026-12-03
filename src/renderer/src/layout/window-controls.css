@@ -1,16 +1,16 @@
-/* Mismo lugar y tamaño que los botones que dibuja Windows con titleBarOverlay: 3 × 46 px por 40 de alto. */
+/* Mismo lugar y tamaño que los botones que dibuja Windows con titleBarOverlay: 3 × 46 px por 56 de alto. */
 .wc {
   position: fixed;
   top: 0;
   right: 0;
   z-index: var(--z-menu);
   display: flex;
-  height: 40px;
+  height: var(--top-h);
   -webkit-app-region: no-drag;
 }
 .wc-btn {
   width: 46px;
-  height: 40px;
+  height: var(--top-h);
   display: grid;
   place-items: center;
   border: 0;
@@ -23,9 +23,12 @@
   background: var(--hover);
   color: var(--text);
 }
+.wc-btn:active {
+  background: var(--hv-13);
+}
 .wc-close:hover {
-  background: var(--danger);
-  color: var(--bg);
+  background: var(--danger-strong);
+  color: var(--danger);
 }
 .wc-btn:focus-visible {
   outline: 2px solid var(--accent);

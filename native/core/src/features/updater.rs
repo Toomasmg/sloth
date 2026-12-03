@@ -313,6 +313,16 @@ pub fn tags_de(version: &str) -> [String; 2] {
     [format!("v{version}"), version.to_string()]
 }
 
+/// «Instalar al cerrar Sloth»: solo con la clave prendida y una versión ya bajada y verificada (`Fase::Ready`). Un apagado del
+/// sistema nunca instala. Si cerró la persona (la X o «Apagar y salir», con sus avisos) se instala; si no (menú de la
+/// bandeja), solo con la certeza de que no queda ninguna terminal abierta (`None`: no se pudo saber).
+pub fn instalar_al_cerrar(clave: bool, descargada: bool, apagando_el_sistema: bool, cierre_de_la_persona: bool, terminales_abiertas: impl FnOnce() -> Option<usize>) -> bool {
+    if !clave || !descargada || apagando_el_sistema {
+        return false;
+    }
+    cierre_de_la_persona || terminales_abiertas() == Some(0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -525,5 +535,31 @@ mod tests {
         assert_eq!(cuerpo_del_release(&json!({ "body": "## Nuevo\n- a", "published_at": "2026-05-01T00:00:00Z" })), (Some("## Nuevo\n- a".into()), Some("2026-05-01T00:00:00Z".into())));
         assert_eq!(cuerpo_del_release(&json!({ "body": null })), (None, None));
         assert_eq!(tags_de("0.9.0"), ["v0.9.0".to_string(), "0.9.0".to_string()]);
+    }
+
+    #[test]
+    fn instalar_al_cerrar_exige_la_clave_y_la_descarga_lista() {
+        let sin_pedir = || -> Option<usize> { panic!("no hacía falta contar terminales") };
+        assert!(!instalar_al_cerrar(false, true, false, true, sin_pedir));
+        assert!(!instalar_al_cerrar(true, false, false, true, sin_pedir));
+        assert!(instalar_al_cerrar(true, true, false, true, sin_pedir));
+    }
+
+    #[test]
+    fn instalar_al_cerrar_nunca_instala_en_un_apagado_del_sistema() {
+        assert!(!instalar_al_cerrar(true, true, true, true, || Some(0)));
+        assert!(!instalar_al_cerrar(true, true, true, false, || Some(0)));
+    }
+
+    #[test]
+    fn un_cierre_que_no_es_de_la_persona_solo_instala_sin_terminales() {
+        assert!(instalar_al_cerrar(true, true, false, false, || Some(0)));
+        assert!(!instalar_al_cerrar(true, true, false, false, || Some(2)));
+        assert!(!instalar_al_cerrar(true, true, false, false, || None));
+    }
+
+    #[test]
+    fn el_cierre_de_la_persona_instala_aunque_queden_terminales() {
+        assert!(instalar_al_cerrar(true, true, false, true, || Some(3)));
     }
 }

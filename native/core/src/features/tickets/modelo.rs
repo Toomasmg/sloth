@@ -512,6 +512,7 @@ pub struct ConectorInfo {
     pub id_regex: String,
     pub id_mayusculas: bool,
     pub filtra_personas: bool,
+    pub permite_restar: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -7,6 +7,48 @@
   color: var(--text-3);
   font-size: var(--fs-12);
 }
+.f-prs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--s-2);
+  margin-bottom: var(--s-4);
+}
+.f-prs-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-1);
+  padding: var(--s-3);
+  border: 1px solid var(--divider);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-12);
+  text-align: left;
+  cursor: pointer;
+}
+.f-prs-stat {
+  transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+.f-prs-stat:hover {
+  border-color: var(--text-3);
+  background: var(--card-hover);
+}
+.f-prs-stat[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.f-prs-stat:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.f-prs-stat-n {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-18);
+  font-weight: 600;
+}
 .f-prs-filter {
   margin-bottom: var(--s-4);
 }
@@ -38,6 +80,44 @@
 }
 .f-prs-row + .f-prs-row {
   border-top: 1px solid var(--divider);
+}
+/* El detalle se abre girando el chevron (160 ms, como en el diseño) en vez de cambiar de ícono. */
+.f-prs-chev {
+  transition: transform 160ms var(--ease);
+}
+[aria-expanded='true'] > .f-prs-chev {
+  transform: rotate(180deg);
+}
+.f-prs-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  flex: 1 0 100%;
+  padding: var(--s-3);
+  border-radius: var(--r-sm);
+  background: var(--sunken);
+  font-size: var(--fs-12);
+  color: var(--text-2);
+}
+.f-prs-detail h3 {
+  margin: 0 0 var(--s-1);
+  color: var(--text-3);
+  font-size: var(--fs-12);
+  font-weight: 600;
+}
+.f-prs-detail p {
+  margin: 0;
+}
+.f-prs-detail ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.f-prs-detail li {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-family: var(--font-mono);
 }
 .f-prs-main {
   display: flex;
@@ -128,4 +208,36 @@
   font-family: var(--font-mono);
   font-size: var(--fs-12);
   overflow-wrap: anywhere;
+}
+.f-prs-diff {
+  font-family: var(--font-mono);
+}
+.f-prs-check {
+  flex-wrap: wrap;
+}
+.f-prs-check-state {
+  min-width: 72px;
+  color: var(--text-3);
+}
+.f-prs-check-state.is-ok {
+  color: var(--done);
+}
+.f-prs-check-state.is-fail {
+  color: var(--danger);
+}
+.f-prs-check-state.is-pending {
+  color: var(--waiting);
+}
+.f-prs-check-name {
+  overflow-wrap: anywhere;
+}
+.f-prs-check-time {
+  color: var(--text-3);
+}
+.f-prs-delete {
+  align-self: flex-start;
+}
+.f-prs-hint {
+  color: var(--text-3);
+  font-size: var(--fs-12);
 }

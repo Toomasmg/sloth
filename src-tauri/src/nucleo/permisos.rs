@@ -154,7 +154,7 @@ impl Permisos {
     fn puede_avisar(&self, n: &Nucleo, clave: &str, ws: &str) -> bool {
         let ajustes = n.ajustes();
         let notify = ajustes.get("notify").and_then(|v| v.get(clave)).and_then(Value::as_bool).unwrap_or(false);
-        let dnd = ajustes.get("noMolestar").and_then(Value::as_bool).unwrap_or(false);
+        let dnd = sloth_core::settings_model::avisos_silenciados(&ajustes, crate::handlers::comun::minutos_del_dia_local());
         let enfocado = self.enfocado.lock().unwrap_or_else(|e| e.into_inner()).clone();
         notify && debe_avisar(dnd, n.ventana_con_foco(), enfocado.as_deref(), ws)
     }

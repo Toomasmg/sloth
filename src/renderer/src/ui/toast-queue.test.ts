@@ -7,6 +7,7 @@ test('los errores duran más que el resto', () => {
   const [b] = addToast([], { tone: 'info', message: 'x' }, 2)
   assert.equal(a.duration, ERROR_DURATION)
   assert.equal(b.duration, DEFAULT_DURATION)
+  assert.equal(DEFAULT_DURATION, 4000)
 })
 
 test('un aviso repetido se reemplaza en vez de apilarse', () => {

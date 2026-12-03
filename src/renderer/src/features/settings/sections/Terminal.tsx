@@ -1,19 +1,21 @@
 import { useMemo } from 'react'
 import { hayFuenteNerd, termFontStack, useSettings } from '../store'
-import { LINE_HEIGHT, SCROLLBACK, SHELLS, TERM_FONTS, TERM_FONT, type CursorShape, type ShellChoice, type TermFont } from '../../../../../shared/settings-model'
+import { ansiDe } from '../apariencia'
+import { LINE_HEIGHT, SCROLLBACK, SHELLS, TERM_FONTS, TERM_FONT, TERM_PALETTES, type CursorShape, type ShellChoice, type TermFont, type TermPalette } from '../../../../../shared/settings-model'
 import { Group, Row, Slider, ToggleRow, useSave } from '../ui'
 import { Segmented, Select } from '../../../ui'
 /* ---------- Terminal ---------- */
 
 const CURSOR_LABEL: Record<CursorShape, string> = { bloque: 'Bloque', barra: 'Línea', subrayado: 'Subrayado' }
 const CURSOR_ORDER: CursorShape[] = ['bloque', 'barra', 'subrayado']
+const PALETTE_LABEL: Record<TermPalette, string> = { sloth: 'Sloth', clasica: 'Clásica', contraste: 'Alto contraste' }
 
 export function TerminalSection(): React.JSX.Element {
   const p = useSettings()
   const t = p.settings.terminal
   const conNerd = useMemo(() => hayFuenteNerd(), [])
   const save = useSave()
-  const th = termTheme(p)
+  const th = termTheme(p, t.palette)
   const cursor =
     t.cursorStyle === 'bloque'
       ? { w: '0.6em', h: '1.15em' }
@@ -109,15 +111,19 @@ export function TerminalSection(): React.JSX.Element {
           checked={t.dictadoPreciso}
           onChange={(dictadoPreciso) => save({ terminal: { dictadoPreciso } })}
         />
+        <Row title="Paleta de colores de la terminal">
+          <Segmented<TermPalette> aria-label="Paleta de colores de la terminal" value={t.palette} options={TERM_PALETTES.map((x) => ({ value: x, label: PALETTE_LABEL[x] }))} onChange={(palette) => save({ terminal: { palette } })} />
+        </Row>
+        <ToggleRow title="Copiar al seleccionar" hint="Al soltar el mouse con texto seleccionado, se copia solo." checked={t.copyOnSelect} onChange={(copyOnSelect) => save({ terminal: { copyOnSelect } })} />
       </Group>
     </>
   )
 }
 
 /** Colores de xterm para la vista previa: los mismos que usa la terminal real. */
-function termTheme(p: ReturnType<typeof useSettings>): { background: string; foreground: string; cursor: string; blue: string; green: string; brightBlack: string } {
+function termTheme(p: ReturnType<typeof useSettings>, palette: TermPalette): { background: string; foreground: string; cursor: string; blue: string; green: string; brightBlack: string } {
   const dark = p.dark
-  return dark
-    ? { background: '#12141a', foreground: '#c9cdd6', cursor: '#8ab4ff', blue: '#8ab4ff', green: '#5fd4a6', brightBlack: '#6f7480' }
-    : { background: '#ffffff', foreground: '#1f2430', cursor: '#2f6fe0', blue: '#2f6fe0', green: '#1a7f57', brightBlack: '#6b7280' }
+  const base = { background: 'var(--term-bg)', foreground: 'var(--term-fg)', cursor: 'var(--accent)', blue: 'var(--accent)', ...(dark ? { green: '#5fd4a6', brightBlack: '#6f7480' } : { green: '#1a7f57', brightBlack: '#6b7280' }) }
+  const ansi = ansiDe(palette, dark)
+  return ansi ? { ...base, blue: ansi.blue ?? base.blue, green: ansi.green ?? base.green, brightBlack: ansi.brightBlack ?? base.brightBlack } : base
 }

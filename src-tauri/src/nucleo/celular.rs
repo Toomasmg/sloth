@@ -173,7 +173,7 @@ impl ContextoCelular for Contexto {
     }
 
     fn no_molestar(&self) -> bool {
-        self.n().is_some_and(|n| n.ajuste_bool("noMolestar"))
+        self.n().is_some_and(|n| sloth_core::settings_model::avisos_silenciados(&n.ajustes(), crate::handlers::comun::minutos_del_dia_local()))
     }
 
     fn sesion_chat(&self) -> Option<SesionChat> {

@@ -4,7 +4,7 @@ import { View } from '../../ui/View'
 import { cleanError } from '../../format'
 import { spaceStatus } from './estado-espacio'
 import { CloseIcon, SearchIcon, SettingsIcon, SlothMarkIcon, TicketIcon } from '../../icons/SlothIcons'
-import { Button, EmptyState, PageHead, Skeleton } from '../../ui'
+import { Button, EmptyState, ErrorState, PageHead, Skeleton } from '../../ui'
 import { openSettings } from '../settings/bus'
 import type { Workspace } from '../../../../shared/types'
 import { categoriaDe, SIN_CONECTOR, type FiltroVista } from '../../../../shared/tickets'
@@ -34,6 +34,8 @@ import { Detail } from './Detail'
 import { hace } from './tiempo'
 import { FiltroBar, type CambioFiltro } from './FiltroBar'
 import { Grupos } from './Grupos'
+import { Resumen } from './Resumen'
+import { columnasDe, contadores, esAltaPrioridad } from './contadores'
 import { grupoDe, gruposDe, GRUPO_TODOS, hayFaltante, ordenarPorGrupo } from './filtro-vista'
 
 type Modo = 'todo' | 'faltante' | 'personas'
@@ -97,6 +99,8 @@ export function Board(): React.JSX.Element {
   const [q, setQ] = useState('')
   const [stSel, setStSel] = useState<string[]>([])
   const [prio, setPrio] = useState('todas')
+  const [soloAlta, setSoloAlta] = useState(false)
+  const [vista, setVista] = useState<'lista' | 'columnas'>('lista')
   const [selId, setSelId] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [confirmModo, setConfirmModo] = useState<Modo>('todo')
@@ -201,7 +205,7 @@ export function Board(): React.JSX.Element {
   }, [tickets, me])
 
   const qn = norm(q.trim())
-  const filtersOn = Boolean(qn) || stSel.length > 0 || prio !== 'todas'
+  const filtersOn = Boolean(qn) || stSel.length > 0 || prio !== 'todas' || soloAlta
   const visible = useMemo(
     () => {
       const lista = tickets
@@ -210,12 +214,13 @@ export function Board(): React.JSX.Element {
             (filtro ? grupoActivo === GRUPO_TODOS || grupoDe(t, me) === grupoActivo : tabDe(t, me) === tab) &&
             (!stSel.length || stSel.includes(t.estado ?? '')) &&
             (prio === 'todas' || (t.prioridad ?? '') === prio) &&
+            (!soloAlta || esAltaPrioridad(prioRank(t.prioridad))) &&
             (!qn || norm(`${t.id} ${t.titulo}`).includes(qn))
         )
         .sort(byIdDesc)
       return filtro && grupoActivo === GRUPO_TODOS ? ordenarPorGrupo(lista, grupos, me) : lista
     },
-    [tickets, me, tab, stSel, prio, qn, filtro, grupoActivo, grupos]
+    [tickets, me, tab, stSel, prio, soloAlta, qn, filtro, grupoActivo, grupos]
   )
   const ids = useMemo(() => visible.map((t) => t.id), [visible])
   const current = visible.find((t) => t.id === selId) ?? visible[0] ?? null
@@ -257,6 +262,12 @@ export function Board(): React.JSX.Element {
     () => [...new Set(tickets.map((t) => t.prioridad).filter((p): p is string => Boolean(p)))].sort((a, b) => prioRank(a) - prioRank(b) || a.localeCompare(b)),
     [tickets]
   )
+
+  const resumen = useMemo(
+    () => contadores(tickets.filter((t) => isMine(t, me)), [estados, snap?.conector.estados ?? []], ahora),
+    [tickets, me, estados, snap?.conector.estados, ahora]
+  )
+  const columnas = useMemo(() => columnasDe(visible, estados, snap?.conector.estados ?? []), [visible, estados, snap?.conector.estados])
 
   const countLabel = visible.length === 1 ? '1 ticket' : `${visible.length} tickets`
 
@@ -498,17 +509,7 @@ export function Board(): React.JSX.Element {
       }
     />
   ) : snap.lastError ? (
-    <EmptyState
-      size="lg"
-      icon={<TicketIcon size={28} />}
-      title="No pudimos cargar los tickets"
-      description={snap.lastError}
-      action={
-        <Button variant="primary" onClick={() => void refresh()} disabled={running}>
-          Reintentar
-        </Button>
-      }
-    />
+    <ErrorState title="No pudimos cargar los tickets" cause={snap.lastError} onRetry={() => void refresh()} retrying={running} />
   ) : snap.fetchedAt ? (
     <EmptyState
       size="lg"
@@ -631,6 +632,8 @@ export function Board(): React.JSX.Element {
             {vacioNode}
           </div>
         ) : (
+          <>
+          {snap && !sinConector && !unavailable && <Resumen c={resumen} />}
           <div className="f-tickets-grid">
             {/* LISTA */}
             <section className="f-tickets-panel f-tickets-list" aria-labelledby="f-tickets-lista-t">
@@ -725,6 +728,7 @@ export function Board(): React.JSX.Element {
                         setQ('')
                         setStSel([])
                         setPrio('todas')
+                        setSoloAlta(false)
                       }}
                     >
                       Limpiar filtros
@@ -740,6 +744,18 @@ export function Board(): React.JSX.Element {
                     {ultimaConsulta}
                   </span>
                 )}
+                <div className="f-tickets-vista">
+                  <button type="button" className={`f-tickets-chipf ${soloAlta ? 'on' : ''}`} aria-pressed={soloAlta} onClick={() => setSoloAlta((v) => !v)}>
+                    Solo alta prioridad
+                  </button>
+                  <div role="group" aria-label="Cómo ver los tickets" className="f-tickets-toggle">
+                    {(['lista', 'columnas'] as const).map((v) => (
+                      <button key={v} type="button" className={`f-tickets-chipf ${vista === v ? 'on' : ''}`} aria-pressed={vista === v} onClick={() => setVista(v)}>
+                        {v === 'lista' ? 'Lista' : 'Columnas'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
 
               <div aria-busy={running} className="f-tickets-body">
@@ -791,7 +807,21 @@ export function Board(): React.JSX.Element {
                   <Skeleton variant="card" rows={4} showLabel label={snap ? `Cargando tickets de ${n}…` : 'Cargando tickets…'} />
                 )}
 
-                {showRows &&
+                {showRows && vista === 'columnas' && (
+                  <div className="f-tickets-cols">
+                    {columnas.map((c) => (
+                      <section key={c.id} className="f-tickets-col" aria-labelledby={`f-tickets-col-${c.id}`}>
+                        <h3 id={`f-tickets-col-${c.id}`} className="f-tickets-col-head">
+                          {c.nombre}
+                          <span className="f-tickets-col-n mono">{c.tickets.length}</span>
+                        </h3>
+                        <ul className="f-tickets-rows">{c.tickets.map((t) => tarjeta(t))}</ul>
+                      </section>
+                    ))}
+                  </div>
+                )}
+
+                {showRows && vista === 'lista' &&
                   (virtual ? (
                     <ListaVirtual ids={ids} abiertoId={curId} fila={(i) => tarjeta(visible[i], i)} enfocarAlMontar={enfocadaAlCambiar} />
                   ) : (
@@ -810,6 +840,7 @@ export function Board(): React.JSX.Element {
                           setQ('')
                           setStSel([])
                           setPrio('todas')
+                          setSoloAlta(false)
                         }}
                       >
                         Limpiar filtros
@@ -851,6 +882,7 @@ export function Board(): React.JSX.Element {
               )}
             </section>
           </div>
+          </>
         )}
       </div>
 

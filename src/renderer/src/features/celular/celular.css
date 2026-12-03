@@ -1,26 +1,32 @@
-/* Panel «Celular»: secciones apiladas; el QR manda arriba porque es lo que se viene a buscar. */
+/* Panel «Celular», como el diseño: el QR manda arriba; secciones con filete, rótulo en mayúsculas y lo avanzado plegado. */
 .f-cel-body {
   display: flex;
   flex-direction: column;
-  gap: var(--s-5);
-  padding: var(--s-4);
+}
+.f-cel-pad {
+  padding: var(--s-4) var(--s-5);
 }
 .f-cel-sec {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--s-3);
+  gap: 14px; /* lint-css-ok: medida del diseño */
+  padding: 20px var(--s-5); /* lint-css-ok: medida del diseño */
+  border-top: 1px solid var(--divider);
+}
+.f-cel-primera {
+  border-top: 0;
+  padding-top: var(--s-1);
+}
+.f-cel-sec > .ui-btn {
+  align-self: flex-start;
 }
 .f-cel-h {
   margin: 0;
-  font-size: var(--fs-12);
+  font-size: var(--fs-11);
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--text-3);
-}
-.f-cel-sec > .ui-alert {
-  align-self: stretch;
 }
 .f-cel-nota,
 .f-cel-aviso {
@@ -40,30 +46,137 @@
 .f-cel-mono {
   font-family: var(--font-mono);
 }
-.f-cel-qrbox {
-  align-self: stretch;
-  display: grid;
-  grid-template-columns: 132px minmax(0, 1fr);
-  gap: var(--s-4);
+.f-cel-ic {
+  display: block;
+  flex: none;
+  width: 18px; /* lint-css-ok: medida del diseño */
+  height: 18px; /* lint-css-ok: medida del diseño */
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.f-cel-ic.f-cel-ic-chico {
+  width: 14px; /* lint-css-ok: medida del diseño */
+  height: 14px; /* lint-css-ok: medida del diseño */
+}
+
+.f-cel-filasw {
+  display: flex;
   align-items: center;
-  padding: var(--s-3);
-  border-radius: var(--r-lg);
-  background: var(--raised);
+  justify-content: space-between;
+  gap: var(--s-4);
+  min-height: 44px; /* lint-css-ok: medida del diseño */
+}
+.f-cel-filasw b {
+  display: block;
+  font-size: var(--fs-14);
+  font-weight: 600;
+  color: var(--text);
+}
+.f-cel-filasw span {
+  display: block;
+  margin-top: 2px; /* lint-css-ok: medida del diseño */
+  font-size: var(--fs-12-5);
+  line-height: var(--lh-body);
+  color: var(--text-3);
+}
+/* El interruptor del diseño es más grande que el de la librería: 44 × 26. */
+.f-cel-filasw .ui-switch-track {
+  width: 44px; /* lint-css-ok: medida del diseño */
+  height: 26px; /* lint-css-ok: medida del diseño */
+  border: 0;
+  background: var(--muted);
+}
+.f-cel-filasw .ui-switch-track.is-on {
+  background: var(--primary);
+}
+.f-cel-filasw .ui-switch-knob {
+  top: 3px; /* lint-css-ok: medida del diseño */
+  left: 3px; /* lint-css-ok: medida del diseño */
+  width: 20px; /* lint-css-ok: medida del diseño */
+  height: 20px; /* lint-css-ok: medida del diseño */
+  background: var(--text);
+}
+.f-cel-filasw .ui-switch-track.is-on .ui-switch-knob {
+  background: var(--btn-ink);
+  transform: translateX(18px); /* lint-css-ok: medida del diseño */
+}
+.f-cel-filasw .ui-switch:hover:not(:disabled) .ui-switch-track {
+  background: color-mix(in srgb, var(--text) 8%, var(--muted));
+}
+.f-cel-filasw .ui-switch:hover:not(:disabled) .ui-switch-track.is-on {
+  background: var(--text-hi);
+}
+
+.f-cel-qrbox {
+  display: flex;
+  align-items: center;
+  gap: 20px; /* lint-css-ok: medida del diseño */
+  padding: 20px; /* lint-css-ok: medida del diseño */
+  border-radius: var(--r-2xl);
+  background: var(--bg);
+  border: 1px solid var(--divider);
 }
 .f-cel-qr {
-  width: 132px;
-  height: 132px;
-  border-radius: var(--r-md);
+  flex: none;
+  width: 160px; /* lint-css-ok: medida del diseño */
+  height: 160px; /* lint-css-ok: medida del diseño */
+  border-radius: var(--r-lg);
+}
+.f-cel-qr-vacio {
+  background: var(--hv-5);
+  border: 1px dashed var(--hv-16);
+  box-sizing: border-box;
 }
 .f-cel-qrtexto {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--s-2);
+  gap: var(--s-3);
   min-width: 0;
 }
+.f-cel-paso {
+  margin: 0;
+  font-size: var(--fs-16);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text);
+}
+.f-cel-url {
+  margin: 0;
+  font-size: var(--fs-13);
+  color: var(--done);
+  overflow-wrap: anywhere;
+}
+.f-cel-etiqueta {
+  display: flex;
+  align-items: center;
+  gap: 6px; /* lint-css-ok: medida del diseño */
+  padding: 2px 10px; /* lint-css-ok: medida del diseño */
+  border-radius: var(--r-full);
+  background: var(--done-soft);
+  color: var(--done);
+  font-size: var(--fs-12);
+  font-weight: 600;
+}
+.f-cel .f-cel-copiar {
+  height: 36px; /* lint-css-ok: medida del diseño */
+  padding: 0 14px; /* lint-css-ok: medida del diseño */
+  border: 1px solid var(--hv-16);
+  border-radius: var(--r-8);
+  background: none;
+  color: var(--text-body);
+  font-size: var(--fs-13);
+  font-weight: 500;
+}
+.f-cel .f-cel-copiar:hover {
+  background: var(--surface-hover);
+}
+
 .f-cel-fila {
-  align-self: stretch;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: var(--s-2);
@@ -75,7 +188,6 @@
   font-size: var(--fs-12);
 }
 .f-cel-confirm {
-  align-self: stretch;
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
@@ -95,36 +207,6 @@
 .f-cel-izq {
   justify-content: flex-start;
 }
-.f-cel-limites {
-  font-size: var(--fs-12);
-  color: var(--text-3);
-}
-.f-cel-limites summary {
-  cursor: pointer;
-  color: var(--text-2);
-  list-style: none;
-  display: flex;
-  align-items: baseline;
-  gap: var(--s-2);
-}
-.f-cel-limites summary::-webkit-details-marker {
-  display: none;
-}
-.f-cel-limites summary::before {
-  content: '›';
-  color: var(--text-3);
-  transition: transform var(--t-fast) var(--ease);
-}
-.f-cel-limites[open] summary::before {
-  transform: rotate(90deg);
-}
-.f-cel-limites ul {
-  margin: var(--s-2) 0 0;
-  padding-left: var(--s-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-1);
-}
 
 .f-cel-remoto-activo::before {
   content: '';
@@ -143,42 +225,36 @@
 }
 
 /* Botón de la barra (como el del chat): aparece solo con el servidor abierto; el número, si hay celus adentro. */
-.f-cel-chip {
+.f-cel-btn {
   position: relative;
-  width: var(--h-md);
-  height: var(--h-md);
+  width: 40px; /* lint-css-ok: medida del board */
+  height: 40px; /* lint-css-ok: medida del board */
   flex: none;
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: var(--r-md);
+  border-radius: var(--r-8);
   background: transparent;
-  color: var(--ok-fg);
+  color: var(--text-2);
   cursor: pointer;
 }
-.f-cel-chip:hover {
+.f-cel-btn:hover {
   background: var(--hover);
+  color: var(--text);
 }
-.f-cel-chip:focus-visible {
+.f-cel-btn:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-.f-cel-chip-n {
+.f-cel-btn-dot {
   position: absolute;
-  top: 1px;
-  right: 0;
-  min-width: var(--s-4);
-  height: var(--s-4);
-  padding: 0 var(--s-1);
+  top: 8px; /* lint-css-ok: medida del board */
+  right: 8px; /* lint-css-ok: medida del board */
+  width: 7px; /* lint-css-ok: medida del board */
+  height: 7px; /* lint-css-ok: medida del board */
   border-radius: var(--r-full);
-  display: grid;
-  place-items: center;
-  background: var(--ok-fg);
-  color: var(--bg);
-  font-size: var(--fs-11);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  box-shadow: 0 0 0 2px var(--surface);
+  background: var(--done);
+  box-shadow: 0 0 0 2px var(--sunken);
 }
 .f-cel-lista {
   list-style: none;
@@ -208,7 +284,6 @@
   font-weight: 600;
 }
 .f-cel-entrada {
-  align-self: stretch;
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
@@ -227,105 +302,180 @@
   font-weight: 700;
   letter-spacing: 0.15em;
 }
-.f-cel-acceso li {
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--s-2);
-  padding: var(--s-3);
-  border-radius: var(--r-lg);
-  background: var(--raised);
-}
-.f-cel-cabeza {
+
+.f-cel-plega > summary {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 44px; /* lint-css-ok: medida del diseño */
+  border-radius: var(--r-8);
+  cursor: pointer;
+  list-style: none;
+}
+.f-cel-plega > summary::-webkit-details-marker {
+  display: none;
+}
+.f-cel-plega > summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.f-cel-plega > summary .f-cel-h {
+  flex: 1;
+}
+.f-cel-res {
+  display: none;
+  font-size: var(--fs-12);
+  color: var(--done);
+}
+.f-cel-plega:not([open]) .f-cel-res {
+  display: block;
+}
+.f-cel-chev {
+  color: var(--text-3);
+  transition: transform var(--t-fast) var(--ease);
+}
+.f-cel-plega[open] .f-cel-chev {
+  transform: rotate(180deg);
+}
+.f-cel-lista-plega {
+  display: flex;
+  flex-direction: column;
+  gap: 14px; /* lint-css-ok: medida del diseño */
+  margin-top: 14px; /* lint-css-ok: medida del diseño */
+}
+.f-cel-mas .f-cel-lista-plega {
+  gap: var(--s-5);
+}
+.f-cel-sub {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px; /* lint-css-ok: medida del diseño */
+}
+.f-cel-sub > .ui-alert,
+.f-cel-sub > .f-cel-fila,
+.f-cel-sub > .f-cel-confirm,
+.f-cel-sub > .f-cel-qrbox,
+.f-cel-sub > .f-cel-lista {
+  align-self: stretch;
+}
+
+.f-cel-nivel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: var(--s-2);
+  padding: 2px 0 6px; /* lint-css-ok: medida del diseño */
+}
+.f-cel-nivel b {
+  display: block;
+  font-size: var(--fs-13);
+  font-weight: 600;
+}
+.f-cel-nivel span {
+  display: block;
+  margin-top: 2px; /* lint-css-ok: medida del diseño */
+  font-size: var(--fs-12);
+  line-height: var(--lh-body);
+  color: var(--text-3);
+}
+.f-cel-nivel .ui-seg {
+  gap: 2px; /* lint-css-ok: medida del diseño */
+  padding: 3px; /* lint-css-ok: medida del diseño */
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border-color: var(--divider);
+}
+.f-cel-nivel .ui-seg-item {
+  height: 32px; /* lint-css-ok: medida del diseño */
+  padding: 0 14px; /* lint-css-ok: medida del diseño */
+  border-radius: var(--r-7);
+  font-size: var(--fs-13);
+  color: var(--text-2);
+}
+.f-cel-nivel .ui-seg-item.is-on {
+  background: var(--muted);
+  color: var(--text-hi);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.f-cel-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px; /* lint-css-ok: medida del diseño */
+}
+.f-cel-cel {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: 10px var(--s-3); /* lint-css-ok: medida del diseño */
+  border-radius: var(--r-12);
+  background: var(--bg);
+  border: 1px solid var(--ln-6);
+}
+.f-cel-cel-ic {
+  flex: none;
+  width: 36px; /* lint-css-ok: medida del diseño */
+  height: 36px; /* lint-css-ok: medida del diseño */
+  border-radius: var(--r-lg);
+  background: var(--hv-6);
+  color: var(--text-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.f-cel-cel-ic.is-on {
+  background: var(--done-soft);
+  color: var(--done);
+}
+.f-cel-cel-txt {
+  flex: 1;
   min-width: 0;
 }
-.f-cel-acceso .f-cel-quien {
-  font-size: var(--fs-13);
+.f-cel-cel-txt b {
+  display: block;
+  font-size: var(--fs-14);
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.f-cel-acceso .f-cel-desde {
-  flex: none;
+.f-cel-cel-txt span {
+  font-size: var(--fs-12);
   color: var(--text-3);
 }
+.f-cel-cel-txt span.is-on {
+  color: var(--done);
+}
+.f-cel .f-cel-sacar {
+  color: var(--danger);
+  font-weight: 600;
+}
 .f-cel-ctrl {
+  align-self: stretch;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--s-2);
   align-items: center;
 }
-.f-cel-sacar {
-  color: var(--danger-fg);
+.f-cel-ctrl .f-cel-quien {
+  font-size: var(--fs-13);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* El QR: un solo paso, la dirección a mano y lo largo detrás de «Ayuda». */
-.f-cel-paso {
-  margin: 0;
-  font-size: var(--fs-15);
-  font-weight: 600;
-  line-height: var(--lh-title);
-  color: var(--text);
-}
-.f-cel-url {
-  margin: 0;
-  font-size: var(--fs-12);
-  color: var(--ok-fg);
-  overflow-wrap: anywhere;
-}
-.f-cel-etiqueta {
-  padding: 1px var(--s-2);
-  border-radius: var(--r-full);
-  background: var(--hover);
-  color: var(--ok-fg);
-  font-size: var(--fs-11);
-  font-weight: 600;
-}
-.f-cel-ayuda {
-  align-self: stretch;
-  font-size: var(--fs-12);
-  color: var(--text-3);
-}
-.f-cel-ayuda summary {
-  cursor: pointer;
-  color: var(--text-2);
-  list-style: none;
-  display: flex;
-  align-items: baseline;
-  gap: var(--s-2);
-  min-height: var(--h-sm);
-}
-.f-cel-ayuda summary::-webkit-details-marker {
-  display: none;
-}
-.f-cel-ayuda summary::before {
-  content: '›';
-  color: var(--text-3);
-  transition: transform var(--t-fast) var(--ease);
-}
-.f-cel-ayuda[open] summary::before {
-  transform: rotate(90deg);
-}
-.f-cel-ayuda summary:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-  border-radius: var(--r-sm);
-}
-.f-cel-ayuda ul {
-  margin: var(--s-2) 0 0;
-  padding-left: var(--s-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-1);
-}
-.f-cel-ayuda p {
-  margin: var(--s-2) 0 0;
-  line-height: var(--lh-body);
-}
-.f-cel-ayuda > .f-cel-fila,
-.f-cel-ayuda > .f-cel-nota {
-  margin-top: var(--s-2);
+@container ui-view (max-width: 480px) {
+  .f-cel-qrbox {
+    flex-direction: column;
+    text-align: center;
+  }
+  .f-cel-qrtexto {
+    align-items: center;
+  }
 }

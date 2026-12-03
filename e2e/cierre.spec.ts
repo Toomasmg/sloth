@@ -20,10 +20,10 @@ async function stubDialog(app: SlothApp, answer: Answer): Promise<void> {
 type Shown = { message: string; detail: string; buttons: string[]; type: string; checkboxLabel: string }
 const shownDialogs = (app: SlothApp): Promise<Shown[]> => pedirARust(app, 'e2e:dialogos:vistos') as Promise<Shown[]>
 
-/** Espera a que la terminal del espacio esté corriendo. */
+/** Espera a que la terminal del espacio esté corriendo: el panel de espacios dice su estado (ni cerrada ni dormida). */
 async function terminalRunning(page: Page): Promise<void> {
   await expect(page.locator('.xterm')).toHaveCount(1)
-  await expect(page.getByText('Terminales activas: 1')).toBeVisible()
+  await expect(page.getByRole('button', { name: /^web, .*, (Listo|Trabajando|Te necesita|Terminó)(,|$)/ })).toBeVisible()
 }
 
 const conTerminal = { workspaces: [{ id: 'ws-cierre', name: 'web', open: true }] }

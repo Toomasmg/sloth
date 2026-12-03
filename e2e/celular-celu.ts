@@ -5,6 +5,12 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { abrirRespuesta, derivarClaves, sellarPedido } from './celu/sello'
 import { carpetaDeDatos, type SlothApp } from './sloth'
 
+/** Abre «Más opciones» (puerto, regenerar código, niveles por celu, avisos…) si está plegado. */
+export async function abrirMas(panel: Locator): Promise<void> {
+  const mas = panel.locator('details.f-cel-mas')
+  if (!(await mas.evaluate((d) => (d as HTMLDetailsElement).open))) await mas.locator('summary').click()
+}
+
 /** La clave del QR (solo sirve para pedir entrar). */
 export async function claveQr(app: SlothApp): Promise<string> {
   const userData = carpetaDeDatos(app)
@@ -35,11 +41,12 @@ export async function prenderCelular(app: SlothApp, page: Page, ip: string, puer
   await page.getByRole('combobox').first().fill('Ver Sloth en el celular')
   await page.keyboard.press('Enter')
   const panel = page.getByRole('dialog', { name: 'Celular' })
+  await abrirMas(panel)
   await panel.getByLabel('Puerto').fill(String(puerto))
   await panel.getByRole('button', { name: 'Guardar' }).first().click()
   await panel.getByRole('switch', { name: 'Ver Sloth en el celu' }).click()
   await expect(panel.getByRole('img', { name: /Código QR/ })).toBeVisible()
-  await panel.getByRole('switch', { name: 'Abrir las terminales desde el celu' }).click()
+  await panel.getByRole('radio', { name: 'Con terminal', exact: true }).click()
   const clave = await emparejar(panel, `http://${ip}:${puerto}`, await claveQr(app))
   await page.keyboard.press('Escape')
   await expect(panel).toBeHidden()
