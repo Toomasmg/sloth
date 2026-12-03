@@ -32,7 +32,7 @@ test('setup.sql coincide con la concatenación de las migraciones', () => {
 
 test('las migraciones van numeradas sin saltos', () => {
   nombres.forEach((n, i) => assert.equal(n.slice(0, 4), String(i + 1).padStart(4, '0'), `salto antes de ${n}`))
-  assert.equal(nombres.length, 9)
+  assert.equal(nombres.length, 10)
 })
 
 test('idempotencia estática: todo create tiene su forma segura', () => {

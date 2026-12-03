@@ -2,7 +2,7 @@
 // auth/storage/realtime/roles de Supabase. Uso: node rls.test.mjs <0001_chat.sql> [0002…] … [0009…]
 // o node rls.test.mjs supabase/setup.sql, que activa todos los bloques.
 // Las pruebas de Broadcast corren solo si se pasa 0003_realtime_broadcast.sql; las del celu, con 0006_celu_remoto.sql;
-// las de abusos, con 0008_chat_abuso.sql (pide 0001–0007 antes); la versión del esquema, con 0009_schema_version.sql.
+// las de abusos, con 0008_chat_abuso.sql (pide 0001–0007 antes); la versión del esquema, con 0009_schema_version.sql; color y emoji del grupo, con 0010_equipo_color_emoji.sql.
 import { PGlite } from '@electric-sql/pglite'
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto'
 import { readFileSync } from 'node:fs'
@@ -20,6 +20,7 @@ const withCelu = conMigracion('0006_celu_remoto')
 const withExpulsar = conMigracion('0007_expulsar')
 const withAbuso = conMigracion('0008_chat_abuso')
 const withVersion = conMigracion('0009_schema_version')
+const withColor = conMigracion('0010_equipo_color_emoji')
 
 // setup.sql pega 0001–0009 en un solo archivo: de ahí se saca solo el tramo de la migración pedida.
 const migracion = (nombre) => {
@@ -437,6 +438,19 @@ if (withVersion) {
   await denegada("select public.chat_rate_hit('msg', 1, 1)", 'anon no ejecuta chat_rate_hit (42501)')
   await denegada("select public.dm_cleared_at('00000000-0000-0000-0000-000000000000')", 'anon no ejecuta dm_cleared_at (42501)')
   await denegada("select public.dm_writable('00000000-0000-0000-0000-000000000000')", 'anon no ejecuta dm_writable (42501)')
+}
+
+if (withColor) {
+  await db.exec(migracion('0010_equipo_color_emoji'))
+  await db.exec(migracion('0010_equipo_color_emoji'))
+  ok(true, '0010 corre dos veces seguidas')
+  ok((await as(null, 'select public.chat_schema_version() as v'))[0].v === 10, 'anon lee chat_schema_version() = 10')
+  const [equipo] = await as(U.ana, "select public.create_team('Con color') as id")
+  const pintar = (quien, color, emoji) => as(quien, `update public.teams set color = '${color}', emoji = '${emoji}' where id = '${equipo.id}' returning color, emoji`)
+  ok((await pintar(U.ana, '#9FEAF9', '🦥'))[0].emoji === '🦥', 'quien administra el equipo le pone color y emoji')
+  ok((await pintar(U.bruno, '#000000', 'x')).length === 0, 'quien no es del equipo no lo cambia')
+  await throws(pintar(U.ana, 'rojo', '🦥'), 'un color que no es hexadecimal falla')
+  await throws(pintar(U.ana, '#000000', 'demasiado largo'), 'un emoji largo falla')
 }
 
 await throws(as(null, 'select * from public.messages'), 'anon sin acceso a messages')

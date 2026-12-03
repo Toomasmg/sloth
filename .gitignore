@@ -8,3 +8,5 @@ vendor/
 perf/reporte*
 perf/resultados/
 dist-tauri/
+
+supabase/.temp/
