@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { conEnlazada, filasDeGrupos, groupRows, resumenDe, tiempoConClaude, tilesDe } from './model'
-import type { SessionRow } from './types'
+import { comandosDe, conEnlazada, filasDeGrupos, groupRows, grupoTiempo, lineaDeTiempo, resumenDe, tiempoConClaude, tilesDe } from './model'
+import type { DetailItem, SessionRow } from './types'
 
 const DIA = 86_400_000
 const AHORA = new Date(2026, 10, 30, 15, 0, 0).getTime()
@@ -45,9 +45,9 @@ test('filasDeGrupos: fijadas primero y el título solo en la primera de cada gru
     filas.map((f) => [f.row.key, f.cabecera ?? null]),
     [
       ['fija', { label: 'Fijadas', n: 1 }],
-      ['hoy1', { label: 'Hoy', n: 2 }],
+      ['hoy1', { label: 'HOY', n: 2 }],
       ['hoy2', null],
-      ['ayer', { label: 'Ayer', n: 1 }]
+      ['ayer', { label: 'AYER', n: 1 }]
     ]
   )
 })
@@ -100,4 +100,31 @@ test('el uso suma solo las sesiones con dato y dice «—» si ninguna lo tiene'
   assert.equal(uso([fila('a', AHORA)]), '—')
   assert.equal(uso([{ ...fila('a', AHORA), tokens: 900 }, { ...fila('b', AHORA), tokens: 1300 }, fila('c', AHORA)]), '2k')
   assert.equal(tilesDe({ files: [] }, { ...fila('a', AHORA), tokens: 0 })[1].valor, '0')
+})
+
+test('grupoTiempo corta en la medianoche local', () => {
+  const medianoche = new Date(2026, 10, 30, 0, 0, 0).getTime()
+  assert.equal(grupoTiempo(medianoche, AHORA), 'HOY')
+  assert.equal(grupoTiempo(medianoche - 1, AHORA), 'AYER')
+  assert.equal(grupoTiempo(medianoche - DIA, AHORA), 'AYER')
+  assert.equal(grupoTiempo(medianoche - DIA - 1, AHORA), 'ANTES')
+})
+
+const herramienta = (kind: 'read' | 'edit' | 'run', title: string, cmd = '', ts?: number): DetailItem => ({ k: 'tool', kind, title, cmd, meta: '', err: false, lines: [], ts })
+
+test('lineaDeTiempo: sin horas en las herramientas quedan solo el inicio y el fin', () => {
+  const t = lineaDeTiempo({ items: [herramienta('read', 'Leyó a'), herramienta('run', 'Ejecutó b')], start: 10, end: 20, status: 'ok' })
+  assert.deepEqual(t, [{ ms: 10, texto: 'Empezó la sesión' }, { ms: 20, texto: 'Terminó' }])
+})
+
+test('lineaDeTiempo: la primera lectura, edición y ejecución en orden de hora, y la interrumpida se cortó', () => {
+  const items = [herramienta('run', 'Ejecutó tests', 'npm test', 12), herramienta('read', 'Leyó a', '', 14), herramienta('read', 'Leyó b', '', 15), herramienta('edit', 'Editó a', '', 16)]
+  const t = lineaDeTiempo({ items, start: 10, end: 20, status: 'int' })
+  assert.deepEqual(t.map((x) => x.texto), ['Empezó la sesión', 'Ejecutó tests', 'Leyó a', 'Editó a', 'Se cortó'])
+})
+
+test('comandosDe: sin vacíos ni repetidos y con tope', () => {
+  const items = [herramienta('run', 'a', 'ls'), herramienta('run', 'b', '  '), herramienta('read', 'c', 'no'), herramienta('run', 'd', 'ls'), herramienta('run', 'e', 'npm test'), herramienta('run', 'f', 'git status')]
+  assert.deepEqual(comandosDe(items), ['ls', 'npm test', 'git status'])
+  assert.deepEqual(comandosDe(items, 2), ['ls', 'npm test'])
 })

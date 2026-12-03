@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Estado, Ticket } from '../../../../shared/tickets'
-import { columnasDe, contadores, esAltaPrioridad, textoVence } from './contadores'
+import { columnasDe, contadores, enPestana, esAltaPrioridad, fechaVence, pestanasDe, textoVence } from './contadores'
 
 const estados: Estado[] = [
   { clave: 'todo', nombre: 'Por hacer', categoria: 'pendiente' },
@@ -63,4 +63,28 @@ test('textoVence: hoy, mañana, vencida y más adelante', () => {
   assert.equal(textoVence('2026-12-03', AHORA), 'Vence mañana')
   assert.equal(textoVence('2026-11-28', AHORA), 'Venció el 28/11')
   assert.equal(textoVence('2026-12-20', AHORA), 'Vence el 20/12')
+})
+
+test('pestanasDe: «Todos» suma todo y «Sin asignar» desaparece en cero', () => {
+  assert.deepEqual(pestanasDe(['mios', 'equipo', 'mios']).map((p) => [p.id, p.n]), [['mios', 2], ['equipo', 1], ['todos', 3]])
+  assert.deepEqual(pestanasDe(['sin', 'mios']).map((p) => [p.id, p.n]), [['mios', 1], ['equipo', 0], ['todos', 2], ['sin', 1]])
+  assert.deepEqual(pestanasDe([]).map((p) => p.id), ['mios', 'equipo', 'todos'])
+})
+
+test('enPestana: «Todos» deja pasar cualquiera y las demás solo lo suyo', () => {
+  assert.equal(enPestana('todos', 'sin'), true)
+  assert.equal(enPestana('mios', 'mios'), true)
+  assert.equal(enPestana('mios', 'equipo'), false)
+})
+
+test('fechaVence: sin repetir «Vence» y marcando lo vencido', () => {
+  assert.equal(fechaVence('2026-12-02', AHORA), 'Hoy')
+  assert.equal(fechaVence('2026-12-03', AHORA), 'Mañana')
+  assert.equal(fechaVence('2026-11-28', AHORA), '28/11 (vencido)')
+  assert.equal(fechaVence('2026-12-20', AHORA), '20/12')
+})
+
+test('columnasDe no pierde un ticket con una categoría que no se reconoce', () => {
+  const raros = [{ clave: 'x', nombre: 'Otro', categoria: 'curso' }] as unknown as Estado[]
+  assert.deepEqual(columnasDe([t('A-1', 'x')], raros)[0]!.tickets.map((x) => x.id), ['A-1'])
 })

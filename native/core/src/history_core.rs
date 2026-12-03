@@ -504,8 +504,22 @@ pub enum TipoHerramienta {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "k", rename_all = "lowercase")]
 pub enum ItemDetalle {
-    Msg { role: Rol, text: String },
-    Tool { kind: TipoHerramienta, title: String, cmd: String, meta: String, err: bool, lines: Vec<String> },
+    Msg {
+        role: Rol,
+        text: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        ts: Option<i64>,
+    },
+    Tool {
+        kind: TipoHerramienta,
+        title: String,
+        cmd: String,
+        meta: String,
+        err: bool,
+        lines: Vec<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        ts: Option<i64>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -756,7 +770,8 @@ impl Acumulador {
             return;
         }
         let s = &mut self.out.sesion;
-        if let Some(ts) = j.get("timestamp").and_then(Value::as_str).and_then(parsear_iso_ms) {
+        let ts = j.get("timestamp").and_then(Value::as_str).and_then(parsear_iso_ms);
+        if let Some(ts) = ts {
             if s.start == 0 || ts < s.start {
                 s.start = ts;
             }
@@ -827,7 +842,7 @@ impl Acumulador {
                     self.primer_usuario = una_linea(texto);
                 }
                 if self.hay_lugar() {
-                    self.out.items.push(ItemDetalle::Msg { role: Rol::User, text: clip(texto, MAX_TEXTO) });
+                    self.out.items.push(ItemDetalle::Msg { role: Rol::User, text: clip(texto, MAX_TEXTO), ts });
                 }
                 self.ultimo = Ultimo::Otro;
             }
@@ -878,6 +893,7 @@ impl Acumulador {
                     meta: d.meta,
                     err: false,
                     lines: d.lines,
+                    ts,
                 });
                 if let Some(id) = b.get("id").and_then(Value::as_str) {
                     self.pendientes.insert(id.to_string(), self.out.items.len() - 1);
@@ -889,7 +905,7 @@ impl Acumulador {
             self.out.sesion.messages += 1;
             self.out.sesion.last_answer = clip(&texto, 4000);
             if self.hay_lugar() {
-                self.out.items.push(ItemDetalle::Msg { role: Rol::Assistant, text: clip(&texto, MAX_TEXTO) });
+                self.out.items.push(ItemDetalle::Msg { role: Rol::Assistant, text: clip(&texto, MAX_TEXTO), ts });
             }
         }
         if usos > 0 {
@@ -998,7 +1014,7 @@ pub fn sesion_markdown(s: &InfoSesion, nombre_espacio: &str, fmt_when: &dyn Fn(i
     l.extend(["## Conversación".to_string(), String::new()]);
     for it in &s.items {
         match it {
-            ItemDetalle::Msg { role, text } => {
+            ItemDetalle::Msg { role, text, .. } => {
                 l.push(if *role == Rol::User { "**Vos:**" } else { "**Claude:**" }.to_string());
                 l.push(String::new());
                 l.push(text.clone());

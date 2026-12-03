@@ -1,4 +1,4 @@
-import type { SessionInfo, SessionRow } from './types'
+import type { DetailItem, SessionInfo, SessionRow } from './types'
 import { matchesAll, wordsOf } from '../help/text'
 import { fmtTok } from '../../format'
 
@@ -31,6 +31,11 @@ export function dayLabel(ms: number, now = Date.now()): string {
     year: new Date(ms).getFullYear() === new Date(now).getFullYear() ? undefined : 'numeric'
   })
   return s.charAt(0).toUpperCase() + s.slice(1)
+}
+
+export function grupoTiempo(ms: number, now: number): 'HOY' | 'AYER' | 'ANTES' {
+  const i = dayIndex(ms, now)
+  return i <= 0 ? 'HOY' : i === 1 ? 'AYER' : 'ANTES'
 }
 
 export const fmtTime = (ms: number): string => new Date(ms).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })
@@ -120,7 +125,7 @@ export function groupRows(rows: SessionRow[], pinned: Set<string>, now = Date.no
   const rest = rows.filter((r) => !pinned.has(r.key)).sort((a, b) => b.start - a.start)
   const days: { label: string; n: number; items: SessionRow[] }[] = []
   for (const r of rest) {
-    const label = dayLabel(r.start, now)
+    const label = grupoTiempo(r.start, now)
     const last = days[days.length - 1]
     if (last && last.label === label) {
       last.items.push(r)
@@ -195,4 +200,22 @@ export function tilesDe(info: Pick<SessionInfo, 'files'>, row: Pick<SessionRow, 
     { rotulo: 'Cambios', valor: `+${add} −${del}` },
     { rotulo: 'Rama', valor: row.branch || '—' }
   ]
+}
+
+type Herramienta = Extract<DetailItem, { k: 'tool' }>
+
+/** Solo hechos con hora en el transcript: no se narra lo que pasó entre medio. */
+export function lineaDeTiempo(info: Pick<SessionInfo, 'items' | 'start' | 'end' | 'status'>): { ms: number; texto: string }[] {
+  const primeros = (['read', 'edit', 'run'] as const)
+    .flatMap((kind) => {
+      const it = info.items.find((x): x is Herramienta => x.k === 'tool' && x.kind === kind && x.ts !== undefined)
+      return it?.ts === undefined ? [] : [{ ms: it.ts, texto: it.title }]
+    })
+    .sort((a, b) => a.ms - b.ms)
+  return [{ ms: info.start, texto: 'Empezó la sesión' }, ...primeros, { ms: info.end, texto: info.status === 'int' ? 'Se cortó' : 'Terminó' }]
+}
+
+export function comandosDe(items: DetailItem[], max = 5): string[] {
+  const cmds = items.flatMap((it) => (it.k === 'tool' && it.kind === 'run' && it.cmd.trim() ? [it.cmd.trim()] : []))
+  return [...new Set(cmds)].slice(0, max)
 }

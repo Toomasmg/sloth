@@ -367,7 +367,8 @@ fn transcript_detalle_enlaza_resultados() {
             cmd: String::new(),
             meta: "solo lectura".into(),
             err: false,
-            lines: vec!["contenido".into()]
+            lines: vec!["contenido".into()],
+            ts: ts_de(&r.items, 0)
         }
     );
     assert_eq!(
@@ -378,10 +379,37 @@ fn transcript_detalle_enlaza_resultados() {
             cmd: "npm test".into(),
             meta: "con errores".into(),
             err: true,
-            lines: vec!["falló".into(), "línea 2".into()]
+            lines: vec!["falló".into(), "línea 2".into()],
+            ts: ts_de(&r.items, 2)
         }
     );
-    assert_eq!(r.items.first(), Some(&ItemDetalle::Msg { role: Rol::User, text: "<command-name>x</command-name>".into() }));
+    assert!(matches!(r.items.first(), Some(ItemDetalle::Msg { role: Rol::User, text, .. }) if text == "<command-name>x</command-name>"));
+}
+
+fn ts_de(items: &[ItemDetalle], herramienta: usize) -> Option<i64> {
+    items
+        .iter()
+        .filter_map(|i| match i {
+            ItemDetalle::Tool { ts, .. } => Some(*ts),
+            ItemDetalle::Msg { .. } => None,
+        })
+        .nth(herramienta)
+        .flatten()
+}
+
+#[test]
+fn el_detalle_lleva_la_hora_de_cada_linea_solo_si_viene() {
+    let l = [
+        json!({ "type": "user", "timestamp": "2026-11-17T10:00:00Z", "message": { "content": "hola" } }),
+        json!({ "type": "assistant", "message": { "content": [{ "type": "tool_use", "id": "1", "name": "Bash", "input": { "command": "ls" } }] } }),
+        json!({ "type": "assistant", "timestamp": "2026-11-17T10:02:00Z", "message": { "content": "Listo" } }),
+    ];
+    let r = parsear_texto(&l.iter().map(Value::to_string).collect::<Vec<_>>().join("
+"), true);
+    let json = serde_json::to_value(&r.items).unwrap();
+    assert_eq!(json[0]["ts"], 1_794_909_600_000_i64);
+    assert!(json[1].get("ts").is_none());
+    assert_eq!(json[2]["ts"], 1_794_909_720_000_i64);
 }
 
 #[test]
@@ -490,7 +518,7 @@ fn info(items: Vec<ItemDetalle>) -> InfoSesion {
 #[test]
 fn markdown_completo() {
     let items = vec![
-        ItemDetalle::Msg { role: Rol::User, text: "Hola".into() },
+        ItemDetalle::Msg { role: Rol::User, text: "Hola".into(), ts: None },
         ItemDetalle::Tool {
             kind: TipoHerramienta::Run,
             title: "Ejecutó tests".into(),
@@ -498,8 +526,9 @@ fn markdown_completo() {
             meta: "salió bien".into(),
             err: false,
             lines: vec!["ok".into()],
+            ts: None,
         },
-        ItemDetalle::Msg { role: Rol::Assistant, text: "Listo".into() },
+        ItemDetalle::Msg { role: Rol::Assistant, text: "Listo".into(), ts: None },
     ];
     let md = sesion_markdown(&info(items), "Mi espacio", &|ms| fecha_es_ar(ms, -180));
     let esperado = "# Título\n\n- **Espacio:** Mi espacio\n- **Cuenta:** Personal\n- **Carpeta:** C:\\repo\n- **Rama:** main\n\

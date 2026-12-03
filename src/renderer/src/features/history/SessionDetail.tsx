@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useUi } from '../host'
 import { cleanError } from '../../format'
-import { EyeIcon, HideIcon, MoreIcon, PencilIcon, TerminalIcon } from '../../icons/SlothIcons'
-import { Button, IconButton, Menu, Skeleton, type MenuItem } from '../../ui'
-import { dayLabel, durLabel, fmtTime, plainSummary, plural, spaceColor, STATUS_LABEL, tilesDe } from './model'
+import { EyeIcon, PencilIcon, TerminalIcon } from '../../icons/SlothIcons'
+import { Button, Skeleton } from '../../ui'
+import { comandosDe, dayLabel, fmtTime, lineaDeTiempo, plainSummary, plural, spaceColor, STATUS_LABEL, tilesDe } from './model'
 import type { DetailItem, OpenResult, PrefsReply, SessionInfo, SessionRow } from './types'
 
-/** Detalle de una sesión: cabecera, acciones, última respuesta, conversación y archivos tocados. */
+/** Detalle de una sesión: datos, última respuesta, línea de tiempo, archivos, conversación y acciones al pie. */
 export function SessionDetail({
   row,
   isPinned,
@@ -15,7 +15,6 @@ export function SessionDetail({
   onPrefs,
   onResumed,
   onDeleted,
-  onNotice,
   say
 }: {
   row: SessionRow
@@ -27,7 +26,6 @@ export function SessionDetail({
   onResumed: () => void
   /** La conversación fue a la Papelera: la página la saca de la lista. */
   onDeleted: (p: PrefsReply) => void
-  onNotice: (m: string | null) => void
   say: (m: string) => void
 }): React.JSX.Element {
   const ui = useUi()
@@ -35,6 +33,7 @@ export function SessionDetail({
   inv.current = ui.invoke
   const [info, setInfo] = useState<SessionInfo | null>(null)
   const [err, setErr] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState<Record<number, boolean>>({})
   const [askHide, setAskHide] = useState(false)
@@ -74,7 +73,7 @@ export function SessionDetail({
       }
       setWsConfirm(null)
       if (r.manualCommand) {
-        onNotice(`«${r.wsName}» no arranca Claude solo. Para retomar esta conversación corré en su terminal: ${r.manualCommand}`)
+        setAviso(`«${r.wsName}» no arranca Claude solo. Para retomar esta conversación corré en su terminal: ${r.manualCommand}`)
         return
       }
       onResumed()
@@ -118,18 +117,6 @@ export function SessionDetail({
     }
   }
 
-  const menuItems: MenuItem[] = [
-    isHidden
-      ? { id: 'show', label: 'Volver a mostrar', icon: <EyeIcon size={14} />, onSelect: () => void setHidden(false) }
-      : {
-          id: 'hide',
-          label: 'Quitar de la lista',
-          hint: 'La conversación no se toca',
-          icon: <HideIcon size={14} />,
-          onSelect: () => setAskHide(true)
-        }
-  ]
-
   const copy = (): void => {
     if (!info) return
     window.sloth
@@ -161,30 +148,25 @@ export function SessionDetail({
   const files = info?.files ?? row.files
   const adds = files.reduce((a, f) => a + f.add, 0)
   const dels = files.reduce((a, f) => a + f.del, 0)
-  const msgCount = info ? info.messages : row.messages
+  const comandos = info ? comandosDe(info.items) : []
 
   return (
     <div className="hd">
       <div className="hd-top">
-        <div className="hd-crumb">
-          <span className="hist-dot" style={{ background: spaceColor(row.spaceKey) }} aria-hidden="true" />
-          {row.spaceName} · {row.accountLabel}
-        </div>
         <h2 className="hd-title">{row.title}</h2>
-        <div className="hd-meta">
-          <span>
+        <div className="hd-tags">
+          <span className="hd-tag">
+            <span className="hist-dot" style={{ background: spaceColor(row.spaceKey) }} aria-hidden="true" />
+            {row.spaceName}
+          </span>
+          <span className="hd-tag">{row.accountLabel}</span>
+          <span className={`chip ${status === 'perm' ? 'chip-perm' : status === 'ok' ? 'chip-done' : 'chip-idle'}`}>{STATUS_LABEL[status]}</span>
+          <span className="hd-tag">
             {dayLabel(row.start)}, {fmtTime(row.start)}
           </span>
-          <span>{durLabel(row.start, row.end)}</span>
-          <span>{plural(msgCount, 'mensaje', 'mensajes')}</span>
-          <span>{plural(files.length, 'archivo', 'archivos')}</span>
-          <span className={`chip ${status === 'perm' ? 'chip-perm' : status === 'ok' ? 'chip-done' : 'chip-idle'}`}>{STATUS_LABEL[status]}</span>
           {isHidden && <span className="chip chip-idle">Oculta en Sloth</span>}
         </div>
-        <div className="hd-path">
-          {row.cwd}
-          {row.branch ? ` · ${row.branch}` : ''}
-        </div>
+        {row.cwd && <div className="hd-path">{row.cwd}</div>}
       </div>
 
       <dl className="hd-tiles" aria-label="Datos de la sesión">
@@ -196,32 +178,79 @@ export function SessionDetail({
         ))}
       </dl>
 
-      <div className="hd-actions">
-        <Button look="classic" variant="primary" onClick={() => void resume(false)} disabled={busy}>
-          {busy ? 'Abriendo…' : 'Retomar la sesión'}
-        </Button>
-        <Button look="classic" aria-pressed={isPinned} onClick={() => void togglePin()}>
-          {isPinned ? 'Quitar de fijadas' : 'Fijar'}
-        </Button>
-        <Button look="classic" onClick={copy} disabled={!info}>
-          Copiar resumen
-        </Button>
-        <Button look="classic" onClick={() => void copyLink()}>
-          Copiar enlace
-        </Button>
-        <Button look="classic" onClick={() => void exportMd()} disabled={!info}>
-          Exportar
-        </Button>
-        <span className="hist-grow" />
-        <Button look="classic" variant="ghost" className="hd-del" onClick={() => setAskDel(true)} disabled={deleting}>
-          Borrar
-        </Button>
-        <Menu
-          aria-label="Acciones de la conversación"
-          items={menuItems}
-          trigger={(p) => <IconButton {...p} label="Más acciones de la conversación" icon={<MoreIcon size={16} />} />}
-        />
+      <section className="hd-sec" aria-label="Resumen">
+        <h3>Resumen</h3>
+        {info ? (
+          <p className="hd-summary">{info.lastAnswer || 'Esta sesión no tiene respuestas de texto de Claude.'}</p>
+        ) : err ? (
+          <p className="hint">No se pudo leer la conversación.</p>
+        ) : (
+          <Skeleton rows={2} showLabel label="Cargando la conversación…" />
+        )}
+      </section>
+
+      <div className="hd-dos">
+        {info && (
+          <section className="hd-sec" aria-label="Línea de tiempo">
+            <h3>Línea de tiempo</h3>
+            <ol className="hd-linea">
+              {lineaDeTiempo(info).map((h, i) => (
+                <li key={i}>
+                  <span className="hd-hora">{fmtTime(h.ms)}</span> {h.texto}
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+        <div className="hd-col">
+          <section className="hd-sec" aria-label="Archivos tocados">
+            <h3>Archivos tocados{files.length ? ` · ${files.length} · +${adds} −${dels}` : ''}</h3>
+            {files.length > 0 ? (
+              <div className="hd-files">
+                {files.map((f) => (
+                  <div key={f.path} className="hd-file">
+                    <span className="hd-file-p">{f.path}</span>
+                    <span className="hd-add">+{f.add}</span>
+                    <span className={`hd-del ${f.del ? '' : 'zero'}`}>−{f.del}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="hint">Esta sesión no tocó archivos.</p>
+            )}
+          </section>
+          {comandos.length > 0 && (
+            <section className="hd-sec" aria-label="Comandos">
+              <h3>Comandos</h3>
+              <ul className="hd-comandos">
+                {comandos.map((c) => (
+                  <li key={c} title={c}>
+                    ❯ {c}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
       </div>
+
+      {info && (
+        <section className="hd-sec" aria-label="Conversación">
+          <h3>Conversación · {plural(info.messages, 'mensaje', 'mensajes')}</h3>
+          <div className="hd-conv" tabIndex={0} role="group" aria-label="Mensajes y herramientas">
+            {info.items.map((it, i) => (
+              <Item key={i} it={it} open={!!open[i]} onToggle={() => setOpen((o) => ({ ...o, [i]: !o[i] }))} />
+            ))}
+            {info.items.length === 0 && <p className="hint">No hay mensajes para mostrar.</p>}
+          </div>
+        </section>
+      )}
+
+      {aviso && (
+        <p className="hist-notice" role="status">
+          {aviso}
+        </p>
+      )}
 
       {askDel && (
         <div className="hd-box danger" role="group" aria-label="Confirmar borrado">
@@ -270,45 +299,36 @@ export function SessionDetail({
         </p>
       )}
 
-      <section className="hd-sec" aria-label="Resumen">
-        <h3>Resumen</h3>
-        {info ? (
-          <p className="hd-summary">{info.lastAnswer || 'Esta sesión no tiene respuestas de texto de Claude.'}</p>
+      <div className="hd-actions">
+        <Button look="classic" variant="primary" onClick={() => void resume(false)} disabled={busy}>
+          {busy ? 'Abriendo…' : 'Retomar la sesión'}
+        </Button>
+        <Button look="classic" aria-pressed={isPinned} onClick={() => void togglePin()}>
+          {isPinned ? 'Quitar de fijadas' : 'Fijar'}
+        </Button>
+        <Button look="classic" onClick={() => void copyLink()}>
+          Copiar enlace
+        </Button>
+        <Button look="classic" onClick={() => void exportMd()} disabled={!info}>
+          Exportar
+        </Button>
+        <Button look="classic" onClick={copy} disabled={!info}>
+          Copiar resumen
+        </Button>
+        {isHidden ? (
+          <Button look="classic" onClick={() => void setHidden(false)}>
+            Volver a mostrar
+          </Button>
         ) : (
-          <Skeleton rows={2} showLabel label="Cargando la conversación…" />
+          <Button look="classic" title="La conversación no se toca" onClick={() => setAskHide(true)}>
+            Quitar de la lista
+          </Button>
         )}
-      </section>
-
-      {info && (
-        <section className="hd-sec hd-conv" aria-label="Conversación">
-          <h3>
-            Conversación · {plural(info.messages, 'mensaje', 'mensajes')}
-          </h3>
-          {info.items.map((it, i) => (
-            <Item key={i} it={it} open={!!open[i]} onToggle={() => setOpen((o) => ({ ...o, [i]: !o[i] }))} />
-          ))}
-          {info.items.length === 0 && <p className="hint">No hay mensajes para mostrar.</p>}
-        </section>
-      )}
-
-      <section className="hd-sec" aria-label="Archivos tocados">
-        <h3>
-          Archivos tocados{files.length ? ` · ${files.length} · +${adds} −${dels}` : ''}
-        </h3>
-        {files.length > 0 ? (
-          <div className="hd-files">
-            {files.map((f) => (
-              <div key={f.path} className="hd-file">
-                <span className="hd-file-p">{f.path}</span>
-                <span className="hd-add">+{f.add}</span>
-                <span className={`hd-del ${f.del ? '' : 'zero'}`}>−{f.del}</span>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="hint">Esta sesión no tocó archivos.</p>
-        )}
-      </section>
+        <span className="hist-grow" />
+        <Button look="classic" variant="ghost" className="hd-borrar" onClick={() => setAskDel(true)} disabled={deleting}>
+          Borrar
+        </Button>
+      </div>
     </div>
   )
 }

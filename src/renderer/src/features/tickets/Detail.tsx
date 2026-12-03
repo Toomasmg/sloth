@@ -1,11 +1,15 @@
-import { useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useUi } from '../host'
 import { resolveAccountColor } from '../settings/store'
 import { SPACE_CHIP, SPACE_LABEL, spaceStatus } from './estado-espacio'
 import { SpaceIcon } from '../../icons/SlothIcons'
 import type { Workspace } from '../../../../shared/types'
-import { fmtHoras, tintFor, type Accion, type ConectorInfo, type Detalle, type DetView, type Estado, type EstadoBase, type Ticket, type WriteOpt } from './model'
-import { Av, ExternalGlyph, PrioGlyph, prioTone } from './parts'
+import { fmtHoras, type Accion, type ConectorInfo, type Detalle, type DetView, type Estado, type EstadoBase, type Ticket, type WriteOpt } from './model'
+import { Av, ExternalGlyph, PrioGlyph, estadoKind, prioTone } from './parts'
+import { DIAS_PRONTO, fechaVence, venceEnDias } from './contadores'
+import { categoriaDe } from '../../../../shared/tickets'
+import type { PrsSnapshot } from '../../../../shared/prs'
+import { prDeRama } from '../git/pr-rama'
 import { textoDescripcion } from './descripcion'
 import { aplicaMinutos, motivoPasoHoras, PASOS_HORAS } from './tiempo'
 import { etiquetaActividad } from './actividad'
@@ -70,7 +74,18 @@ export function Detail(props: DetailProps): React.JSX.Element {
   const can = (a: Accion): boolean => conector.acciones.includes(a)
   const st = ws ? spaceStatus(ws.id, ui.agents, ui.permissions) : null
   const resp = t.responsable
-  const tint = resp ? tintFor(resp) : null
+  const [prs, setPrs] = useState<PrsSnapshot | null>(null)
+  const uiRef = useRef(ui)
+  uiRef.current = ui
+  useEffect(() => {
+    const { invoke, on } = uiRef.current
+    const off = on('feat:prs:updated', (s: PrsSnapshot) => setPrs(s))
+    invoke<PrsSnapshot>('feat:prs:list').then(setPrs, () => setPrs(null))
+    return off
+  }, [])
+  const pr = prs && !prs.problem ? prDeRama(prs.repos, ws?.branch ?? '') : null
+  const categoria = categoriaDe(t.estado, estados, conector.estados ?? [])
+  const pronto = Boolean(t.vence) && categoria !== 'hecho' && venceEnDias(t.vence!, Date.now()) <= DIAS_PRONTO
   const wsAcc = ws ? ui.accounts.findIndex((a) => a.id === ws.accountId) : -1
   const det = view?.data
   const crit = det?.criterios ?? []
@@ -123,16 +138,31 @@ export function Detail(props: DetailProps): React.JSX.Element {
   return (
     <>
       <div className="f-tickets-det-head">
-        <span className="f-tickets-code mono f-tickets-code-lg">{t.id}</span>
+        <div className="f-tickets-det-top">
+          <span className="f-tickets-code mono f-tickets-code-lg">{t.id}</span>
+          <span className="f-tickets-grow" />
+          {t.prioridad && (
+            <span className="f-tickets-st" style={{ color: prioTone(t.prioridad) }}>
+              <PrioGlyph p={t.prioridad} />
+              {t.prioridad}
+            </span>
+          )}
+          <span className={`f-tickets-st f-tickets-st-${estadoKind(categoria)}`}>{props.estadoName(t.estado)}</span>
+        </div>
         <h2 id="f-tickets-det-t" className="f-tickets-det-title">
           {t.titulo}
         </h2>
-        <div className="f-tickets-fields">
-          {can('estado') ? (
-            <div className="f-tickets-field">
+        <p className="f-tickets-desc">{textoDescripcion(t, det, Boolean(view?.loading), conector.leeDetalle, n)}</p>
+      </div>
+
+      <dl className="f-tickets-datos">
+        {can('estado') && (
+          <>
+            <dt>
               <label htmlFor="f-tickets-estado">Estado</label>
-              <Select id="f-tickets-estado" value={t.estado ?? ''} disabled={Boolean(estadoWhy) || anyBusy} aria-describedby="f-tickets-w-estado" onChange={(e) => void props.onWrite('estado', { estado: e.target.value }, { ticket: { estado: e.target.value } })}
-              >
+            </dt>
+            <dd>
+              <Select id="f-tickets-estado" value={t.estado ?? ''} disabled={Boolean(estadoWhy) || anyBusy} aria-describedby="f-tickets-w-estado" onChange={(e) => void props.onWrite('estado', { estado: e.target.value }, { ticket: { estado: e.target.value } })}>
                 {!t.estado && <option value="">Sin estado</option>}
                 {selectOpts.map((e) => (
                   <option key={e.clave} value={e.clave}>
@@ -143,75 +173,52 @@ export function Detail(props: DetailProps): React.JSX.Element {
               <span id="f-tickets-w-estado" className="f-tickets-why" role={busy('estado') ? 'status' : undefined}>
                 {busy('estado') ? 'Guardando…' : estadoWhy ?? ''}
               </span>
-            </div>
+            </dd>
+          </>
+        )}
+        <dt>Responsable</dt>
+        <dd className="f-tickets-resp">
+          {resp ? (
+            <>
+              <Av name={resp} size="sm" />
+              {mine ? `${resp} (vos)` : resp}
+            </>
           ) : (
-            <div className="f-tickets-field">
-              <span className="f-tickets-lbl">Estado</span>
-              <span className="f-tickets-val">{props.estadoName(t.estado)}</span>
-            </div>
+            'Sin asignar'
           )}
-          <div className="f-tickets-field">
-            <span className="f-tickets-lbl">Prioridad</span>
-            <span className="f-tickets-val" style={{ color: prioTone(t.prioridad) }}>
-              <PrioGlyph p={t.prioridad} size={14} />
-              {t.prioridad ?? 'Sin prioridad'}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <div className="f-tickets-assign">
-        {resp && tint ? (
-          <Av name={resp} size="lg" />
-        ) : (
-          <span className="f-tickets-av lg" style={{ background: 'var(--btn-2)', color: 'var(--text-3)' }} aria-hidden="true">
-            ?
-          </span>
-        )}
-        <div className="f-tickets-assign-text">
-          <div className="f-tickets-muted">Asignado a</div>
-          <div className="f-tickets-strong">{resp ? (mine ? `${resp} (vos)` : resp) : 'Sin asignar'}</div>
-        </div>
-        {!resp && can('tomar') && (
+        </dd>
+        <dt>Vence</dt>
+        <dd className={pronto ? 'f-tickets-vence pronto' : undefined}>{t.vence ? fechaVence(t.vence, Date.now()) : '—'}</dd>
+        {t.proyecto && (
           <>
-            <Button variant="primary" disabled={Boolean(takeWhy) || anyBusy} aria-describedby="f-tickets-w-take" onClick={() =>
-                void props.onWrite('tomar', {}, { ticket: { responsable: me!.nombre, responsableId: me!.id } })
-              }
-            >
-              {busy('tomar') ? 'Guardando…' : 'Tomarlo'}
-            </Button>
-            <span id="f-tickets-w-take" className="f-tickets-why">
-              {takeWhy ?? ''}
-            </span>
+            <dt>Proyecto</dt>
+            <dd>{t.proyecto}</dd>
           </>
         )}
-        {mine && can('soltar') && (
-          <>
-            <Button disabled={Boolean(why('soltar')) || anyBusy} aria-describedby="f-tickets-w-drop" onClick={() => void props.onWrite('soltar', {}, { ticket: { responsable: undefined, responsableId: undefined } })}
-            >
-              {busy('soltar') ? 'Guardando…' : 'Soltar'}
-            </Button>
-            <span id="f-tickets-w-drop" className="f-tickets-why">
-              {why('soltar') ?? ''}
-            </span>
-          </>
-        )}
-        {resp && !mine && <span className="f-tickets-owner">Lo tiene {resp}</span>}
-      </div>
+        <dt>Rama</dt>
+        <dd className="mono">{ws?.branch || '—'}</dd>
+        <dt>PR</dt>
+        <dd className="mono" title={pr?.title}>
+          {pr ? `#${pr.number}` : '—'}
+        </dd>
+      </dl>
 
       <div className="f-tickets-actions">
         <div className="f-tickets-actions-row">
+          {!resp && can('tomar') && (
+            <Button disabled={Boolean(takeWhy) || anyBusy} aria-describedby="f-tickets-w-take" onClick={() => void props.onWrite('tomar', {}, { ticket: { responsable: me!.nombre, responsableId: me!.id } })}>
+              {busy('tomar') ? 'Guardando…' : 'Tomarlo'}
+            </Button>
+          )}
+          {mine && can('soltar') && (
+            <Button disabled={Boolean(why('soltar')) || anyBusy} aria-describedby="f-tickets-w-drop" onClick={() => void props.onWrite('soltar', {}, { ticket: { responsable: undefined, responsableId: undefined } })}>
+              {busy('soltar') ? 'Guardando…' : 'Soltar'}
+            </Button>
+          )}
           {ws && st ? (
-            <>
-              <span className={`chip ${SPACE_CHIP[st]} f-tickets-space-lg`}>
-                <span className="f-tickets-ellipsis">
-                  {ws.name} · {SPACE_LABEL[st]}
-                </span>
-              </span>
-              <Button variant="primary" onClick={() => props.onOpenSpace(ws)}>
-                Abrir espacio
-              </Button>
-            </>
+            <Button variant="primary" onClick={() => props.onOpenSpace(ws)}>
+              Abrir espacio
+            </Button>
           ) : (
             <Button variant="primary" onClick={props.onStart} disabled={props.startBusy || props.disabledAll} icon={<SpaceIcon size={14} strokeWidth={2} />}>
               {props.startBusy ? 'Creando…' : 'Empezar en Sloth'}
@@ -227,13 +234,32 @@ export function Detail(props: DetailProps): React.JSX.Element {
               Abrir en {n}
             </Button>
           )}
-          {ws && wsAcc >= 0 && (
-            <span className="f-tickets-acc">
-              <span className="f-tickets-dot" style={{ background: resolveAccountColor(ws.accountId, wsAcc) }} aria-hidden="true" />
-              {ui.accounts[wsAcc].label}
-            </span>
-          )}
         </div>
+        {!resp && can('tomar') && (
+          <span id="f-tickets-w-take" className="f-tickets-why">
+            {takeWhy ?? ''}
+          </span>
+        )}
+        {mine && can('soltar') && (
+          <span id="f-tickets-w-drop" className="f-tickets-why">
+            {why('soltar') ?? ''}
+          </span>
+        )}
+        {ws && st && (
+          <div className="f-tickets-actions-row">
+            <span className={`chip ${SPACE_CHIP[st]} f-tickets-space-lg`}>
+              <span className="f-tickets-ellipsis">
+                {ws.name} · {SPACE_LABEL[st]}
+              </span>
+            </span>
+            {wsAcc >= 0 && (
+              <span className="f-tickets-acc">
+                <span className="f-tickets-dot" style={{ background: resolveAccountColor(ws.accountId, wsAcc) }} aria-hidden="true" />
+                {ui.accounts[wsAcc].label}
+              </span>
+            )}
+          </div>
+        )}
         {!(ws && st) && (
           <p className="f-tickets-help">
             {props.tplName ? `Crea un espacio con la plantilla «${props.tplName}».` : `Crea el espacio ${t.id}${conector.comandoTicket ? ` y arranca Claude con ${conector.comandoTicket} ${t.id}` : ''}.`}
@@ -249,11 +275,6 @@ export function Detail(props: DetailProps): React.JSX.Element {
           </Button>
         </p>
       )}
-
-      <section className="f-tickets-sec" aria-labelledby="f-tickets-d-t">
-        <h3 id="f-tickets-d-t">Descripción</h3>
-        <p className="f-tickets-desc">{textoDescripcion(t, det, Boolean(view?.loading), conector.leeDetalle, n)}</p>
-      </section>
 
       {conector.leeDetalle && (
         <section className="f-tickets-sec" aria-labelledby="f-tickets-c-t">
@@ -310,8 +331,10 @@ export function Detail(props: DetailProps): React.JSX.Element {
 
       {(conector.leeDetalle || can('horas')) && (
         <section className="f-tickets-sec" aria-labelledby="f-tickets-h-t">
-          <h3 id="f-tickets-h-t">Horas</h3>
-          {conector.leeDetalle && <p className="f-tickets-strong">{det ? fmtHoras(det.minutos ?? 0) : view?.loading ? 'Cargando…' : '—'}</p>}
+          <div className="f-tickets-sec-head">
+            <h3 id="f-tickets-h-t">Horas</h3>
+            {conector.leeDetalle && <span className="f-tickets-prog-label mono">{det ? fmtHoras(det.minutos ?? 0) : view?.loading ? 'Cargando…' : '—'}</span>}
+          </div>
           {can('horas') && (
             <>
               <div className="f-tickets-hours-quick" role="group" aria-label={`Sumar horas rápido en ${t.id}`}>

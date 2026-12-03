@@ -40,7 +40,8 @@ const COLUMNA_DE: Record<Categoria, ColumnaId> = { pendiente: 'por_hacer', en_cu
 
 export function columnasDe(tickets: readonly Ticket[], ...estados: readonly (readonly Estado[])[]): Columna[] {
   const cols = COLUMNAS.map((c): Columna => ({ ...c, tickets: [] }))
-  for (const t of tickets) cols.find((c) => c.id === COLUMNA_DE[categoriaDe(t.estado, ...estados)])?.tickets.push(t)
+  // Una categoría que no se reconoce no puede hacer desaparecer el ticket del tablero.
+  for (const t of tickets) cols.find((c) => c.id === (COLUMNA_DE[categoriaDe(t.estado, ...estados)] ?? 'por_hacer'))!.tickets.push(t)
   return cols
 }
 
@@ -77,3 +78,29 @@ function cerradoEnLaSemana(fecha: string | undefined, ahora: number): boolean {
 
 /** Urgente y alta: lo que el diseño llama «alta prioridad». Recibe el rango de `prioRank`. */
 export const esAltaPrioridad = (rango: number): boolean => rango <= 1
+
+export type Pertenencia = 'mios' | 'equipo' | 'sin'
+export type Pestana = Pertenencia | 'todos'
+
+export const enPestana = (p: Pestana, de: Pertenencia): boolean => p === 'todos' || p === de
+
+/** Las pestañas con su contador; «Sin asignar» solo existe si hay alguno. */
+export function pestanasDe(tickets: readonly Pertenencia[]): { id: Pestana; nombre: string; n: number }[] {
+  const n = (p: Pestana): number => tickets.filter((t) => enPestana(p, t)).length
+  const todas: { id: Pestana; nombre: string; n: number }[] = [
+    { id: 'mios', nombre: 'Míos', n: n('mios') },
+    { id: 'equipo', nombre: 'Del equipo', n: n('equipo') },
+    { id: 'todos', nombre: 'Todos', n: n('todos') },
+    { id: 'sin', nombre: 'Sin asignar', n: n('sin') }
+  ]
+  return todas.filter((p) => p.id !== 'sin' || p.n > 0)
+}
+
+/** La fecha límite para una fila que ya dice «Vence». */
+export function fechaVence(vence: string, ahora: number): string {
+  const dias = venceEnDias(vence, ahora)
+  if (dias === 0) return 'Hoy'
+  if (dias === 1) return 'Mañana'
+  const [, m, d] = vence.split('-').map(Number)
+  return dias < 0 ? `${d}/${m} (vencido)` : `${d}/${m}`
+}
