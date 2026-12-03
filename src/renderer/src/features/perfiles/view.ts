@@ -25,7 +25,7 @@ export function textoConfirmarCambio(nombre: string, conservar: boolean, vivas: 
   return `${reinicio} ${cuantas} de este perfil ${vivas === 1 ? 'se cierra' : 'se cierran'} y lo que estaba en curso se corta.`
 }
 
-export const mostrarChip = (p: PerfilesPayload | null): boolean => !!p && p.perfiles.length >= 2
+export const mostrarChip = (p: PerfilesPayload | null): boolean => !!p && p.perfiles.length >= 1
 
 const inicioDelDia = (t: number): number => {
   const d = new Date(t)

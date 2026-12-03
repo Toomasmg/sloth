@@ -818,6 +818,14 @@ kbd,
   flex: 1;
   min-width: 0;
 }
+.ui-menu-header {
+  padding: var(--s-2) var(--s-2) var(--s-1);
+  color: var(--text-3);
+  font-size: var(--fs-11);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
 .ui-menu-hint {
   color: var(--text-3);
   font-size: var(--fs-12);

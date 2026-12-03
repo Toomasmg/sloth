@@ -39,6 +39,10 @@
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+.f-perfil-chip-tilde {
+  display: inline-flex;
+  color: var(--success-fg);
+}
 .f-perfil-chip-nombre {
   max-width: 120px;
   overflow: hidden;
