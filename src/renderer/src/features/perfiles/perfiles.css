@@ -15,45 +15,6 @@
   height: 100%;
   object-fit: cover;
 }
-.f-perfil-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-2);
-  height: 36px; /* lint-css-ok: medida del board */
-  padding: 0 10px 0 6px; /* lint-css-ok: medida del board */
-  border: 1px solid var(--ln-10);
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  color: var(--text);
-  font-size: var(--fs-13);
-  font-weight: 400;
-}
-.f-perfil-chip:hover {
-  background: var(--hover);
-}
-.f-perfil-chip > svg {
-  color: var(--text-3);
-  stroke-width: 1.6;
-}
-.f-perfil-chip:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-.f-perfil-chip-tilde {
-  display: inline-flex;
-  color: var(--success-fg);
-}
-.f-perfil-chip-nombre {
-  max-width: 120px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-@container sl-top (max-width: 1099px) {
-  .f-perfil-chip-nombre {
-    display: none;
-  }
-}
 .f-perfil-texto {
   margin: 0;
   color: var(--text-2);

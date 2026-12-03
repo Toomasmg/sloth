@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { PerfilesPayload, PerfilVista } from '../../../../shared/perfiles'
-import { agruparActividadPorDia, iniciales, mostrarChip, textoActividad, textoConfirmarCambio } from './view'
+import { agruparActividadPorDia, iniciales, textoActividad, textoConfirmarCambio } from './view'
 
 const vista = (id: string): PerfilVista => ({ id, nombre: id, creado: 0, tieneFoto: false, activo: false })
 const payload = (n: number): PerfilesPayload => ({
@@ -20,13 +20,6 @@ test('iniciales', () => {
   assert.equal(iniciales('émile'), 'É')
   assert.equal(iniciales('   '), '?')
   assert.equal(iniciales(''), '?')
-})
-
-test('mostrarChip desde el primer perfil', () => {
-  assert.equal(mostrarChip(null), false)
-  assert.equal(mostrarChip(payload(0)), false)
-  assert.equal(mostrarChip(payload(1)), true)
-  assert.equal(mostrarChip(payload(2)), true)
 })
 
 test('textoActividad por tipo', () => {
