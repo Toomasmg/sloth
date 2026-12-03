@@ -13,7 +13,7 @@
 /* Perezoso del board: fijo abajo, la lista pasa por encima. */
 .sl-side-mark {
   position: absolute;
-  left: 20px; /* lint-css-ok: hueco de 296 en el panel de 336 */
+  left: 20px; /* lint-css-ok: medida del board, max-width la achica en el panel de 300 */
   right: 20px; /* lint-css-ok: idem */
   bottom: 84px; /* lint-css-ok: medida del board */
   width: 296px; /* lint-css-ok: medida del board */

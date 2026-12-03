@@ -315,7 +315,7 @@ test('ui y paleta de terminal traen sus defectos', () => {
     intensity: 'normal',
     corners: 'suaves',
     uiFont: 'inter',
-    listWidth: 336,
+    listWidth: 300,
     labels: true,
     watermark: true,
     chips: 'texto',
@@ -379,7 +379,7 @@ test('normalize: un archivo viejo sin ui completa los defectos y conserva lo vá
 
 test('normalize: ui descarta solo el campo inválido', () => {
   const s = normalize({ ui: { corners: 'redondas', contrast: 'x', listWidth: 9999, branch: false, futura: 1 }, terminal: { palette: 'clasica', copyOnSelect: 3 } })
-  assert.deepEqual([s.ui.corners, s.ui.contrast, s.ui.listWidth, s.ui.branch], ['redondas', 'normal', 336, false])
+  assert.deepEqual([s.ui.corners, s.ui.contrast, s.ui.listWidth, s.ui.branch], ['redondas', 'normal', 300, false])
   assert.ok(!('futura' in s.ui))
   assert.deepEqual([s.terminal.palette, s.terminal.copyOnSelect], ['clasica', false])
 })

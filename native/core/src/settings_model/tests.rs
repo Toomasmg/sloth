@@ -386,7 +386,7 @@ fn dictado_preciso_apagado_por_defecto_se_prende_con_un_parche_y_sobrevive_a_nor
 fn ui_y_paleta_de_terminal_traen_sus_defectos() {
     assert_eq!(
         d()["ui"],
-        json!({ "reduceMotion": false, "workingAnim": true, "contrast": "normal", "intensity": "normal", "corners": "suaves", "uiFont": "inter", "listWidth": 336, "labels": true, "watermark": true, "chips": "texto", "branch": true })
+        json!({ "reduceMotion": false, "workingAnim": true, "contrast": "normal", "intensity": "normal", "corners": "suaves", "uiFont": "inter", "listWidth": 300, "labels": true, "watermark": true, "chips": "texto", "branch": true })
     );
     assert_eq!(d()["terminal"]["palette"], json!("sloth"));
     assert_eq!(d()["terminal"]["copyOnSelect"], json!(false));
@@ -460,7 +460,7 @@ fn normalizar_ui_descarta_solo_el_campo_invalido() {
     let s = normalizar(&json!({ "ui": { "corners": "redondas", "contrast": "x", "listWidth": 9999, "branch": false, "futura": 1 }, "terminal": { "palette": "clasica", "copyOnSelect": 3 } }));
     assert_eq!(s["ui"]["corners"], json!("redondas"));
     assert_eq!(s["ui"]["contrast"], json!("normal"));
-    assert_eq!(s["ui"]["listWidth"], json!(336));
+    assert_eq!(s["ui"]["listWidth"], json!(300));
     assert_eq!(s["ui"]["branch"], json!(false));
     assert!(!s["ui"].as_object().unwrap().contains_key("futura"));
     assert_eq!(s["terminal"]["palette"], json!("clasica"));
