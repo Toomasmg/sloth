@@ -751,7 +751,7 @@ textarea:disabled {
   --pane-luz: var(--accent);
   --pane-edge: color-mix(in oklab, var(--pane-luz) 30%, transparent);
   overflow-clip-margin: 1px;
-  box-shadow: 0 0 8px color-mix(in oklab, var(--pane-luz) 14%, transparent);
+  box-shadow: 0 0 12px color-mix(in oklab, var(--pane-luz) 22%, transparent);
 }
 .pane.focused.pane-working {
   --pane-luz: var(--working);
@@ -768,7 +768,7 @@ textarea:disabled {
   z-index: var(--z-sticky);
   width: calc(100% + 2px);
   height: calc(100% + 2px);
-  filter: drop-shadow(0 0 3px var(--pane-luz));
+  filter: drop-shadow(0 0 3px var(--pane-luz)) drop-shadow(0 0 7px var(--pane-luz));
   /* Capa propia: el brillo que se redibuja en cada cuadro no repinta la terminal de abajo. */
   will-change: transform;
   pointer-events: none;

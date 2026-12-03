@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 
-const TRAMOS = 10
-const LARGO = 36
+const TRAMOS = 14
+const LARGO = 52
 
 /**
  * La luz que recorre el borde de la terminal activa. Es un trazo sobre el contorno, así avanza parejo
