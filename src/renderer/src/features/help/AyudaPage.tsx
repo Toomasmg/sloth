@@ -3,6 +3,7 @@ import { SHORTCUTS, shortcutKeys, type Shortcut } from '../../shortcuts'
 import { SearchIcon } from '../../icons/SlothIcons'
 import { openSettings } from '../settings/bus'
 import { openReport } from '../report/bus'
+import { requestRecorrido } from '../onboarding/bus'
 import { View } from '../../ui/View'
 import { Button } from '../../ui'
 import { useUi } from '../host'
@@ -302,12 +303,36 @@ export function AyudaPage({ onClose }: { onClose: () => void }): React.JSX.Eleme
                 {s.label}
               </button>
             ))}
+            <div className="ay-side-help">
+              <b>¿Necesitás más ayuda?</b>
+              <p>Si algo no funciona, contanos qué pasó.</p>
+              <button
+                type="button"
+                className="ay-btn ay-btn-primary"
+                onClick={() => {
+                  onClose()
+                  openReport()
+                }}
+              >
+                Avisar de un problema
+              </button>
+            </div>
           </nav>
 
           <div className="ay-main">
             {cards.length > 0 && (
               <section id="ay-primeros" className="ay-sec" aria-labelledby="ay-h-primeros">
                 <h2 id="ay-h-primeros">Primeros pasos</h2>
+                <button
+                  type="button"
+                  className="ay-btn ay-btn-secondary"
+                  onClick={() => {
+                    onClose()
+                    requestRecorrido()
+                  }}
+                >
+                  Ver el recorrido de bienvenida
+                </button>
                 <div className="ay-cards">
                   {cards.map((c) => {
                     const on = !!open[c.id]
