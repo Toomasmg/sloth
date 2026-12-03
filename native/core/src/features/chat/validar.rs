@@ -8,7 +8,7 @@ use super::tipos::{ChatCheck, EstadoCheck};
 use serde_json::{json, Value};
 use url::Url;
 
-pub const CHAT_SCHEMA_ESPERADA: i64 = 9;
+pub const CHAT_SCHEMA_ESPERADA: i64 = 10;
 
 pub const TABLAS_ESPERADAS: [&str; 10] = [
     "profiles",
@@ -366,7 +366,7 @@ mod tests {
     fn version_vieja_es_fallo_y_mas_nueva_es_aviso() {
         let vieja = correr(&servidor(vec![("/rest/v1/rpc/chat_schema_version", http(200, json!(7)))]));
         assert_eq!(por(&vieja, "version").estado, EstadoCheck::Fallo);
-        assert_eq!(por(&vieja, "version").detalle, "Tu esquema es el 7 y esta versión de Sloth espera el 9.");
+        assert_eq!(por(&vieja, "version").detalle, "Tu esquema es el 7 y esta versión de Sloth espera el 10.");
         let nueva = correr(&servidor(vec![("/rest/v1/rpc/chat_schema_version", http(200, json!(12)))]));
         assert_eq!(por(&nueva, "version").estado, EstadoCheck::Aviso);
         assert!(por(&nueva, "version").accion.as_deref().unwrap().contains("Actualizá Sloth"));
