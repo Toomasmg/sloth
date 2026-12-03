@@ -155,7 +155,7 @@ async function inyectarTickets(app: SlothApp, page: Page): Promise<void> {
   const c = s.conectores?.find((x) => /github/i.test(x.id ?? x.nombre ?? '')) ?? s.conectores?.[0]
   const estados = [
     { clave: 'todo', nombre: 'Por hacer', categoria: 'pendiente' },
-    { clave: 'doing', nombre: 'En curso', categoria: 'curso' },
+    { clave: 'doing', nombre: 'En curso', categoria: 'en_curso' },
     { clave: 'review', nombre: 'En revisión', categoria: 'revision' },
     { clave: 'done', nombre: 'Hecho', categoria: 'hecho' }
   ]

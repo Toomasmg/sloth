@@ -40,7 +40,8 @@ const COLUMNA_DE: Record<Categoria, ColumnaId> = { pendiente: 'por_hacer', en_cu
 
 export function columnasDe(tickets: readonly Ticket[], ...estados: readonly (readonly Estado[])[]): Columna[] {
   const cols = COLUMNAS.map((c): Columna => ({ ...c, tickets: [] }))
-  for (const t of tickets) cols.find((c) => c.id === COLUMNA_DE[categoriaDe(t.estado, ...estados)])?.tickets.push(t)
+  // Una categoría que no se reconoce no puede hacer desaparecer el ticket del tablero.
+  for (const t of tickets) cols.find((c) => c.id === (COLUMNA_DE[categoriaDe(t.estado, ...estados)] ?? 'por_hacer'))!.tickets.push(t)
   return cols
 }
 
