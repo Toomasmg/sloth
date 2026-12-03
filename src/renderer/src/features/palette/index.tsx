@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Workspace } from '../../../../shared/types'
 import { cleanError, shortPath, STATE_LABEL } from '../../format'
@@ -21,7 +21,7 @@ import { useUi, type Command, type FeatureUi, type UiCtx } from '../host'
 import { fuzzyFilter, splitHighlight, type FuzzyMatch } from './fuzzy'
 import { coreCommands, focusPaneTerminal, peopleCommands } from './core-commands'
 import { knownPeople } from './personas'
-import { cachedMembers, getChatSnapshot } from '../chat/store'
+import { cachedMembers, getChatSnapshot, loadAllMembers, useChatSnapshot } from '../chat/store'
 import { abrirEnlace } from '../history/abrirEnlace'
 import { leer as leerEnlace, type Enlace } from '../history/enlace'
 import './palette.css'
@@ -48,6 +48,8 @@ export const openPalette = (): void => focusField?.()
 const RECENT_KEY = 'sloth.palette.recent'
 const MAX_RECENT = 5
 const MAX_RENDER = 60
+/** El filtro «Equipo» (@) tiene que poder mostrar a todo el equipo. */
+const MAX_RENDER_EQUIPO = 300
 function readRecent(): string[] {
   try {
     const v = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]')
@@ -284,8 +286,28 @@ export function PaletteBar(): React.JSX.Element {
   const accountIndex = useMemo(() => new Map(ctx.accounts.map((a, i) => [a.id, i])), [ctx.accounts])
   const colorOf = (accountId: string): string => resolveAccountColor(accountId, accountIndex.get(accountId) ?? 0, settings)
 
-  // La gente se lee una sola vez al abrir: si la lista se reordenara con la paleta abierta, el Enter caería sobre otra persona.
-  const people = useMemo(() => (open ? peopleCommands(knownPeople(getChatSnapshot(), cachedMembers())) : []), [open])
+  // La gente se lee al abrir y una vez más si llegan miembros: si la lista cambiara con cada novedad del chat,
+  // el Enter caería sobre otra persona.
+  const [membersVersion, setMembersVersion] = useState(0)
+  const people = useMemo(() => (open ? peopleCommands(knownPeople(getChatSnapshot(), cachedMembers())) : []), [open, membersVersion])
+  /** Lo elegido en el último render, para que no se corra cuando entra la gente que faltaba. */
+  const selection = useRef<{ id: string; hold: boolean } | null>(null)
+  const restore = useRef<string | null>(null)
+  const teamsKey = useChatSnapshot()?.teams.map((t) => `${t.id}:${t.memberCount}`).join() ?? ''
+  useEffect(() => {
+    if (!open) return
+    let alive = true
+    void loadAllMembers().then(({ loaded, error }) => {
+      if (!alive) return
+      if (error) ctxRef.current.notifyError(`No se pudo cargar a todo el equipo: ${error}`)
+      if (!loaded) return
+      restore.current = selection.current?.hold ? selection.current.id : null
+      setMembersVersion((v) => v + 1)
+    })
+    return () => {
+      alive = false
+    }
+  }, [open, teamsKey])
 
   // Los elementos se arman al abrir y cuando cambia el estado de la app (no en cada tecla).
   const items = useMemo(
@@ -367,7 +389,7 @@ export function PaletteBar(): React.JSX.Element {
     : []
   const recentIds = new Set(recentRows.map((r) => r.item.id))
   const rows: Row[] = found.map(({ item, match }) => ({ item, match })).filter((r) => !recentIds.has(r.item.id))
-  const all: Row[] = [...recentRows, ...rows].slice(0, MAX_RENDER)
+  const all: Row[] = [...recentRows, ...rows].slice(0, kind === 'equipo' ? MAX_RENDER_EQUIPO : MAX_RENDER)
   // Grupos en el orden de aparición (Recientes primero).
   const groups: { label: string; rows: { row: Row; index: number }[] }[] = []
   all.forEach((row, index) => {
@@ -383,6 +405,16 @@ export function PaletteBar(): React.JSX.Element {
 
   const safeActive = all.length ? Math.min(active, all.length - 1) : -1
   const sel = safeActive >= 0 ? all[safeActive].item : undefined
+
+  // Con texto y sin haberse movido, manda el mejor resultado, aunque sea alguien que recién llegó.
+  selection.current = sel ? { id: sel.id, hold: !nq || safeActive > 0 || sel.group === 'Personas' } : null
+
+  useLayoutEffect(() => {
+    const i = all.findIndex((r) => r.item.id === restore.current)
+    restore.current = null
+    if (i >= 0) setActive(i)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [people])
 
   useEffect(() => setActive(0), [query, filter, scope])
 

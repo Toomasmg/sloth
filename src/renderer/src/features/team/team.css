@@ -284,6 +284,7 @@ html[data-theme='light'] .f-team-filtros > button[aria-checked='true'] {
 }
 .f-team-card-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--s-2);
   margin-bottom: var(--s-2);
@@ -305,7 +306,8 @@ html[data-theme='light'] .f-team-filtros > button[aria-checked='true'] {
   color: var(--text-3);
 }
 .f-team-who {
-  flex: 1;
+  /* Con los dos botones en una tarjeta angosta, bajan de renglón antes que dejar el nombre sin lugar. */
+  flex: 1 1 140px;
   min-width: 0;
 }
 .f-team-who h3 {
