@@ -5,10 +5,11 @@ import { useUi } from '../host'
 import type { PrsSnapshot } from '../../../../shared/prs'
 import { openPrs } from '../prs/store'
 import { prDeRama, resumenPr } from './pr-rama'
+import { reposDelEspacio } from '../worktrees/resumen-ramas'
 import { errText } from './util'
 
 /** Pestaña PR: el PR de la rama actual según el último snapshot de GitHub. */
-export function PrTab({ branch, onCrear }: { branch: string; onCrear: () => void }): React.JSX.Element {
+export function PrTab({ wsId, branch, onCrear }: { wsId: string; branch: string; onCrear: () => void }): React.JSX.Element {
   const ui = useUi()
   const uiRef = useRef(ui)
   uiRef.current = ui
@@ -22,11 +23,13 @@ export function PrTab({ branch, onCrear }: { branch: string; onCrear: () => void
     return off
   }, [])
 
-  const pr = snap ? prDeRama(snap.repos, branch) : null
+  const repos = reposDelEspacio(snap, ui.workspaces.find((w) => w.id === wsId))
+  const pr = repos ? prDeRama(repos, branch) : null
 
   if (!pr) {
     if (snap?.problem) return <EmptyState size="sm" icon={<PullRequestIcon size={20} />} description="Conectá GitHub CLI para ver el PR" />
     if (!snap || snap.refreshing) return <p className="g-loading">{err || 'Buscando…'}</p>
+    if (!repos) return <EmptyState size="sm" icon={<PullRequestIcon size={20} />} description="No hay datos de PRs de este repo." action={<Button look="git" onClick={onCrear}>Crear PR</Button>} />
     return (
       <EmptyState
         size="sm"

@@ -3,7 +3,7 @@ import { closeAllViews, subscribeViews, topViewId } from '../ui/view-stack'
 import { setBoardOpen } from '../features/tickets/model'
 import { setTeamOpen } from '../features/team/model'
 import { openHistory } from '../features/history/index'
-import { openRamas } from '../features/worktrees/store'
+import { openPaginaGit } from '../features/worktrees/store'
 import { openPrs } from '../features/prs/store'
 import { openHelp } from '../features/help/bus'
 import { dropAlVolver, openSettings } from '../features/settings/bus'
@@ -25,7 +25,7 @@ export function goTo(dest: NavDest): void {
   if (dest === 'tickets') setBoardOpen(true)
   else if (dest === 'equipo') setTeamOpen(true)
   else if (dest === 'historial') openHistory()
-  else if (dest === 'ramas') openRamas()
+  else if (dest === 'ramas') openPaginaGit()
   else if (dest === 'prs') openPrs()
   else if (dest === 'ayuda') openHelp('ayuda')
   else if (dest === 'ajustes') openSettings()

@@ -622,3 +622,84 @@
     justify-content: flex-start;
   }
 }
+
+/* ---------- Página git del espacio (pestañas) ---------- */
+
+.f-gp {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.f-gp-tabs {
+  flex: none;
+  padding: var(--s-3) var(--view-pad-x) 0;
+}
+.f-gp-panel {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.f-gp-panel:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+/* Cambios e Historial scrollean por dentro: necesitan una altura fija. */
+.f-gp-cambios,
+.f-gp-historial {
+  flex: 1 1 0;
+  min-height: 360px;
+  width: 100%;
+  max-width: var(--view-max);
+  margin: 0 auto;
+}
+.f-gp-pr {
+  width: 100%;
+  max-width: var(--view-max-narrow);
+  margin: 0 auto;
+}
+.f-gp-err {
+  margin: var(--s-3) var(--view-pad-x) 0;
+}
+.f-gp-cabecera {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+.f-gp-leido {
+  font-size: var(--fs-12);
+  color: var(--text-3);
+}
+.f-gp-toast {
+  position: sticky;
+  align-self: flex-end;
+  bottom: var(--s-4);
+  margin-right: var(--s-4);
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+@container ui-view (max-width: 640px) {
+  .f-gp-leido {
+    display: none;
+  }
+}
+
+.f-wt-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+.f-wt-intro p {
+  flex: 1 1 280px;
+  margin: 0;
+  color: var(--text-2);
+  line-height: 1.5;
+}
+.f-wt-intro-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}

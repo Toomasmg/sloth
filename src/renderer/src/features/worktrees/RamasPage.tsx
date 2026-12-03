@@ -3,8 +3,7 @@ import { useUi } from '../host'
 import { openDrawer } from '../git/store'
 import { BranchIcon, DoneIcon, PlusIcon, SearchIcon } from '../../icons/SlothIcons'
 import { Modal } from '../../Modal'
-import { View } from '../../ui/View'
-import { EmptyState, PageHead, Select } from '../../ui'
+import { EmptyState, Select } from '../../ui'
 import { closeRamas, setRamasCandidates, setRamasDialog, useRamas } from './store'
 
 // ---------- Tipos (los mismos que devuelve main) ----------
@@ -154,11 +153,12 @@ const TONE: Record<Tone, { bg: string; fg: string }> = {
 
 // ---------- Panel ----------
 
-export function RamasPage(): React.JSX.Element | null {
+/** Pestaña «Ramas aparte»: escanea al mostrarse. `quitando` le avisa a la página que no se puede salir. */
+export function RamasPage({ quitando }: { quitando: { current: boolean } }): React.JSX.Element | null {
   const ui = useUi()
   const uiRef = useRef(ui)
   uiRef.current = ui
-  const { open, dialog, nonce, repoPath, gitWsId } = useRamas()
+  const { open, dialog, nonce, repoPath } = useRamas()
 
   const [repos, setRepos] = useState<RepoView[] | null>(null)
   const [scanErr, setScanErr] = useState('')
@@ -247,29 +247,26 @@ export function RamasPage(): React.JSX.Element | null {
     }
   }, [repos])
 
-  function salir(): void {
-    closeRamas()
-    if (gitWsId) openDrawer(gitWsId)
-  }
-
-  // Escape: primero cierra el diálogo o la confirmación; después el panel.
+  // Con una confirmación abierta, Esc la cierra; mientras se quita no hace nada. Si no, es de la página.
   useEffect(() => {
-    if (!open) return
+    quitando.current = rmBusy
     const onKey = (e: KeyboardEvent): void => {
       // Con un diálogo abierto, el Esc es del Modal.
-      if (e.key !== 'Escape' || rmBusy || dialog) return
+      if (e.key !== 'Escape' || dialog || (!rmBusy && !rmPath)) return
       e.preventDefault()
       e.stopPropagation()
-      if (rmPath) {
-        setRmPath(null)
-        setRmText('')
-        setRmTried(false)
-        setRmErr('')
-      } else salir()
+      if (rmBusy) return
+      setRmPath(null)
+      setRmText('')
+      setRmTried(false)
+      setRmErr('')
     }
     window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [open, dialog, rmPath, rmBusy, gitWsId])
+    return () => {
+      quitando.current = false
+      window.removeEventListener('keydown', onKey, true)
+    }
+  }, [dialog, rmPath, rmBusy, quitando])
 
   const allRows = useMemo(() => repos?.flatMap((r) => r.rows) ?? [], [repos])
   const branchRows = useMemo(() => allRows.filter((r) => !r.isMain), [allRows])
@@ -372,24 +369,20 @@ export function RamasPage(): React.JSX.Element | null {
   const candidates = branchRows.filter(cleanable)
 
   return (
-    <View labelId="f-wt-view-title" title="Ramas aparte" onClose={() => !rmBusy && salir()} backLabel={gitWsId ? 'Git' : undefined} className="f-wt-view">
+    <>
       <div className="f-wt-body">
         <div className="f-wt-inner">
-          <PageHead
-            titleId="f-wt-h"
-            title="Ramas aparte"
-            description="Una rama aparte es una copia de trabajo del mismo repo en otra carpeta, para que dos Claude no se pisen."
-            actions={
-              <>
-                <button type="button" className="f-wt-btn lg solid" onClick={() => setRamasDialog('limpiar')}>
-                  Limpiar ramas que ya no se usan
-                </button>
-                <button type="button" className="f-wt-btn lg primary" onClick={() => setRamasDialog('nueva')} disabled={scanning || !repos?.length} title={scanning ? 'Esperá a que termine el escaneo' : !repos?.length ? 'Hace falta un espacio con un repo git' : undefined}>
-                  <PlusIcon size={14} /> Nueva rama aparte
-                </button>
-              </>
-            }
-          />
+          <div className="f-wt-intro">
+            <p>Una rama aparte es una copia de trabajo del mismo repo en otra carpeta, para que dos Claude no se pisen.</p>
+            <div className="f-wt-intro-actions">
+              <button type="button" className="f-wt-btn lg solid" onClick={() => setRamasDialog('limpiar')}>
+                Limpiar ramas que ya no se usan
+              </button>
+              <button type="button" className="f-wt-btn lg primary" onClick={() => setRamasDialog('nueva')} disabled={scanning || !repos?.length} title={scanning ? 'Esperá a que termine el escaneo' : !repos?.length ? 'Hace falta un espacio con un repo git' : undefined}>
+                <PlusIcon size={14} /> Nueva rama aparte
+              </button>
+            </div>
+          </div>
 
           <div className="f-wt-tiles" role="group" aria-label="Resumen">
             <div className="f-wt-tile">
@@ -638,7 +631,7 @@ export function RamasPage(): React.JSX.Element | null {
             <DoneIcon size={14} /> {toast}
           </div>
         )}
-    </View>
+    </>
   )
 }
 
