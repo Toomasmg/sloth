@@ -748,14 +748,47 @@ textarea:disabled {
 }
 /* Con foco el borde toma el color del estado: ámbar si te necesita, azul si trabaja, acento en el resto. */
 .pane.focused {
-  --pane-edge: color-mix(in srgb, var(--accent) 45%, transparent);
+  --pane-luz: var(--accent);
+  --pane-edge: transparent;
+  overflow-clip-margin: 1px;
 }
 .pane.focused.pane-working {
-  --pane-edge: color-mix(in srgb, var(--working) 40%, transparent);
+  --pane-luz: var(--working);
 }
 .pane.focused.pane-waiting,
 .pane.focused.pane-perm {
-  --pane-edge: color-mix(in srgb, var(--waiting) 50%, transparent);
+  --pane-luz: var(--waiting);
+}
+@property --pane-giro {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+/* Anillo por encima del borde de 1 px: engrosar el borde real redimensionaría la terminal con cada foco. */
+.pane.focused::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: var(--z-pane);
+  padding: 2px;
+  border-radius: var(--r-12);
+  background: conic-gradient(
+    from var(--pane-giro),
+    color-mix(in oklab, var(--pane-luz) 45%, transparent) 0 55%,
+    var(--pane-luz) 82%,
+    color-mix(in oklab, var(--pane-luz) 45%, transparent)
+  );
+  mask:
+    linear-gradient(var(--text) 0 0) content-box,
+    linear-gradient(var(--text) 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: pane-giro 4s linear infinite;
+}
+@keyframes pane-giro {
+  to {
+    --pane-giro: 360deg;
+  }
 }
 .pane-head {
   display: flex;
@@ -1140,7 +1173,8 @@ textarea:disabled {
 
 /* Sin animaciones infinitas con la ventana oculta. */
 .doc-hidden .spin,
-.doc-hidden .ring {
+.doc-hidden .ring,
+.doc-hidden .pane.focused::after {
   animation-play-state: paused;
 }
 
