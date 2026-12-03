@@ -255,7 +255,7 @@ fn carpeta_de_proyectos(v: &Value) -> Result<String, String> {
     Ok(t.to_string())
 }
 
-fn id_de_cuenta_valido(id: &str) -> bool {
+pub(crate) fn id_de_cuenta_valido(id: &str) -> bool {
     (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
