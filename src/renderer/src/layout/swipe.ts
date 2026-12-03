@@ -22,6 +22,13 @@ const SOLTAR_CAMBIA = 0.7
  * a mitad de un deslizamiento los dedos frenan y aceleran solos, y eso saltaba dos paneles (de la 1 a la 3).
  */
 const ENTRE_CAMBIOS_MS = 300
+/**
+ * Lo que va para el otro lado hasta este tiempo después de un cambio puede ser el rebote de Windows: no mueve el
+ * panel hasta pasar buena parte del umbral y nunca cambia solo al soltar.
+ */
+const VENTANA_REBOTE_MS = 500
+/** Desde qué parte del umbral un posible rebote ya se ve como dedos de verdad. */
+const REBOTE_SE_VE = 0.6
 
 export interface EstadoSwipe {
   acumulado: number
@@ -33,9 +40,11 @@ export interface EstadoSwipe {
   pico: number
   piso: number
   cambioEn: number
+  /** Este gesto arrancó al revés del cambio recién hecho. */
+  alReves: boolean
 }
 
-export const swipeInicial = (): EstadoSwipe => ({ acumulado: 0, usado: false, ultimo: -Infinity, signo: 0, pico: 0, piso: 0, cambioEn: -Infinity })
+export const swipeInicial = (): EstadoSwipe => ({ acumulado: 0, usado: false, ultimo: -Infinity, signo: 0, pico: 0, piso: 0, cambioEn: -Infinity, alReves: false })
 
 /**
  * La inercia de Windows sigue mandando eventos un buen rato después de soltar, cada vez más chicos y
@@ -62,24 +71,31 @@ export interface PasoSwipe {
 export function pasoSwipe(s: EstadoSwipe, dx: number, dy: number, ahora: number): PasoSwipe {
   const horizontal = Math.abs(dx) > Math.abs(dy)
   const nuevo = ahora - s.ultimo > FIN_GESTO_MS || (s.usado && horizontal && dedosNuevos(s, dx, ahora))
-  let base: EstadoSwipe = nuevo ? { ...swipeInicial(), ultimo: ahora } : { ...s, ultimo: ahora }
-  if (base.usado && horizontal) base = { ...base, pico: Math.max(base.pico, Math.abs(dx)), piso: Math.min(base.piso, Math.abs(dx)) }
+  const alReves = nuevo && s.usado && horizontal && Math.sign(dx) === -s.signo && ahora - s.ultimo < VENTANA_REBOTE_MS
+  let base: EstadoSwipe = nuevo ? { ...swipeInicial(), ultimo: ahora, alReves } : { ...s, ultimo: ahora }
+  if (base.usado && horizontal) {
+    const m = Math.abs(dx)
+    // Tras un cambio al soltar todavía no hay referencia de la inercia: el primer evento la fija.
+    base = base.pico === 0 ? { ...base, pico: m, piso: m } : { ...base, pico: Math.max(base.pico, m), piso: Math.min(base.piso, m) }
+  }
   // Un gesto vertical (subir el historial) nunca cambia de panel, aunque se desvíe un poco.
-  if (base.usado || !horizontal) return { estado: base, cambio: null, arrastre: base.usado ? 0 : arrastreDe(base.acumulado) }
+  if (base.usado || !horizontal) return { estado: base, cambio: null, arrastre: base.usado ? 0 : arrastreVisible(base, base.acumulado) }
   const acumulado = base.acumulado + dx
   if (Math.abs(acumulado) >= UMBRAL_SWIPE) {
     const m = Math.abs(dx)
     return { estado: { ...base, acumulado: 0, usado: true, signo: Math.sign(dx), pico: m, piso: m, cambioEn: ahora }, cambio: acumulado > 0 ? 1 : -1, arrastre: 0 }
   }
-  return { estado: { ...base, acumulado }, cambio: null, arrastre: arrastreDe(acumulado) }
+  return { estado: { ...base, acumulado }, cambio: null, arrastre: arrastreVisible(base, acumulado) }
 }
 
 // Llega al tope justo en el umbral: no queda un tramo con el panel quieto en el borde sin cambiar.
 const arrastreDe = (acumulado: number): number => -Math.max(-MAX_ARRASTRE, Math.min(MAX_ARRASTRE, (acumulado * MAX_ARRASTRE) / UMBRAL_SWIPE))
 
+const arrastreVisible = (s: EstadoSwipe, acumulado: number): number => (s.alReves && Math.abs(acumulado) < UMBRAL_SWIPE * REBOTE_SE_VE ? 0 : arrastreDe(acumulado))
+
 /** Los dedos se quedaron quietos SOLTAR_MS: si el gesto iba casi por el umbral, cambia; si no, vuelve. */
 export function soltarSwipe(s: EstadoSwipe, ahora: number): { estado: EstadoSwipe; cambio: 1 | -1 | null } {
-  if (s.usado || Math.abs(s.acumulado) < UMBRAL_SWIPE * SOLTAR_CAMBIA) return { estado: { ...s, acumulado: s.usado ? s.acumulado : 0 }, cambio: null }
+  if (s.usado || s.alReves || Math.abs(s.acumulado) < UMBRAL_SWIPE * SOLTAR_CAMBIA) return { estado: { ...s, acumulado: s.usado ? s.acumulado : 0 }, cambio: null }
   const signo = Math.sign(s.acumulado)
   return { estado: { ...s, acumulado: 0, usado: true, signo, pico: 0, piso: 0, cambioEn: ahora }, cambio: signo > 0 ? 1 : -1 }
 }

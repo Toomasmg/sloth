@@ -115,3 +115,24 @@ test('el rebote al revés con la inercia todavía fuerte no devuelve el panel', 
   const rebote: [number, number][] = [[18, 0], [-9, 0], [-12, 0], [16, 0], ...Array(10).fill([-14, 0])]
   assert.deepEqual(gesto([...Array(8).fill([20, 0]), ...rebote]).cambios, [1])
 })
+
+test('el rebote al final de la inercia no mueve el panel ni lo devuelve', () => {
+  const ida = gesto([...Array(8).fill([20, 0]), ...inercia(20)])
+  const vuelta = gesto([[-8, 0], [-14, 0], [-16, 0], [-10, 0], [-6, 0]], ida.estado, ida.estado.ultimo + 16)
+  assert.deepEqual(vuelta.cambios, [])
+  assert.ok(vuelta.arrastres.every((x) => x === 0))
+  assert.equal(soltarSwipe(vuelta.estado, vuelta.estado.ultimo + 130).cambio, null)
+})
+
+test('tras cambiar al soltar, la inercia y su rebote no devuelven el panel', () => {
+  const casi = gesto(Array(5).fill([18, 0]))
+  const suelta = soltarSwipe(casi.estado, casi.estado.ultimo + 130)
+  assert.equal(suelta.cambio, 1)
+  const sigue = gesto([[12, 0], [8, 0], ...Array(8).fill([-14, 0]).slice(0, 5)], suelta.estado, casi.estado.ultimo + 140)
+  assert.deepEqual(sigue.cambios, [])
+})
+
+test('volver a propósito justo después de cambiar sigue andando', () => {
+  const ida = gesto(Array(8).fill([20, 0]))
+  assert.deepEqual(gesto(Array(8).fill([-20, 0]), ida.estado, ida.estado.ultimo + FIN_GESTO_MS + 20).cambios, [-1])
+})
