@@ -125,13 +125,28 @@
   }
 }
 /* Atenúa lo de atrás mientras se busca. No intercepta clics: cerrar sigue siendo cosa del campo y de Esc. */
+.pal-scrim,
+.sl-top:has(.pal.open)::after,
+body:has(.pal-scrim) .wc::after {
+  background: color-mix(in srgb, var(--bg) 42%, transparent);
+  pointer-events: none;
+  animation: fade var(--t-fast) var(--ease);
+}
 .pal-scrim {
   position: fixed;
   inset: 0;
   z-index: calc(var(--z-menu) - 1);
-  background: color-mix(in srgb, var(--bg) 42%, transparent);
-  pointer-events: none;
-  animation: fade var(--t-fast) var(--ease);
+}
+/* La barra superior y los botones de ventana van por encima del fondo: se atenúan aparte, y el campo queda arriba. */
+.sl-top:has(.pal.open)::after,
+body:has(.pal-scrim) .wc::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-pane);
+}
+.pal.open {
+  z-index: calc(var(--z-pane) + 1);
 }
 
 .pal-filters {
