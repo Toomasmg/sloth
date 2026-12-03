@@ -749,9 +749,9 @@ textarea:disabled {
 /* Con foco el borde toma el color del estado: ámbar si te necesita, azul si trabaja, acento en el resto. */
 .pane.focused {
   --pane-luz: var(--accent);
-  --pane-edge: color-mix(in oklab, var(--pane-luz) 30%, transparent);
+  --pane-edge: color-mix(in oklab, var(--pane-luz) 14%, transparent);
   overflow-clip-margin: 1px;
-  box-shadow: 0 0 12px color-mix(in oklab, var(--pane-luz) 22%, transparent);
+  box-shadow: 0 0 12px color-mix(in oklab, var(--pane-luz) 10%, transparent);
 }
 .pane.focused.pane-working {
   --pane-luz: var(--working);
@@ -774,16 +774,15 @@ textarea:disabled {
   pointer-events: none;
 }
 .pane-viborita rect {
-  x: 0.5px;
-  y: 0.5px;
-  width: calc(100% - 1px);
-  height: calc(100% - 1px);
+  x: 0.4px;
+  y: 0.4px;
+  width: calc(100% - 0.8px);
+  height: calc(100% - 0.8px);
   rx: 12px; /* lint-css-ok: sigue el radio del panel, medido al centro del trazo */
   fill: none;
-  stroke-width: 1px;
-  stroke-linecap: round;
+  stroke-width: 0.8px;
   stroke-dasharray: calc(var(--largo) * 1px) calc((100 - var(--largo)) * 1px);
-  animation: pane-viborita 4s linear infinite;
+  animation: pane-viborita 7s linear infinite;
 }
 @keyframes pane-viborita {
   from {
@@ -797,7 +796,7 @@ textarea:disabled {
    la frenan «Reducir animaciones» y el modo liviano de Sloth, y ahí queda el borde entero en color. */
 @media (prefers-reduced-motion: reduce) {
   .pane-viborita rect {
-    animation: pane-viborita 4s linear infinite !important;
+    animation: pane-viborita 7s linear infinite !important;
   }
 }
 html[data-reduce-motion='true'] .pane.focused,

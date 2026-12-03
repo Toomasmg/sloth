@@ -1,11 +1,12 @@
 import type { CSSProperties } from 'react'
 
-const TRAMOS = 14
-const LARGO = 52
+const TRAMOS = 32
+const LARGO = 45
 
 /**
  * La luz que recorre el borde de la terminal activa. Es un trazo sobre el contorno, así avanza parejo
- * en lados largos y cortos. El degradé de cola a cabeza son tramos superpuestos con la misma cabeza.
+ * en lados largos y cortos. El degradé de cola a cabeza son tramos opacos con la misma cabeza, cada uno
+ * más corto y más claro que el anterior: opacos para que no se noten las uniones.
  */
 export function Viborita(): React.JSX.Element {
   return (
@@ -13,10 +14,10 @@ export function Viborita(): React.JSX.Element {
       {Array.from({ length: TRAMOS }, (_, i) => {
         const t = i / (TRAMOS - 1)
         const color =
-          t < 0.5
-            ? `color-mix(in oklab, var(--pane-luz) ${Math.round(35 + t * 130)}%, var(--term-bg))`
-            : `color-mix(in oklab, var(--pane-luz), var(--text) ${Math.round((t - 0.5) * 140)}%)`
-        return <rect key={i} pathLength={100} style={{ '--largo': LARGO * (1 - i / TRAMOS), stroke: color, strokeOpacity: 0.45 + t * 0.55 } as CSSProperties} />
+          t < 0.6
+            ? `color-mix(in oklab, var(--pane-luz) ${Math.round(14 + (t / 0.6) * 86)}%, var(--term-bg))`
+            : `color-mix(in oklab, var(--pane-luz), var(--text) ${Math.round(((t - 0.6) / 0.4) * 70)}%)`
+        return <rect key={i} pathLength={100} style={{ '--largo': LARGO * (1 - i / TRAMOS), stroke: color } as CSSProperties} />
       })}
     </svg>
   )
