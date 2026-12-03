@@ -29,5 +29,6 @@ class MainActivity : TauriActivity() {
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
     webView.settings.userAgentString = webView.settings.userAgentString + " SlothApp"
+    webView.addJavascriptInterface(Puente(this, webView), "SlothAvisos")
   }
 }

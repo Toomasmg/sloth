@@ -133,6 +133,7 @@ $('olvidar').addEventListener('click', async () => {
   boton.textContent = 'Cerrar sesión'
   try {
     await invoke('olvidar')
+    window.SlothAvisos?.apagar()
     await pintar()
   } catch (e) {
     decir(String(e))

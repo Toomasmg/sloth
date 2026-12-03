@@ -227,12 +227,22 @@
     html.toggle('texto-grande', textoGrande);
     html.toggle('quieto', !animar);
     $('aj-vibrar').setAttribute('aria-checked', String(vibrar));
+    $('aj-avisos').setAttribute('aria-checked', String(!!avisos && avisos.activo()));
     $('aj-animar').setAttribute('aria-checked', String(animar));
     var elegida = { 'aj-texto': textoGrande ? 'grande' : 'normal', 'aj-letra': leer(claveZoom) || '' };
     Object.keys(elegida).forEach(function (id) {
       [].forEach.call($(id).querySelectorAll('button'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === elegida[id])); });
     });
   }
+  // Solo la app de Android avisa con todo cerrado, y solo cuando habla directo con la PC (no por «Desde cualquier red»).
+  var avisos = !remota && window.SlothAvisos ? window.SlothAvisos : null;
+  $('aj-avisos').hidden = !avisos;
+  $('aj-avisos').addEventListener('click', function () {
+    if (avisos.activo()) avisos.apagar();
+    else if (token) avisos.vigilar(token);
+    // Android contesta por su cuenta: se vuelve a preguntar cómo quedó.
+    setTimeout(aplicarPrefs, 400);
+  });
   $('aj-vibrar').hidden = !navigator.vibrate;
   $('aj-vibrar').addEventListener('click', function () {
     vibrar = !vibrar;
@@ -281,6 +291,7 @@
   }
   function cerrarSesion() {
     clearTimeout(timer);
+    if (avisos) avisos.apagar();
     token = null;
     qr = null;
     ['sloth-clave', 'sloth-par', 'sloth-qr', 'sloth-token'].forEach(function (k) { guardar(k, null); });
@@ -823,6 +834,7 @@
         if (!e) return;
         avisoHora = false;
         if (!ultimo) {
+          if (avisos && avisos.activo()) avisos.vigilar(token);
           $('app').classList.add('entrando');
           setTimeout(function () { $('app').classList.remove('entrando'); }, 800);
         }
