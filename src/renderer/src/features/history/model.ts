@@ -1,5 +1,6 @@
 import type { SessionInfo, SessionRow } from './types'
 import { matchesAll, wordsOf } from '../help/text'
+import { fmtTok } from '../../format'
 
 export type Range = 'hoy' | '7' | '30' | 'todo'
 export const RANGES: { id: Range; name: string; maxDay: number }[] = [
@@ -149,15 +150,20 @@ export interface Resumen {
   tiempo: string
   completadas: number
   fijadas: number
+  usoTotal: string
 }
 
-/** Main todavía no manda tokens ni costo por sesión: el uso queda en «—» hasta que exista el dato. */
-const SIN_USO = '—'
+const SIN_DATO = '—'
+
+const usoDe = (rows: readonly Pick<SessionRow, 'tokens'>[]): string => {
+  const conDato = rows.flatMap((r) => (r.tokens === undefined ? [] : [r.tokens]))
+  return conDato.length ? fmtTok(conDato.reduce((a, n) => a + n, 0)) : SIN_DATO
+}
 
 /** Suma de lo que duró cada sesión (de su primer a su último mensaje); «—» si no hay ninguna. */
 export function tiempoConClaude(rows: readonly Pick<SessionRow, 'start' | 'end'>[]): string {
   const min = rows.reduce((a, r) => a + Math.max(0, Math.round((r.end - r.start) / 60_000)), 0)
-  if (min <= 0) return SIN_USO
+  if (min <= 0) return SIN_DATO
   return min >= 60 ? (min % 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${Math.floor(min / 60)} h`) : `${min} min`
 }
 
@@ -166,16 +172,17 @@ export function resumenDe(rows: SessionRow[], pinned: Set<string>, livePerm: Set
     sesiones: rows.length,
     tiempo: tiempoConClaude(rows),
     completadas: rows.filter((r) => statusOf(r, livePerm) === 'ok').length,
-    fijadas: rows.filter((r) => pinned.has(rowKey(r))).length
+    fijadas: rows.filter((r) => pinned.has(rowKey(r))).length,
+    usoTotal: usoDe(rows)
   }
 }
 
-export function tilesDe(info: Pick<SessionInfo, 'files'>, row: Pick<SessionRow, 'start' | 'end' | 'branch'>): { rotulo: string; valor: string }[] {
+export function tilesDe(info: Pick<SessionInfo, 'files'>, row: Pick<SessionRow, 'start' | 'end' | 'branch' | 'tokens'>): { rotulo: string; valor: string }[] {
   const add = info.files.reduce((a, f) => a + f.add, 0)
   const del = info.files.reduce((a, f) => a + f.del, 0)
   return [
     { rotulo: 'Duración', valor: durLabel(row.start, row.end) },
-    { rotulo: 'Uso', valor: SIN_USO },
+    { rotulo: 'Uso', valor: usoDe([row]) },
     { rotulo: 'Cambios', valor: `+${add} −${del}` },
     { rotulo: 'Rama', valor: row.branch || '—' }
   ]

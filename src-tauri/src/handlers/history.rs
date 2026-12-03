@@ -129,6 +129,7 @@ impl Historial {
             tools: p.tools,
             files: p.files.clone(),
             status: p.status,
+            tokens: p.tokens,
             cwd,
         })
     }
