@@ -220,6 +220,14 @@ export function App(): React.JSX.Element {
     setSideW(v)
     writeStorage(SIDE_W_KEY, String(v))
   }
+  // Al cambiar «Ancho de la lista de espacios» en Ajustes la lista toma ese ancho; arrastrar el tirador sigue mandando después.
+  const anchoLista = useSettings().settings.ui.listWidth
+  const anchoListaPrev = useRef(anchoLista)
+  useEffect(() => {
+    if (anchoListaPrev.current === anchoLista) return
+    anchoListaPrev.current = anchoLista
+    setSideWidth(anchoLista)
+  })
   const docVisible = useDocumentVisible()
   const navDest = useNavDest()
   // Un solo lugar para los avisos de error: la cola de ui/Toast (se quedan hasta que se cierran).

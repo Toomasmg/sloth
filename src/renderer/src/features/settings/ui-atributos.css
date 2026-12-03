@@ -1,0 +1,49 @@
+/* Efecto de los data-* que escribe applyToDocument (store.ts) para Configuración › Apariencia.
+   Contraste e intensidad viven en tokens.css; fuente, esquinas y duraciones se pisan inline como tokens. */
+
+/* Nombres bajo los íconos del riel y perezoso de la lista: staging los dibuja siempre (shell.css, sidebar.css); acá solo se apagan.
+   Sin data-labels / data-watermark (antes de que carguen los ajustes) se ven, igual que hoy. */
+html[data-labels='off'] .sl-rail-lbl {
+  display: none;
+}
+html[data-watermark='off'] .sl-side-mark {
+  display: none;
+}
+
+/* Estados de la barra superior: «solo números» deja ícono y cantidad, sin importar el ancho. */
+html[data-chips='numeros'] .sl-sum-t {
+  display: none;
+}
+html[data-chips='numeros'] .sl-sum {
+  padding: 0 var(--s-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Rama en el encabezado de cada sesión y en las filas de la lista. */
+html[data-branch='off'] .pane-branch,
+html[data-branch='off'] .sl-branch {
+  display: none;
+}
+
+/* El ícono de «Trabajando» queda quieto (más específico que la regla de modo liviano, que también usa !important). */
+html[data-working-anim='off'] .ic-working.spin {
+  animation: none !important;
+}
+
+/* Reducir animaciones: además de las duraciones en 0, corta las animaciones continuas salvo los spinners de carga. */
+html[data-reduce-motion='true'] *,
+html[data-reduce-motion='true'] *::before,
+html[data-reduce-motion='true'] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+html[data-reduce-motion='true'] .spin {
+  animation: spin 0.9s linear infinite !important;
+}
+html[data-reduce-motion='true'] .doc-hidden .spin {
+  animation-play-state: paused !important;
+}
+html[data-reduce-motion='true'][data-working-anim='off'] .ic-working.spin {
+  animation: none !important;
+}

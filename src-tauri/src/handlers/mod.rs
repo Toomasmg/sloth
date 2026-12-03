@@ -95,8 +95,12 @@ pub trait AlHook: Send + Sync {
     /// Pasó un evento hacia la UI (`agent:status`, `permission:new`...).
     fn al_evento_ui(&self, _canal: &str) {}
 
-    /// Al salir de la app.
+    /// Al salir de la app, antes de resolver el celular y las terminales.
     fn al_salir(&self) {}
+
+    /// Al salir de la app, con las terminales ya resueltas: lo último que corre el núcleo. Es para lo que puede terminar el
+    /// proceso (el instalador de una actualización). `reiniciando` es un cambio de perfil, que vuelve a abrir la app.
+    fn al_salir_final(&self, _reiniciando: bool) {}
 
     /// El perfil quedó cargado (al arrancar, antes de que la UI pida nada): una función que la UI carga una sola vez al
     /// abrir le manda su estado.

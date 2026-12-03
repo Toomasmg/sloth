@@ -119,8 +119,11 @@ impl EntornoPrincipal for EntornoChat {
             .ok()
             .and_then(|t| serde_json::from_str::<Value>(t.trim_start_matches('\u{feff}')).ok())
             .unwrap_or(Value::Null);
-        let s = Value::Object(sloth_core::settings_model::normalizar(&crudo));
-        AjustesAviso { notificar_equipo: s.pointer("/notify/team").and_then(Value::as_bool).unwrap_or(true), no_molestar: s["noMolestar"].as_bool().unwrap_or(false) }
+        let s = sloth_core::settings_model::normalizar(&crudo);
+        AjustesAviso {
+            notificar_equipo: s.get("notify").and_then(|n| n.get("team")).and_then(Value::as_bool).unwrap_or(true),
+            no_molestar: sloth_core::settings_model::avisos_silenciados(&s, super::comun::minutos_del_dia_local()),
+        }
     }
     // Sin acción al hacer clic: el aviso de Tauri en Windows no avisa el clic.
     fn notificar(&self, titulo: &str, cuerpo: &str, _conv: &ChatConvRef) {
