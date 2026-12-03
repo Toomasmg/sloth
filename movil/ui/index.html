@@ -8,7 +8,24 @@
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
-  <main>
+  <div class="portada" id="portada" role="status">
+    <div class="escena" aria-hidden="true">
+      <svg class="circuito" viewBox="0 0 360 200">
+        <g class="via v1"><path class="pista" pathLength="1" d="M-10 62H62l16 16h34"/><path class="pulso" pathLength="1" d="M-10 62H62l16 16h34"/><circle cx="112" cy="78" r="2.6"/></g>
+        <g class="via v2"><path class="pista" pathLength="1" d="M-10 104H38l12 -10h52"/><path class="pulso" pathLength="1" d="M-10 104H38l12 -10h52"/><circle cx="102" cy="94" r="2.6"/></g>
+        <g class="via v3"><path class="pista" pathLength="1" d="M-10 142H70l22 -22h30"/><path class="pulso" pathLength="1" d="M-10 142H70l22 -22h30"/><circle cx="122" cy="120" r="2.6"/></g>
+        <g class="via v4"><path class="pista" pathLength="1" d="M370 48H316l-20 20h-30"/><path class="pulso" pathLength="1" d="M370 48H316l-20 20h-30"/><circle cx="266" cy="68" r="2.6"/></g>
+        <g class="via v5"><path class="pista" pathLength="1" d="M370 108H330l-12 -12h-40"/><path class="pulso" pathLength="1" d="M370 108H330l-12 -12h-40"/><circle cx="278" cy="96" r="2.6"/></g>
+        <g class="via v6"><path class="pista" pathLength="1" d="M370 150H300l-24 -24h-32"/><path class="pulso" pathLength="1" d="M370 150H300l-24 -24h-32"/><circle cx="244" cy="126" r="2.6"/></g>
+      </svg>
+      <div class="perezoso">
+        <img src="logo.png" alt="" width="250" height="200">
+        <span class="barrido"></span>
+      </div>
+    </div>
+    <p class="nombre" aria-label="Sloth"><span>S</span><span>L</span><span>O</span><span>T</span><span>H</span><i aria-hidden="true"></i></p>
+  </div>
+  <main id="inicio" hidden>
     <header>
       <img src="logo.png" alt="" width="250" height="200">
       <h1>Sloth</h1>
@@ -47,7 +64,7 @@
           <button type="submit">Vincular</button>
         </form>
       </details>
-      <button id="olvidar" type="button" class="olvidar" hidden>Olvidar esta PC</button>
+      <button id="olvidar" type="button" class="olvidar" hidden>Cerrar sesión</button>
     </div>
   </main>
   <script src="app.js"></script>

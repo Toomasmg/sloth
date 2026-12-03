@@ -46,6 +46,10 @@ fn clave(marca: &str) -> bool {
     marca.strip_prefix("k=").is_some_and(|k| k.len() == 43 && k.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_'))
 }
 
+pub fn es_salida(url: &url::Url) -> bool {
+    url.scheme() == "https" && url.host_str() == Some("salir.sloth.invalid")
+}
+
 #[cfg(test)]
 mod tests {
     use super::{etiqueta, validar};
@@ -89,5 +93,14 @@ mod tests {
         }
         assert!(validar("http://192.168.1.2/#k=corta").is_err());
         assert!(validar(&format!("https://toomasmg.github.io/sloth/celu/#p={}", "a".repeat(5000))).is_err());
+    }
+
+    #[test]
+    fn solo_la_direccion_de_salida_cierra_la_sesion() {
+        let es = |u: &str| super::es_salida(&url::Url::parse(u).unwrap());
+        assert!(es("https://salir.sloth.invalid/"));
+        assert!(!es("http://salir.sloth.invalid/"));
+        assert!(!es("https://salir.sloth.invalid.ejemplo.com/"));
+        assert!(!es("http://192.168.1.10:47321/"));
     }
 }

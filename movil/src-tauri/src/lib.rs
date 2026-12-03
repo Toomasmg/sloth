@@ -6,6 +6,7 @@ use tauri::{AppHandle, Manager, WebviewWindow};
 use url::Url;
 
 const ESPERA: Duration = Duration::from_secs(4);
+const INICIO: &str = "http://tauri.localhost/";
 
 fn carpeta(app: &AppHandle) -> Result<std::path::PathBuf, String> {
     app.path().app_data_dir().map_err(|e| format!("No pude abrir la carpeta de la app: {e}"))
@@ -48,12 +49,38 @@ fn olvidar(app: AppHandle) -> Result<(), String> {
     guardado::borrar(&carpeta(&app)?).map_err(|e| format!("No pude olvidar la PC: {e}"))
 }
 
+#[tauri::command]
+fn salir(app: AppHandle) {
+    app.exit(0);
+}
+
+/// La página de la PC no tiene permisos de Tauri: para cerrar la sesión navega a una dirección que la app ataja.
+/// Lo peor que puede hacer una página con esto es desvincular el celu.
+fn salida() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    tauri::plugin::Builder::new("salida")
+        .on_navigation(|webview, url| {
+            if !enlace::es_salida(url) {
+                return true;
+            }
+            let webview = webview.clone();
+            tauri::async_runtime::spawn(async move {
+                // Si no se pudo borrar, la pantalla de inicio sigue mostrando la PC y se puede reintentar desde ahí.
+                let _ = olvidar(webview.app_handle().clone());
+                if let Ok(inicio) = Url::parse(INICIO) {
+                    let _ = webview.navigate(inicio);
+                }
+            });
+            false
+        })
+        .build()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let app = tauri::Builder::default();
+    let app = tauri::Builder::default().plugin(salida());
     #[cfg(mobile)]
     let app = app.plugin(tauri_plugin_barcode_scanner::init());
-    app.invoke_handler(tauri::generate_handler![pc, vincular, abrir, olvidar])
+    app.invoke_handler(tauri::generate_handler![pc, vincular, abrir, olvidar, salir])
         .run(tauri::generate_context!())
         .expect("no pude arrancar la app");
 }
