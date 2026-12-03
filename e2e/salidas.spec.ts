@@ -49,8 +49,9 @@ async function desdeBoton(page: Page, nombre: string): Promise<Locator> {
 
 const dialogo = (nombre: string | RegExp) => (page: Page): Locator => page.getByRole('dialog', { name: nombre })
 const botonCerrar = (page: Page): Locator => page.getByRole('dialog').getByRole('button', { name: /^Cerrar/ }).first()
-const volver = (page: Page): Locator => page.getByRole('dialog').getByRole('button', { name: 'Volver a los espacios' })
 const pagina = (page: Page): Locator => page.locator('.ui-view')
+/** Las páginas del riel no tienen botón de volver con el panel «Espacios» al lado: se sale por el riel. */
+const rielEspacios = (page: Page): Locator => page.locator('.sl-rail [data-nav="espacios"]')
 
 const PANTALLAS: Pantalla[] = [
   {
@@ -85,25 +86,25 @@ const PANTALLAS: Pantalla[] = [
     nombre: 'Historial de sesiones',
     abrir: (page) => desdeBoton(page, 'Historial'),
     contenedor: pagina,
-    salida: volver
+    salida: rielEspacios
   },
   {
     nombre: 'Ramas aparte',
-    abrir: (page) => desdeBoton(page, 'Ramas aparte'),
+    abrir: (page) => desdeBoton(page, 'Ramas'),
     contenedor: pagina,
-    salida: volver
+    salida: rielEspacios
   },
   {
     nombre: 'Tickets',
     abrir: (page) => desdeBoton(page, 'Tickets'),
     contenedor: pagina,
-    salida: volver
+    salida: rielEspacios
   },
   {
     nombre: 'Equipo',
     abrir: (page) => desdeBoton(page, 'Equipo'),
     contenedor: pagina,
-    salida: volver
+    salida: rielEspacios
   }
 ]
 
