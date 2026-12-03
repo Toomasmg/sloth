@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeftIcon, ChatIcon, MoreIcon, SearchIcon, SidebarIcon } from '../../icons/SlothIcons'
+import { PencilSimple, Timer, UserPlus } from '@phosphor-icons/react'
+import { ArrowLeftIcon, ChatIcon, MoreIcon, SearchIcon, SidebarIcon, TeamIcon } from '../../icons/SlothIcons'
 import { type ChatConvRef, type ChatMessage, type ChatRole, type ChatTeam } from '../../../../shared/chat'
-import { dropExpired, noticeText } from '../../../../shared/chat-retention'
+import { dropExpired, noticeText, retentionLabel } from '../../../../shared/chat-retention'
 import { Button, EmptyState, IconButton, Skeleton } from '../../ui'
 import { Composer, type ComposerHandle } from './Composer'
 import { MessageItem } from './MessageItem'
 import { OptionsPanel } from './OptionsPanel'
-import type { ChatModalKind } from './options-model'
+import { optionsFor, type ChatModalKind } from './options-model'
 import { vigilarVencimiento } from './expiracion'
 import { SearchBar } from './SearchBar'
 import { proximoVencimiento, seenUpTo, startsGroup, typingText } from './message-ops'
@@ -302,7 +303,7 @@ export function Conversation({
         />
         <IconButton
           ref={optionsBtnRef}
-          label="Personas y opciones"
+          label="Opciones de la conversación"
           size="sm"
           icon={<MoreIcon size={16} />}
           pressed={optionsOpen}
@@ -312,6 +313,33 @@ export function Conversation({
         />
         <CloseChatButton onClick={onClose} />
       </header>
+      {isTeam && team && (
+        <div className="f-chat-subbar">
+          <Button look="classic" size="sm" variant="ghost" onClick={() => onModal('members')}>
+            <TeamIcon size={14} />
+            Miembros
+          </Button>
+          {optionsFor({ kind: 'team', role, extras }).manage && (
+            <>
+              <Button look="classic" size="sm" variant="ghost" onClick={() => onModal('invite')}>
+                <UserPlus size={14} aria-hidden="true" />
+                Invitar
+              </Button>
+              <Button look="classic" size="sm" variant="ghost" onClick={() => onModal('editTeam')}>
+                <PencilSimple size={14} aria-hidden="true" />
+                Editar
+              </Button>
+            </>
+          )}
+          {extras && retention !== undefined && retention !== null && (
+            <button type="button" className="f-chat-retention" onClick={() => setOptionsOpen(true)}>
+              <Timer size={14} aria-hidden="true" />
+              Los mensajes se borran {retention === 24 ? 'a las' : 'a los'} {retentionLabel(retention)}
+            </button>
+          )}
+        </div>
+      )}
+
       {searching && <SearchBar conv={conv} onJump={onJump} onClose={closeSearch} />}
 
       {loadErr && (

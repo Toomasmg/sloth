@@ -7,6 +7,7 @@
  *   MembersPanel({ team, onClose, onOpenDm, onLeft })  miembros, DM, sacar y salir
  */
 import './teams.css'
+export { InviteDialog } from './InviteDialog'
 
 export { TeamEditor } from './TeamEditor'
 export { JoinByCode } from './JoinByCode'

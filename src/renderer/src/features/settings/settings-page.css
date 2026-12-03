@@ -1176,3 +1176,15 @@ button.f-set-toggle:disabled {
   background: var(--hover);
   color: var(--text);
 }
+
+.f-set-medida {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s-2);
+}
+.f-set-medida .f-set-libre {
+  width: 84px;
+  height: var(--h-sm, 28px);
+}

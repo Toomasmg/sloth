@@ -8,7 +8,7 @@ import { Conversation, type ChatModalKind } from './Conversation'
 import { ConvList, type ListModal } from './ConvList'
 import { ClearDialog } from './ConvSettings'
 import { composeIntent } from './type-to-compose'
-import { JoinByCode, MembersPanel, TeamEditor } from './teams'
+import { InviteDialog, JoinByCode, MembersPanel, TeamEditor } from './teams'
 import { LIST_W, THREAD_W, drawerWidth, isNarrow, personasLabel } from './drawer-layout'
 import {
   closeChat,
@@ -156,6 +156,7 @@ export function ChatDrawer(): React.JSX.Element {
             }}
           />
         )}
+        {modal === 'invite' && team && <InviteDialog team={team} onClose={close} />}
         {modal === 'editTeam' && team && <TeamEditor team={team} onClose={close} onSaved={close} />}
         {modal === 'join' && (
           <JoinByCode
