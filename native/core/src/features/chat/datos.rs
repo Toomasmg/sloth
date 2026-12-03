@@ -26,6 +26,8 @@ const REFRESH_MIN_MS: i64 = 30_000;
 const NOTIFY_MIN_MS: i64 = 5_000;
 const MENTION_MIN_MS: i64 = 2_000;
 const READ_MIN_MS: i64 = 2_000;
+/// Conversaciones de cada tipo, de la más activa para abajo, a las que se les pide la última línea al refrescar.
+const VISTAS_PREVIAS_MAX: usize = 50;
 const PROFILE_CACHE_MAX: usize = 500;
 const PHOTO_CACHE_MAX: usize = 50;
 const UNREAD_CAP: u32 = 99;
@@ -129,8 +131,8 @@ struct Listas {
     invites: Vec<ChatInvite>,
 }
 
-/// Lo último que pasó por acá en una conversación: la vista previa de la lista sale de esto, sin consultas aparte.
-#[derive(PartialEq)]
+/// Lo último que se sabe de una conversación, por la carga de la lista o por lo que pasó acá: de esto sale la vista previa.
+#[derive(Clone, PartialEq)]
 struct Ultimo {
     id: String,
     /// Fecha de lo más nuevo que tiene en cuenta (también un aviso): si el servidor conoce algo posterior, está atrasado.
@@ -276,6 +278,24 @@ impl Estado {
             }
         }
         cambio
+    }
+
+    /// Lo que contestó el servidor como último mensaje de `conv`. `antes` es lo que había al pedirlo: si mientras tanto
+    /// entró algo por realtime, eso es más nuevo y la respuesta se descarta (si no, podría revivir un texto borrado).
+    fn tomar_del_servidor(&mut self, conv: &ChatConvRef, antes: Option<&Ultimo>, m: Option<&ChatMessage>, actividad: i64) -> bool {
+        let clave = conv_key(conv);
+        if self.ultimos.get(&clave) != antes {
+            return false;
+        }
+        let previo = self.ultimos.remove(&clave);
+        if let Some(m) = m {
+            self.anotar(m);
+            // La actividad también cuenta los avisos, que no se piden: sin esto la línea quedaría como atrasada.
+            if let Some(u) = self.ultimos.get_mut(&clave) {
+                u.hasta = u.hasta.max(actividad);
+            }
+        }
+        self.ultimos.get(&clave) != previo.as_ref()
     }
 
     fn ultima_linea(&self, conv: &ChatConvRef, en_el_servidor: Option<i64>, retencion: Option<u32>, ahora: i64) -> Option<ChatLastMessage> {
@@ -824,6 +844,67 @@ impl Inner {
         t
     }
 
+    /// La última línea de cada conversación con actividad, con una consulta por tipo: PostgREST ordena y corta los
+    /// mensajes incrustados por cada equipo o directo, y la RLS deja afuera lo vaciado y lo vencido.
+    fn cargar_vistas_previas(&self, c: &Supabase, g: u64) {
+        let extras = bloquear(&self.estado).extras;
+        let columnas = format!("id,messages({})", self.columnas());
+        let mut cambio = false;
+        for (tabla, tipo) in [("teams", TipoConv::Team), ("dm_threads", TipoConv::Dm)] {
+            let pedidas: Vec<(ChatConvRef, i64, Option<Ultimo>)> = {
+                let e = bloquear(&self.estado);
+                if e.gen != g {
+                    return;
+                }
+                let actividad: Vec<(ChatConvRef, Option<i64>)> = match tipo {
+                    TipoConv::Team => e.listas.teams.iter().map(|t| (ChatConvRef::equipo(&t.id), t.last_message_at)).collect(),
+                    TipoConv::Dm => e.listas.threads.iter().map(|t| (ChatConvRef::directo(&t.id), t.last_message_at)).collect(),
+                };
+                actividad
+                    .into_iter()
+                    .filter_map(|(conv, at)| at.map(|at| (conv, at)))
+                    .take(VISTAS_PREVIAS_MAX)
+                    .map(|(conv, at)| {
+                        let antes = e.ultimos.get(&conv_key(&conv)).cloned();
+                        (conv, at, antes)
+                    })
+                    .collect()
+            };
+            if pedidas.is_empty() {
+                continue;
+            }
+            let ids: Vec<String> = pedidas.iter().map(|(conv, ..)| conv.id.clone()).collect();
+            let mut q = Consulta::select(tabla, &columnas).en("id", &ids).mas_nuevas_de("messages", "created_at", 1);
+            if extras {
+                q = q.eq("messages.kind", "text");
+            }
+            let r = c.ejecutar(&q);
+            if let Some(e) = &r.error {
+                self.entorno.log(&format!("chat: no se pudieron cargar las vistas previas: {}", if e.codigo().is_empty() { "?" } else { e.codigo() }));
+                continue;
+            }
+            let filas: Vec<(&str, Vec<FilaMensaje>)> =
+                r.filas().iter().filter_map(|f| Some((s(f.get("id")), f.get("messages")?.as_array()?.iter().filter_map(fila_de).collect()))).collect();
+            self.cargar_perfiles(c, filas.iter().flat_map(|(_, m)| m.iter().map(|f| s(f.get("author_id")).to_string())).collect());
+            let leidas: HashMap<&str, Option<ChatMessage>> = filas
+                .iter()
+                .map(|(id, m)| (*id, m.first().and_then(|f| mensaje_de_fila(f, self.perfil(s(f.get("author_id"))), EstadoMensaje::Sent))))
+                .collect();
+            let mut e = bloquear(&self.estado);
+            if e.gen != g {
+                return;
+            }
+            for (conv, at, antes) in &pedidas {
+                if let Some(m) = leidas.get(conv.id.as_str()) {
+                    cambio = e.tomar_del_servidor(conv, antes.as_ref(), m.as_ref(), *at) || cambio;
+                }
+            }
+        }
+        if cambio {
+            self.entorno.al_cambiar();
+        }
+    }
+
     // ---------- detección de migraciones ----------
 
     fn detectar_extras(&self, c: &Supabase) -> Res<()> {
@@ -1189,6 +1270,7 @@ impl Inner {
             cs.renovar_token();
         }
         self.entorno.al_cambiar();
+        self.cargar_vistas_previas(&c, g);
     }
 
     fn equipo_ahora(self: &Arc<Self>, id: &str) -> Res<ChatTeam> {
@@ -2506,6 +2588,79 @@ mod tests {
         poner(None, None);
         bloquear(&m.datos.interno().estado).podar_ultimos();
         assert!(bloquear(&m.datos.interno().estado).ultimos.is_empty());
+    }
+
+    #[test]
+    fn al_refrescar_la_ultima_linea_de_cada_conversacion_sale_del_servidor_en_una_consulta_por_tipo() {
+        let m = mundo(|p| {
+            if p.url.contains("/rest/v1/teams") {
+                return json_resp(200, json!([{"id": EQ, "messages": [fila_msg(M1, OTRO, "hola\nequipo", "2024-01-01T00:00:05+00:00")]}]));
+            }
+            if p.url.contains("/rest/v1/dm_threads") {
+                return json_resp(200, json!([{"id": DM, "messages": []}]));
+            }
+            ok_vacio()
+        });
+        en_marcha(&m);
+        con_extras(&m);
+        let mut t = equipo(EQ, ChatRole::Member);
+        t.last_message_at = Some(1_704_067_209_000);
+        let mut h = hilo(DM);
+        h.last_message_at = Some(1_704_067_205_000);
+        listas(&m, vec![t], vec![h]);
+        let c = m.datos.interno().cliente().unwrap();
+        m.datos.interno().cargar_vistas_previas(&c, 1);
+        assert_eq!(vista_previa(&m), json!({"author": "ana", "text": "hola equipo", "at": 1_704_067_205_000i64}));
+        assert_eq!(m.datos.parte()["threads"][0]["lastMessage"], Value::Null);
+        let pedidas: Vec<String> = m.http.urls().into_iter().filter(|u| u.contains("messages.limit=1")).collect();
+        assert_eq!(pedidas.len(), 2, "{pedidas:?}");
+        assert!(pedidas.iter().all(|u| u.contains("messages.order=created_at.desc") && u.contains("messages.kind=eq.text")), "{pedidas:?}");
+    }
+
+    #[test]
+    fn las_vistas_previas_tienen_tope_y_sin_actividad_no_se_pide_nada() {
+        let m = mundo(|_| ok_vacio());
+        en_marcha(&m);
+        listas(&m, vec![equipo(EQ, ChatRole::Member)], vec![]);
+        let c = m.datos.interno().cliente().unwrap();
+        m.datos.interno().cargar_vistas_previas(&c, 1);
+        assert!(m.http.urls().is_empty());
+        let muchos: Vec<ChatTeam> = (0..VISTAS_PREVIAS_MAX + 5)
+            .map(|n| {
+                let mut t = equipo(&format!("11111111-1111-4111-8111-{n:012}"), ChatRole::Member);
+                t.last_message_at = Some(1);
+                t
+            })
+            .collect();
+        listas(&m, muchos, vec![]);
+        m.datos.interno().cargar_vistas_previas(&c, 1);
+        let u = m.http.urls().pop().unwrap();
+        assert_eq!(u.matches("11111111-1111-4111-8111-").count(), VISTAS_PREVIAS_MAX);
+        assert!(!u.contains("messages.kind"), "{u}");
+    }
+
+    #[test]
+    fn lo_que_entro_mientras_se_pedia_le_gana_a_la_respuesta_y_lo_borrado_no_revive() {
+        let m = mundo(|_| ok_vacio());
+        en_marcha(&m);
+        listas(&m, vec![equipo(EQ, ChatRole::Member)], vec![]);
+        let conv = ChatConvRef::equipo(EQ);
+        let fila = fila_msg(M1, OTRO, "secreto", "2024-01-01T00:00:05+00:00");
+        let vieja = mensaje_de_fila(fila.as_object().unwrap(), ChatProfile::simple(OTRO, "ana"), EstadoMensaje::Sent).unwrap();
+        let mut borrada = fila_msg(M1, OTRO, "", "2024-01-01T00:00:05+00:00");
+        borrada["deleted_at"] = json!("2024-01-01T00:01:00+00:00");
+        m.datos.interno().procesar(1, evento("UPDATE", borrada));
+        {
+            let mut e = bloquear(&m.datos.interno().estado);
+            assert!(!e.tomar_del_servidor(&conv, None, Some(&vieja), vieja.created_at));
+        }
+        assert_eq!(vista_previa(&m)["text"], "Mensaje borrado");
+        {
+            let mut e = bloquear(&m.datos.interno().estado);
+            let antes = e.ultimos.get(&conv_key(&conv)).cloned();
+            assert!(e.tomar_del_servidor(&conv, antes.as_ref(), None, vieja.created_at));
+        }
+        assert_eq!(vista_previa(&m), Value::Null);
     }
 
     #[test]

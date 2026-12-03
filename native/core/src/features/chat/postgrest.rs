@@ -139,6 +139,13 @@ impl Consulta {
         self
     }
 
+    /// De una tabla incrustada en el select, solo las `n` filas más nuevas según `col` por cada fila de la principal.
+    pub fn mas_nuevas_de(mut self, incrustada: &str, col: &str, n: u32) -> Self {
+        self.params.push((format!("{incrustada}.order"), format!("{col}.desc")));
+        self.params.push((format!("{incrustada}.limit"), n.to_string()));
+        self
+    }
+
     fn filtro(mut self, col: &str, v: String) -> Self {
         self.params.push((col.to_string(), v));
         self
