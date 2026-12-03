@@ -70,6 +70,11 @@ export interface TarjetaTicketProps {
   responsable?: string
   mine: boolean
   sel: boolean
+  /** Tarjeta de la vista por columnas: la columna ya dice el estado. */
+  columna?: boolean
+  hecho: boolean
+  critHechos: number
+  critTotal: number
   espacio?: string
   espacioEstado: SpaceStatus | null
   onSelect: (id: string) => void
@@ -78,42 +83,101 @@ export interface TarjetaTicketProps {
   pos?: number
 }
 
+function ChipEspacio({ nombre, estado }: { nombre: string; estado: SpaceStatus }): React.JSX.Element {
+  return (
+    <span className={`chip f-tickets-space ${SPACE_CHIP[estado]}`}>
+      <SpaceIcon size={11} strokeWidth={2.2} />
+      <span className="f-tickets-ellipsis">
+        {nombre} · {SPACE_LABEL[estado]}
+      </span>
+    </span>
+  )
+}
+
+function Prioridad({ p }: { p: string }): React.JSX.Element {
+  return (
+    <span className="f-tickets-prio" style={{ color: prioTone(p) }}>
+      <PrioGlyph p={p} />
+      {p}
+    </span>
+  )
+}
+
+function Tarjeta(p: TarjetaTicketProps): React.JSX.Element {
+  const pct = p.critTotal ? Math.round((p.critHechos / p.critTotal) * 100) : 0
+  return (
+    <>
+      <span className="f-tickets-row-top">
+        <span className="f-tickets-code mono">{p.id}</span>
+        <span className="f-tickets-grow" />
+        {p.prioridad && <Prioridad p={p.prioridad} />}
+      </span>
+      <span className="f-tickets-row-title">{p.titulo}</span>
+      {/* Un bloqueado comparte columna con lo que está en curso: sin su estado no se distingue. */}
+      {p.estadoClase === 'error' && <span className="f-tickets-st f-tickets-st-error">{p.estado}</span>}
+      {p.espacio !== undefined && p.espacioEstado && <ChipEspacio nombre={p.espacio} estado={p.espacioEstado} />}
+      {p.critTotal > 0 && (
+        <span className="f-tickets-progress" aria-hidden="true">
+          <span style={{ width: `${pct}%` }} />
+        </span>
+      )}
+      <span className="f-tickets-card-pie">
+        {p.responsable ? (
+          <span title={p.mine ? 'Vos' : p.responsable}>
+            <Av name={p.responsable} size="sm" />
+            <span className="sr-only">{p.mine ? 'Vos' : p.responsable}</span>
+          </span>
+        ) : (
+          <span>Sin asignar</span>
+        )}
+        {p.horas && (
+          <span className="mono" title="Horas de esta semana">
+            {p.horas}
+          </span>
+        )}
+        {p.critTotal > 0 && (
+          <span className="mono" title="Criterios cumplidos">
+            {p.critHechos}/{p.critTotal}
+            <span className="sr-only"> criterios</span>
+          </span>
+        )}
+        <span className="f-tickets-grow" />
+        {p.hecho ? <span>hecho</span> : p.vence && <span className={`f-tickets-vence${p.vencePronto ? ' pronto' : ''}`}>{p.vence}</span>}
+      </span>
+    </>
+  )
+}
+
 /** Una fila de la lista de tickets. Solo recibe valores simples para que `memo` la salte si su ticket no cambió. */
 export const TarjetaTicket = memo(function TarjetaTicket(p: TarjetaTicketProps): React.JSX.Element {
   return (
     <li data-tid={p.total === undefined ? undefined : p.id} aria-setsize={p.total} aria-posinset={p.pos}>
-      <button type="button" className={`f-tickets-row ${p.sel ? 'sel' : ''}`} aria-current={p.sel ? 'true' : undefined} onClick={() => p.onSelect(p.id)}>
-        <span className="f-tickets-row-top">
-          <span className="f-tickets-code mono">{p.id}</span>
-          {p.espacio !== undefined && p.espacioEstado && (
-            <span className={`chip f-tickets-space ${SPACE_CHIP[p.espacioEstado]}`}>
-              <SpaceIcon size={11} strokeWidth={2.2} />
-              <span className="f-tickets-ellipsis">
-                {p.espacio} · {SPACE_LABEL[p.espacioEstado]}
-              </span>
+      <button type="button" className={`f-tickets-row ${p.columna ? 'tarjeta' : ''} ${p.sel ? 'sel' : ''}`} aria-current={p.sel ? 'true' : undefined} onClick={() => p.onSelect(p.id)}>
+        {p.columna ? (
+          <Tarjeta {...p} />
+        ) : (
+          <>
+            <span className="f-tickets-row-top">
+              <span className="f-tickets-code mono">{p.id}</span>
+              {p.espacio !== undefined && p.espacioEstado && <ChipEspacio nombre={p.espacio} estado={p.espacioEstado} />}
             </span>
-          )}
-        </span>
-        <span className="f-tickets-row-title">{p.titulo}</span>
-        <span className="f-tickets-row-meta">
-          <span className={`f-tickets-st f-tickets-st-${p.estadoClase}`}>{p.estado}</span>
-          {p.prioridad && (
-            <span className="f-tickets-prio" style={{ color: prioTone(p.prioridad) }}>
-              <PrioGlyph p={p.prioridad} />
-              {p.prioridad}
+            <span className="f-tickets-row-title">{p.titulo}</span>
+            <span className="f-tickets-row-meta">
+              <span className={`f-tickets-st f-tickets-st-${p.estadoClase}`}>{p.estado}</span>
+              {p.prioridad && <Prioridad p={p.prioridad} />}
+              {p.vence && <span className={`f-tickets-vence${p.vencePronto ? ' pronto' : ''}`}>{p.vence}</span>}
+              {p.horas && <span className="f-tickets-muted mono">{p.horas} esta semana</span>}
+              {p.responsable ? (
+                <span className="f-tickets-who">
+                  <Av name={p.responsable} size="sm" />
+                  {p.mine ? 'Vos' : p.responsable}
+                </span>
+              ) : (
+                <span className="f-tickets-muted">Sin asignar</span>
+              )}
             </span>
-          )}
-          {p.vence && <span className={`f-tickets-vence${p.vencePronto ? ' pronto' : ''}`}>{p.vence}</span>}
-          {p.horas && <span className="f-tickets-muted mono">{p.horas} esta semana</span>}
-          {p.responsable ? (
-            <span className="f-tickets-who">
-              <Av name={p.responsable} size="sm" />
-              {p.mine ? 'Vos' : p.responsable}
-            </span>
-          ) : (
-            <span className="f-tickets-muted">Sin asignar</span>
-          )}
-        </span>
+          </>
+        )}
       </button>
     </li>
   )

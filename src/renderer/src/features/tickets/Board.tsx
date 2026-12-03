@@ -4,7 +4,7 @@ import { View } from '../../ui/View'
 import { cleanError } from '../../format'
 import { spaceStatus } from './estado-espacio'
 import { CloseIcon, SearchIcon, SettingsIcon, SlothMarkIcon, TicketIcon } from '../../icons/SlothIcons'
-import { Button, EmptyState, ErrorState, PageHead, Skeleton } from '../../ui'
+import { Button, EmptyState, ErrorState, Skeleton } from '../../ui'
 import { openSettings } from '../settings/bus'
 import type { Workspace } from '../../../../shared/types'
 import { categoriaDe, SIN_CONECTOR, type FiltroVista } from '../../../../shared/tickets'
@@ -13,7 +13,6 @@ import { VUELTAS_DEFECTO, VUELTAS_MAX } from '../../../../shared/tickets-uso'
 import {
   consumirPedidoFiltro,
   fmtHoras,
-  etiquetaTablero,
   isMine,
   norm,
   prioRank,
@@ -29,23 +28,19 @@ import {
   type Ticket,
   type WriteOpt
 } from './model'
-import { TarjetaTicket, estadoKind } from './parts'
+import { PrioGlyph, TarjetaTicket, estadoKind, prioTone } from './parts'
 import { ListaVirtual, UMBRAL_VENTANA } from './ListaVirtual'
 import { Detail } from './Detail'
 import { hace } from './tiempo'
 import { FiltroBar, type CambioFiltro } from './FiltroBar'
 import { Grupos } from './Grupos'
 import { Resumen } from './Resumen'
-import { columnasDe, contadores, DIAS_PRONTO, esAltaPrioridad, textoVence, venceEnDias } from './contadores'
+import { columnasDe, contadores, DIAS_PRONTO, enPestana, esAltaPrioridad, pestanasDe, textoVence, venceEnDias, type Pertenencia, type Pestana } from './contadores'
 import { grupoDe, gruposDe, GRUPO_TODOS, hayFaltante, ordenarPorGrupo } from './filtro-vista'
 
 type Modo = 'todo' | 'faltante' | 'personas'
-type Tab = 'mios' | 'equipo' | 'sin'
-const TABS: { id: Tab; name: string }[] = [
-  { id: 'mios', name: 'Míos' },
-  { id: 'equipo', name: 'Del equipo' },
-  { id: 'sin', name: 'Sin asignar' }
-]
+type Vista = 'lista' | 'columnas'
+const PRIORIDADES = ['Alta', 'Media', 'Baja'] as const
 
 /** Lo que devuelve `feat:templates:list` (solo lo que usamos). */
 interface TemplateLite {
@@ -75,7 +70,7 @@ const byIdDesc = (a: Ticket, b: Ticket): number => {
   return nb - na
 }
 
-const tabDe = (t: Ticket, me?: Snapshot['me']): Tab => (isMine(t, me) ? 'mios' : t.responsable ? 'equipo' : 'sin')
+const tabDe = (t: Ticket, me?: Snapshot['me']): Pertenencia => (isMine(t, me) ? 'mios' : t.responsable ? 'equipo' : 'sin')
 
 /** Id de la tarjeta de la lista que tiene el foco; sin `data-tid` (lista normal) se deduce por posición en `ids`. */
 function tarjetaEnfocada(ids: readonly string[]): string | null {
@@ -96,12 +91,12 @@ function RefreshGlyph(): React.JSX.Element {
 export function Board(): React.JSX.Element {
   const ui = useUi()
   const snap = useSnapshot()
-  const [tab, setTab] = useState<Tab>('mios')
+  const [tab, setTab] = useState<Pestana>('mios')
   const [q, setQ] = useState('')
   const [stSel, setStSel] = useState<string[]>([])
   const [prio, setPrio] = useState('todas')
   const [soloAlta, setSoloAlta] = useState(false)
-  const [vista, setVista] = useState<'lista' | 'columnas'>('lista')
+  const [vistaElegida, setVista] = useState<Vista | null>(null)
   const [selId, setSelId] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [confirmModo, setConfirmModo] = useState<Modo>('todo')
@@ -199,11 +194,11 @@ export function Board(): React.JSX.Element {
     () => Object.fromEntries(Object.entries(errPorPersona).filter(([id]) => snap?.pendientes?.personas.includes(id))),
     [errPorPersona, snap?.pendientes]
   )
-  const counts = useMemo<Record<Tab, number>>(() => {
-    const c: Record<Tab, number> = { mios: 0, equipo: 0, sin: 0 }
-    for (const t of tickets) c[tabDe(t, me)]++
-    return c
-  }, [tickets, me])
+  const pestanas = useMemo(() => pestanasDe(tickets.map((t) => tabDe(t, me))), [tickets, me])
+  // Al tomar el último sin asignar su pestaña se va: se vuelve a «Míos», donde quedó.
+  const tabActiva: Pestana = pestanas.some((p) => p.id === tab) ? tab : 'mios'
+  // Las columnas no tienen ventana virtual: con una lista enorme se arranca en «Lista».
+  const vista: Vista = vistaElegida ?? (tickets.length > UMBRAL_VENTANA ? 'lista' : 'columnas')
 
   const qn = norm(q.trim())
   const filtersOn = Boolean(qn) || stSel.length > 0 || prio !== 'todas' || soloAlta
@@ -212,7 +207,7 @@ export function Board(): React.JSX.Element {
       const lista = tickets
         .filter(
           (t) =>
-            (filtro ? grupoActivo === GRUPO_TODOS || grupoDe(t, me) === grupoActivo : tabDe(t, me) === tab) &&
+            (filtro ? grupoActivo === GRUPO_TODOS || grupoDe(t, me) === grupoActivo : enPestana(tabActiva, tabDe(t, me))) &&
             (!stSel.length || stSel.includes(t.estado ?? '')) &&
             (prio === 'todas' || (t.prioridad ?? '') === prio) &&
             (!soloAlta || esAltaPrioridad(prioRank(t.prioridad))) &&
@@ -221,7 +216,7 @@ export function Board(): React.JSX.Element {
         .sort(byIdDesc)
       return filtro && grupoActivo === GRUPO_TODOS ? ordenarPorGrupo(lista, grupos, me) : lista
     },
-    [tickets, me, tab, stSel, prio, soloAlta, qn, filtro, grupoActivo, grupos]
+    [tickets, me, tabActiva, stSel, prio, soloAlta, qn, filtro, grupoActivo, grupos]
   )
   const ids = useMemo(() => visible.map((t) => t.id), [visible])
   const current = visible.find((t) => t.id === selId) ?? visible[0] ?? null
@@ -460,9 +455,12 @@ export function Board(): React.JSX.Element {
     idsPrevios.current = ids
   })
 
-  const tarjeta = (t: Ticket, i?: number): React.JSX.Element => {
+  const tarjeta = (t: Ticket, i?: number, columna?: boolean): React.JSX.Element => {
     const ws = wsOf(t)
-    const vence = t.vence && categoriaDe(t.estado, estados, snap?.conector.estados ?? []) !== 'hecho' ? t.vence : undefined
+    const hecho = categoriaDe(t.estado, estados, snap?.conector.estados ?? []) === 'hecho'
+    const vence = t.vence && !hecho ? t.vence : undefined
+    // Los de la lista dicen si el conector trae criterios; si el detalle ya se leyó, es el dato más nuevo.
+    const criterios = t.criterios?.length ? (det[t.id]?.data?.criterios ?? t.criterios) : []
     return (
       <TarjetaTicket
         key={t.id}
@@ -474,6 +472,10 @@ export function Board(): React.JSX.Element {
         vence={vence && textoVence(vence, ahora)}
         vencePronto={vence !== undefined && venceEnDias(vence, ahora) <= DIAS_PRONTO}
         horas={t.minutosSemana ? fmtHoras(t.minutosSemana) : undefined}
+        columna={columna}
+        hecho={hecho}
+        critHechos={criterios.filter((c) => c.hecho).length}
+        critTotal={criterios.length}
         responsable={t.responsable}
         mine={isMineT(t)}
         sel={current?.id === t.id}
@@ -540,7 +542,16 @@ export function Board(): React.JSX.Element {
   return (
     <View
       labelId="f-tickets-view-title"
-      title="Tickets"
+      title={
+        <>
+          Tickets{' '}
+          {snap && !sinConector && !unavailable && (
+            <span className="ui-view-tag">
+              {n} · {tickets.length} {tickets.length === 1 ? 'ticket' : 'tickets'}
+            </span>
+          )}
+        </>
+      }
       onClose={close}
       className="f-tickets-page"
       actions={
@@ -571,12 +582,6 @@ export function Board(): React.JSX.Element {
       }
     >
       <div className="f-tickets-main">
-        <PageHead
-          titleId="f-tickets-title"
-          title={etiquetaTablero(snap)}
-          description={filtro ? 'Tus tickets y los de las personas que elijas. Empezá uno y Sloth arma el espacio para trabajarlo.' : 'Tus tickets y los del equipo. Empezá uno y Sloth arma el espacio para trabajarlo.'}
-        />
-
         {confirming && (
           <div className="f-tickets-alert f-tickets-confirm" role="alertdialog" aria-label={`Confirmar consulta a ${n}`}>
             <span>
@@ -609,6 +614,63 @@ export function Board(): React.JSX.Element {
           </p>
         )}
 
+        {!vacio && snap && !sinConector && !unavailable && <Resumen c={resumen} />}
+
+        {!vacio && (
+          <div className="f-tickets-barra">
+            {!filtro && (
+              <div role="tablist" aria-label="Qué tickets ver" className="f-tickets-tabs">
+                {pestanas.map((p) => {
+                  const on = tabActiva === p.id
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={on}
+                      tabIndex={on ? 0 : -1}
+                      className={`f-tickets-tab ${on ? 'on' : ''}`}
+                      onClick={() => setTab(p.id)}
+                      onKeyDown={(e) => {
+                        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
+                        e.preventDefault()
+                        const i = pestanas.findIndex((x) => x.id === tabActiva)
+                        const j = (i + (e.key === 'ArrowRight' ? 1 : pestanas.length - 1)) % pestanas.length
+                        setTab(pestanas[j].id)
+                        e.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="tab"]')[j]?.focus()
+                      }}
+                    >
+                      {p.nombre}
+                      <span className="f-tickets-badge">{p.n}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+            <button type="button" className={`f-tickets-pill ${soloAlta ? 'on' : ''}`} aria-pressed={soloAlta} onClick={() => setSoloAlta((v) => !v)}>
+              Solo alta prioridad
+            </button>
+            <span className="f-tickets-grow" />
+            <ul className="f-tickets-leyenda" aria-label="Prioridades">
+              {PRIORIDADES.map((p) => (
+                <li key={p}>
+                  <span style={{ color: prioTone(p) }}>
+                    <PrioGlyph p={p} />
+                  </span>
+                  {p}
+                </li>
+              ))}
+            </ul>
+            <div role="group" aria-label="Cómo ver los tickets" className="f-tickets-toggle">
+              {(['lista', 'columnas'] as const).map((v) => (
+                <button key={v} type="button" className={`f-tickets-chipf ${vista === v ? 'on' : ''}`} aria-pressed={vista === v} onClick={() => setVista(v)}>
+                  {v === 'lista' ? 'Lista' : 'Columnas'}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {conBarra && snap && filtro && (
           <FiltroBar
             snap={snap}
@@ -637,15 +699,13 @@ export function Board(): React.JSX.Element {
             {vacioNode}
           </div>
         ) : (
-          <>
-          {snap && !sinConector && !unavailable && <Resumen c={resumen} />}
           <div className="f-tickets-grid">
             {/* LISTA */}
-            <section className="f-tickets-panel f-tickets-list" aria-labelledby="f-tickets-lista-t">
+            <section className="f-tickets-list" aria-labelledby="f-tickets-lista-t">
               <h2 id="f-tickets-lista-t" className="sr-only">
                 Lista de tickets
               </h2>
-              {filtro ? (
+              {filtro && (
                 <Grupos
                   grupos={grupos}
                   total={tickets.length}
@@ -654,33 +714,6 @@ export function Board(): React.JSX.Element {
                   trayendo={running && modoCorriendo !== 'personas' && hayFaltante(snap?.pendientes)}
                   errPorPersona={errVigentes}
                 />
-              ) : (
-                <div role="tablist" aria-label="Qué tickets ver" className="f-tickets-tabs">
-                  {TABS.map((t) => {
-                    const on = tab === t.id
-                    return (
-                      <button
-                        key={t.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={on}
-                        tabIndex={on ? 0 : -1}
-                        className={`f-tickets-tab ${on ? 'on' : ''}`}
-                        onClick={() => setTab(t.id)}
-                        onKeyDown={(e) => {
-                          if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
-                          e.preventDefault()
-                          const i = TABS.findIndex((x) => x.id === tab)
-                          const j = (i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length
-                          setTab(TABS[j].id)
-                        }}
-                      >
-                        {t.name}
-                        <span className="f-tickets-badge">{counts[t.id]}</span>
-                      </button>
-                    )
-                  })}
-                </div>
               )}
 
               <div className="f-tickets-filters">
@@ -749,21 +782,9 @@ export function Board(): React.JSX.Element {
                     {ultimaConsulta}
                   </span>
                 )}
-                <div className="f-tickets-vista">
-                  <button type="button" className={`f-tickets-chipf ${soloAlta ? 'on' : ''}`} aria-pressed={soloAlta} onClick={() => setSoloAlta((v) => !v)}>
-                    Solo alta prioridad
-                  </button>
-                  <div role="group" aria-label="Cómo ver los tickets" className="f-tickets-toggle">
-                    {(['lista', 'columnas'] as const).map((v) => (
-                      <button key={v} type="button" className={`f-tickets-chipf ${vista === v ? 'on' : ''}`} aria-pressed={vista === v} onClick={() => setVista(v)}>
-                        {v === 'lista' ? 'Lista' : 'Columnas'}
-                      </button>
-                    ))}
-                  </div>
-                </div>
               </div>
 
-              <div aria-busy={running} className="f-tickets-body">
+              <div aria-busy={running} className={`f-tickets-body ${showRows && vista === 'columnas' ? 'en-columnas' : 'f-tickets-panel'}`}>
                 {snap?.aviso && (
                   <div className="f-tickets-alert f-tickets-aviso" role="status">
                     <span className="f-tickets-alert-text">{snap.aviso}</span>
@@ -817,10 +838,11 @@ export function Board(): React.JSX.Element {
                     {columnas.map((c) => (
                       <section key={c.id} className="f-tickets-col" aria-labelledby={`f-tickets-col-${c.id}`}>
                         <h3 id={`f-tickets-col-${c.id}`} className="f-tickets-col-head">
+                          <span className="f-tickets-col-dot" data-col={c.id} aria-hidden="true" />
                           {c.nombre}
                           <span className="f-tickets-col-n mono">{c.tickets.length}</span>
                         </h3>
-                        <ul className="f-tickets-rows">{c.tickets.map((t) => tarjeta(t))}</ul>
+                        <ul className="f-tickets-rows">{c.tickets.map((t) => tarjeta(t, undefined, true))}</ul>
                       </section>
                     ))}
                   </div>
@@ -887,7 +909,6 @@ export function Board(): React.JSX.Element {
               )}
             </section>
           </div>
-          </>
         )}
       </div>
 
