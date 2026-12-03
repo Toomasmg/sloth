@@ -20,7 +20,9 @@
 }
 
 .f-set-nav {
-  flex: 0 0 214px;
+  /* En una ventana ancha la lista y la caja se centran juntas; la barra de desplazamiento sigue en el borde. */
+  --set-margen: max(var(--s-3), calc((100% - 1180px) / 2));
+  flex: 0 0 calc(214px + var(--set-margen));
   max-width: 100%;
   box-sizing: border-box;
   height: 100%;
@@ -28,7 +30,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
-  padding: var(--s-3) var(--s-3) var(--s-4);
+  padding: var(--s-4) var(--s-3) var(--s-4) var(--set-margen);
 }
 
 .f-set-main {
@@ -41,8 +43,12 @@
 }
 
 .f-set-col {
-  margin: var(--s-3) var(--view-pad-x) var(--s-5) var(--s-3);
-  padding: 32px 36px;
+  /* Con tope y centrada: en una ventana ancha el control quedaba lejos de su nombre. */
+  width: calc(100% - 2 * var(--s-6));
+  max-width: 940px;
+  box-sizing: border-box;
+  margin: var(--s-4) var(--s-6) var(--s-6) var(--s-3);
+  padding: 28px 40px 32px;
   display: flex;
   flex-direction: column;
   gap: var(--s-4);
@@ -219,7 +225,7 @@
 .f-set-body {
   display: flex;
   flex-direction: column;
-  gap: 36px;
+  gap: 24px;
 }
 
 /* ---------- Grupos y filas ---------- */
@@ -249,7 +255,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s-3) var(--s-5);
-  padding: 18px 0;
+  padding: 13px 0;
   border: 0;
   background: transparent;
   color: var(--text);
