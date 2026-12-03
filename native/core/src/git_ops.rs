@@ -810,6 +810,8 @@ pub struct LocalBranch {
     pub current: bool,
     pub upstream: Option<String>,
     pub subject: String,
+    /// Todos sus commits ya están en la rama base (`default_base`).
+    pub merged: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -818,6 +820,7 @@ pub struct RemoteBranch {
     pub name: String,
     pub subject: String,
     pub has_local: bool,
+    pub merged: bool,
 }
 
 pub fn local_branches<E: Ejecutor>(g: &Git<E>, cwd: &str) -> R<Vec<LocalBranch>> {
@@ -835,6 +838,7 @@ pub fn local_branches<E: Ejecutor>(g: &Git<E>, cwd: &str) -> R<Vec<LocalBranch>>
                 current: head == "*",
                 upstream: if up.is_empty() { None } else { Some(up.to_string()) },
                 subject: it.next().unwrap_or("").to_string(),
+                merged: false,
             }
         })
         .collect())
@@ -851,8 +855,25 @@ pub fn remote_branches<E: Ejecutor>(g: &Git<E>, cwd: &str, locals: &[LocalBranch
             (rf.strip_prefix("refs/remotes/origin/").unwrap_or(rf).to_string(), it.next().unwrap_or("").to_string())
         })
         .filter(|(n, _)| n != "HEAD")
-        .map(|(name, subject)| RemoteBranch { has_local: locals.iter().any(|l| l.name == name), name, subject })
+        .map(|(name, subject)| RemoteBranch { has_local: locals.iter().any(|l| l.name == name), name, subject, merged: false })
         .collect())
+}
+
+/// Marca las ramas cuyos commits ya están en la base. La base, las ramas largas y las que apuntan justo a la base
+/// (recién creadas) no cuentan. Es de mejor esfuerzo: si no se puede saber, no se marca nada y la lista sale igual.
+pub fn marcar_mergeadas<E: Ejecutor>(g: &Git<E>, cwd: &str, locals: &mut [LocalBranch], remotes: &mut [RemoteBranch]) {
+    let Ok(Some(base)) = default_base(g, cwd) else { return };
+    let Some(rf) = [format!("refs/remotes/origin/{base}"), format!("refs/heads/{base}")].into_iter().find(|r| has_ref(g, cwd, r).unwrap_or(false)) else { return };
+    let Ok(punta) = g.git(cwd, &["rev-parse", &rf], ms(10_000)) else { return };
+    let Ok(out) = g.git(cwd, &["for-each-ref", &format!("--merged={rf}"), "--format=%(objectname) %(refname)", "refs/heads/", "refs/remotes/origin/"], ms(15_000)) else { return };
+    let dentro: std::collections::HashSet<&str> = out.lines().filter_map(|l| l.trim().split_once(' ')).filter(|(sha, _)| *sha != punta.trim()).map(|(_, r)| r).collect();
+    let larga = |n: &str| n == base || ["main", "master", "staging", "develop"].contains(&n);
+    for b in locals {
+        b.merged = !larga(&b.name) && dentro.contains(format!("refs/heads/{}", b.name).as_str());
+    }
+    for b in remotes {
+        b.merged = !larga(&b.name) && dentro.contains(format!("refs/remotes/origin/{}", b.name).as_str());
+    }
 }
 
 /// Cambia de rama. Si es remota sin copia local, crea la local siguiendo origin.
@@ -1582,6 +1603,31 @@ mod tests {
         let d = diff_file(&g, &dir, &st.files[0], true, 100).unwrap();
         assert_eq!(d.lines.len(), 100);
         assert!(d.truncated);
+    }
+
+    #[test]
+    fn mergeadas_son_las_que_ya_entraron_en_la_base_y_nunca_la_base_ni_las_recien_creadas() {
+        let (t, g, dir) = repo();
+        let commit = |archivo: &str| {
+            fs::write(t.0.join(archivo), "x\n").unwrap();
+            stage_all(&g, &dir).unwrap();
+            commit_staged(&g, &dir, archivo).unwrap();
+        };
+        create_branch(&g, &dir, "feat/vieja", None).unwrap();
+        commit("b.txt");
+        g.git(&dir, &["switch", "main"], ms(30_000)).unwrap();
+        g.git(&dir, &["merge", "--no-ff", "-m", "entra", "feat/vieja"], ms(30_000)).unwrap();
+        create_branch(&g, &dir, "feat/nueva", Some("main")).unwrap();
+        create_branch(&g, &dir, "feat/afuera", Some("main")).unwrap();
+        commit("c.txt");
+        let marcadas = || {
+            let mut locals = local_branches(&g, &dir).unwrap();
+            marcar_mergeadas(&g, &dir, &mut locals, &mut []);
+            locals.into_iter().filter(|b| b.merged).map(|b| b.name).collect::<Vec<_>>()
+        };
+        assert_eq!(marcadas(), ["feat/vieja"]);
+        g.git(&dir, &["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/no-existe"], ms(10_000)).unwrap();
+        assert!(marcadas().is_empty());
     }
 
     #[test]

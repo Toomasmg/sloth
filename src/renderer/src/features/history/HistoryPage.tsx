@@ -46,6 +46,9 @@ export function HistoryPage({ onClose, initialSpace }: { onClose: () => void; in
   const [space, setSpace] = useState(initialSpace ?? DEFAULTS.space)
   const [acc, setAcc] = useState(DEFAULTS.acc)
   const [range, setRange] = useState<Range>(defaultRange)
+  const [truncado, setTruncado] = useState(false)
+  const todo = range === 'todo'
+  const pedido = useRef(0)
   const [showHidden, setShowHidden] = useState(DEFAULTS.showHidden)
   const [sel, setSel] = useState<string | null>(null)
   const [textHits, setTextHits] = useState<Record<string, TextHit>>({})
@@ -64,23 +67,33 @@ export function HistoryPage({ onClose, initialSpace }: { onClose: () => void; in
 
   const load = async (): Promise<void> => {
     setLoadErr(null)
+    const turno = ++pedido.current
     try {
-      const r = await inv.current<ListReply>('feat:history:list')
+      const r = await inv.current<ListReply>('feat:history:list', todo)
+      // Una respuesta del rango anterior que llega tarde no pisa a la nueva.
+      if (turno !== pedido.current) return
+      setTruncado(r.truncado === true)
       setRows(r.sessions)
       setPinned(new Set(r.pinned))
       setHidden(new Set(r.hidden))
     } catch (e) {
+      if (turno !== pedido.current) return
       setLoadErr(cleanError(e))
       setRows((cur) => cur ?? [])
     }
   }
 
   useEffect(() => {
-    void load()
     searchInput.current?.focus()
     return () => window.clearTimeout(toastTimer.current)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // «Todo» trae más del disco que los otros rangos: se vuelve a pedir al entrar y al salir.
+  useEffect(() => {
+    setRows(null)
+    void load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [todo])
 
   // Búsqueda de texto dentro de las conversaciones (sin tildes), con debounce; cada una cancela la anterior.
   useEffect(() => {
@@ -146,6 +159,7 @@ export function HistoryPage({ onClose, initialSpace }: { onClose: () => void; in
   const spaces = useMemo(() => spaceOptions(all, { acc, range, showHidden }, hidden), [all, acc, range, showHidden, hidden])
 
   const filtersOn = q.trim() !== '' || space !== 'todos' || acc !== 'todas' || range !== defaultRange()
+  const topeLabel = truncado ? ' · solo las más recientes' : ''
   const countLabel = !rows
     ? ''
     : filtersOn
@@ -331,7 +345,7 @@ export function HistoryPage({ onClose, initialSpace }: { onClose: () => void; in
             <div className="hist-field">
               <span>Rango</span>
               <div className="seg hist-seg" role="group" aria-label="Rango">
-                {RANGES.filter((g) => !getSettings().settings.lightMode || g.id !== '30').map((g) => (
+                {RANGES.filter((g) => !getSettings().settings.lightMode || (g.id !== '30' && g.id !== 'todo')).map((g) => (
                   <button key={g.id} type="button" aria-pressed={range === g.id} onClick={() => setRange(g.id)}>
                     {g.name}
                   </button>
@@ -348,7 +362,7 @@ export function HistoryPage({ onClose, initialSpace }: { onClose: () => void; in
 
           <section className="hist-list" aria-label="Sesiones">
             <div className="hist-list-head">
-              <span className="hist-list-count">{countLabel}</span>
+              <span className="hist-list-count">{countLabel && countLabel + topeLabel}</span>
               <span className="hist-grow" />
               {hidden.size > 0 && (
                 <Button look="classic" size="sm" variant="ghost" aria-pressed={showHidden} onClick={() => setShowHidden((v) => !v)}>

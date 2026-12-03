@@ -1,11 +1,12 @@
 import type { SessionInfo, SessionRow } from './types'
 import { matchesAll, wordsOf } from '../help/text'
 
-export type Range = 'hoy' | '7' | '30'
+export type Range = 'hoy' | '7' | '30' | 'todo'
 export const RANGES: { id: Range; name: string; maxDay: number }[] = [
   { id: 'hoy', name: 'Hoy', maxDay: 0 },
   { id: '7', name: '7 días', maxDay: 6 },
-  { id: '30', name: '30 días', maxDay: 29 }
+  { id: '30', name: '30 días', maxDay: 29 },
+  { id: 'todo', name: 'Todo', maxDay: Infinity }
 ]
 
 const DAY_MS = 86_400_000
@@ -22,7 +23,12 @@ export function dayLabel(ms: number, now = Date.now()): string {
   const i = dayIndex(ms, now)
   if (i === 0) return 'Hoy'
   if (i === 1) return 'Ayer'
-  const s = new Date(ms).toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })
+  const s = new Date(ms).toLocaleDateString('es-AR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: new Date(ms).getFullYear() === new Date(now).getFullYear() ? undefined : 'numeric'
+  })
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 

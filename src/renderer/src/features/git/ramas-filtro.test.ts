@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { PrRow, RepoPrs } from '../../../../shared/prs'
-import { filtrarRamas, soloConPr } from './ramas-filtro'
+import { filtrarRamas, soloConPr, soloMergeadas } from './ramas-filtro'
 
 const RAMAS = [
   { name: 'feature/TCK-120-login', subject: 'Login con Google' },
@@ -28,4 +28,8 @@ test('soloConPr: deja las ramas con PR, no las de otro repo (fork)', () => {
   const repos = [{ prs: [pr('fix/TCK-98-tabla'), pr('staging', true)] }] as RepoPrs[]
   assert.deepEqual(soloConPr(RAMAS, repos).map((b) => b.name), ['fix/TCK-98-tabla'])
   assert.deepEqual(soloConPr(RAMAS, []), [])
+})
+
+test('soloMergeadas deja las que ya entraron en la base', () => {
+  assert.deepEqual(soloMergeadas([{ name: 'a', merged: true }, { name: 'b', merged: false }]).map((b) => b.name), ['a'])
 })

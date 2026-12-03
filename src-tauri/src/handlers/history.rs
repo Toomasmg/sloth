@@ -14,7 +14,7 @@ use sloth_core::features::proceso::normalizar_ruta;
 use sloth_core::history_core::{
     buscar_sesiones, es_clave_sesion, es_uuid, fecha_es_ar, fijar_pref, listar_sesiones, listar_sesiones_recientes, parsear_prefs, parsear_transcript, rutas_papelera,
     sesion_markdown, ArchivoSesion, CuentaBusqueda, FilaSesion, InfoSesion, ItemHistorial, Lista, OpcionesBusqueda, PrefsHistorial, SesionParseada, DIAS_RANGO_SESIONES,
-    MAX_LINEA_TRANSCRIPT, MAX_RESULTADOS,
+    MAX_ARCHIVOS_SESIONES, MAX_LINEA_TRANSCRIPT, MAX_RESULTADOS,
 };
 use sloth_core::persistencia::{actualizar_json, con_version, es_objeto, leer_json, OpcionesLectura};
 use sloth_core::versionado::Migraciones;
@@ -153,10 +153,15 @@ impl Historial {
         Ok(InfoSesion { fila, last_answer: d.sesion.last_answer, items: d.items })
     }
 
-    fn list(&self) -> Result<Value, String> {
-        // Modo liviano: solo la última semana (la lista es lo que más se lee del disco).
-        let dias = if comun::ajuste(&self.entorno, "lightMode").and_then(|v| v.as_bool()) == Some(true) { 7 } else { DIAS_RANGO_SESIONES };
-        let desde = ahora_ms() as i64 - dias * 86_400_000;
+    fn list(&self, todo: &Value) -> Result<Value, String> {
+        // Modo liviano: solo la última semana (la lista es lo que más se lee del disco). Con «Todo» no hay corte por
+        // fecha, pero sí el tope de archivos: se avisa cuando se alcanzó.
+        let liviano = comun::ajuste(&self.entorno, "lightMode").and_then(|v| v.as_bool()) == Some(true);
+        let desde = if todo.as_bool() == Some(true) && !liviano {
+            i64::MIN
+        } else {
+            ahora_ms() as i64 - if liviano { 7 } else { DIAS_RANGO_SESIONES } * 86_400_000
+        };
         let archivos = listar_sesiones_recientes(&self.cuentas_a_escanear(), desde);
         let mut filas: Vec<FilaSesion> = Vec::new();
         {
@@ -175,7 +180,7 @@ impl Historial {
         }
         filas.sort_by(|a, b| b.start.cmp(&a.start));
         let prefs = self.leer_prefs()?;
-        Ok(json!({ "sessions": filas, "pinned": prefs.pinned, "hidden": prefs.hidden }))
+        Ok(json!({ "sessions": filas, "pinned": prefs.pinned, "hidden": prefs.hidden, "truncado": archivos.len() >= MAX_ARCHIVOS_SESIONES }))
     }
 
     fn detail(&self, cuenta: &Value, sesion: &Value) -> Result<Value, String> {
@@ -378,7 +383,7 @@ pub fn registrar(router: &mut Router, entorno: Arc<Entorno>) {
             });
         }};
     }
-    canal!("list", |f, a| f.list());
+    canal!("list", |f, a| f.list(arg(&a, 0)));
     canal!("detail", |f, a| f.detail(arg(&a, 0), arg(&a, 1)));
     canal!("delete", |f, a| f.delete(arg(&a, 0), arg(&a, 1)));
     canal!("pin", |f, a| f.marcar(Lista::Fijadas, arg(&a, 0), arg(&a, 1)));

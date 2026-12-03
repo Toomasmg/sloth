@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Estado, Ticket } from '../../../../shared/tickets'
-import { columnasDe, contadores, esAltaPrioridad } from './contadores'
+import { columnasDe, contadores, esAltaPrioridad, textoVence } from './contadores'
 
 const estados: Estado[] = [
   { clave: 'todo', nombre: 'Por hacer', categoria: 'pendiente' },
@@ -45,4 +45,22 @@ test('esAltaPrioridad: urgente y alta sí, media y baja no', () => {
   assert.equal(esAltaPrioridad(1), true)
   assert.equal(esAltaPrioridad(2), false)
   assert.equal(esAltaPrioridad(9), false)
+})
+
+test('contadores: vencen pronto cuenta lo vencido y los próximos 3 días, sin lo hecho', () => {
+  const con = (id: string, vence: string, estado = 'doing'): Ticket => ({ id, titulo: id, estado, vence })
+  const c = contadores([con('A-1', '2026-11-30'), con('A-2', '2026-12-05'), con('A-3', '2026-12-06'), con('A-4', '2026-12-02', 'done')], [estados], AHORA)
+  assert.equal(c.vencenPronto, 2)
+})
+
+test('contadores: las horas de la semana se suman solo de los tickets que las traen', () => {
+  const c = contadores([{ id: 'A-1', titulo: 'a', minutosSemana: 90 }, { id: 'A-2', titulo: 'b' }, { id: 'A-3', titulo: 'c', minutosSemana: 0 }], [estados], AHORA)
+  assert.equal(c.horasSemanaMin, 90)
+})
+
+test('textoVence: hoy, mañana, vencida y más adelante', () => {
+  assert.equal(textoVence('2026-12-02', AHORA), 'Vence hoy')
+  assert.equal(textoVence('2026-12-03', AHORA), 'Vence mañana')
+  assert.equal(textoVence('2026-11-28', AHORA), 'Venció el 28/11')
+  assert.equal(textoVence('2026-12-20', AHORA), 'Vence el 20/12')
 })
