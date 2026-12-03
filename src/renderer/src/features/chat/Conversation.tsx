@@ -285,7 +285,7 @@ export function Conversation({
             onClick={onToggleList}
           />
         )}
-        <Av src={photo} initial={initial} size={36} />
+        <Av src={photo} initial={initial} color={team?.color} emoji={team?.emoji} size={36} />
         <div className="f-chat-title-wrap">
           <h3 className="f-chat-title" title={title}>
             {title}

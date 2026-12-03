@@ -1,7 +1,10 @@
+import type { ChatProfile } from '../../../../shared/chat'
 import { isLoginPane, loginPaneId } from '../../../../shared/types'
 import { STATE_LABEL, cleanError, shortPath } from '../../format'
 import { toolLabel } from '../permissions/cajon-core'
 import { decidePermission } from '../permissions/api'
+import { openDmWith } from '../chat/store'
+import { entradaDePersona } from './personas'
 import type { Command, UiCtx } from '../host'
 import { AccountIcon, ArrowsInIcon, CheckIcon, CloseIcon, FolderIcon, HideIcon, MaximizeIcon, PlusIcon, RestoreIcon, TagIcon } from '../../icons/SlothIcons'
 
@@ -11,6 +14,17 @@ export function focusPaneTerminal(id: string, tries = 10): void {
   const ta = pane?.querySelector<HTMLElement>('.xterm-helper-textarea')
   if (ta) ta.focus()
   else if (tries > 0) requestAnimationFrame(() => focusPaneTerminal(id, tries - 1))
+}
+
+/** Una entrada por persona del chat. El nombre lo eligió otro: solo se muestra. */
+export function peopleCommands(people: readonly ChatProfile[]): Command[] {
+  return people.map((p) => ({
+    ...entradaDePersona(p),
+    group: 'Personas',
+    icon: <AccountIcon size={16} />,
+    keywords: 'persona chat escribirle mensaje directo',
+    run: () => openDmWith(p.id)
+  }))
 }
 
 /** Comandos propios del núcleo: espacios, paneles, cuentas y permisos. */

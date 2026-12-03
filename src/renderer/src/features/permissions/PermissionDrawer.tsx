@@ -24,7 +24,7 @@ import {
 } from './cajon-core'
 import { DecisionsTab } from './DecisionsTab'
 import { RulesTab } from './RulesTab'
-import { useChatSendAlways, usePermissionsList, type PermissionTab } from './store'
+import { useChatSendRules, usePermissionsList, type PermissionTab } from './store'
 
 interface Props {
   /** Pedidos vivos de todos los espacios, en orden de llegada. */
@@ -105,7 +105,7 @@ export function PermissionDrawer({ prompts, workspaces, accounts, tab, initialId
   const manualRef = useRef(false)
   const now = useAhora(1000)
   const { data, error: loadError } = usePermissionsList()
-  const chat = useChatSendAlways()
+  const chat = useChatSendRules()
   const [restore] = useState(captureOpener)
   const [closing, leave] = useExit(onClose)
 
@@ -247,7 +247,7 @@ export function PermissionDrawer({ prompts, workspaces, accounts, tab, initialId
 
   const tabs = [
     { id: 'pedidos' as const, label: 'Pedidos', badge: n },
-    { id: 'reglas' as const, label: 'Reglas guardadas', badge: (data?.rules.length ?? 0) + (chat.on ? 1 : 0) },
+    { id: 'reglas' as const, label: 'Reglas guardadas', badge: (data?.rules.length ?? 0) + chat.rules.length },
     { id: 'decisiones' as const, label: 'Decisiones de hoy', badge: data?.history.length ?? 0 }
   ]
 
@@ -274,7 +274,7 @@ export function PermissionDrawer({ prompts, workspaces, accounts, tab, initialId
 
       <div className="pdr-panel" {...tabPanelProps(idBase, tab)}>
         {tab === 'reglas' ? (
-          <RulesTab data={data} loadError={loadError} chatSendAlways={chat.on} onChatChanged={chat.refresh} />
+          <RulesTab data={data} loadError={loadError} chatRules={chat.rules} onChatChanged={chat.refresh} />
         ) : tab === 'decisiones' ? (
           <DecisionsTab data={data} loadError={loadError} />
         ) : (

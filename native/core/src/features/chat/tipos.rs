@@ -87,6 +87,14 @@ pub enum ChatRole {
     Member,
 }
 
+/// La vista previa de una conversación en la lista.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ChatLastMessage {
+    pub author: String,
+    pub text: String,
+    pub at: i64,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChatTeam {
@@ -95,6 +103,11 @@ pub struct ChatTeam {
     pub description: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub photo: Option<String>,
+    /// Solo con la 0010.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub emoji: Option<String>,
     pub role: ChatRole,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub invite_code: Option<String>,
@@ -107,6 +120,8 @@ pub struct ChatTeam {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_message_at: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_message: Option<ChatLastMessage>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub retention_hours: Option<u32>,
 }
 
@@ -118,6 +133,8 @@ pub struct ChatThread {
     pub unread: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_message_at: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_message: Option<ChatLastMessage>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub other_read_at: Option<i64>,
 }
@@ -236,7 +253,7 @@ pub enum ChatMcpOp {
     Enviar,
 }
 
-/// «always» solo vale para leer: enviar se confirma siempre viendo el texto.
+/// «always» al leer vale para esa conversación desde esa cuenta; al enviar, deja una regla para ese destino.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ChatMcpChoice {
@@ -297,6 +314,13 @@ pub struct ChatMcpLimits {
     pub max_leer: usize,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ChatMcpSendRule {
+    /// `todos`, `team:<uuid>` o `dm:<uuid>`.
+    pub destino: String,
+    pub label: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChatMcpView {
@@ -307,8 +331,10 @@ pub struct ChatMcpView {
     pub accounts: Vec<ChatMcpAccountReg>,
     /// El servidor tiene la 0005: la marca va en columna; si no, como prefijo en el texto.
     pub via_column: bool,
-    /// Claude manda sin preguntar (hasta el tope) porque el usuario actual lo dejó. Si cambió el usuario, queda en false.
+    /// El usuario actual tiene alguna regla de envío sin preguntar. Si cambió el usuario, queda en false.
     pub send_always: bool,
+    /// Sus reglas. `mcpRemoveRule` las quita por `destino`.
+    pub send_rules: Vec<ChatMcpSendRule>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

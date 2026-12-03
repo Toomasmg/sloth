@@ -7,7 +7,7 @@
 //! guarda su sha256, y se guarda recién con el registro hecho: hasta ahí ningún token de esa cuenta vale.
 use super::datos::ChatDatos;
 use super::mcp_atencion::{Atencion, AtencionDeps, MsgLeido};
-use super::mcp_core::{con_grant, debe_registrar, hash_token, migraciones_config, modo_riesgoso, parsear_config, sin_grant, validar_cuentas, ConvCandidata, McpConfig, MCP_LIMITS, VERSION_CONFIG};
+use super::mcp_core::{con_grant, con_regla, debe_registrar, hash_token, migraciones_config, modo_riesgoso, parsear_config, sin_grant, sin_regla, validar_cuentas, vista_de_reglas, ConvCandidata, Destino, McpConfig, ReglaEnvio, MCP_LIMITS, VERSION_CONFIG};
 use crate::avisos::Avisos;
 use crate::persistencia::{leer_json, OpcionesLectura};
 use super::mcp_pipe::{borrar_info, escribir_info, iniciar_canal, linea_de_respuesta, ruta_del_canal, ServidorCanal};
@@ -130,7 +130,12 @@ fn leer_config(archivo: &std::path::Path, env: &dyn EntornoMcp) -> McpConfig {
     if r.apartado.is_some() || (r.solo_lectura && r.motivo.is_some()) {
         env.log(&format!("chat-mcp: config ilegible, queda apagado: {}", mensaje_corto(r.motivo.as_deref().unwrap_or("formato inválido"))));
     }
-    r.valor
+    let mut cfg = r.valor;
+    // En solo lectura (versión más nueva, o sin respaldo) quitar una regla no se guardaría: se vuelve a preguntar.
+    if r.solo_lectura {
+        cfg.reglas_envio.clear();
+    }
+    cfg
 }
 
 struct Interno {
@@ -161,6 +166,8 @@ impl Interno {
         let cuentas = self.env.cuentas();
         let ids: Vec<&str> = cuentas.iter().map(|c| c.id.as_str()).collect();
         let cfg = bloquear(&self.cfg).clone();
+        let convs = self.datos.conversaciones().unwrap_or_default();
+        let send_rules = self.datos.usuario_id().map(|u| vista_de_reglas(&cfg.reglas_envio, &u, &convs)).unwrap_or_default();
         let regs = bloquear(&self.regs);
         ChatMcpView {
             enabled: cfg.enabled,
@@ -169,7 +176,8 @@ impl Interno {
             limits: ChatMcpLimits { enviar_por_minuto: MCP_LIMITS.enviar_por_minuto, enviar_auto_por_minuto: MCP_LIMITS.enviar_auto_por_minuto, leer_por_minuto: MCP_LIMITS.leer_por_minuto, max_texto: MCP_LIMITS.max_texto, max_leer: MCP_LIMITS.max_leer },
             accounts: cuentas.iter().map(|a| regs.get(&a.id).cloned().unwrap_or_else(|| ChatMcpAccountReg { account_id: a.id.clone(), label: a.label.clone(), state: EstadoRegistro::Revisando, detail: None })).collect(),
             via_column: self.datos.columna_via(),
-            send_always: cfg.enviar_siempre.is_some() && cfg.enviar_siempre == self.datos.usuario_id(),
+            send_always: !send_rules.is_empty(),
+            send_rules,
         }
     }
 
@@ -374,7 +382,7 @@ impl AtencionDeps for Interno {
     }
 
     /// Entre el clic en «siempre» y acá, la persona pudo apagar el chat o cerrar sesión: en ese caso no se guarda.
-    fn guardar_enviar_siempre(&self, usuario: &str) {
+    fn guardar_regla_envio(&self, usuario: &str, conv: &ChatConvRef) {
         if self.datos.usuario_id().as_deref() != Some(usuario) {
             return;
         }
@@ -383,7 +391,7 @@ impl AtencionDeps for Interno {
             if !c.enabled {
                 return;
             }
-            c.enviar_siempre = Some(usuario.into());
+            c.reglas_envio = con_regla(&c.reglas_envio, ReglaEnvio::nueva(usuario, Destino::de_conv(conv)));
         }
         self.guardar_o_loguear();
         self.emitir_config();
@@ -531,7 +539,7 @@ impl McpMain {
                 c.enabled = on;
                 if !on {
                     c.tokens.clear();
-                    c.enviar_siempre = None;
+                    c.reglas_envio.clear();
                 }
                 true
             }
@@ -595,15 +603,32 @@ impl McpMain {
     }
 
     pub fn apagar_enviar_siempre(&self) -> Res<Value> {
-        bloquear(&self.i.cfg).enviar_siempre = None;
+        bloquear(&self.i.cfg).reglas_envio.clear();
         self.i.guardar()?;
         self.i.emitir_config();
         Ok(json!(self.i.vista()))
     }
 
-    /// Al cerrar sesión: el permiso era de esa persona y no pasa a la próxima que entre.
+    pub fn quitar_regla(&self, destino: &Value) -> Res<Value> {
+        let Some(destino) = destino.as_str() else { return Err("Regla inválida.".into()) };
+        let Some(usuario) = self.i.datos.usuario_id() else { return Err("Iniciá sesión en el chat.".into()) };
+        {
+            let mut c = bloquear(&self.i.cfg);
+            let Some(quedan) = sin_regla(&c.reglas_envio, &usuario, destino) else {
+                drop(c);
+                self.i.emitir_config();
+                return Err("Esa regla ya no existe.".into());
+            };
+            c.reglas_envio = quedan;
+        }
+        self.i.guardar()?;
+        self.i.emitir_config();
+        Ok(json!(self.i.vista()))
+    }
+
+    /// Al cerrar sesión: los permisos de envío eran de esa persona y no pasan a la próxima que entre.
     pub fn sesion_cerrada(&self) {
-        bloquear(&self.i.cfg).enviar_siempre = None;
+        bloquear(&self.i.cfg).reglas_envio.clear();
         self.i.guardar_o_loguear();
         self.i.emitir_config();
     }

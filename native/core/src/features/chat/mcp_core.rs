@@ -1,7 +1,7 @@
 //! Chat por Claude (lado main): validación PURA de lo que llega del MCP, tokens por cuenta, permisos, topes y el
 //! envoltorio de lo que se le devuelve a Claude. Sin red.
 use super::mapa::{codepoints, es_uuid};
-use super::tipos::{conv_key, ChatConvRef, ChatMcpGrant, ChatMcpOp, ModoRiesgoso, TipoConv};
+use super::tipos::{conv_key, ChatConvRef, ChatMcpGrant, ChatMcpOp, ChatMcpSendRule, ModoRiesgoso, TipoConv};
 use super::{cortar_utf16, trim_js, Res};
 use serde::Serialize;
 use serde_json::ser::PrettyFormatter;
@@ -36,6 +36,7 @@ pub const MCP_LIMITS: LimitesMcp = LimitesMcp {
 };
 
 const MAX_GRANTS: usize = 200;
+const MAX_REGLAS: usize = 200;
 const MAX_CUENTAS: usize = 100;
 const MAX_ID_CUENTA: usize = 64;
 const MAX_NOMBRE: usize = 200;
@@ -305,6 +306,106 @@ fn grant_de(v: &Value) -> Option<ChatMcpGrant> {
     Some(ChatMcpGrant { account_id: cuenta.into(), conv: ChatConvRef { kind, id: id.into() }, nombre, at })
 }
 
+/// A quién puede mandarle Claude sin preguntar.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Destino {
+    Todos,
+    Equipo(String),
+    Directo(String),
+}
+
+impl Destino {
+    pub fn de_conv(conv: &ChatConvRef) -> Self {
+        let id = conv.id.to_lowercase();
+        match conv.kind {
+            TipoConv::Team => Destino::Equipo(id),
+            TipoConv::Dm => Destino::Directo(id),
+        }
+    }
+
+    /// `todos`, `team:<uuid>` o `dm:<uuid>`: así se guarda y así lo ve la UI.
+    pub fn clave(&self) -> String {
+        match self {
+            Destino::Todos => "todos".into(),
+            Destino::Equipo(id) => format!("team:{id}"),
+            Destino::Directo(id) => format!("dm:{id}"),
+        }
+    }
+
+    fn de_clave(s: &str) -> Option<Self> {
+        if s == "todos" {
+            return Some(Destino::Todos);
+        }
+        clave_de_conv(s).map(|(kind, id)| Destino::de_conv(&ChatConvRef { kind, id }))
+    }
+
+    fn cubre(&self, conv: &ChatConvRef) -> bool {
+        *self == Destino::Todos || *self == Destino::de_conv(conv)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReglaEnvio {
+    /// Usuario del chat que la creó: solo vale mientras siga siendo el actual.
+    pub usuario: String,
+    pub destino: Destino,
+}
+
+impl ReglaEnvio {
+    pub fn nueva(usuario: &str, destino: Destino) -> Self {
+        ReglaEnvio { usuario: usuario.into(), destino }
+    }
+}
+
+pub fn regla_cubre(reglas: &[ReglaEnvio], usuario: &str, conv: &ChatConvRef) -> bool {
+    reglas.iter().any(|r| r.usuario == usuario && r.destino.cubre(conv))
+}
+
+pub fn con_regla(reglas: &[ReglaEnvio], regla: ReglaEnvio) -> Vec<ReglaEnvio> {
+    let mut v = reglas.to_vec();
+    if !v.contains(&regla) {
+        v.push(regla);
+    }
+    let sobran = v.len().saturating_sub(MAX_REGLAS);
+    v.split_off(sobran)
+}
+
+/// Por destino y no por lugar: con la lista de la UI atrasada, un índice sacaría otra regla. `None` si `usuario` no la tiene.
+pub fn sin_regla(reglas: &[ReglaEnvio], usuario: &str, destino: &str) -> Option<Vec<ReglaEnvio>> {
+    let posicion = reglas.iter().position(|r| r.usuario == usuario && r.destino.clave() == destino)?;
+    let mut v = reglas.to_vec();
+    v.remove(posicion);
+    Some(v)
+}
+
+/// Las reglas de `usuario` como las muestra la UI. Los nombres los eligió otra persona.
+pub fn vista_de_reglas(reglas: &[ReglaEnvio], usuario: &str, convs: &[ConvCandidata]) -> Vec<ChatMcpSendRule> {
+    let etiqueta = |d: &Destino| {
+        let (que, id) = match d {
+            Destino::Todos => return "Cualquier conversación".to_string(),
+            Destino::Equipo(id) => ("Equipo", id),
+            Destino::Directo(id) => ("Mensaje directo", id),
+        };
+        match convs.iter().find(|c| Destino::de_conv(&c.conv) == *d) {
+            Some(c) if c.tipo == TipoCandidata::Directo => format!("@{}", limpiar_nombre(&c.nombre)),
+            Some(c) => limpiar_nombre(&c.nombre),
+            None => format!("{que} {}", cortar_utf16(id, 8)),
+        }
+    };
+    reglas.iter().filter(|r| r.usuario == usuario).map(|r| ChatMcpSendRule { destino: r.destino.clave(), label: etiqueta(&r.destino) }).collect()
+}
+
+fn usuario_de(v: Option<&Value>) -> Option<&str> {
+    v.and_then(Value::as_str).filter(|s| !s.is_empty() && utf16(s) <= MAX_ID_CUENTA)
+}
+
+/// Una regla que no se entiende se descarta: se vuelve a preguntar.
+fn reglas_de(o: &Map<String, Value>) -> Vec<ReglaEnvio> {
+    let guardadas = o.get("reglasEnvio").and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]);
+    let leidas = guardadas.iter().filter_map(|v| Some(ReglaEnvio::nueva(usuario_de(v.get("usuario"))?, Destino::de_clave(v.get("destino")?.as_str()?)?)));
+    leidas.take(MAX_REGLAS).fold(Vec::new(), |v, r| con_regla(&v, r))
+}
+
 /// Una cuenta lleva el MCP solo con el interruptor prendido, marcada y todavía existente.
 pub fn debe_registrar(enabled: bool, cuentas: &[String], cuenta: &str, existentes: &[String]) -> bool {
     enabled && cuentas.iter().any(|c| c == cuenta) && existentes.iter().any(|c| c == cuenta)
@@ -358,18 +459,26 @@ pub struct McpConfig {
     pub grants: Vec<ChatMcpGrant>,
     /// accountId → sha256 del token. El token solo vive en el registro del MCP de esa cuenta.
     pub tokens: Vec<(String, String)>,
-    /// Id del usuario del chat que dejó a Claude enviar sin preguntar. Solo vale mientras siga siendo el usuario actual.
-    pub enviar_siempre: Option<String>,
+    /// Lo que Claude puede mandar sin preguntar.
+    pub reglas_envio: Vec<ReglaEnvio>,
     /// Lo que la app no conoce (de una versión más nueva con la misma `version`): se guarda tal cual.
     pub otros: Map<String, Value>,
 }
 
 /// Versión de `features/chat-mcp.json`. Antes llevaba `"v": 2` y no `version`: sin `version` es la 1, y `v` se descarta.
-pub const VERSION_CONFIG: u32 = 1;
-const CLAVES_CONFIG: [&str; 7] = ["version", "v", "enabled", "cuentas", "grants", "tokens", "enviarSiempre"];
+pub const VERSION_CONFIG: u32 = 2;
+const CLAVES_CONFIG: [&str; 8] = ["version", "v", "enabled", "cuentas", "grants", "tokens", "enviarSiempre", "reglasEnvio"];
 
 pub fn migraciones_config() -> Migraciones {
-    Migraciones::new()
+    let mut m = Migraciones::new();
+    // En la v1 no había reglas: una lista ahí no la escribió la app y no da permisos. Su «siempre» global valía para cualquier conversación.
+    m.insert(1, Box::new(|mut d| {
+        let global = d.remove("enviarSiempre");
+        let reglas = usuario_de(global.as_ref()).map(|u| serde_json::json!({"usuario": u, "destino": Destino::Todos.clave()}));
+        d.insert("reglasEnvio".into(), Value::Array(reglas.into_iter().collect()));
+        Ok(d)
+    }));
+    m
 }
 
 impl McpConfig {
@@ -377,8 +486,8 @@ impl McpConfig {
         self.tokens.iter().find(|(id, _)| id == cuenta).map(|(_, h)| h.as_str())
     }
 
-    /// El `chat-mcp.json` de `features`: `version`, `enabled`, `cuentas`, `grants`, `tokens`, `enviarSiempre` si hay y lo
-    /// que no se conoce, en ese orden.
+    /// El `chat-mcp.json` de `features`: `version`, `enabled`, `cuentas`, `grants`, `tokens`, `reglasEnvio` y lo que no se
+    /// conoce, en ese orden.
     pub fn a_json(&self) -> Value {
         let mut o = Map::new();
         o.insert("version".into(), Value::from(VERSION_CONFIG));
@@ -386,9 +495,8 @@ impl McpConfig {
         o.insert("cuentas".into(), serde_json::to_value(&self.cuentas).unwrap_or_default());
         o.insert("grants".into(), serde_json::to_value(&self.grants).unwrap_or_default());
         o.insert("tokens".into(), Value::Object(self.tokens.iter().map(|(k, v)| (k.clone(), Value::from(v.as_str()))).collect()));
-        if let Some(u) = &self.enviar_siempre {
-            o.insert("enviarSiempre".into(), Value::from(u.as_str()));
-        }
+        let reglas = self.reglas_envio.iter().map(|r| Value::Object(Map::from_iter([("usuario".to_string(), Value::from(r.usuario.as_str())), ("destino".to_string(), Value::from(r.destino.clave()))])));
+        o.insert("reglasEnvio".into(), Value::Array(reglas.collect()));
         o.extend(self.otros.iter().map(|(k, v)| (k.clone(), v.clone())));
         Value::Object(o)
     }
@@ -409,9 +517,8 @@ pub fn parsear_config(raw: &Value) -> McpConfig {
             break;
         }
     }
-    let enviar_siempre = o.get("enviarSiempre").and_then(Value::as_str).filter(|s| !s.is_empty() && utf16(s) <= MAX_ID_CUENTA).map(String::from);
     let otros = o.iter().filter(|(k, _)| !CLAVES_CONFIG.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect();
-    McpConfig { enabled: o.get("enabled") == Some(&Value::Bool(true)), cuentas: cuentas_de(o.get("cuentas")), grants, tokens: tokens_de(o.get("tokens")), enviar_siempre, otros }
+    McpConfig { enabled: o.get("enabled") == Some(&Value::Bool(true)), cuentas: cuentas_de(o.get("cuentas")), grants, tokens: tokens_de(o.get("tokens")), reglas_envio: reglas_de(o), otros }
 }
 
 pub fn modo_riesgoso(settings: &[Value]) -> Option<ModoRiesgoso> {
@@ -430,6 +537,7 @@ pub fn modo_riesgoso(settings: &[Value]) -> Option<ModoRiesgoso> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::versionado::{migrar, EstadoVersion};
     use serde_json::json;
 
     const T1: &str = "11111111-1111-4111-8111-111111111111";
@@ -634,7 +742,7 @@ mod tests {
                 cuentas: vec![],
                 grants: vec![ChatMcpGrant { account_id: "a".into(), conv: ChatConvRef::equipo(T1), nombre: "A".into(), at: 5.0 }],
                 tokens: vec![("a".into(), "f".repeat(64))],
-                enviar_siempre: None,
+                reglas_envio: vec![],
                 otros: Map::new(),
             }
         );
@@ -654,19 +762,19 @@ mod tests {
             cuentas: vec!["a".into()],
             grants: vec![ChatMcpGrant { account_id: "a".into(), conv: ChatConvRef::equipo(T1), nombre: "A".into(), at: 5.0 }],
             tokens: vec![("a".into(), "f".repeat(64))],
-            enviar_siempre: None,
+            reglas_envio: vec![ReglaEnvio::nueva("u1", Destino::Equipo(T1.into()))],
             otros: Map::new(),
         };
         let s = c.a_json().to_string();
         assert_eq!(
             s,
-            format!(r#"{{"version":1,"enabled":true,"cuentas":["a"],"grants":[{{"accountId":"a","conv":{{"kind":"team","id":"{T1}"}},"nombre":"A","at":5}}],"tokens":{{"a":"{}"}}}}"#, "f".repeat(64))
+            format!(r#"{{"version":2,"enabled":true,"cuentas":["a"],"grants":[{{"accountId":"a","conv":{{"kind":"team","id":"{T1}"}},"nombre":"A","at":5}}],"tokens":{{"a":"{}"}},"reglasEnvio":[{{"usuario":"u1","destino":"team:{T1}"}}]}}"#, "f".repeat(64))
         );
         assert_eq!(parsear_config(&c.a_json()), c);
     }
 
     #[test]
-    fn un_archivo_v2_viejo_sin_enviar_siempre_carga_y_no_lo_escribe() {
+    fn un_archivo_viejo_sin_enviar_siempre_carga_sin_reglas() {
         let viejo = json!({
             "v": 2,
             "enabled": true,
@@ -675,9 +783,9 @@ mod tests {
             "tokens": {"a": "f".repeat(64)}
         });
         let c = parsear_config(&viejo);
-        assert_eq!(c.enviar_siempre, None);
+        assert!(c.reglas_envio.is_empty());
         assert!(c.enabled && c.grants.len() == 1);
-        assert!(c.a_json().get("enviarSiempre").is_none());
+        assert_eq!(c.a_json()["reglasEnvio"], json!([]));
     }
 
     #[test]
@@ -685,26 +793,82 @@ mod tests {
         let c = parsear_config(&json!({"version": 1, "v": 2, "enabled": true, "nuevo": {"x": 1}}));
         let escrito = c.a_json();
         assert!(escrito.get("v").is_none());
-        assert_eq!(escrito["version"], 1);
+        assert_eq!(escrito["version"], 2);
         assert_eq!(escrito["nuevo"], json!({"x": 1}));
         assert_eq!(parsear_config(&escrito), c);
     }
 
     #[test]
-    fn enviar_siempre_se_guarda_y_vuelve_igual() {
-        let c = parsear_config(&json!({"v": 2, "enabled": true, "enviarSiempre": "u1"}));
-        assert_eq!(c.enviar_siempre.as_deref(), Some("u1"));
-        let s = c.a_json().to_string();
-        assert!(s.ends_with(r#","enviarSiempre":"u1"}"#));
-        assert_eq!(parsear_config(&c.a_json()), c);
+    fn la_migracion_a_la_v2_conserva_todo_y_el_siempre_global_queda_como_regla_de_cualquiera() {
+        let v1: Value = serde_json::from_str(include_str!("fixtures/chat-mcp-v1.json")).unwrap();
+        let r = migrar(&v1, &migraciones_config(), VERSION_CONFIG);
+        assert_eq!(r.estado, EstadoVersion::Migrado);
+        let mut esperado = v1.clone();
+        esperado["version"] = json!(2);
+        esperado["reglasEnvio"] = json!([{"usuario": "u1", "destino": "todos"}]);
+        esperado.as_object_mut().unwrap().remove("enviarSiempre");
+        assert_eq!(r.datos, esperado);
+        let c = parsear_config(&r.datos);
+        assert_eq!(c.reglas_envio, [ReglaEnvio::nueva("u1", Destino::Todos)]);
+        assert_eq!(c.grants.len(), 1);
+        let escrito = c.a_json();
+        assert!(escrito.get("enviarSiempre").is_none());
+        assert_eq!(escrito["reglasEnvio"], json!([{"usuario": "u1", "destino": "todos"}]));
+        assert_eq!(escrito["algoDeOtraVersion"], json!({"x": 1}));
+        let otra = migrar(&escrito, &migraciones_config(), VERSION_CONFIG);
+        assert_eq!(otra.estado, EstadoVersion::Actual);
+        assert_eq!(parsear_config(&otra.datos), c);
     }
 
     #[test]
-    fn enviar_siempre_invalido_queda_apagado() {
+    fn una_lista_de_reglas_en_un_archivo_v1_no_da_permisos() {
+        let r = migrar(&json!({"version": 1, "reglasEnvio": [{"usuario": "u1", "destino": "todos"}]}), &migraciones_config(), VERSION_CONFIG);
+        assert!(parsear_config(&r.datos).reglas_envio.is_empty());
+    }
+
+    #[test]
+    fn un_siempre_o_una_regla_que_no_se_entienden_no_dan_permisos() {
         for malo in [json!(5), json!(true), json!(null), json!(["u1"]), json!(""), json!("x".repeat(65))] {
-            assert_eq!(parsear_config(&json!({"enabled": true, "enviarSiempre": malo})).enviar_siempre, None);
+            assert!(parsear_config(&migrar(&json!({"enabled": true, "enviarSiempre": malo}), &migraciones_config(), VERSION_CONFIG).datos).reglas_envio.is_empty());
+            assert!(parsear_config(&json!({"enabled": true, "reglasEnvio": [{"usuario": malo, "destino": "todos"}]})).reglas_envio.is_empty());
         }
-        assert!(parsear_config(&json!({"enabled": true, "enviarSiempre": "x".repeat(64)})).enviar_siempre.is_some());
+        assert_eq!(parsear_config(&migrar(&json!({"enviarSiempre": "x".repeat(64)}), &migraciones_config(), VERSION_CONFIG).datos).reglas_envio.len(), 1);
+        assert!(parsear_config(&json!({"version": 2, "enviarSiempre": "u1"})).reglas_envio.is_empty());
+        let malas = json!([null, "todos", {"usuario": "u1"}, {"usuario": "u1", "destino": "*"}, {"usuario": "u1", "destino": "team:x"}, {"usuario": "u1", "destino": 1}]);
+        assert!(parsear_config(&json!({"reglasEnvio": malas})).reglas_envio.is_empty());
+    }
+
+    #[test]
+    fn una_regla_cubre_solo_su_destino_y_solo_a_su_usuario() {
+        let equipo = ChatConvRef::equipo(T1);
+        let otro_equipo = ChatConvRef::equipo(T2);
+        let directo = ChatConvRef::directo(D1);
+        let del_equipo = vec![ReglaEnvio::nueva("u1", Destino::de_conv(&equipo))];
+        assert!(regla_cubre(&del_equipo, "u1", &equipo));
+        assert!(!regla_cubre(&del_equipo, "u1", &otro_equipo));
+        assert!(!regla_cubre(&del_equipo, "u1", &directo));
+        assert!(!regla_cubre(&del_equipo, "u1", &ChatConvRef::directo(T1)));
+        assert!(!regla_cubre(&del_equipo, "u2", &equipo));
+        let todos = vec![ReglaEnvio::nueva("u1", Destino::Todos)];
+        assert!(regla_cubre(&todos, "u1", &equipo) && regla_cubre(&todos, "u1", &directo));
+        assert!(!regla_cubre(&todos, "u2", &directo));
+    }
+
+    #[test]
+    fn las_reglas_no_se_repiten_se_quitan_por_destino_en_la_lista_propia_y_se_etiquetan() {
+        let a = ReglaEnvio::nueva("u2", Destino::Todos);
+        let b = ReglaEnvio::nueva("u1", Destino::Equipo(T1.into()));
+        let c = ReglaEnvio::nueva("u1", Destino::Directo(D1.into()));
+        let reglas = [a.clone(), b.clone(), c.clone(), b.clone()].into_iter().fold(Vec::new(), |v, r| con_regla(&v, r));
+        assert_eq!(reglas, [a.clone(), b.clone(), c.clone()]);
+        assert_eq!(sin_regla(&reglas, "u1", &c.destino.clave()), Some(vec![a.clone(), b.clone()]));
+        assert_eq!(sin_regla(&reglas, "u1", "todos"), None);
+        assert_eq!(sin_regla(&reglas, "u3", &b.destino.clave()), None);
+        let v = vista_de_reglas(&reglas, "u1", &convs());
+        assert_eq!(v.iter().map(|r| r.label.as_str()).collect::<Vec<_>>(), ["Diseño", "@ana"]);
+        assert_eq!(v[1].destino, format!("dm:{D1}"));
+        assert_eq!(vista_de_reglas(&reglas, "u2", &[])[0].label, "Cualquier conversación");
+        assert_eq!(vista_de_reglas(&reglas, "u1", &[])[0].label, "Equipo 11111111");
     }
 
     #[test]

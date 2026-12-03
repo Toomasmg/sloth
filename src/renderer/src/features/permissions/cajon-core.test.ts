@@ -116,19 +116,24 @@ const regla = (id: string, createdAt: number, kind: PermissionRule['kind'] = 'cm
 })
 
 test('filasDeReglas ordena por fecha desc y deja el chat al final', () => {
-  const filas = filasDeReglas([regla('a', 1), regla('b', 3, 'net'), regla('c', 2)], { w1: { name: 'Uno' } }, true)
+  const filas = filasDeReglas([regla('a', 1), regla('b', 3, 'net'), regla('c', 2)], { w1: { name: 'Uno' } }, [
+    { destino: 'todos', label: 'Cualquier conversación' },
+    { destino: 'team:t1', label: 'Diseño' }
+  ])
   assert.deepEqual(
     filas.map((f) => f.clave),
-    ['b', 'c', 'a', 'chat-enviar']
+    ['b', 'c', 'a', 'chat:todos', 'chat:team:t1']
   )
   assert.equal(filas[0].mono, false)
   assert.equal(filas[1].mono, true)
   assert.equal(filas[0].espacio, 'Uno')
   assert.deepEqual([filas[3].on, filas[3].origen, filas[3].espacio], [null, 'chat', 'Chat'])
+  assert.deepEqual([filas[3].label, filas[3].destino], ['Chat: enviar sin preguntar a cualquier conversación', 'todos'])
+  assert.deepEqual([filas[4].label, filas[4].destino], ['Chat: enviar sin preguntar a Diseño', 'team:t1'])
 })
 
 test('filasDeReglas sin chat no suma y marca el espacio borrado', () => {
-  const filas = filasDeReglas([regla('a', 1)], {}, false)
+  const filas = filasDeReglas([regla('a', 1)], {}, [])
   assert.equal(filas.length, 1)
   assert.equal(filas[0].espacio, 'Espacio borrado')
 })

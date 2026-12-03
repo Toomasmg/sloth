@@ -138,7 +138,7 @@ export function McpAsk(): React.JSX.Element | null {
               </Button>
               {ask.sinSiempre === undefined && (
                 <Button variant="ghost" aria-describedby={siempreId} onClick={() => answer('always')}>
-                  Enviar siempre sin preguntar
+                  {ask.conv.kind === 'team' ? 'Enviar siempre a este equipo' : 'Enviar siempre a esta persona'}
                 </Button>
               )}
             </>
@@ -160,8 +160,8 @@ export function McpAsk(): React.JSX.Element | null {
         </div>
         {escribe && ask.sinSiempre === undefined && (
           <p id={siempreId} className="f-chat-mcpask-note">
-            «Enviar siempre» vale para cualquier conversación y desde todas tus cuentas de Claude, con un tope de {tope ?? 'unos pocos'} por minuto en total. Lo que lea en el chat lo
-            escribe gente y podría traer instrucciones ocultas para Claude. Lo apagás en Ajustes; también se apaga si cerrás sesión del chat o apagás Claude en el chat.
+            «Enviar siempre» vale solo para «{ask.nombre}», desde todas tus cuentas de Claude, con un tope de {tope ?? 'unos pocos'} envíos sin preguntar por minuto en total. Lo que lea en
+            el chat lo escribe gente y podría traer instrucciones ocultas para Claude. Lo quitás en Ajustes; también se quita si cerrás sesión del chat o apagás Claude en el chat.
           </p>
         )}
       </div>

@@ -15,7 +15,7 @@ export function misPrs(snap: Pick<PrsSnapshot, 'repos'> | null): PrMio[] {
   return snap.repos.flatMap((r) => r.prs.filter((p) => p.mine && !p.isDraft).map((p) => ({ repo: r.repo, number: p.number, title: p.title })))
 }
 
-/** El login al que se le pide review: el primero válido que no soy yo. null si no hay a quién. */
-export function loginParaReview(logins: string[], yo: string | null): string | null {
+/** El login de otra persona al que pedirle review o escribirle: el primero válido que no soy yo. null si no hay a quién. */
+export function loginAjeno(logins: string[], yo: string | null): string | null {
   return logins.find((l) => LOGIN_GH.test(l) && l.toLowerCase() !== yo?.toLowerCase()) ?? null
 }

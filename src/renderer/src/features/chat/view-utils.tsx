@@ -7,16 +7,18 @@ import { useSettings } from '../settings/store'
 const SAFE_AVATAR = /^https:\/\/avatars\.githubusercontent\.com\//
 const SAFE_PHOTO = /^data:image\/(webp|png|jpeg);base64,/
 
-/** Foto o avatar si son válidos; si no, la inicial. Siempre decorativo (el nombre va al lado). */
-export function Av({ src, initial, size = 22 }: { src?: string; initial: string; size?: number }): React.JSX.Element {
+/** Foto o avatar si son válidos; si no, el emoji o la inicial sobre el color del grupo. Siempre decorativo (el nombre va al lado). */
+export function Av({ src, initial, color, emoji, size = 22 }: { src?: string; initial: string; color?: string; emoji?: string; size?: number }): React.JSX.Element {
   // Modo liviano: sin fotos, solo la inicial.
   const lite = useSettings().settings.lightMode
   if (!lite && src && (SAFE_AVATAR.test(src) || SAFE_PHOTO.test(src))) {
     return <img className="f-chat-av" src={src} alt="" width={size} height={size} loading="lazy" decoding="async" />
   }
+  const style: React.CSSProperties & { '--grupo'?: string } = { width: size, height: size, fontSize: Math.round(size * 0.46) }
+  if (color) style['--grupo'] = color
   return (
-    <span className="f-chat-av f-chat-av-init" style={{ width: size, height: size, fontSize: Math.round(size * 0.46) }} aria-hidden="true">
-      {(initial || '?').slice(0, 1).toUpperCase()}
+    <span className="f-chat-av f-chat-av-init" style={style} aria-hidden="true">
+      {emoji || (initial || '?').slice(0, 1).toUpperCase()}
     </span>
   )
 }

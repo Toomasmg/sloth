@@ -4,9 +4,10 @@ import { useUi } from '../host'
 import { PrChips } from '../PrChips'
 import { View } from '../../ui/View'
 import { Button, EmptyState, ErrorState, Menu, Select, Skeleton } from '../../ui'
-import { TeamIcon, RefreshIcon, SpinnerIcon, PullRequestIcon, PlayIcon, TicketIcon, WarningIcon, CloseIcon } from '../../icons/SlothIcons'
+import { ChatIcon, TeamIcon, RefreshIcon, SpinnerIcon, PullRequestIcon, PlayIcon, TicketIcon, WarningIcon, CloseIcon } from '../../icons/SlothIcons'
 import { cleanError, fmtTok } from '../../format'
 import { pedirFiltroPersonas, useSnapshot } from '../tickets/model'
+import { openDmWithLogin, useChatAttach, useChatSnapshot } from '../chat/store'
 import type { PrsSnapshot } from '../../../../shared/prs'
 import type { Workspace } from '../../../../shared/types'
 import { espacioDelTicket } from '../../../../shared/templates-shared'
@@ -26,7 +27,7 @@ import {
   type TeamTicket
 } from './model'
 import { actividad, repartirEquipo, type FiltroEquipo } from './filtro'
-import { loginParaReview, misPrs } from './review'
+import { loginAjeno, misPrs } from './review'
 
 const FILTROS: { id: FiltroEquipo; nombre: string }[] = [
   { id: 'todas', nombre: 'Todas' },
@@ -49,6 +50,9 @@ export function TeamView(): React.JSX.Element {
   const [tarde, setTarde] = useState(false)
   const [filtro, setFiltro] = useState<FiltroEquipo>('todas')
   const tk = useSnapshot()
+  useChatAttach(ui)
+  const chat = useChatSnapshot()
+  const chatMe = chat?.auth.status === 'signedIn' ? chat.auth.me.login : null
   const [prs, setPrs] = useState<PrsSnapshot | null>(null)
   const [prsErr, setPrsErr] = useState<string | null>(null)
 
@@ -277,7 +281,7 @@ export function TeamView(): React.JSX.Element {
 
   /** «Pedir review» sobre uno de mis PRs abiertos: a la persona de esta tarjeta. Solo si tiene un login válido que no soy yo. */
   const reviewMenu = (p: Person): React.JSX.Element | null => {
-    const login = p.isBot ? null : loginParaReview(p.logins, prs?.login ?? null)
+    const login = p.isBot ? null : loginAjeno(p.logins, prs?.login ?? null)
     if (!login) return null
     const mios = misPrs(prs)
     return (
@@ -295,6 +299,22 @@ export function TeamView(): React.JSX.Element {
             : [{ id: 'ninguno', label: 'No tenés PRs abiertos', disabled: true, onSelect: () => undefined }]
         }
       />
+    )
+  }
+
+  /** El chat se abre en el directo con esta persona. Sin sesión de chat no hay botón. */
+  const dmButton = (p: Person): React.JSX.Element | null => {
+    const login = chatMe === null || p.isBot ? null : loginAjeno(p.logins, chatMe)
+    if (!login) return null
+    const escribirle = async (): Promise<void> => {
+      const ok = await run(`dm:${p.key}`, () => openDmWithLogin(login).then(() => true))
+      if (ok) close()
+    }
+    return (
+      <Button look="classic" size="sm" variant="ghost" disabled={Boolean(busy)} title={`Escribirle a @${login} en el chat`} onClick={() => void escribirle()}>
+        {busy === `dm:${p.key}` ? <SpinnerIcon size={14} className="spin" /> : <ChatIcon size={14} />}
+        Escribirle
+      </Button>
     )
   }
 
@@ -316,6 +336,7 @@ export function TeamView(): React.JSX.Element {
           <TicketIcon size={12} /> {p.tickets.length}
           <PullRequestIcon size={12} /> {p.prs.length}
         </span>
+        {dmButton(p)}
         {reviewMenu(p)}
       </header>
       <p className="f-team-doing">{actividad(p)}</p>

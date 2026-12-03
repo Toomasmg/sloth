@@ -22,6 +22,7 @@ import { toast } from '../../ui/Toast'
 import { getSettings } from '../settings/store'
 import { playChatChime } from '../sound/audio'
 import { minutosDelReloj } from '../../../../shared/settings-model'
+import { createMembersCache } from './members-cache'
 import { planIncoming, planSent, RecentIds, sameConv, toastText } from './alerts'
 import { applyReaction, clearBefore, mergeUpdate } from './message-ops'
 import { loadLastConv, navReduce, otroUsuario, restoreTarget, saveLastConv, type KeyValueStore, type NavAction, type NavState } from './nav'
@@ -348,6 +349,8 @@ export function useChatAttach(ui: UiCtx): void {
 
 // ---------- hooks de lectura ----------
 
+export const getChatSnapshot = (): ChatSnapshot | null => snap
+
 export function useChatSnapshot(): ChatSnapshot | null {
   return useSyncExternalStore(subscribe, () => snap)
 }
@@ -375,6 +378,10 @@ export function useExtras(): boolean {
 
 export function useDmClearForMe(): boolean {
   return useSyncExternalStore(subscribe, () => snap?.dmClearForMe === true)
+}
+
+export function useTeamStyle(): boolean {
+  return useSyncExternalStore(subscribe, () => snap?.teamStyle === true)
 }
 
 /** Hay snapshot y el servidor no tiene la 0004. */
@@ -598,8 +605,7 @@ export function toggleReaction(m: ChatMessage, emoji: ChatReactionEmoji, me: { i
   })
 }
 
-/** Miembros por equipo, con la cantidad que tenía al pedirlos: si cambia, se vuelven a pedir. */
-const membersCache = new Map<string, { count: number; list: ChatProfile[] }>()
+const membersCache = createMembersCache(async (teamId) => (await call<ChatMember[]>('members', teamId)).map((m) => m.profile).filter((p) => p.id !== meId()))
 
 /** A quién se puede mencionar en la conversación (sin vos): los miembros del equipo, o el otro en un directo. */
 export async function mentionCandidates(conv: ChatConvRef): Promise<ChatProfile[]> {
@@ -608,12 +614,33 @@ export async function mentionCandidates(conv: ChatConvRef): Promise<ChatProfile[
     const other = threadOf(snap, conv.id)?.other
     return other && other.id !== me ? [other] : []
   }
-  const count = teamOf(snap, conv.id)?.memberCount ?? -1
-  const hit = membersCache.get(conv.id)
-  if (hit && hit.count === count) return hit.list
-  const list = (await call<ChatMember[]>('members', conv.id)).map((m) => m.profile).filter((p) => p.id !== me)
-  if (me === meId()) membersCache.set(conv.id, { count, list })
-  return list
+  return membersCache.get(conv.id, teamOf(snap, conv.id)?.memberCount ?? -1)
+}
+
+/**
+ * Pide los miembros de los equipos que falten o que cambiaron de tamaño. `loaded` dice si llegó algo nuevo;
+ * `error`, el primer fallo (los demás equipos entran igual).
+ */
+export async function loadAllMembers(): Promise<{ loaded: boolean; error?: string }> {
+  const missing = (snap?.teams ?? []).filter((t) => !membersCache.has(t.id, t.memberCount))
+  const results = await Promise.allSettled(missing.map((t) => membersCache.get(t.id, t.memberCount)))
+  const failed = results.find((r) => r.status === 'rejected')
+  return { loaded: results.some((r) => r.status === 'fulfilled'), error: failed ? errText(failed.reason) : undefined }
+}
+
+/** Los miembros ya pedidos en esta sesión, solo de equipos en los que seguís. */
+export function cachedMembers(): ChatProfile[] {
+  return (snap?.teams ?? []).flatMap((t) => membersCache.peek(t.id))
+}
+
+export async function openDmWith(userId: string): Promise<void> {
+  const thread = await call<ChatThread>('openDm', userId)
+  openChat({ kind: 'dm', id: thread.id })
+}
+
+export async function openDmWithLogin(login: string): Promise<void> {
+  const thread = await call<ChatThread>('openDmByLogin', login)
+  openChat({ kind: 'dm', id: thread.id })
 }
 
 export function searchMessages(conv: ChatConvRef, query: string): Promise<ChatMessage[]> {

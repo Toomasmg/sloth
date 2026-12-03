@@ -129,6 +129,19 @@ fn aplicar_cambio_acepta_la_altura_de_linea_en_pasos_de_5_centesimas() {
 }
 
 #[test]
+fn fuente_propia_vacia_por_defecto_recortada_y_sin_comillas_ni_llaves() {
+    assert_eq!(d()["terminal"]["fuentePropia"], json!(""));
+    assert_eq!(ok(json!({ "terminal": { "fuentePropia": "  Monocraft  " } }))["terminal"]["fuentePropia"], json!("Monocraft"));
+    assert_eq!(ok(json!({ "terminal": { "fuentePropia": "Fira Code_2.1-Ñ" } }))["terminal"]["fuentePropia"], json!("Fira Code_2.1-Ñ"));
+    for x in [json!("a\"b"), json!("a;b"), json!("x}"), json!("a,b"), json!("x".repeat(65)), json!(3)] {
+        assert!(ap(&d(), json!({ "terminal": { "fuentePropia": x } })).is_err());
+    }
+    // Un archivo viejo sin la clave, o con una inválida, queda vacío.
+    assert_eq!(normalizar(&json!({ "terminal": { "fontSize": 14 } }))["terminal"]["fuentePropia"], json!(""));
+    assert_eq!(normalizar(&json!({ "terminal": { "fuentePropia": "a\"b" } }))["terminal"]["fuentePropia"], json!(""));
+}
+
+#[test]
 fn aplicar_cambio_fusiona_terminal_y_notify_campo_por_campo() {
     let n = ok(json!({ "terminal": { "cursorBlink": false }, "notify": { "team": false } }));
     assert_eq!(n["terminal"]["cursorBlink"], json!(false));
@@ -355,7 +368,7 @@ fn el_orden_de_las_claves_es_el_del_archivo_de_siempre() {
     let claves: Vec<String> = d().keys().cloned().collect();
     assert_eq!(claves[..5], ["theme", "density", "uiFontSize", "accent", "terminal"]);
     let t: Vec<String> = d()["terminal"].as_object().unwrap().keys().cloned().collect();
-    assert_eq!(t, ["fontSize", "fontFamily", "lineHeight", "cursorStyle", "cursorBlink", "shell", "scrollback", "dictadoPreciso", "palette", "copyOnSelect"]);
+    assert_eq!(t, ["fontSize", "fontFamily", "fuentePropia", "lineHeight", "cursorStyle", "cursorBlink", "shell", "scrollback", "dictadoPreciso", "palette", "copyOnSelect"]);
     assert_eq!(serde_json::to_string(&v(&ok(json!({ "theme": "claro" })))).unwrap().find("\"theme\":\"claro\""), Some(1));
 }
 

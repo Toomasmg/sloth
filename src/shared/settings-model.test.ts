@@ -139,6 +139,14 @@ test('applyPatch acepta la altura de línea en pasos de 0.05 y rechaza el resto'
   for (const v of [1.22, 0.95, 1.45, '1.2', NaN]) assert.throws(() => applyPatch(D, { terminal: { lineHeight: v } }))
 })
 
+test('fuente propia: vacía por defecto, recortada y sin comillas ni llaves', () => {
+  assert.equal(D.terminal.fuentePropia, '')
+  assert.equal(applyPatch(D, { terminal: { fuentePropia: '  Monocraft  ' } }).terminal.fuentePropia, 'Monocraft')
+  assert.equal(applyPatch(D, { terminal: { fuentePropia: 'Fira Code_2.1-Ñ' } }).terminal.fuentePropia, 'Fira Code_2.1-Ñ')
+  for (const v of ['a"b', 'a;b', 'x}', 'a,b', 'x'.repeat(65), 3]) assert.throws(() => applyPatch(D, { terminal: { fuentePropia: v } }))
+  assert.equal(normalize({ terminal: { fontSize: 14 } }).terminal.fuentePropia, '')
+})
+
 test('applyPatch fusiona terminal y notify campo por campo', () => {
   const n = applyPatch(D, { terminal: { cursorBlink: false }, notify: { team: false } })
   assert.equal(n.terminal.cursorBlink, false)

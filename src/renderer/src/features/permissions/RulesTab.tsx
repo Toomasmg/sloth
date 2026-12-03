@@ -1,17 +1,18 @@
 import { useState } from 'react'
+import type { ChatMcpSendRule } from '../../../../shared/chat-mcp'
 import { cleanError } from '../../format'
 import { Button } from '../../ui'
-import { quitarChatSendAlways, removeRule, setRule, type PermissionsList } from './api'
+import { quitarChatSendRule, removeRule, setRule, type PermissionsList } from './api'
 import { filasDeReglas } from './cajon-core'
 
 interface Props {
   data: PermissionsList | null
   loadError: string | null
-  chatSendAlways: boolean
+  chatRules: ChatMcpSendRule[]
   onChatChanged: () => void
 }
 
-export function RulesTab({ data, loadError, chatSendAlways, onChatChanged }: Props): React.JSX.Element {
+export function RulesTab({ data, loadError, chatRules, onChatChanged }: Props): React.JSX.Element {
   const [err, setErr] = useState<string | null>(null)
   const act = async (fn: () => Promise<void>): Promise<void> => {
     setErr(null)
@@ -21,7 +22,7 @@ export function RulesTab({ data, loadError, chatSendAlways, onChatChanged }: Pro
       setErr(cleanError(e))
     }
   }
-  const filas = filasDeReglas(data?.rules ?? [], data?.spaces ?? {}, chatSendAlways)
+  const filas = filasDeReglas(data?.rules ?? [], data?.spaces ?? {}, chatRules)
 
   return (
     <>
@@ -58,8 +59,8 @@ export function RulesTab({ data, loadError, chatSendAlways, onChatChanged }: Pro
               aria-label={`Quitar la regla ${f.label}`}
               onClick={() =>
                 void act(async () => {
-                  if (f.origen === 'chat') {
-                    await quitarChatSendAlways()
+                  if (f.destino) {
+                    await quitarChatSendRule(f.destino)
                     onChatChanged()
                   } else await removeRule(f.clave)
                 })

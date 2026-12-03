@@ -38,6 +38,7 @@
  *   leaveTeam(teamId: string)               → void
  *   removeMember(teamId: string, userId: string) → ChatRemoveResult (también cambia el código de invitación)
  *   openDm(userId: string)                  → ChatThread           (solo con gente con la que compartís un equipo)
+ *   openDmByLogin(login: string)            → ChatThread           (usuario de GitHub, sin @; falla si no tiene un perfil que veas)
  *   inviteText(teamId: string, code?: string) → string              (invitación completa: servidor + clave publicable + código)
  *   previewInvite(text: string)             → ChatInvitePreview   (valida y dice qué va a pasar; no cambia nada)
  *   joinInvite(text: string, confirmed?: 'confirmNew'|'confirmReplace') → ChatInviteJoin
@@ -100,12 +101,23 @@ export interface ChatProfile {
 
 export type ChatRole = 'owner' | 'admin' | 'member'
 
+/** Vista previa de la conversación: main la arma con lo último que pasó por la app, así que puede faltar. */
+export interface ChatLastMessage {
+  author: string
+  /** En una línea y recortado. */
+  text: string
+  at: number
+}
+
 export interface ChatTeam {
   id: string
   name: string
   description: string
   /** data:image/webp;base64,... ya descargada por main (el bucket es privado). */
   photo?: string
+  /** Uno de ACCOUNT_PALETTE. Solo con la 0010. */
+  color?: string
+  emoji?: string
   role: ChatRole
   /** Solo para owner/admin. */
   inviteCode?: string
@@ -115,6 +127,7 @@ export interface ChatTeam {
   memberCount: number
   unread: number
   lastMessageAt?: number
+  lastMessage?: ChatLastMessage
   /** Borrado automático de los mensajes, en horas. Sin definir = apagado. */
   retentionHours?: ChatRetentionHours
 }
@@ -124,6 +137,7 @@ export interface ChatThread {
   other: ChatProfile
   unread: number
   lastMessageAt?: number
+  lastMessage?: ChatLastMessage
   /** Hasta cuándo leyó el otro (ms epoch), para «Visto». */
   otherReadAt?: number
 }
@@ -211,6 +225,9 @@ export interface ChatTeamInput {
   description: string
   /** base64 SIN prefijo data:, de una imagen ya recortada a CHAT_LIMITS.photoSide (webp preferido). null = quitar. */
   photoBase64?: string | null
+  /** Excluyentes con la foto. null = quitar. */
+  color?: string | null
+  emoji?: string | null
 }
 
 export type ChatAuth =
@@ -233,6 +250,8 @@ export interface ChatSnapshot {
   extras: boolean
   /** El servidor tiene la 0008: vaciar un DM lo oculta solo para quien vacía. Sin ella se borra para los dos. */
   dmClearForMe: boolean
+  /** El servidor tiene la 0010: color y emoji del equipo. */
+  teamStyle: boolean
   /** Ya llegaron las listas del servidor al menos una vez en esta sesión (hasta entonces vienen vacías). */
   listsLoaded: boolean
 }

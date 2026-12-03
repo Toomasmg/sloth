@@ -148,6 +148,38 @@
   gap: 4px;
 }
 
+.f-chat-team-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+}
+.f-chat-team-pick {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 var(--s-2);
+  border: 1px solid var(--divider-strong);
+  border-radius: var(--r-md);
+  background: var(--raised);
+  color: var(--text-2);
+  cursor: pointer;
+}
+.f-chat-team-pick[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.f-chat-team-pick:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.f-chat-team-swatch {
+  forced-color-adjust: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+}
+
 /* Avatares */
 .f-chat-team-avatar {
   flex: none;

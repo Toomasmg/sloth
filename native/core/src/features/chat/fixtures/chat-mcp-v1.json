@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "enabled": true,
+  "cuentas": ["a1"],
+  "grants": [{ "accountId": "a1", "conv": { "kind": "team", "id": "11111111-1111-4111-8111-111111111111" }, "nombre": "Equipo", "at": 5 }],
+  "tokens": {},
+  "enviarSiempre": "u1",
+  "algoDeOtraVersion": { "x": 1 }
+}
