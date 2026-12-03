@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AddAccountIcon, SearchIcon, SLOTH_ICONS } from '../../icons/SlothIcons'
+import { AddAccountIcon, SearchIcon } from '../../icons/SlothIcons'
 import { useUi } from '../host'
 import { Button } from '../../ui'
 import { View } from '../../ui/View'
@@ -30,6 +30,11 @@ export function SettingsModal({ initialTab, onClose }: { initialTab: SettingsTab
 
   useEffect(() => setSec(normalizeTab(initialTab)), [initialTab])
   useEffect(() => () => clearTimeout(timer.current), [])
+
+  const [version, setVersion] = useState('')
+  useEffect(() => {
+    ui.invoke<{ current: string }>('feat:updater:status').then((s) => setVersion(s.current), () => undefined)
+  }, [ui.invoke])
 
   const flash = useCallback((text: string, err = false) => {
     setToast({ text, err })
@@ -64,14 +69,30 @@ export function SettingsModal({ initialTab, onClose }: { initialTab: SettingsTab
   }
 
   return (
-    <View labelId="f-set-view-title" title="Configuración" onClose={onClose} flush className="f-set-view">
+    <View
+      labelId="f-set-view-title"
+      title={
+        <>
+          Ajustes
+          {version && (
+            <span className="f-set-version" aria-hidden="true">
+              Sloth {version}
+            </span>
+          )}
+        </>
+      }
+      onClose={onClose}
+      actions={
+        <label className="f-set-search">
+          <SearchIcon size={14} />
+          <input type="search" value={q} placeholder="Buscar un ajuste" aria-label="Buscar un ajuste" onChange={(e) => setQ(e.target.value)} />
+        </label>
+      }
+      flush
+      className="f-set-view"
+    >
       <div className="f-set-page" ref={dialogRef}>
         <nav className="f-set-nav" aria-label="Secciones de configuración">
-          <label className="f-set-search">
-            <SearchIcon size={14} />
-            <input type="search" value={q} placeholder="Buscar un ajuste" aria-label="Buscar un ajuste" onChange={(e) => setQ(e.target.value)} />
-          </label>
-
           {searching ? (
             <div className="f-set-results">
               <div className="f-set-results-h" role="status">
@@ -96,13 +117,9 @@ export function SettingsModal({ initialTab, onClose }: { initialTab: SettingsTab
             <ul className="f-set-list">
               {NAV.map((s) => {
                 const on = s.id === sec
-                const Tile = SLOTH_ICONS[s.icon]
                 return (
-                  <li key={s.id} className={s.sepBefore ? 'sep' : undefined}>
+                  <li key={s.id}>
                     <button type="button" className={`f-set-item ${on ? 'on' : ''}`} aria-current={on ? 'page' : undefined} onClick={() => pick(s.id)}>
-                      <span className="f-set-tile" style={{ background: s.color }} aria-hidden="true">
-                        <Tile size={14} />
-                      </span>
                       <span className="f-set-item-name">{s.name}</span>
                       {s.id === 'cuentas' && pendingLogins > 0 && <span className="f-set-badge">{pendingLogins}</span>}
                     </button>
@@ -148,9 +165,13 @@ export function SettingsModal({ initialTab, onClose }: { initialTab: SettingsTab
                 {sec === 'rendimiento' && <RendimientoSection />}
                 {sec === 'atajos' && <ShortcutsSection />}
                 {sec === 'notif' && <NotificationsSection onClose={onClose} />}
-                {sec === 'plantillas' && <TemplatesSection />}
                 {sec === 'tickets' && <TicketsSection onClose={onClose} />}
-                {sec === 'equipo' && <TeamSection onClose={onClose} />}
+                {sec === 'equipo' && (
+                  <>
+                    <TeamSection onClose={onClose} />
+                    <TemplatesSection />
+                  </>
+                )}
                 {sec === 'updates' && <UpdatesSection onClose={onClose} />}
                 {sec === 'backup' && <BackupSection onClose={onClose} />}
                 {sec === 'about' && <AboutSection onClose={onClose} />}
