@@ -28,5 +28,15 @@ class Puente(private val actividad: MainActivity, private val web: WebView) {
   }
 
   @JavascriptInterface
+  fun probar() {
+    Avisos.canales(actividad)
+    // Un momento de espera para ver el cartel aparecer, no ya puesto.
+    web.postDelayed({ Avisos.suelto(actividad, "Así te va a avisar cuando un agente te necesite.") }, 1500)
+  }
+
+  @JavascriptInterface
+  fun ajustes() = actividad.runOnUiThread { Avisos.ajustes(actividad) }
+
+  @JavascriptInterface
   fun apagar() = VigiaService.apagar(actividad)
 }

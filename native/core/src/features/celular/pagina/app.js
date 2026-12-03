@@ -228,6 +228,7 @@
     html.toggle('quieto', !animar);
     $('aj-vibrar').setAttribute('aria-checked', String(vibrar));
     $('aj-avisos').setAttribute('aria-checked', String(!!avisos && avisos.activo()));
+    $('aj-prueba').hidden = !avisos || !avisos.activo() || !avisos.probar;
     $('aj-animar').setAttribute('aria-checked', String(animar));
     var elegida = { 'aj-texto': textoGrande ? 'grande' : 'normal', 'aj-letra': leer(claveZoom) || '' };
     Object.keys(elegida).forEach(function (id) {
@@ -243,6 +244,8 @@
     // Android contesta por su cuenta: se vuelve a preguntar cómo quedó.
     setTimeout(aplicarPrefs, 400);
   });
+  $('aj-probar').addEventListener('click', function () { avisos.probar(); });
+  $('aj-cartel').addEventListener('click', function () { avisos.ajustes(); });
   $('aj-vibrar').hidden = !navigator.vibrate;
   $('aj-vibrar').addEventListener('click', function () {
     vibrar = !vibrar;

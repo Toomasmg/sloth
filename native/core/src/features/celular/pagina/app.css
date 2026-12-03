@@ -217,6 +217,9 @@ html { overscroll-behavior-y: contain; }
 .aj-switch i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: translate 160ms ease; }
 .aj-switch[aria-checked="true"] i { background: #5a86f0; }
 .aj-switch[aria-checked="true"] i::after { translate: 18px 0; }
+.aj-prueba[hidden] { display: none; }
+.aj-prueba div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.aj-prueba button { min-height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14); background: #1c202a; color: var(--fuerte); font-size: 13px; font-weight: 600; }
 .aj-seg { display: flex; gap: 4px; margin-top: 10px; padding: 4px; border-radius: 12px; background: #0b0d11; }
 .aj-seg button { flex: 1; min-height: 44px; border: 0; border-radius: 9px; background: transparent; color: var(--suave); font-size: 13px; font-weight: 600; }
 .aj-seg button[aria-pressed="true"] { background: #2b3242; color: var(--fuerte); }
