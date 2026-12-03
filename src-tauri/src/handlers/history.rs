@@ -16,6 +16,7 @@ use sloth_core::history_core::{
     sesion_markdown, ArchivoSesion, CuentaBusqueda, FilaSesion, InfoSesion, ItemHistorial, Lista, OpcionesBusqueda, PrefsHistorial, SesionParseada, DIAS_RANGO_SESIONES,
     MAX_ARCHIVOS_SESIONES, MAX_LINEA_TRANSCRIPT, MAX_RESULTADOS,
 };
+use sloth_core::history_enlace::armar as armar_enlace;
 use sloth_core::persistencia::{actualizar_json, con_version, es_objeto, leer_json, OpcionesLectura};
 use sloth_core::versionado::Migraciones;
 use sloth_core::proveedores::{capacidades_de, motivo_sin_capacidad};
@@ -129,6 +130,7 @@ impl Historial {
             tools: p.tools,
             files: p.files.clone(),
             status: p.status,
+            tokens: p.tokens,
             cwd,
         })
     }
@@ -221,6 +223,12 @@ impl Historial {
         let sin_la_clave = |actual: &PrefsHistorial| Some(PrefsHistorial { pinned: actual.pinned.iter().filter(|k| **k != clave).cloned().collect(), hidden: actual.hidden.iter().filter(|k| **k != clave).cloned().collect() });
         let siguiente = self.actualizar_prefs(sin_la_clave)?.unwrap_or_default();
         a_json(Ok(siguiente))
+    }
+
+    fn link(&self, cuenta: &Value, sesion: &Value) -> Result<Value, String> {
+        let (c, s) = ids(cuenta, sesion)?;
+        self.buscar_archivo(&c, &s)?;
+        Ok(json!(armar_enlace(&c, &s).ok_or("No se puede armar el enlace de esa conversación.")?))
     }
 
     fn marcar(&self, cual: Lista, clave: &Value, on: &Value) -> Result<Value, String> {
@@ -391,6 +399,7 @@ pub fn registrar(router: &mut Router, entorno: Arc<Entorno>) {
     canal!("export", |f, a| f.export(arg(&a, 0), arg(&a, 1)));
     canal!("search", |f, a| f.search(arg(&a, 0), arg(&a, 1), arg(&a, 2)));
     canal!("cancel", |f, a| f.cancel(arg(&a, 0)));
+    canal!("link", |f, a| f.link(arg(&a, 0), arg(&a, 1)));
     canal!("open", |f, a| f.open(arg(&a, 0)));
 }
 
@@ -462,12 +471,12 @@ mod tests {
     }
 
     #[test]
-    fn registra_los_nueve_canales() {
+    fn registra_los_diez_canales() {
         let p = armar_prueba("hist-canales", false, false);
-        for op in ["list", "detail", "delete", "pin", "hide", "export", "search", "cancel", "open"] {
+        for op in ["list", "detail", "delete", "pin", "hide", "export", "search", "cancel", "open", "link"] {
             assert!(p.router.atiende(&format!("feat:history:{op}")), "{op}");
         }
-        assert_eq!(p.router.canales().len(), 9);
+        assert_eq!(p.router.canales().len(), 10);
     }
 
     #[tokio::test]
@@ -539,6 +548,15 @@ mod tests {
         let d = p.pedir("detail", vec![json!("acc"), json!(SID)]).await.unwrap();
         assert_eq!(d["lastAnswer"], json!("Listo, arreglé el login."));
         assert!(d["items"].as_array().unwrap().len() >= 2);
+    }
+
+    #[tokio::test]
+    async fn link_solo_enlaza_una_conversacion_que_existe_y_no_lleva_rutas() {
+        let p = armar_prueba("hist-link", false, false);
+        assert_eq!(p.pedir("link", vec![json!("acc"), json!(SID)]).await.unwrap(), json!(format!("sloth://historial/acc/{SID}")));
+        let otra = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+        assert_eq!(p.pedir("link", vec![json!("acc"), json!(otra)]).await.unwrap_err(), "No encontré esa conversación en la carpeta de la cuenta.");
+        assert_eq!(p.pedir("link", vec![json!("acc"), json!("../x")]).await.unwrap_err(), "Id de conversación inválido.");
     }
 
     #[tokio::test]

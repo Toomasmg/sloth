@@ -24,6 +24,8 @@ export interface SessionRow {
   tools: number
   files: FileTouch[]
   status: 'ok' | 'int'
+  /** Entrada, salida y escritura de caché; falta si el transcript no trae el dato. */
+  tokens?: number
 }
 
 export type DetailItem =

@@ -275,6 +275,7 @@ export function HistoryPage({ onClose, initialSpace }: { onClose: () => void; in
             {[
               ['Sesiones', resumen.sesiones],
               ['Tiempo con Claude', resumen.tiempo],
+              ['Uso (tokens)', resumen.usoTotal],
               ['Completadas', resumen.completadas],
               ['Fijadas', resumen.fijadas]
             ].map(([rotulo, valor]) => (
