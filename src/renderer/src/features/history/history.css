@@ -340,6 +340,7 @@
 }
 
 .hd {
+  container: hist-detalle / inline-size;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -723,9 +724,14 @@
   color: var(--success-fg);
 }
 
-@container ui-view (max-width: 712px) {
-  .hist-sum,
+@container hist-detalle (max-width: 480px) {
   .hd-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container ui-view (max-width: 712px) {
+  .hist-sum {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .hist-cols {
