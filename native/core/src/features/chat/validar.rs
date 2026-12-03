@@ -8,7 +8,7 @@ use super::tipos::{ChatCheck, EstadoCheck};
 use serde_json::{json, Value};
 use url::Url;
 
-pub const CHAT_SCHEMA_ESPERADA: i64 = 9;
+pub const CHAT_SCHEMA_ESPERADA: i64 = 10;
 
 pub const TABLAS_ESPERADAS: [&str; 10] = [
     "profiles",
