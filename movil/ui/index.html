@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090a0e">
+  <title>Sloth</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <main>
+    <header>
+      <img src="logo.png" alt="" width="250" height="200">
+      <h1>Sloth</h1>
+      <p>Tus terminales y tus agentes, desde el celu.</p>
+    </header>
+
+    <section id="pasos" class="tarjeta" aria-labelledby="pasos-t" hidden>
+      <h2 id="pasos-t">Vinculá tu PC</h2>
+      <ol>
+        <li><span>En Sloth, tocá el ícono del <b>celular</b> <svg class="en-linea" aria-hidden="true" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 17.5h2"/></svg> en la barra de arriba, o escribí <b>Celular</b> en el buscador.</span></li>
+        <li><span>Prendé <b>Ver Sloth en el celu</b>.</span></li>
+        <li><span>Escaneá el QR y tocá <b>Dejar entrar</b> en la PC.</span></li>
+      </ol>
+    </section>
+
+    <section id="vinculada" class="tarjeta pc" aria-labelledby="pc-t" hidden>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8.5 20.5h7M12 17v3.5"/></svg>
+      <div>
+        <h2 id="pc-t">PC vinculada</h2>
+        <p id="direccion"></p>
+      </div>
+    </section>
+
+    <div class="acciones">
+      <p id="error" role="alert"></p>
+      <button id="abrir" type="button" class="principal" hidden>Abrir mi PC</button>
+      <button id="escanear" type="button" class="principal">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4M7 12h10"/></svg>
+        <span>Escanear el QR</span>
+      </button>
+      <details id="manual">
+        <summary>Pegar el enlace a mano</summary>
+        <form id="pegar">
+          <label for="enlace">Enlace del panel Celular</label>
+          <input id="enlace" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+          <button type="submit">Vincular</button>
+        </form>
+      </details>
+      <button id="olvidar" type="button" class="olvidar" hidden>Olvidar esta PC</button>
+    </div>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

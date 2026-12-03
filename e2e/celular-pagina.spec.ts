@@ -134,6 +134,12 @@ test('Celu: el pedido de permiso queda en la primera pantalla de 360×740, con l
   }
 })
 
+const elegirCuenta = async (page: Page, nombre: string): Promise<void> => {
+  await page.getByRole('button', { name: /^Cuenta:/ }).click()
+  await page.getByRole('dialog', { name: 'Cuenta' }).getByRole('button', { name: new RegExp(`^${nombre} `) }).click()
+  await expect(page.getByRole('dialog', { name: 'Cuenta' })).toBeHidden()
+}
+
 test('Celu: con varias cuentas los límites de todas se ven juntos y la cuenta y los contadores filtran la lista', async () => {
   estado = {
     ...BASE,
@@ -148,15 +154,15 @@ test('Celu: con varias cuentas los límites de todas se ven juntos y la cuenta y
   const navegador = await chromium.launch()
   try {
     const { page } = await abrir(navegador, MOTORES[0].ficha)
-    const cuentas = page.getByRole('combobox', { name: 'Cuenta' })
-    await expect(cuentas).toHaveValue('todas')
+    const cuentas = page.getByRole('button', { name: /^Cuenta:/ })
+    await expect(cuentas).toHaveAttribute('value', 'todas')
     await expect(page.locator('#limites .lim')).toHaveCount(3)
     await expect(page.getByRole('img', { name: /^Trabajo\. Límite de 5 horas: 94 % usado/ })).toBeVisible()
     await expect(page.locator('#lista li')).toHaveCount(4)
     await expect(page.locator('#lista li').filter({ hasText: 'web' })).toContainText('Personal')
     await page.screenshot({ path: test.info().outputPath('todas.png'), fullPage: true })
 
-    await cuentas.selectOption({ label: 'Personal' })
+    await elegirCuenta(page, 'Personal')
     await expect(page.locator('#lista li')).toHaveCount(2)
     await expect(page.locator('#lista li').filter({ hasText: 'web' })).not.toContainText('Personal')
     await expect(page.locator('#limites .lim')).toHaveCount(1)
@@ -166,7 +172,7 @@ test('Celu: con varias cuentas los límites de todas se ven juntos y la cuenta y
     // Lo urgente no se filtra: la pregunta de la otra cuenta sigue arriba, con el nombre de su cuenta.
     await expect(page.locator('#esperan li')).toContainText('Trabajo')
 
-    await cuentas.selectOption({ label: 'Todas las cuentas' })
+    await elegirCuenta(page, 'Todas las cuentas')
     const trabajando = page.getByRole('button', { name: /Trabajando/ })
     await trabajando.click()
     await expect(trabajando).toHaveAttribute('aria-pressed', 'true')
@@ -176,7 +182,7 @@ test('Celu: con varias cuentas los límites de todas se ven juntos y la cuenta y
     await expect(trabajando).toHaveAttribute('aria-pressed', 'false')
     await expect(page.locator('#lista li')).toHaveCount(4)
 
-    await cuentas.selectOption({ label: 'Personal' })
+    await elegirCuenta(page, 'Personal')
     await page.getByRole('button', { name: /Te necesita/ }).click()
     await expect(page.locator('#lista li')).toHaveText(['Ninguna sesión en «Te necesita» en esta cuenta.'])
   } finally {
@@ -345,7 +351,7 @@ test('Celu: sin conectar dice qué hacer; con el código regenerado, por qué qu
     const page = await ctx.newPage()
     await page.goto(`http://127.0.0.1:${fuente.puerto()}/`)
     await expect(page.getByRole('heading', { level: 1, name: 'Conectá este celu' })).toBeVisible()
-    await expect(page.getByRole('listitem').filter({ hasText: 'buscá «Celular» con Ctrl K' })).toBeVisible()
+    await expect(page.getByRole('listitem').filter({ hasText: 'tocá el ícono del celular' })).toBeVisible()
     await page.screenshot({ path: test.info().outputPath('sin-conectar.png') })
 
     // Cambiar solo el # no recarga la página.
@@ -366,8 +372,8 @@ test('Celu: un dedo de costado pasa a la cuenta de al lado y da la vuelta; uno c
   const navegador = await chromium.launch()
   try {
     const { page } = await abrir(navegador, MOTORES[0].ficha)
-    const cuentas = page.getByRole('combobox', { name: 'Cuenta' })
-    await expect(cuentas).toHaveValue('todas')
+    const cuentas = page.getByRole('button', { name: /^Cuenta:/ })
+    await expect(cuentas).toHaveAttribute('value', 'todas')
     const deslizar = (dx: number, dy = 0): Promise<void> =>
       page.evaluate(
         ([x, y]) => {
@@ -379,16 +385,16 @@ test('Celu: un dedo de costado pasa a la cuenta de al lado y da la vuelta; uno c
         [dx, dy]
       )
     await deslizar(-120)
-    await expect(cuentas).toHaveValue('a')
+    await expect(cuentas).toHaveAttribute('value', 'a')
     await deslizar(-120)
-    await expect(cuentas).toHaveValue('b')
+    await expect(cuentas).toHaveAttribute('value', 'b')
     await deslizar(-120)
-    await expect(cuentas).toHaveValue('todas')
+    await expect(cuentas).toHaveAttribute('value', 'todas')
     await deslizar(120)
-    await expect(cuentas).toHaveValue('b')
+    await expect(cuentas).toHaveAttribute('value', 'b')
     await deslizar(-30)
     await deslizar(-120, 150)
-    await expect(cuentas).toHaveValue('b')
+    await expect(cuentas).toHaveAttribute('value', 'b')
   } finally {
     await navegador.close()
   }

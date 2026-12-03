@@ -16,10 +16,11 @@
 <link rel="stylesheet" href="/app.css">
 </head>
 <body>
+<div class="tirar" id="tirar" role="status" hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"></path></svg><span id="tirar-texto"></span></div>
 <main class="app" id="app">
   <header class="top">
-    <h1 class="marca">Sloth</h1>
-    <select class="cuentas" aria-label="Cuenta" id="cuentas" hidden></select>
+    <h1 class="marca"><img src="/logo.png" alt="" width="250" height="200">Sloth</h1>
+    <button type="button" class="cuentas" id="cuentas" aria-haspopup="dialog" hidden><span class="cdot" aria-hidden="true"></span><span class="cuentas-n" id="cuentas-n"></span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
     <span class="conexion" id="conexion" role="status"><span class="punto"></span><span id="conexion-texto">Conectando…</span></span>
     <button type="button" class="completa" id="completa" aria-label="Pantalla completa" title="Pantalla completa" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path></svg></button>
   </header>
@@ -28,6 +29,11 @@
     <button type="button" id="pista-ok">Entendido</button>
   </div>
   <section class="atencion" id="atencion" aria-label="Lo que te espera">
+    <div class="contadores" role="group" aria-label="Filtrar las sesiones por estado">
+      <button type="button" class="contador c-espera" id="f-waiting" aria-pressed="false"><span class="num" id="n-espera">0</span><span class="etq">Te necesita</span></button>
+      <button type="button" class="contador c-listo" id="f-done" aria-pressed="false"><span class="num" id="n-listo">0</span><span class="etq">Terminaron</span></button>
+      <button type="button" class="contador c-trabaja" id="f-working" aria-pressed="false"><span class="num" id="n-trabaja">0</span><span class="etq">Trabajando</span></button>
+    </div>
     <ul class="pedidos" id="pedidos" aria-label="Pedidos de permiso"></ul>
     <ul class="esperan" id="esperan"></ul>
     <div class="calma" id="calma"><svg class="calma-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.3 2.5 2.5 4.5-5"/></svg><div class="calma-txt"><span class="calma-t">Nada te espera</span><span class="calma-s" id="calma-s">Ningún permiso ni pregunta pendiente.</span></div></div>
@@ -40,11 +46,6 @@
     <section class="limites" id="limites" aria-label="Límites"></section>
   </div>
   <section class="centro">
-    <div class="contadores" role="group" aria-label="Filtrar las sesiones por estado">
-      <button type="button" class="contador c-espera" id="f-waiting" aria-pressed="false"><span class="num" id="n-espera">0</span><span class="etq">Te necesita</span></button>
-      <button type="button" class="contador c-listo" id="f-done" aria-pressed="false"><span class="num" id="n-listo">0</span><span class="etq">Terminaron</span></button>
-      <button type="button" class="contador c-trabaja" id="f-working" aria-pressed="false"><span class="num" id="n-trabaja">0</span><span class="etq">Trabajando</span></button>
-    </div>
     <h2 class="titulo-lista"><span id="titulo-lista">Sesiones</span> <span class="resumen" id="resumen"></span></h2>
     <p class="term-nota" id="term-nota" hidden>La terminal de cada sesión no se abre desde «Desde cualquier red». Escaneá el QR del Wi-Fi de casa (en Sloth, panel Celular, el de arriba) con el celu conectado a ese Wi-Fi.</p>
     <ul class="lista" id="lista"></ul>
@@ -52,6 +53,13 @@
     <p class="hoy" id="hoy">Hoy: sin datos</p>
   </section>
 </main>
+<dialog class="hoja" id="hoja" aria-labelledby="hoja-t" closedby="any">
+  <div class="hoja-asa" id="hoja-asa">
+    <h2 id="hoja-t">Cuenta</h2>
+    <button type="button" id="hoja-cerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+  </div>
+  <ul class="hoja-lista" id="hoja-lista"></ul>
+</dialog>
 <section class="term" id="term" role="dialog" aria-modal="true" aria-labelledby="term-nombre" hidden>
   <header class="term-top">
     <button type="button" class="term-volver" id="term-volver" aria-label="Volver a las sesiones"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
@@ -96,7 +104,7 @@
   <h1 id="sin-token-titulo">Conectá este celu</h1>
   <p id="sin-token-texto">Escaneá el QR de Sloth con la cámara.</p>
   <ol class="pasos">
-    <li>En la PC, abrí Sloth y buscá «Celular» con Ctrl K.</li>
+    <li>En la PC, abrí Sloth y tocá el ícono del celular en la barra de arriba, o escribí «Celular» en el buscador.</li>
     <li>Prendé «Ver Sloth en el celu» (o «Desde cualquier red»).</li>
     <li>Escaneá el QR con la cámara de este celu. Para el de «En tu Wi-Fi», el celu tiene que estar en el mismo Wi-Fi que la PC.</li>
   </ol>

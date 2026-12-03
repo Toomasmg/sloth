@@ -182,7 +182,59 @@
     guardar('sloth-cuenta', id);
     pintar();
   }
-  $('cuentas').addEventListener('change', function () { elegirCuenta(this.value); });
+  var hoja = $('hoja');
+  var cerrarHoja = function () { if (hoja.open) hoja.close(); };
+  $('cuentas').addEventListener('click', function () { if (!hoja.open) hoja.showModal(); });
+  $('hoja-cerrar').addEventListener('click', cerrarHoja);
+  // Safari todavía no entiende closedby: tocar afuera de la hoja la cierra igual.
+  hoja.addEventListener('click', function (ev) {
+    if (ev.target === hoja && ev.clientY < hoja.getBoundingClientRect().top) cerrarHoja();
+  });
+  // Arrastrar el encabezado hacia abajo la cierra, como cualquier hoja del teléfono.
+  var arrastre = null;
+  $('hoja-asa').addEventListener('touchstart', function (ev) { arrastre = ev.touches[0].clientY; hoja.classList.add('arrastrando'); }, { passive: true });
+  $('hoja-asa').addEventListener('touchmove', function (ev) {
+    if (arrastre !== null) hoja.style.translate = '0 ' + Math.max(0, ev.touches[0].clientY - arrastre) + 'px';
+  }, { passive: true });
+  var soltar = function (ev) {
+    var bajo = arrastre === null || !ev.changedTouches.length ? 0 : ev.changedTouches[0].clientY - arrastre;
+    arrastre = null;
+    hoja.classList.remove('arrastrando');
+    hoja.style.translate = '';
+    if (bajo > 70) cerrarHoja();
+  };
+  $('hoja-asa').addEventListener('touchend', soltar, { passive: true });
+  $('hoja-asa').addEventListener('touchcancel', soltar, { passive: true });
+
+  var opciones = [];
+  function armarOpciones(e) {
+    var lista = $('hoja-lista');
+    lista.textContent = '';
+    opciones = [{ id: TODAS, nombre: 'Todas las cuentas' }].concat(e.cuentas).map(function (c) {
+      var li = el('li');
+      var b = el('button', 'opcion');
+      b.type = 'button';
+      if (c.id !== TODAS) b.style.setProperty('--c', colorCuenta(c.id));
+      var punto = el('span', 'cdot');
+      punto.setAttribute('aria-hidden', 'true');
+      var texto = el('span', 'o-texto');
+      var dato = el('span', 'o-dato');
+      texto.appendChild(el('span', 'o-nombre', c.nombre));
+      texto.appendChild(dato);
+      b.appendChild(punto);
+      b.appendChild(texto);
+      b.addEventListener('click', function () { elegirCuenta(c.id); cerrarHoja(); });
+      li.appendChild(b);
+      lista.appendChild(li);
+      return { id: c.id, boton: b, dato: dato };
+    });
+  }
+  function datoDeOpcion(e, id) {
+    var suyas = e.sesiones.filter(function (s) { return id === TODAS || s.cuentaId === id; });
+    var texto = suyas.length + (suyas.length === 1 ? ' sesión' : ' sesiones');
+    var c = e.cuentas.filter(function (x) { return x.id === id; })[0];
+    return c && c.cincoHoras ? texto + ' · 5 h al ' + Math.round(c.cincoHoras.pct) + ' %' : texto;
+  }
 
   function pintarCuentas(e) {
     var cont = $('cuentas');
@@ -190,18 +242,23 @@
     var existe = e.cuentas.some(function (c) { return c.id === cuentaElegida; });
     if (cuentaElegida === TODAS ? !varias : !existe) cuentaElegida = varias ? TODAS : (e.cuentas[0] || { id: null }).id;
     cont.hidden = !varias;
-    // Reescribir las opciones con el selector abierto lo cierra en el celu: solo se rearma si cambiaron las cuentas.
+    // Se rearma solo si cambiaron las cuentas: rearmar en cada consulta le saca el foco a la hoja abierta.
     var clave = JSON.stringify(e.cuentas.map(function (c) { return [c.id, c.nombre]; }));
     if (clave !== cuentasClave) {
       cuentasClave = clave;
-      cont.textContent = '';
-      [{ id: TODAS, nombre: 'Todas las cuentas' }].concat(e.cuentas).forEach(function (c) {
-        var o = el('option', '', c.nombre);
-        o.value = c.id;
-        cont.appendChild(o);
-      });
+      armarOpciones(e);
     }
-    if (cont.value !== cuentaElegida) cont.value = cuentaElegida;
+    if (!varias) cerrarHoja();
+    opciones.forEach(function (o) {
+      o.boton.setAttribute('aria-pressed', o.id === cuentaElegida ? 'true' : 'false');
+      o.dato.textContent = datoDeOpcion(e, o.id);
+    });
+    var puesta = e.cuentas.filter(function (c) { return c.id === cuentaElegida; })[0];
+    var rotulo = puesta ? puesta.nombre : 'Todas las cuentas';
+    cont.value = cuentaElegida || '';
+    cont.setAttribute('value', cont.value);
+    cont.setAttribute('aria-label', 'Cuenta: ' + rotulo);
+    $('cuentas-n').textContent = rotulo;
     var enVista = cuentasEnVista(e);
     // Acostado entran dos relojes: con «Todas», los de la cuenta más cerca del límite de 5 h.
     var actual = enVista.slice().sort(function (a, b) { return pctDe(b.cincoHoras) - pctDe(a.cincoHoras); })[0];
@@ -245,6 +302,87 @@
     var i = Math.max(0, ids.indexOf(cuentaElegida));
     elegirCuenta(ids[(i + (dx < 0 ? 1 : -1) + ids.length) % ids.length]);
   }, { passive: true });
+
+  // Seguir deslizando estando arriba de todo vuelve a traer todo, sin recargar la página: recargarla parpadea y, si la PC
+  // no contesta, deja la pantalla de error del teléfono.
+  // La carga dura un mínimo aunque la PC conteste al instante: si no, el efecto es un parpadeo.
+  var TIRON = 130, CARGA_MIN_MS = 900, ENTRADA_MS = 800, tiron = null, actualizando = false;
+  function avisoTiron(texto, bajada) {
+    var t = $('tirar');
+    t.hidden = !texto;
+    $('tirar-texto').textContent = texto;
+    t.style.translate = '-50% ' + (bajada || 0) + 'px';
+  }
+  function correrApp(px) {
+    $('app').style.translate = px ? '0 ' + px + 'px' : '';
+  }
+  function recargar() {
+    var app = $('app'), desde = Date.now();
+    actualizando = true;
+    clearTimeout(timer);
+    app.classList.remove('tirando');
+    app.classList.add('recargando');
+    app.setAttribute('aria-busy', 'true');
+    $('tirar').classList.add('girando');
+    correrApp(44);
+    avisoTiron('Actualizando…', 52);
+    var terminar = function (nuevo) {
+      setTimeout(function () {
+        $('tirar').classList.remove('girando');
+        app.classList.remove('recargando');
+        app.removeAttribute('aria-busy');
+        correrApp(0);
+        if (!nuevo) {
+          avisoTiron('Sin conexión con la PC', 52);
+          setTimeout(function () { actualizando = false; avisoTiron(''); }, 2500);
+          consultar();
+          return;
+        }
+        avisoTiron('');
+        ultimo = nuevo.estado || ultimo;
+        if (nuevo.estado) {
+          desfase = ultimo.ahora - Date.now();
+          ultimoOk = Date.now();
+          firmaPedidos = '';
+          cuentasClave = '';
+          app.classList.add('entrando');
+          pintar();
+        }
+        setTimeout(function () { app.classList.remove('entrando'); actualizando = false; consultar(); }, ENTRADA_MS);
+      }, Math.max(0, CARGA_MIN_MS - (Date.now() - desde)));
+    };
+    pedirApi('/api/estado').then(function (r) {
+      // Sin acceso o con la hora corrida no hay datos nuevos: la consulta de siempre muestra el motivo.
+      if (!r.ok) return terminar(r.status === 401 || r.status === 409 ? {} : null);
+      return r.json().then(function (e) { terminar({ estado: e }); });
+    }).catch(function () { terminar(null); });
+  }
+  raiz.addEventListener('touchstart', function (ev) {
+    var arriba = document.scrollingElement.scrollTop <= 0;
+    tiron = arriba && !actualizando && ev.touches.length === 1 && $('term').hidden ? { x: ev.touches[0].clientX, y: ev.touches[0].clientY, d: 0 } : null;
+  }, { passive: true });
+  raiz.addEventListener('touchmove', function (ev) {
+    if (!tiron) return;
+    var dx = ev.touches[0].clientX - tiron.x, dy = ev.touches[0].clientY - tiron.y;
+    tiron.d = dy > 1.5 * Math.abs(dx) && document.scrollingElement.scrollTop <= 0 ? dy : 0;
+    var visible = tiron.d >= 20;
+    $('app').classList.toggle('tirando', visible);
+    // La pantalla acompaña al dedo cada vez menos, como una goma.
+    correrApp(visible ? Math.round(70 * (1 - Math.exp(-tiron.d / 160))) : 0);
+    if (!visible) avisoTiron('');
+    else avisoTiron(tiron.d >= TIRON ? 'Soltá para actualizar' : 'Seguí para actualizar', Math.min(52, tiron.d / 2.5));
+  }, { passive: true });
+  var finTiron = function (soltado) {
+    var d = tiron ? tiron.d : 0;
+    tiron = null;
+    if (actualizando) return;
+    $('app').classList.remove('tirando');
+    if (soltado && d >= TIRON) return recargar();
+    correrApp(0);
+    avisoTiron('');
+  };
+  raiz.addEventListener('touchend', function () { finTiron(true); }, { passive: true });
+  raiz.addEventListener('touchcancel', function () { finTiron(false); }, { passive: true });
 
   function ventanaCompacta(nombre, v) {
     var cel = el('div', 'lim-v');
@@ -558,6 +696,7 @@
 
   var perdioEscrito = false;
   function sinToken(titulo, texto) {
+    cerrarHoja();
     $('app').hidden = true;
     $('sin-token').hidden = false;
     if (titulo) $('sin-token-titulo').textContent = titulo;

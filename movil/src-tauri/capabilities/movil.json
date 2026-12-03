@@ -1,0 +1,13 @@
+{
+  "identifier": "movil",
+  "description": "Solo la pantalla propia de la app. La página que sirve la PC no recibe ningún permiso.",
+  "windows": ["main"],
+  "platforms": ["android"],
+  "permissions": [
+    "core:default",
+    "barcode-scanner:allow-scan",
+    "barcode-scanner:allow-cancel",
+    "barcode-scanner:allow-request-permissions",
+    "barcode-scanner:allow-check-permissions"
+  ]
+}
