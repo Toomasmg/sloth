@@ -377,6 +377,10 @@ export function useDmClearForMe(): boolean {
   return useSyncExternalStore(subscribe, () => snap?.dmClearForMe === true)
 }
 
+export function useTeamStyle(): boolean {
+  return useSyncExternalStore(subscribe, () => snap?.teamStyle === true)
+}
+
 /** Hay snapshot y el servidor no tiene la 0004. */
 export function useExtrasMissing(): boolean {
   return useSyncExternalStore(subscribe, () => !!snap && snap.auth.status === 'signedIn' && !snap.extras)

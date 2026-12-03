@@ -293,6 +293,7 @@
   background: var(--raised);
 }
 .f-chat-av-init {
+  background: color-mix(in srgb, var(--grupo, var(--raised)) 35%, var(--raised));
   display: inline-grid;
   place-items: center;
   color: var(--text-2);

@@ -34,6 +34,7 @@ const PURGE_EVERY_MS: u64 = 3_600_000;
 const EXTRAS_RETRY_MS: u64 = 30_000;
 const REPLY_GONE: &str = "Solo podés responder a un mensaje de esta conversación.";
 const SIN_SESION: &str = "Iniciá sesión en el chat.";
+const SIN_LA_0010: &str = "Para el color y el emoji, el servidor del chat necesita la actualización 0010.";
 const INBOX: &str = "sloth-inbox";
 
 /// Lo que `chat` (config y login) le da a la parte de datos.
@@ -190,6 +191,8 @@ struct Estado {
     via_col: bool,
     limites_codigo: bool,
     dm_vaciar_para_mi: bool,
+    /// El servidor tiene la 0010 (color y emoji del equipo).
+    aspecto: bool,
     ultimos: HashMap<String, Ultimo>,
     escribiendo: Limitador,
     lectura: LimitadorConCola,
@@ -222,6 +225,7 @@ impl Estado {
             via_col: false,
             limites_codigo: false,
             dm_vaciar_para_mi: false,
+            aspecto: false,
             ultimos: HashMap::new(),
             escribiendo: Limitador::default(),
             lectura: LimitadorConCola::nuevo(READ_MIN_MS),
@@ -555,13 +559,18 @@ impl ChatDatos {
             Some(Some(b)) => Some(decodificar_foto_del_equipo(b)?),
             _ => None,
         };
+        let aspecto = self.i.cambios_de_aspecto(&f)?;
         let r = c.rpc("create_team", &json!({"p_name": f.name.clone().unwrap_or_default(), "p_description": f.description.clone().unwrap_or_default()}));
         comprobar(&r, "No se pudo crear el equipo.")?;
         let id = r.data.as_str().filter(|x| !x.is_empty()).ok_or("No se pudo crear el equipo.")?.to_string();
         let error_foto = foto.and_then(|f| self.i.aplicar_foto(&c, &id, Some(&f)).err());
+        let error_aspecto = if aspecto.is_empty() { None } else { self.i.editar_equipo(&c, &id, aspecto).err() };
         self.i.refrescar_listas(true);
         if let Some(e) = error_foto {
             return Err(format!("El equipo se creó, pero la foto no se guardó: {e}"));
+        }
+        if let Some(e) = error_aspecto {
+            return Err(format!("El equipo se creó, pero el color y el emoji no se guardaron: {e}"));
         }
         self.i.equipo_ahora(&id)
     }
@@ -576,7 +585,7 @@ impl ChatDatos {
             Some(None) => Some(None),
             Some(Some(b)) => Some(Some(decodificar_foto_del_equipo(b)?)),
         };
-        let mut cambios = Map::new();
+        let mut cambios = self.i.cambios_de_aspecto(&f)?;
         if let Some(n) = &f.name {
             cambios.insert("name".into(), json!(n));
         }
@@ -584,11 +593,7 @@ impl ChatDatos {
             cambios.insert("description".into(), json!(d));
         }
         if !cambios.is_empty() {
-            let r = c.ejecutar(&Consulta::update("teams", Value::Object(cambios)).eq("id", &id).columnas("id"));
-            comprobar(&r, "No podés editar este equipo.")?;
-            if r.filas().is_empty() {
-                return Err("No podés editar este equipo.".into());
-            }
+            self.i.editar_equipo(&c, &id, cambios)?;
         }
         if let Some(f) = foto {
             self.i.aplicar_foto(&c, &id, f.as_ref())?;
@@ -850,6 +855,26 @@ impl Inner {
         }
     }
 
+    fn detectar_aspecto(&self, c: &Supabase) {
+        let r = c.ejecutar(&Consulta::select("teams", "color, emoji").limite(1));
+        if let Some(e) = &r.error {
+            if !falta_esquema(e.codigo()) {
+                self.entorno.log(&format!("chat: no se pudo comprobar la actualización 0010: {}", if e.codigo().is_empty() { "?" } else { e.codigo() }));
+                return;
+            }
+        }
+        let nuevo = r.error.is_none();
+        let cambio = {
+            let mut e = bloquear(&self.estado);
+            let cambio = e.aspecto != nuevo;
+            e.aspecto = nuevo;
+            cambio
+        };
+        if cambio {
+            self.entorno.al_cambiar();
+        }
+    }
+
     /// Las dos cosas vienen en la 0008, pero se miran por separado: cada una cambia algo distinto.
     fn detectar_limites_de_codigo(&self, c: &Supabase) {
         let codigos = c.ejecutar(&Consulta::select("team_invite_codes", "expires_at, uses_left").limite(1));
@@ -926,6 +951,33 @@ impl Inner {
             .collect()
     }
 
+    // ---------- datos del equipo ----------
+
+    /// Las columnas de la 0010 a escribir. Sin ella no se mandan: quitar no hace falta y poner avisa antes de tocar nada.
+    fn cambios_de_aspecto(&self, f: &CamposEquipo) -> Res<Map<String, Value>> {
+        let hay = bloquear(&self.estado).aspecto;
+        let mut cambios = Map::new();
+        for (columna, valor) in [("color", &f.color), ("emoji", &f.emoji)] {
+            match valor {
+                Some(v) if hay => {
+                    cambios.insert(columna.into(), json!(v));
+                }
+                Some(Some(_)) => return Err(SIN_LA_0010.into()),
+                _ => {}
+            }
+        }
+        Ok(cambios)
+    }
+
+    fn editar_equipo(&self, c: &Supabase, id: &str, cambios: Map<String, Value>) -> Res<()> {
+        let r = c.ejecutar(&Consulta::update("teams", Value::Object(cambios)).eq("id", id).columnas("id"));
+        comprobar(&r, "No podés editar este equipo.")?;
+        if r.filas().is_empty() {
+            return Err("No podés editar este equipo.".into());
+        }
+        Ok(())
+    }
+
     // ---------- fotos ----------
 
     fn con_foto(self: &Arc<Self>, mut t: ChatTeam) -> ChatTeam {
@@ -998,9 +1050,9 @@ impl Inner {
     // ---------- listas ----------
 
     fn cargar_listas(&self, c: &Supabase, me: &ChatProfile) -> Res<(Listas, HashMap<String, String>)> {
-        let (extras, limites) = {
+        let (extras, limites, aspecto) = {
             let e = bloquear(&self.estado);
-            (e.extras, e.limites_codigo)
+            (e.extras, e.limites_codigo, e.aspecto)
         };
         let mem = c.ejecutar(&Consulta::select("team_members", "team_id, role").eq("user_id", &me.id));
         let inv = c.ejecutar(&Consulta::select("team_invites", "id, team_id, invited_by, created_at").eq("github_login_lower", &me.login.to_lowercase()));
@@ -1017,7 +1069,8 @@ impl Inner {
         let ids_todos = unicos(ids_miembro.iter().cloned().chain(inv.filas().iter().map(|i| s(i.get("team_id")).to_string())));
 
         let vacio = ResPg { data: json!([]), error: None };
-        let equipos = if ids_todos.is_empty() { vacio.clone() } else { c.ejecutar(&Consulta::select("teams", if extras { "id, name, description, photo_path, retention_hours" } else { "id, name, description, photo_path" }).en("id", &ids_todos)) };
+        let columnas = format!("id, name, description, photo_path{}{}", if extras { ", retention_hours" } else { "" }, if aspecto { ", color, emoji" } else { "" });
+        let equipos = if ids_todos.is_empty() { vacio.clone() } else { c.ejecutar(&Consulta::select("teams", &columnas).en("id", &ids_todos)) };
         let cuentas = if ids_miembro.is_empty() { vacio.clone() } else { c.ejecutar(&Consulta::select("team_members", "team_id").en("team_id", &ids_miembro)) };
         let codigos = if ids_admin.is_empty() { vacio } else { c.ejecutar(&Consulta::select("team_invite_codes", if limites { "team_id, code, expires_at, uses_left" } else { "team_id, code" }).en("team_id", &ids_admin)) };
         comprobar(&equipos, "No se pudieron leer los equipos.")?;
@@ -1130,14 +1183,14 @@ impl Inner {
     }
 
     fn parte(self: &Arc<Self>) -> Value {
-        let (teams, threads, invites, conexion, extras, dm, cargadas) = {
+        let (teams, threads, invites, conexion, extras, dm, cargadas, aspecto) = {
             let e = bloquear(&self.estado);
-            (e.listas.teams.clone(), e.listas.threads.clone(), e.listas.invites.clone(), e.conexion, e.extras, e.dm_vaciar_para_mi, e.listas_cargadas)
+            (e.listas.teams.clone(), e.listas.threads.clone(), e.listas.invites.clone(), e.conexion, e.extras, e.dm_vaciar_para_mi, e.listas_cargadas, e.aspecto)
         };
         let teams: Vec<ChatTeam> = teams.into_iter().map(|t| self.con_foto(self.con_linea_de_equipo(t))).collect();
         let threads: Vec<ChatThread> = threads.into_iter().map(|t| self.con_linea_de_hilo(t)).collect();
         let total: u32 = teams.iter().map(|t| t.unread).sum::<u32>() + threads.iter().map(|t| t.unread).sum::<u32>();
-        json!({"connection": conexion.como_str(), "teams": teams, "threads": threads, "invites": invites, "unreadTotal": total, "extras": extras, "dmClearForMe": dm, "listsLoaded": cargadas})
+        json!({"connection": conexion.como_str(), "teams": teams, "threads": threads, "invites": invites, "unreadTotal": total, "extras": extras, "dmClearForMe": dm, "listsLoaded": cargadas, "teamStyle": aspecto})
     }
 
     // ---------- no leídos ----------
@@ -1240,6 +1293,7 @@ impl Inner {
         this.comprobar_extras(&c, g);
         this.detectar_via(&c);
         this.detectar_limites_de_codigo(&c);
+        this.detectar_aspecto(&c);
         this.refrescar_listas(true);
         if !this.vigente(g) {
             return;
@@ -1367,6 +1421,7 @@ impl Inner {
                         self.comprobar_extras(&cl, g);
                         self.detectar_via(&cl);
                         self.detectar_limites_de_codigo(&cl);
+                        self.detectar_aspecto(&cl);
                     }
                     if self.vigente(g) {
                         self.refrescar_listas(true);
@@ -2161,6 +2216,22 @@ mod tests {
         let m = mundo(|_| panic!("no debería tocar la red"));
         assert_eq!(m.datos.crear_equipo(&json!({"name": "x", "photoBase64": "no es base64!"})), Err("La foto no es válida.".to_string()));
         assert!(m.datos.crear_equipo(&json!({"nombre": "x"})).is_err());
+    }
+
+    #[test]
+    fn color_y_emoji_se_guardan_solo_con_la_0010() {
+        let sin = mundo(|_| panic!("no debería llamar"));
+        for datos in [json!({"color": "#3b82f6"}), json!({"emoji": "🚀"})] {
+            assert_eq!(sin.datos.actualizar_equipo(&json!(EQ), &datos), Err(SIN_LA_0010.to_string()));
+        }
+        assert_eq!(sin.datos.crear_equipo(&json!({"name": "n", "emoji": "🚀"})), Err(SIN_LA_0010.to_string()));
+        let m = mundo(|p| if p.metodo == "PATCH" { json_resp(200, json!([])) } else { ok_vacio() });
+        bloquear(&m.datos.interno().estado).aspecto = true;
+        assert_eq!(m.datos.actualizar_equipo(&json!(EQ), &json!({"color": "#3B82F6", "emoji": null})), Err("No podés editar este equipo.".to_string()));
+        let enviado = m.http.pedidos.lock().unwrap().iter().find(|p| p.metodo == "PATCH").and_then(|p| p.cuerpo.clone()).unwrap();
+        let enviado: Value = serde_json::from_slice(&enviado).unwrap();
+        assert_eq!(enviado, json!({"color": "#3b82f6", "emoji": null}));
+        assert_eq!(m.datos.parte()["teamStyle"], true);
     }
 
     #[test]

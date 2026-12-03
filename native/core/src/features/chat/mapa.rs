@@ -1,13 +1,15 @@
 //! Chat (datos): mapeo PURO de filas de Supabase a los tipos del chat y validación de los argumentos que llegan por IPC.
 //! Equivale a chat-map.ts. Nunca loguea nada: lo que devuelve sí puede llevar contenido de mensajes.
 use super::fecha::parsear_ms;
-use super::texto::{aviso_de_fila, retencion_de};
+use super::texto::{aviso_de_fila, desfigura, retencion_de};
 use super::tipos::*;
 use super::{cortar_utf16, trim_js, Res};
 use serde_json::{Map, Value};
 use std::cmp::Ordering;
 use std::collections::HashMap;
+use crate::settings_model::ACCOUNT_PALETTE;
 use unicode_normalization::UnicodeNormalization;
+use unicode_segmentation::UnicodeSegmentation;
 
 pub const EX_MEMBER_LOGIN: &str = "ex-miembro";
 pub const DEFAULT_PAGE: u32 = 50;
@@ -174,6 +176,9 @@ pub struct CamposEquipo {
     pub description: Option<String>,
     /// `None` = no tocar; `Some(None)` = quitar la foto; `Some(Some(_))` = base64 sin prefijo.
     pub photo_base64: Option<Option<String>>,
+    /// Mismo criterio que la foto: `Some(None)` = quitar.
+    pub color: Option<Option<String>>,
+    pub emoji: Option<Option<String>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -182,11 +187,30 @@ pub enum ModoEquipo {
     Editar,
 }
 
+/// Uno de los colores de la paleta, en minúsculas. El servidor acepta cualquier hex: acá no.
+pub fn color_de_equipo(s: &str) -> Option<String> {
+    let hex = s.to_ascii_lowercase();
+    ACCOUNT_PALETTE.iter().any(|(p, _)| *p == hex).then_some(hex)
+}
+
+/// Un solo grafema de hasta 8 bytes, sin controles, espacios ni marcas invisibles o de dirección.
+pub fn es_emoji_de_equipo(s: &str) -> bool {
+    s.len() <= 8 && s.graphemes(true).count() == 1 && !s.chars().any(|c| c.is_control() || c.is_whitespace() || desfigura(c) || matches!(c, '\u{200c}' | '\u{200d}'))
+}
+
+fn campo_o_quitar(o: &Map<String, Value>, clave: &str, validar: impl Fn(&str) -> Option<String>, error: &str) -> Res<Option<Option<String>>> {
+    match o.get(clave) {
+        None => Ok(None),
+        Some(Value::Null) => Ok(Some(None)),
+        Some(v) => v.as_str().and_then(validar).map(|s| Some(Some(s))).ok_or_else(|| error.to_string()),
+    }
+}
+
 /// Valida el alta o la edición de un equipo. `Crear` exige nombre; `Editar` acepta un parche. No deja pasar claves desconocidas.
 pub fn parsear_campos_equipo(raw: &Value, modo: ModoEquipo) -> Res<CamposEquipo> {
     let Some(o) = raw.as_object() else { return Err("Datos del equipo inválidos.".into()) };
     for k in o.keys() {
-        if !matches!(k.as_str(), "name" | "description" | "photoBase64") {
+        if !matches!(k.as_str(), "name" | "description" | "photoBase64" | "color" | "emoji") {
             return Err(format!("Campo no válido en el equipo: «{k}»."));
         }
     }
@@ -217,6 +241,11 @@ pub fn parsear_campos_equipo(raw: &Value, modo: ModoEquipo) -> Res<CamposEquipo>
             Value::String(s) => Some(s.clone()),
             _ => return Err("La foto tiene que venir en base64.".into()),
         });
+    }
+    out.color = campo_o_quitar(o, "color", color_de_equipo, "Ese color no está en la paleta.")?;
+    out.emoji = campo_o_quitar(o, "emoji", |e| es_emoji_de_equipo(e).then(|| e.to_string()), "Elegí un solo emoji.")?;
+    if matches!(out.photo_base64, Some(Some(_))) && (matches!(out.color, Some(Some(_))) || matches!(out.emoji, Some(Some(_)))) {
+        return Err("El equipo lleva foto o color y emoji, no las dos cosas.".into());
     }
     Ok(out)
 }
@@ -395,6 +424,8 @@ pub fn equipo_de_fila(row: &Value, info: &InfoEquipo) -> Option<ChatTeam> {
         name: name.into(),
         description: texto(row.get("description")).into(),
         photo: None,
+        color: row.get("color").and_then(Value::as_str).and_then(color_de_equipo),
+        emoji: row.get("emoji").and_then(Value::as_str).filter(|e| es_emoji_de_equipo(e)).map(String::from),
         role: info.role,
         invite_code: None,
         invite_expires_at: None,
@@ -726,7 +757,7 @@ mod tests {
     #[test]
     fn campos_de_equipo() {
         let c = parsear_campos_equipo(&json!({"name": " Equipo ", "photoBase64": null}), ModoEquipo::Crear).unwrap();
-        assert_eq!(c, CamposEquipo { name: Some("Equipo".into()), description: Some(String::new()), photo_base64: Some(None) });
+        assert_eq!(c, CamposEquipo { name: Some("Equipo".into()), description: Some(String::new()), photo_base64: Some(None), color: None, emoji: None });
         assert_eq!(parsear_campos_equipo(&json!({"description": "x"}), ModoEquipo::Editar).unwrap().name, None);
         assert!(parsear_campos_equipo(&json!({}), ModoEquipo::Crear).is_err());
         assert!(parsear_campos_equipo(&json!({"name": "a", "rol": 1}), ModoEquipo::Crear).unwrap_err().contains("«rol»"));
@@ -774,5 +805,27 @@ mod tests {
     #[test]
     fn mas_viejo_primero_invierte() {
         assert_eq!(mas_viejo_primero(&[3, 2, 1]), vec![1, 2, 3]);
+    }
+
+    #[test]
+    fn el_color_sale_de_la_paleta_y_el_emoji_es_un_solo_grafema_corto() {
+        for ok in ["🚀", "🛠️", "☕", "👍🏽", "🇦🇷", "1️⃣", "a"] {
+            assert!(es_emoji_de_equipo(ok), "{ok}");
+        }
+        for mal in ["", " ", "\n", "ab", "🚀🚀", "\u{202e}", "\u{200b}", "\u{200d}", "👨‍👩‍👧", "🚀\u{202e}"] {
+            assert!(!es_emoji_de_equipo(mal), "{mal:?}");
+        }
+        assert_eq!(color_de_equipo("#3B82F6").as_deref(), Some("#3b82f6"));
+        assert_eq!(color_de_equipo("#000000"), None);
+        let p = |v: Value| parsear_campos_equipo(&v, ModoEquipo::Editar);
+        let f = p(serde_json::json!({"color": null, "emoji": "🚀"})).unwrap();
+        assert_eq!((f.color, f.emoji), (Some(None), Some(Some("🚀".to_string()))));
+        assert!(p(serde_json::json!({"color": 5})).is_err());
+        assert!(p(serde_json::json!({"emoji": "ab"})).is_err());
+        assert!(p(serde_json::json!({"photoBase64": "x", "emoji": "🚀"})).is_err());
+        assert!(p(serde_json::json!({"photoBase64": "x", "emoji": null, "color": null})).is_ok());
+        let fila = serde_json::json!({"id": "i", "name": "n", "color": "#000000", "emoji": "\u{202e}"});
+        let t = equipo_de_fila(&fila, &InfoEquipo::nueva(ChatRole::Member, 1, 0)).unwrap();
+        assert_eq!((t.color, t.emoji), (None, None));
     }
 }

@@ -103,6 +103,11 @@ pub struct ChatTeam {
     pub description: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub photo: Option<String>,
+    /// Solo con la 0010.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub emoji: Option<String>,
     pub role: ChatRole,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub invite_code: Option<String>,

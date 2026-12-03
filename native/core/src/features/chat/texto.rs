@@ -27,7 +27,7 @@ fn s16(u: &[u16]) -> String {
 const LARGO_ULTIMA_LINEA: usize = 120;
 
 /// Controles y marcas de dirección: en una sola línea con «Autor: texto» dejarían disfrazar quién dijo qué.
-fn desfigura(c: char) -> bool {
+pub(crate) fn desfigura(c: char) -> bool {
     (c.is_control() && !c.is_whitespace()) || matches!(c, '\u{61c}' | '\u{200b}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}')
 }
 

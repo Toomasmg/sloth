@@ -114,6 +114,9 @@ export interface ChatTeam {
   description: string
   /** data:image/webp;base64,... ya descargada por main (el bucket es privado). */
   photo?: string
+  /** Uno de ACCOUNT_PALETTE. Solo con la 0010. */
+  color?: string
+  emoji?: string
   role: ChatRole
   /** Solo para owner/admin. */
   inviteCode?: string
@@ -221,6 +224,9 @@ export interface ChatTeamInput {
   description: string
   /** base64 SIN prefijo data:, de una imagen ya recortada a CHAT_LIMITS.photoSide (webp preferido). null = quitar. */
   photoBase64?: string | null
+  /** Excluyentes con la foto. null = quitar. */
+  color?: string | null
+  emoji?: string | null
 }
 
 export type ChatAuth =
@@ -243,6 +249,8 @@ export interface ChatSnapshot {
   extras: boolean
   /** El servidor tiene la 0008: vaciar un DM lo oculta solo para quien vacía. Sin ella se borra para los dos. */
   dmClearForMe: boolean
+  /** El servidor tiene la 0010: color y emoji del equipo. */
+  teamStyle: boolean
   /** Ya llegaron las listas del servidor al menos una vez en esta sesión (hasta entonces vienen vacías). */
   listsLoaded: boolean
 }

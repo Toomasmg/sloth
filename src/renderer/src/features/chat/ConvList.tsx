@@ -183,7 +183,7 @@ function ListBody({ snap, activeKey, ui }: { snap: ChatSnapshot; activeKey: stri
                   aria-current={activeKey === `team:${t.id}` ? 'true' : undefined}
                   onClick={() => openChat({ kind: 'team', id: t.id })}
                 >
-                  <Av src={t.photo} initial={t.name} size={36} />
+                  <Av src={t.photo} initial={t.name} color={t.color} emoji={t.emoji} size={36} />
                   <span className="f-chat-row-main">
                     <strong>{t.name}</strong>
                     {t.lastMessage ? (
