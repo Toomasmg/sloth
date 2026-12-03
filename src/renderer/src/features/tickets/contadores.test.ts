@@ -83,3 +83,8 @@ test('fechaVence: sin repetir «Vence» y marcando lo vencido', () => {
   assert.equal(fechaVence('2026-11-28', AHORA), '28/11 (vencido)')
   assert.equal(fechaVence('2026-12-20', AHORA), '20/12')
 })
+
+test('columnasDe no pierde un ticket con una categoría que no se reconoce', () => {
+  const raros = [{ clave: 'x', nombre: 'Otro', categoria: 'curso' }] as unknown as Estado[]
+  assert.deepEqual(columnasDe([t('A-1', 'x')], raros)[0]!.tickets.map((x) => x.id), ['A-1'])
+})
