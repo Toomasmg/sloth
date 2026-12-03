@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { PrRow } from '../../../../shared/prs'
-import { loginParaReview, misPrs } from './review'
+import { loginAjeno, misPrs } from './review'
 
 const pr = (o: Partial<PrRow>): PrRow => ({ number: 1, title: 't', mine: true, isDraft: false, ...o }) as PrRow
 
@@ -19,11 +19,11 @@ test('misPrs deja solo mis PRs que no son borrador, con su repo', () => {
   assert.deepEqual(misPrs(null), [])
 })
 
-test('loginParaReview toma el primer login válido que no soy yo', () => {
-  assert.equal(loginParaReview(['ana'], 'yo'), 'ana')
-  assert.equal(loginParaReview(['YO', 'ana'], 'yo'), 'ana')
-  assert.equal(loginParaReview(['-x', 'a b', 'ana;rm', 'beto'], null), 'beto')
-  assert.equal(loginParaReview(['yo'], 'yo'), null)
-  assert.equal(loginParaReview([], 'yo'), null)
-  assert.equal(loginParaReview(['--add-reviewer'], null), null)
+test('loginAjeno toma el primer login válido que no soy yo', () => {
+  assert.equal(loginAjeno(['ana'], 'yo'), 'ana')
+  assert.equal(loginAjeno(['YO', 'ana'], 'yo'), 'ana')
+  assert.equal(loginAjeno(['-x', 'a b', 'ana;rm', 'beto'], null), 'beto')
+  assert.equal(loginAjeno(['yo'], 'yo'), null)
+  assert.equal(loginAjeno([], 'yo'), null)
+  assert.equal(loginAjeno(['--add-reviewer'], null), null)
 })
