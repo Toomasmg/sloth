@@ -24,6 +24,8 @@ export interface SessionRow {
   tools: number
   files: FileTouch[]
   status: 'ok' | 'int'
+  /** Entrada, salida y escritura de caché; falta si el transcript no trae el dato. */
+  tokens?: number
 }
 
 export type DetailItem =
@@ -39,6 +41,8 @@ export interface ListReply {
   sessions: SessionRow[]
   pinned: string[]
   hidden: string[]
+  /** Se llegó al tope de conversaciones leídas: hay más viejas que no se listan. */
+  truncado?: boolean
 }
 
 export interface PrefsReply {

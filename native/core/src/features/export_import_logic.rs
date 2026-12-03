@@ -33,6 +33,9 @@ pub struct ExportedAccount {
     /// Plan escrito a mano («Pro», «Max»…). Es una etiqueta: nunca sale de credenciales.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub plan: Option<String>,
+    /// Etiqueta propia TRABAJO/PERSONAL; sin ella el archivo queda idéntico al de antes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub categoria: Option<String>,
     /// Solo si no es claude: los archivos exportados con Claude quedan idénticos.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub proveedor: Option<String>,
@@ -217,10 +220,10 @@ pub fn share_setup_al_importar(archivo: bool, cuenta: &Value) -> bool {
     archivo && capacidades_de(cuenta).is_none_or(|c| c.setup_compartido)
 }
 
-pub fn cuenta_exportada(a: &Value, plan: Option<&str>) -> ExportedAccount {
+pub fn cuenta_exportada(a: &Value, plan: Option<&str>, categoria: Option<&str>) -> ExportedAccount {
     let label = a.get("label").and_then(Value::as_str).unwrap_or_default().to_string();
     let proveedor = a.get("proveedor").and_then(Value::as_str).filter(|p| *p != PROVEEDOR_DEFECTO.como_texto() && proveedor_id_valido(p)).map(String::from);
-    ExportedAccount { label, share_setup: a.get("shareSetup") != Some(&Value::Bool(false)), plan: plan.filter(|p| !p.is_empty()).map(String::from), proveedor }
+    ExportedAccount { label, share_setup: a.get("shareSetup") != Some(&Value::Bool(false)), plan: plan.filter(|p| !p.is_empty()).map(String::from), categoria: categoria.filter(|c| matches!(*c, "TRABAJO" | "PERSONAL")).map(String::from), proveedor }
 }
 
 // ---------- Exportar ----------
@@ -382,6 +385,11 @@ fn req(o: &Map<String, Value>, key: &str, donde: &str, max: usize) -> Result<Str
 
 fn bool_campo(o: &Map<String, Value>, key: &str, def: bool) -> bool {
     o.get(key).and_then(Value::as_bool).unwrap_or(def)
+}
+
+/// Categoría de cuenta del archivo: solo TRABAJO o PERSONAL; cualquier otra cosa se descarta.
+pub fn categoria_de(v: Option<&Value>) -> Option<String> {
+    v?.as_str().filter(|c| matches!(*c, "TRABAJO" | "PERSONAL")).map(String::from)
 }
 
 /// Plan de cuenta del archivo: texto corto y sin controles; si no es válido, se ignora.
@@ -585,7 +593,7 @@ pub fn parse_import(text: &str) -> Result<ParsedImport, String> {
             continue;
         }
         let proveedor = texto(a, "proveedor").filter(|p| *p != PROVEEDOR_DEFECTO.como_texto() && proveedor_id_valido(p)).map(String::from);
-        cuentas.push(ExportedAccount { label, share_setup: bool_campo(a, "shareSetup", true), plan: plan_de(a.get("plan")), proveedor });
+        cuentas.push(ExportedAccount { label, share_setup: bool_campo(a, "shareSetup", true), plan: plan_de(a.get("plan")), categoria: categoria_de(a.get("categoria")), proveedor });
     }
 
     let mut espacios: Vec<ParsedSpace> = Vec::new();

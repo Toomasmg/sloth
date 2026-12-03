@@ -93,9 +93,9 @@ fn aplicar_cambio_no_muta_el_original_ni_aplica_nada_a_medias() {
 
 #[test]
 fn aplicar_cambio_valida_enteros_en_rango() {
-    assert_eq!(ok(json!({ "uiFontSize": 12 }))["uiFontSize"], json!(12));
-    assert_eq!(ok(json!({ "uiFontSize": 16 }))["uiFontSize"], json!(16));
-    for x in [json!(11), json!(17), json!(13.5), json!("13"), json!(null)] {
+    assert_eq!(ok(json!({ "uiFontSize": 10 }))["uiFontSize"], json!(10));
+    assert_eq!(ok(json!({ "uiFontSize": 20 }))["uiFontSize"], json!(20));
+    for x in [json!(9), json!(21), json!(13.5), json!("13"), json!(null)] {
         assert!(ap(&d(), json!({ "uiFontSize": x })).is_err());
     }
     assert!(ap(&d(), json!({ "terminal": { "fontSize": 10 } })).is_err());
@@ -105,6 +105,12 @@ fn aplicar_cambio_valida_enteros_en_rango() {
 
 #[test]
 fn aplicar_cambio_valida_listas_cerradas_y_booleanos() {
+    assert_eq!(d()["relevoCupo"], json!(true));
+    assert_eq!(ok(json!({ "relevoCupo": false }))["relevoCupo"], json!(false));
+    assert!(ap(&d(), json!({ "relevoCupo": "no" })).is_err());
+    assert_eq!(normalizar(&json!({ "theme": "claro" }))["relevoCupo"], json!(true));
+    let apagado = ok(json!({ "relevoCupo": false }));
+    assert_eq!(restaurar_seccion(&apagado, &json!("cuentas")).unwrap()["relevoCupo"], json!(true));
     for p in [json!({ "theme": "rojo" }), json!({ "editor": 3 }), json!({ "sounds": "si" }), json!({ "updateChannel": "nightly" }), json!({ "sleepAfterMin": 20 })] {
         assert!(ap(&d(), p).is_err());
     }
@@ -165,6 +171,28 @@ fn planes_recortados_vacio_o_null_los_quita_largo_y_control_rechazados() {
     for x in [json!("x".repeat(MAX_PLAN + 1)), json!("a\nb"), json!(3)] {
         assert!(ap(&d(), json!({ "accountPlans": { "a1": x } })).is_err());
     }
+}
+
+#[test]
+fn categoria_trabajo_o_personal_vacio_o_null_la_quita_otra_cosa_se_rechaza() {
+    assert_eq!(ok(json!({ "accountCategorias": { "a1": "TRABAJO" } }))["accountCategorias"]["a1"], json!("TRABAJO"));
+    let con = ok(json!({ "accountCategorias": { "a1": "PERSONAL" } }));
+    assert_eq!(ap(&con, json!({ "accountCategorias": { "a1": null } })).unwrap()["accountCategorias"], json!({}));
+    assert_eq!(ap(&con, json!({ "accountCategorias": { "a1": "" } })).unwrap()["accountCategorias"], json!({}));
+    for x in [json!("trabajo"), json!("OTRA"), json!(3), json!({})] {
+        assert!(ap(&d(), json!({ "accountCategorias": { "a1": x } })).unwrap_err().contains("TRABAJO o PERSONAL"));
+    }
+    assert!(ap(&d(), json!({ "accountCategorias": { "a b": "TRABAJO" } })).is_err());
+    let nunca: &dyn Fn(&str) -> bool = &|_| false;
+    assert!(aplicar_cambio(&d(), &json!({ "accountCategorias": { "a1": "TRABAJO" } }), Some(nunca)).unwrap_err().contains("no existe"));
+}
+
+#[test]
+fn un_archivo_viejo_sin_categorias_carga_con_el_mapa_vacio_y_las_invalidas_se_descartan() {
+    assert_eq!(normalizar(&json!({ "theme": "claro" }))["accountCategorias"], json!({}));
+    assert_eq!(normalizar(&json!({ "accountCategorias": { "a": "TRABAJO", "b": "x", "c": 4 } }))["accountCategorias"], json!({ "a": "TRABAJO" }));
+    let s = ok(json!({ "accountCategorias": { "a1": "TRABAJO" } }));
+    assert_eq!(restaurar_seccion(&s, &json!("cuentas")).unwrap()["accountCategorias"], json!({}));
 }
 
 #[test]
@@ -340,7 +368,7 @@ fn el_orden_de_las_claves_es_el_del_archivo_de_siempre() {
     let claves: Vec<String> = d().keys().cloned().collect();
     assert_eq!(claves[..5], ["theme", "density", "uiFontSize", "accent", "terminal"]);
     let t: Vec<String> = d()["terminal"].as_object().unwrap().keys().cloned().collect();
-    assert_eq!(t, ["fontSize", "fontFamily", "fuentePropia", "lineHeight", "cursorStyle", "cursorBlink", "shell", "scrollback", "dictadoPreciso"]);
+    assert_eq!(t, ["fontSize", "fontFamily", "fuentePropia", "lineHeight", "cursorStyle", "cursorBlink", "shell", "scrollback", "dictadoPreciso", "palette", "copyOnSelect"]);
     assert_eq!(serde_json::to_string(&v(&ok(json!({ "theme": "claro" })))).unwrap().find("\"theme\":\"claro\""), Some(1));
 }
 
@@ -352,4 +380,201 @@ fn dictado_preciso_apagado_por_defecto_se_prende_con_un_parche_y_sobrevive_a_nor
     assert_eq!(normalizar(&v(&s))["terminal"]["dictadoPreciso"], json!(true));
     assert_eq!(normalizar(&json!({ "terminal": { "fontSize": 14 } }))["terminal"]["dictadoPreciso"], json!(false));
     assert!(ap(&d(), json!({ "terminal": { "dictadoPreciso": "sí" } })).is_err());
+}
+
+#[test]
+fn ui_y_paleta_de_terminal_traen_sus_defectos() {
+    assert_eq!(
+        d()["ui"],
+        json!({ "reduceMotion": false, "workingAnim": true, "contrast": "normal", "intensity": "normal", "corners": "suaves", "uiFont": "inter", "listWidth": 336, "labels": true, "watermark": true, "chips": "texto", "branch": true })
+    );
+    assert_eq!(d()["terminal"]["palette"], json!("sloth"));
+    assert_eq!(d()["terminal"]["copyOnSelect"], json!(false));
+}
+
+#[test]
+fn aplicar_cambio_ui_fusiona_campo_por_campo() {
+    let s = ok(json!({ "ui": { "corners": "redondas" } }));
+    assert_eq!(s["ui"]["corners"], json!("redondas"));
+    let mut esperado = d()["ui"].clone();
+    esperado["corners"] = json!("redondas");
+    assert_eq!(s["ui"], esperado);
+    let t = ap(&s, json!({ "ui": { "listWidth": 440, "chips": "numeros", "reduceMotion": true } })).unwrap();
+    assert_eq!((t["ui"]["corners"].clone(), t["ui"]["listWidth"].clone(), t["ui"]["chips"].clone(), t["ui"]["reduceMotion"].clone()), (json!("redondas"), json!(440), json!("numeros"), json!(true)));
+}
+
+#[test]
+fn aplicar_cambio_rechaza_ui_y_terminal_nuevos_fuera_de_lista_o_de_rango() {
+    let original = d();
+    for p in [
+        json!({ "ui": { "contrast": "x" } }),
+        json!({ "ui": { "contrast": "suave" } }),
+        json!({ "ui": { "intensity": 1 } }),
+        json!({ "ui": { "uiFont": "Comic Sans" } }),
+        json!({ "ui": { "chips": true } }),
+        json!({ "ui": { "listWidth": 279 } }),
+        json!({ "ui": { "listWidth": 441 } }),
+        json!({ "ui": { "listWidth": 300.5 } }),
+        json!({ "ui": { "listWidth": "300" } }),
+        json!({ "ui": { "labels": "sí" } }),
+        json!({ "ui": { "foo": 1 } }),
+        json!({ "ui": 1 }),
+        json!({ "ui": [] }),
+        json!({ "terminal": { "palette": "x" } }),
+        json!({ "terminal": { "copyOnSelect": "sí" } }),
+        json!({ "ui": { "corners": "redondas", "listWidth": 100 } }),
+    ] {
+        assert!(ap(&original, p.clone()).is_err(), "{p}");
+    }
+    assert!(falla(json!({ "ui": { "foo": 1 } })).contains("ui.foo"));
+    assert!(falla(json!({ "ui": { "listWidth": 100 } })).contains("280"));
+    assert_eq!(original, d());
+}
+
+#[test]
+fn el_acento_hielo_es_valido() {
+    assert_eq!(ok(json!({ "accent": "hielo" }))["accent"], json!("hielo"));
+    assert!(ACCENTS.contains(&"hielo"));
+    assert!(ap(&d(), json!({ "accent": "rosa" })).is_err());
+}
+
+#[test]
+fn terminal_acepta_paleta_y_copiar_al_seleccionar() {
+    let s = ok(json!({ "terminal": { "palette": "contraste", "copyOnSelect": true } }));
+    assert_eq!((s["terminal"]["palette"].clone(), s["terminal"]["copyOnSelect"].clone()), (json!("contraste"), json!(true)));
+    assert_eq!(s["terminal"]["fontSize"], d()["terminal"]["fontSize"]);
+}
+
+#[test]
+fn normalizar_un_archivo_viejo_sin_ui_completa_los_defectos_y_conserva_lo_valido() {
+    let viejo = json!({ "version": 1, "theme": "claro", "accent": "lila", "terminal": { "fontSize": 14, "shell": "Git Bash" }, "notify": { "done": false } });
+    let s = normalizar(&viejo);
+    assert_eq!(s["ui"], d()["ui"]);
+    assert_eq!(s["terminal"]["palette"], json!("sloth"));
+    assert_eq!(s["terminal"]["copyOnSelect"], json!(false));
+    assert_eq!((s["theme"].clone(), s["accent"].clone(), s["terminal"]["fontSize"].clone(), s["notify"]["done"].clone()), (json!("claro"), json!("lila"), json!(14), json!(false)));
+}
+
+#[test]
+fn normalizar_ui_descarta_solo_el_campo_invalido() {
+    let s = normalizar(&json!({ "ui": { "corners": "redondas", "contrast": "x", "listWidth": 9999, "branch": false, "futura": 1 }, "terminal": { "palette": "clasica", "copyOnSelect": 3 } }));
+    assert_eq!(s["ui"]["corners"], json!("redondas"));
+    assert_eq!(s["ui"]["contrast"], json!("normal"));
+    assert_eq!(s["ui"]["listWidth"], json!(336));
+    assert_eq!(s["ui"]["branch"], json!(false));
+    assert!(!s["ui"].as_object().unwrap().contains_key("futura"));
+    assert_eq!(s["terminal"]["palette"], json!("clasica"));
+    assert_eq!(s["terminal"]["copyOnSelect"], json!(false));
+}
+
+#[test]
+fn restaurar_apariencia_vuelve_ui_a_sus_defectos_y_terminal_restaura_la_paleta() {
+    let s = ok(json!({ "ui": { "corners": "redondas", "reduceMotion": true }, "terminal": { "palette": "clasica" }, "accent": "hielo" }));
+    let a = restaurar_seccion(&s, &json!("apariencia")).unwrap();
+    assert_eq!((a["ui"].clone(), a["accent"].clone()), (d()["ui"].clone(), json!("cielo")));
+    assert_eq!(a["terminal"]["palette"], json!("clasica"));
+    assert_eq!(restaurar_seccion(&s, &json!("terminal")).unwrap()["terminal"]["palette"], json!("sloth"));
+}
+
+#[test]
+fn los_avisos_nuevos_arrancan_con_volumen_100_y_noche_apagada() {
+    assert_eq!(d()["notify"]["volume"], json!(100));
+    assert_eq!(d()["noMolestarNoche"], json!(false));
+}
+
+#[test]
+fn el_volumen_acepta_de_0_a_100_enteros() {
+    for n in [0, 50, 100] {
+        assert_eq!(ok(json!({ "notify": { "volume": n } }))["notify"]["volume"], json!(n));
+    }
+    for x in [json!(-1), json!(101), json!(50.5), json!("70"), json!(null)] {
+        assert!(falla(json!({ "notify": { "volume": x } })).contains("volumen"));
+    }
+}
+
+#[test]
+fn el_volumen_se_fusiona_sin_pisar_los_otros_avisos() {
+    let s = ok(json!({ "notify": { "done": false, "perm": false } }));
+    let t = ap(&s, json!({ "notify": { "volume": 20 } })).unwrap();
+    assert_eq!(t["notify"]["volume"], json!(20));
+    assert_eq!(t["notify"]["done"], json!(false));
+    assert_eq!(t["notify"]["perm"], json!(false));
+}
+
+#[test]
+fn no_molestar_de_noche_es_booleano_estricto() {
+    assert_eq!(ok(json!({ "noMolestarNoche": true }))["noMolestarNoche"], json!(true));
+    for x in [json!("true"), json!(1), json!(null)] {
+        assert!(falla(json!({ "noMolestarNoche": x })).contains("No molestar de noche"));
+    }
+}
+
+#[test]
+fn un_archivo_viejo_sin_las_claves_de_avisos_normaliza_a_los_defectos() {
+    let s = normalizar(&json!({ "version": 1, "sounds": true, "notify": { "done": false, "perm": true, "team": true, "soundIn": true, "soundOut": true } }));
+    assert_eq!(s["notify"]["volume"], json!(100), "quien ya usaba Sloth no baja de volumen sin tocar nada");
+    assert_eq!(s["notify"]["done"], json!(false));
+    assert_eq!(s["noMolestarNoche"], json!(false));
+    let con = normalizar(&json!({ "noMolestarNoche": true, "notify": { "volume": 30 } }));
+    assert_eq!((con["noMolestarNoche"].clone(), con["notify"]["volume"].clone()), (json!(true), json!(30)));
+    assert_eq!(normalizar(&json!({ "notify": { "volume": 500 } }))["notify"]["volume"], json!(100));
+}
+
+#[test]
+fn restaurar_notificaciones_vuelve_el_volumen_y_la_noche() {
+    let s = ok(json!({ "noMolestarNoche": true, "notify": { "volume": 5 } }));
+    let r = restaurar_seccion(&s, &json!("notif")).unwrap();
+    assert_eq!(r, d());
+}
+
+#[test]
+fn el_silencio_nocturno_cruza_la_medianoche() {
+    let hm = |h: u32, m: u32| h * 60 + m;
+    assert!(!en_silencio_nocturno(hm(21, 59)));
+    assert!(en_silencio_nocturno(hm(22, 0)));
+    assert!(en_silencio_nocturno(hm(23, 59)));
+    assert!(en_silencio_nocturno(0));
+    assert!(en_silencio_nocturno(hm(7, 59)));
+    assert!(!en_silencio_nocturno(hm(8, 0)));
+    assert!(!en_silencio_nocturno(hm(12, 0)));
+}
+
+#[test]
+fn avisos_silenciados_suma_la_noche_a_no_molestar_sin_aflojarlo() {
+    let noche = ok(json!({ "noMolestarNoche": true }));
+    assert!(avisos_silenciados(&noche, 23 * 60));
+    assert!(!avisos_silenciados(&noche, 12 * 60));
+    assert!(avisos_silenciados(&ok(json!({ "noMolestar": true })), 12 * 60));
+    assert!(!avisos_silenciados(&d(), 23 * 60));
+    assert!(!avisos_silenciados(&Objeto::new(), 23 * 60));
+}
+
+#[test]
+fn instalar_al_cerrar_arranca_apagado() {
+    assert_eq!(d()["installOnQuit"], json!(false));
+}
+
+#[test]
+fn instalar_al_cerrar_es_booleano_estricto() {
+    for b in [true, false] {
+        assert_eq!(ok(json!({ "installOnQuit": b }))["installOnQuit"], json!(b));
+    }
+    for x in [json!("sí"), json!(1), json!(0), json!("true"), json!(null)] {
+        assert!(falla(json!({ "installOnQuit": x })).contains("Instalar al cerrar"));
+    }
+}
+
+#[test]
+fn un_archivo_v1_sin_instalar_al_cerrar_normaliza_a_apagado() {
+    let s = normalizar(&json!({ "version": 1, "updateChannel": "beta", "futura": 7 }));
+    assert_eq!((s["installOnQuit"].clone(), s["updateChannel"].clone()), (json!(false), json!("beta")));
+    assert_eq!(normalizar(&json!({ "installOnQuit": true }))["installOnQuit"], json!(true));
+    assert_eq!(normalizar(&json!({ "installOnQuit": "sí" }))["installOnQuit"], json!(false));
+}
+
+#[test]
+fn restaurar_actualizaciones_apaga_instalar_al_cerrar() {
+    let s = ok(json!({ "installOnQuit": true, "updateChannel": "beta", "theme": "claro" }));
+    let r = restaurar_seccion(&s, &json!("updates")).unwrap();
+    assert_eq!((r["installOnQuit"].clone(), r["updateChannel"].clone(), r["theme"].clone()), (json!(false), json!("estable"), json!("claro")));
 }

@@ -195,6 +195,10 @@ fn ajustar_a_pantalla(app: &tauri::AppHandle) {
 fn crear_ventana(app: &tauri::App) -> tauri::Result<()> {
     let Some(cfg) = app.config().app.windows.first().cloned() else { return Ok(()) };
     let mut b = tauri::WebviewWindowBuilder::from_config(app.handle(), &cfg)?;
+    // Los e2e miden en px CSS al tamaño del board (sin el 80 % de la app instalada): ver `ESCALA_DISENO` en el puente.
+    if e2e::activas() {
+        b = b.initialization_script("window.__SLOTH_E2E__ = true");
+    }
     if let Some(extra) = e2e::args_de_webview() {
         b = b.additional_browser_args(&format!("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required {extra}"));
     }

@@ -1,11 +1,13 @@
 import type { SessionInfo, SessionRow } from './types'
 import { matchesAll, wordsOf } from '../help/text'
+import { fmtTok } from '../../format'
 
-export type Range = 'hoy' | '7' | '30'
+export type Range = 'hoy' | '7' | '30' | 'todo'
 export const RANGES: { id: Range; name: string; maxDay: number }[] = [
   { id: 'hoy', name: 'Hoy', maxDay: 0 },
   { id: '7', name: '7 días', maxDay: 6 },
-  { id: '30', name: '30 días', maxDay: 29 }
+  { id: '30', name: '30 días', maxDay: 29 },
+  { id: 'todo', name: 'Todo', maxDay: Infinity }
 ]
 
 const DAY_MS = 86_400_000
@@ -22,7 +24,12 @@ export function dayLabel(ms: number, now = Date.now()): string {
   const i = dayIndex(ms, now)
   if (i === 0) return 'Hoy'
   if (i === 1) return 'Ayer'
-  const s = new Date(ms).toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })
+  const s = new Date(ms).toLocaleDateString('es-AR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: new Date(ms).getFullYear() === new Date(now).getFullYear() ? undefined : 'numeric'
+  })
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
@@ -140,29 +147,42 @@ export const STATUS_LABEL = { perm: 'Esperando permiso', ok: 'Terminada', int: '
 
 export interface Resumen {
   sesiones: number
-  usoTotal: string
+  tiempo: string
   completadas: number
   fijadas: number
+  usoTotal: string
 }
 
-/** Main todavía no manda tokens ni costo por sesión: el uso queda en «—» hasta que exista el dato. */
-const SIN_USO = '—'
+const SIN_DATO = '—'
+
+const usoDe = (rows: readonly Pick<SessionRow, 'tokens'>[]): string => {
+  const conDato = rows.flatMap((r) => (r.tokens === undefined ? [] : [r.tokens]))
+  return conDato.length ? fmtTok(conDato.reduce((a, n) => a + n, 0)) : SIN_DATO
+}
+
+/** Suma de lo que duró cada sesión (de su primer a su último mensaje); «—» si no hay ninguna. */
+export function tiempoConClaude(rows: readonly Pick<SessionRow, 'start' | 'end'>[]): string {
+  const min = rows.reduce((a, r) => a + Math.max(0, Math.round((r.end - r.start) / 60_000)), 0)
+  if (min <= 0) return SIN_DATO
+  return min >= 60 ? (min % 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${Math.floor(min / 60)} h`) : `${min} min`
+}
 
 export function resumenDe(rows: SessionRow[], pinned: Set<string>, livePerm: Set<string>): Resumen {
   return {
     sesiones: rows.length,
-    usoTotal: SIN_USO,
+    tiempo: tiempoConClaude(rows),
     completadas: rows.filter((r) => statusOf(r, livePerm) === 'ok').length,
-    fijadas: rows.filter((r) => pinned.has(rowKey(r))).length
+    fijadas: rows.filter((r) => pinned.has(rowKey(r))).length,
+    usoTotal: usoDe(rows)
   }
 }
 
-export function tilesDe(info: Pick<SessionInfo, 'files'>, row: Pick<SessionRow, 'start' | 'end' | 'branch'>): { rotulo: string; valor: string }[] {
+export function tilesDe(info: Pick<SessionInfo, 'files'>, row: Pick<SessionRow, 'start' | 'end' | 'branch' | 'tokens'>): { rotulo: string; valor: string }[] {
   const add = info.files.reduce((a, f) => a + f.add, 0)
   const del = info.files.reduce((a, f) => a + f.del, 0)
   return [
     { rotulo: 'Duración', valor: durLabel(row.start, row.end) },
-    { rotulo: 'Uso', valor: SIN_USO },
+    { rotulo: 'Uso', valor: usoDe([row]) },
     { rotulo: 'Cambios', valor: `+${add} −${del}` },
     { rotulo: 'Rama', valor: row.branch || '—' }
   ]

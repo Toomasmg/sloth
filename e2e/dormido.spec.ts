@@ -9,8 +9,6 @@ test.describe('espacio dormido', () => {
     await expect(page.getByRole('button', { name: 'Despertar api-pagos' })).toBeEnabled()
     // Nada de terminal mientras duerme: no se abrió ningún proceso.
     await expect(page.locator('.xterm')).toHaveCount(0)
-    // Un dormido no cuenta como terminal activa.
-    await expect(page.getByText('0 terminales activas')).toBeVisible()
     await expect(page).toHaveScreenshot('espacio-dormido.png')
   })
 

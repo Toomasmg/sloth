@@ -4,15 +4,17 @@ import { useUi } from '../../host'
 import { MoreIcon } from '../../../icons/SlothIcons'
 import { CupoMedidor } from '../../../CupoMedidor'
 import { useCupos } from '../../../use-cupos'
+import { cuentasPorEnlazar } from '../../../../../shared/enlazar-setup'
 import { topeDePlan } from '../../../../../shared/cupo'
-import { fmtTok, totalTok, usageTitle } from '../../../format'
+import { cleanError, fmtTok, totalTok, usageTitle } from '../../../format'
 import { loginPaneId, type Account, type AgenteDisponible } from '../../../../../shared/types'
 import { capacidadesDe, motivoSinCapacidad, nombreProveedor, proveedorIdDe } from '../../../../../shared/proveedores'
 import { TITULO_LIMITES, filasLimites, formularioCuenta, textoSinLimites } from '../agente-form'
 import type { LecturaLimitesCodex } from '../../../../../shared/celular'
 import { resolveAccountColor, updateSettings, useSettings } from '../store'
-import { ACCOUNT_PALETTE, PLAN_SUGGESTIONS } from '../../../../../shared/settings-model'
-import { Group, useSave, SectionHint } from '../ui'
+import { ACCOUNT_PALETTE, PLAN_SUGGESTIONS, type CategoriaCuenta } from '../../../../../shared/settings-model'
+import { Group, Row, Seg, ToggleRow, useSave, SectionHint } from '../ui'
+import { PREAJUSTES, preajusteDe, topeDePreajuste, type PreajusteActual } from '../cupo-preajuste'
 import { Button, IconButton, Input, Select, Tag } from '../../../ui'
 /* ---------- Cuentas ---------- */
 
@@ -54,6 +56,28 @@ export function AccountsSection({ onClose, adding, setAdding }: { onClose(): voi
       await api.setAvisoDeTurno(acc.id, acc.avisoDeTurno !== true)
       await ui.reload()
     })
+  }
+
+  const [enlazando, setEnlazando] = useState(false)
+  const [avisoEnlace, setAvisoEnlace] = useState('')
+  const { pendientes, enlazables } = cuentasPorEnlazar(ui.accounts)
+  const enlazadas = enlazables > 0 && pendientes.length === 0
+
+  /** «Enlazar con ~/.claude» en todas las cuentas que lo permiten, de a una; los errores se juntan por cuenta. */
+  const enlazarTodas = async (): Promise<void> => {
+    setEnlazando(true)
+    setAvisoEnlace('')
+    const fallas: string[] = []
+    for (const a of pendientes) {
+      try {
+        await api.setShareSetup(a.id, true)
+      } catch (e) {
+        fallas.push(`No se pudo en ${a.label}: ${cleanError(e)}`)
+      }
+    }
+    await ui.reload()
+    setAvisoEnlace(fallas.join(' '))
+    setEnlazando(false)
   }
 
   const conLectura = ui.accounts.filter((a) => capacidadesDe(a)?.limitesExperimental === true && a.limitesExperimentales === true).map((a) => a.id)
@@ -239,6 +263,12 @@ export function AccountsSection({ onClose, adding, setAdding }: { onClose(): voi
                   {u && cupos[a.id] && (
                     <>
                       <CupoMedidor cupo={cupos[a.id]} ahora={ahora} className="f-set-cupo" />
+                      <TopePreajuste
+                        label={a.label}
+                        value={p.settings.accountCupos[a.id]}
+                        topePlan={topeDePlan(p.settings.accountPlans[a.id])}
+                        onPick={(tope) => save({ accountCupos: { [a.id]: tope } })}
+                      />
                       <TopeField
                         key={`${a.id}-${p.settings.accountCupos[a.id] ?? ''}`}
                         label={a.label}
@@ -263,6 +293,11 @@ export function AccountsSection({ onClose, adding, setAdding }: { onClose(): voi
                 {conUso && (
                   <PlanField key={`${a.id}-${p.settings.accountPlans[a.id] ?? ''}`} label={a.label} value={p.settings.accountPlans[a.id] ?? ''} onCommit={(plan) => save({ accountPlans: { [a.id]: plan || null } })} />
                 )}
+                <CategoriaField
+                  label={a.label}
+                  value={p.settings.accountCategorias[a.id]}
+                  onChange={(cat) => save({ accountCategorias: { [a.id]: cat } })}
+                />
                 <span className={`f-set-state ${logged ? 'ok' : 'warn'}`}>
                   <span className="f-set-dot" aria-hidden="true" />
                   {logged ? 'Sesión iniciada' : 'Hay que iniciar sesión'}
@@ -357,8 +392,44 @@ export function AccountsSection({ onClose, adding, setAdding }: { onClose(): voi
           )
         })}
       </Group>
+      <Group id="g-cuentas-opciones" title="Opciones de las cuentas">
+        <ToggleRow
+          title="Pasar la sesión a otra cuenta cuando se acaba el cupo"
+          hint="Siempre te pregunta antes de pasarla."
+          checked={p.settings.relevoCupo}
+          onChange={(relevoCupo) => save({ relevoCupo })}
+        />
+        <Row title="Enlazar con ~/.claude" hint={enlazadas ? 'Todas las cuentas ya usan tu setup de ~/.claude.' : 'Skills, agents, hooks, plugins, settings y MCP de ~/.claude en todas las cuentas.'}>
+          {enlazadas ? (
+            <Tag>Enlazado</Tag>
+          ) : (
+            <Button size="sm" loading={enlazando} onClick={() => void enlazarTodas()}>
+              Enlazar ahora
+            </Button>
+          )}
+        </Row>
+        {avisoEnlace && (
+          <p role="alert" className="f-set-hint">
+            {avisoEnlace}
+          </p>
+        )}
+      </Group>
       <SectionHint>Sloth nunca lee tus contraseñas ni tus tokens. Para pasar un espacio a otra cuenta usá «Mover a otra cuenta» en el menú del espacio.</SectionHint>
     </>
+  )
+}
+
+/** Etiqueta TRABAJO/PERSONAL de la cuenta. «Automática» la deduce del plan. */
+function CategoriaField({ label, value, onChange }: { label: string; value: CategoriaCuenta | undefined; onChange(cat: CategoriaCuenta | null): void }): React.JSX.Element {
+  return (
+    <label className="f-set-plan">
+      <span className="sr-only">Categoría de {label}</span>
+      <Select size="sm" value={value ?? ''} onChange={(e) => onChange(e.target.value === 'TRABAJO' || e.target.value === 'PERSONAL' ? e.target.value : null)}>
+        <option value="">Automática</option>
+        <option value="TRABAJO">Trabajo</option>
+        <option value="PERSONAL">Personal</option>
+      </Select>
+    </label>
   )
 }
 
@@ -388,6 +459,24 @@ function PlanField({ label, value, onCommit }: { label: string; value: string; o
         }}
       />
     </label>
+  )
+}
+
+/** Atajos sobre el tope propio: no guardan nada nuevo, solo escriben `accountCupos` con un múltiplo del tope del plan. */
+function TopePreajuste({ label, value, topePlan, onPick }: { label: string; value: number | undefined; topePlan: number | undefined; onPick(tope: number | null): void }): React.JSX.Element {
+  const actual = preajusteDe(value, topePlan)
+  const options = PREAJUSTES.map((o) => ({ ...o, disabled: o.value !== 'auto' && topePlan === undefined }))
+  return (
+    <Seg<PreajusteActual>
+      label={`Tope de ${label}`}
+      value={actual}
+      options={actual === 'personalizado' ? [...options, { value: 'personalizado', label: 'Personalizado' }] : options}
+      onPick={(p) => {
+        if (p === 'personalizado') return
+        const tope = topeDePreajuste(p, topePlan)
+        if (tope !== undefined) onPick(tope)
+      }}
+    />
   )
 }
 

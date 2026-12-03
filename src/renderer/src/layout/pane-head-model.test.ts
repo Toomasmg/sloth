@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { colorTab, lineaCuenta, pildora, textoPermiso, tokensCorto } from './pane-head-model'
+import { colorTab, lineaCuenta, permisoInline, pildora, textoPermiso, tokensCorto } from './pane-head-model'
 
 test('pildora: un permiso pendiente pesa más que el estado', () => {
   assert.deepEqual(pildora('working', 1), { texto: 'Te necesita', tono: 'waiting' })
@@ -45,4 +45,13 @@ test('tokensCorto', () => {
   assert.equal(tokensCorto(820_000), '820k')
   assert.equal(tokensCorto(3_600_000), '3,6M')
   assert.equal(tokensCorto(2_000_000), '2M')
+})
+
+test('permisoInline: permitir solo con comando corto, completo y no destructivo', () => {
+  assert.deepEqual(permisoInline('Bash', { command: 'npm test' }), { permitir: true })
+  assert.deepEqual(permisoInline('Bash', { command: 'rm -rf node_modules' }), { permitir: false })
+  assert.deepEqual(permisoInline('Bash', { command: 'echo ' + 'x'.repeat(60) }), { permitir: false })
+  assert.deepEqual(permisoInline('Bash', {}), { permitir: false })
+  assert.deepEqual(permisoInline('Edit', { file_path: 'a.ts' }), { permitir: false })
+  assert.deepEqual(permisoInline('WebFetch', { url: 'https://a.com' }), { permitir: false })
 })

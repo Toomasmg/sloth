@@ -639,6 +639,12 @@ mod tests {
         assert!(texto.contains("Funciones activas: git, "), "{texto}");
         assert!(texto.contains("La sesión anterior terminó de forma inesperada."));
 
+        let resumen = invocar(&a, "feat:diagnostico:resumen", vec![]).unwrap();
+        let mut claves: Vec<&String> = resumen.as_object().unwrap().keys().collect();
+        claves.sort();
+        assert_eq!(claves, ["cuentas", "daemon", "datos", "funciones", "nucleo", "sloth"]);
+        assert_eq!(resumen["nucleo"], "Tauri · WebView2 142.0.3595.53");
+
         assert_eq!(invocar(&a, "feat:diagnostico:crashPrevio", vec![]).unwrap(), json!(true));
         assert_eq!(invocar(&a, "feat:diagnostico:crashPrevio", vec![]).unwrap(), json!(false));
         for p in [json!(null), json!({ "mensaje": "" }), json!({ "mensaje": "roto", "stack": "at a" })] {
@@ -654,6 +660,28 @@ mod tests {
         a.nucleo.al_salir();
         let (_, crash) = crate::nucleo::arranque::MarcaDeSesion::iniciar(&a.raiz);
         assert!(!crash);
+    }
+
+    #[test]
+    fn al_salir_los_hooks_deciden_antes_y_lo_final_corre_con_las_terminales_resueltas() {
+        use std::sync::atomic::Ordering;
+        struct Espia(Mutex<Vec<String>>);
+        impl crate::handlers::AlHook for Espia {
+            fn al_hook(&self, _: &str, _: Option<&str>) {}
+            fn al_salir(&self) {
+                self.0.lock().unwrap().push("salir".into());
+            }
+            fn al_salir_final(&self, reiniciando: bool) {
+                self.0.lock().unwrap().push(format!("final:{reiniciando}"));
+            }
+        }
+        let a = armar("salir-orden", None, None);
+        let espia = Arc::new(Espia(Mutex::new(vec![])));
+        a.nucleo.sumar_al_hook(vec![espia.clone() as Arc<dyn crate::handlers::AlHook>]);
+        a.nucleo.al_salir();
+        a.nucleo.cambiando_perfil.store(true, Ordering::SeqCst);
+        a.nucleo.al_salir();
+        assert_eq!(*espia.0.lock().unwrap(), ["salir", "final:false", "salir", "final:true"]);
     }
 
     #[test]
@@ -975,6 +1003,13 @@ mod tests {
             assert_eq!(invocar(&a, "feat:perfiles:renombrar", vec![malo, json!("x")]).unwrap_err(), "Ese perfil no existe.");
         }
         assert_eq!(invocar(&a, "feat:perfiles:estado", vec![]).unwrap()["perfiles"][1]["nombre"], "Casa", "el índice se relee");
+        assert_eq!(invocar(&a, "feat:perfiles:colorear", vec![json!(id), json!("#159a46")]).unwrap()["color"], "#159a46");
+        assert_eq!(invocar(&a, "feat:perfiles:estado", vec![]).unwrap()["perfiles"][1]["color"], "#159a46");
+        for malo in [json!("#123456"), json!(5)] {
+            assert_eq!(invocar(&a, "feat:perfiles:colorear", vec![json!(id), malo]).unwrap_err(), "Ese color no está en la lista.");
+        }
+        assert_eq!(invocar(&a, "feat:perfiles:colorear", vec![json!("nada"), json!("#159a46")]).unwrap_err(), "Ese perfil no existe.");
+        assert!(invocar(&a, "feat:perfiles:colorear", vec![json!(id), Value::Null]).unwrap().get("color").is_none());
 
         let usuario = json!({ "login": "octo-cat", "name": "Octo Cat", "avatar_url": "https://avatars.githubusercontent.com/u/1?v=4" }).to_string();
         let gh = github(Ok((0, usuario.clone())), Ok(PNG.to_vec()));

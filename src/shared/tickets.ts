@@ -44,6 +44,17 @@ export interface Comentario {
   fecha?: string
 }
 
+export type TipoActividad = 'comentario' | 'estado' | 'creado' | 'horas'
+
+/** Un hecho del ticket: comentario, creación o cierre, o algo hecho desde Sloth. El conector no da el historial de estados. */
+export interface ActividadEvento {
+  tipo: TipoActividad
+  autor: string | null
+  /** ISO; null si el origen no la trae. */
+  fecha: string | null
+  texto: string
+}
+
 export interface Detalle {
   criterios: Criterio[]
   comentarios: Comentario[]
@@ -51,6 +62,8 @@ export interface Detalle {
   minutos: number | null
   /** Solo con un conector que la trae en el detalle: texto plano, con saltos de línea y acotado. */
   descripcion?: string
+  /** Del más nuevo al más viejo, hasta 30. Se arma en main con lo que hay; sin red. */
+  actividad?: ActividadEvento[]
 }
 
 export interface Ticket {
@@ -66,6 +79,10 @@ export interface Ticket {
   criterios?: Criterio[]
   /** ISO: cuándo se creó, o cuándo se cerró si el estado es de categoría 'hecho'. Sin valor = el conector no la dio o no era una fecha. */
   fecha?: string
+  /** AAAA-MM-DD: fecha límite. Sin valor = el conector no la trae en la lista. */
+  vence?: string
+  /** Minutos cargados en los últimos 7 días, solo si la lista del conector los trae. */
+  minutosSemana?: number
 }
 
 /** Una persona del equipo, solo para elegir a quién filtrar: id y nombre, nunca mails ni teléfonos. */
@@ -268,6 +285,8 @@ export interface ConectorInfo {
   idMayusculas: boolean
   /** El conector sabe listar personas: se puede filtrar por responsable. */
   filtraPersonas: boolean
+  /** Las horas del conector se pueden restar (minutos negativos). */
+  permiteRestar: boolean
 }
 
 export interface Corrida {

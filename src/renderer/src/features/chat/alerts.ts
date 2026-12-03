@@ -1,9 +1,11 @@
 import type { ChatConvRef } from '../../../../shared/chat'
 import { convKey } from '../../../../shared/chat'
+import { avisosSilenciados } from '../../../../shared/settings-model'
 
 export interface ChatAlertSettings {
   sounds: boolean
   noMolestar: boolean
+  noMolestarNoche: boolean
   notify: { team: boolean; soundIn: boolean; soundOut: boolean }
 }
 
@@ -24,6 +26,7 @@ export interface IncomingInput {
   /** El mensaje nombra al usuario con @login. */
   mention: boolean
   settings: ChatAlertSettings
+  minutosDelDia: number
 }
 
 /**
@@ -33,14 +36,14 @@ export interface IncomingInput {
  */
 export function planIncoming(i: IncomingInput): ChatAlertPlan {
   if (i.mine || i.alreadySeen) return NONE
-  const quiet = i.settings.noMolestar
+  const quiet = avisosSilenciados(i.settings, i.minutosDelDia)
   const sound = !quiet && i.settings.sounds && i.settings.notify.soundIn ? 'receive' : null
   const toast = !quiet && (i.settings.notify.team || i.mention) && i.windowFocused && !i.viewing
   return { sound, toast }
 }
 
-export function planSent(settings: ChatAlertSettings, alreadySeen: boolean): ChatAlertPlan {
-  if (alreadySeen || settings.noMolestar || !settings.sounds || !settings.notify.soundOut) return NONE
+export function planSent(settings: ChatAlertSettings, alreadySeen: boolean, minutosDelDia: number): ChatAlertPlan {
+  if (alreadySeen || avisosSilenciados(settings, minutosDelDia) || !settings.sounds || !settings.notify.soundOut) return NONE
   return { sound: 'send', toast: false }
 }
 

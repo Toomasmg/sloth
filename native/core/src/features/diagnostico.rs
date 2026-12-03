@@ -92,6 +92,34 @@ pub fn texto_diagnostico(d: &DatosDiagnostico, ahora: f64) -> String {
 }
 
 /// Los ajustes booleanos para el diagnóstico: los de primer nivel y los de `notify` y `terminal` con prefijo.
+/// Lo que muestra el diálogo de Diagnóstico. Solo estos campos: nada de tokens, correos ni rutas de repos.
+#[derive(Debug, Clone, Default)]
+pub struct DatosResumen {
+    pub sloth: String,
+    pub webview: String,
+    pub daemon: bool,
+    pub cuentas: usize,
+    pub funciones: Vec<String>,
+    pub datos: String,
+}
+
+pub fn resumen_diagnostico(d: &DatosResumen) -> Value {
+    let nucleo = if d.webview.is_empty() { "Tauri".to_string() } else { format!("Tauri · WebView2 {}", d.webview) };
+    json!({ "sloth": d.sloth, "nucleo": nucleo, "daemon": d.daemon, "cuentas": d.cuentas, "funciones": d.funciones, "datos": d.datos })
+}
+
+/// La carpeta de datos como `%APPDATA%\...` si cuelga de ahí; si no, un marcador: la ruta real nunca sale.
+pub fn carpeta_de_datos(raiz: &str, appdata: &str) -> String {
+    let r = raiz.replace('/', "\\");
+    let a = appdata.trim_end_matches(['\\', '/']).replace('/', "\\");
+    let cuelga = !a.is_empty() && r.get(..a.len()).is_some_and(|p| p.eq_ignore_ascii_case(&a)) && r[a.len()..].starts_with('\\');
+    if cuelga {
+        format!("%APPDATA%{}", &r[a.len()..])
+    } else {
+        "<userData>".into()
+    }
+}
+
 pub fn ajustes_booleanos(settings: &Value) -> Vec<(String, bool)> {
     fn recorrer(obj: &serde_json::Map<String, Value>, prefijo: &str, nivel: u8, salida: &mut Vec<(String, bool)>) {
         for (k, v) in obj {
@@ -230,6 +258,29 @@ mod tests {
     use serde_json::json;
 
     const AHORA: f64 = 1_794_916_800_000.0;
+
+    #[test]
+    fn el_resumen_lleva_solo_los_campos_de_la_lista() {
+        let d = DatosResumen { sloth: "0.9.1".into(), webview: "131.0".into(), daemon: true, cuentas: 3, funciones: vec!["git".into()], datos: "%APPDATA%\\Sloth".into() };
+        let v = resumen_diagnostico(&d);
+        let mut claves: Vec<_> = v.as_object().unwrap().keys().cloned().collect();
+        claves.sort();
+        assert_eq!(claves, ["cuentas", "daemon", "datos", "funciones", "nucleo", "sloth"]);
+        assert_eq!(v["nucleo"], "Tauri · WebView2 131.0");
+        assert_eq!(v["daemon"], true);
+        assert_eq!(resumen_diagnostico(&DatosResumen::default())["nucleo"], "Tauri");
+    }
+
+    #[test]
+    fn la_carpeta_de_datos_se_muestra_con_appdata_y_nunca_con_la_ruta_real() {
+        assert_eq!(carpeta_de_datos("C:\\Users\\ana\\AppData\\Roaming\\Sloth", "C:\\Users\\ana\\AppData\\Roaming"), "%APPDATA%\\Sloth");
+        assert_eq!(carpeta_de_datos("c:/users/ana/appdata/roaming/Sloth/perfiles", "C:\\Users\\ana\\AppData\\Roaming\\\\"), "%APPDATA%\\Sloth\\perfiles");
+        for (raiz, appdata) in [("D:\\datos\\ana\\Sloth", "C:\\Users\\ana\\AppData\\Roaming"), ("C:\\Users\\ana\\AppData\\RoamingX\\Sloth", "C:\\Users\\ana\\AppData\\Roaming"), ("C:\\x", ""), ("", ""), ("é", "ñññ")] {
+            let t = carpeta_de_datos(raiz, appdata);
+            assert_eq!(t, "<userData>", "{raiz}");
+            assert!(!t.contains("ana"));
+        }
+    }
 
     fn base() -> DatosDiagnostico {
         DatosDiagnostico {

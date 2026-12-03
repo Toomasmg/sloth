@@ -28,8 +28,12 @@
   text-align: left;
   cursor: pointer;
 }
+.f-prs-stat {
+  transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
 .f-prs-stat:hover {
   border-color: var(--text-3);
+  background: var(--card-hover);
 }
 .f-prs-stat[aria-pressed='true'] {
   border-color: var(--accent);
@@ -76,6 +80,13 @@
 }
 .f-prs-row + .f-prs-row {
   border-top: 1px solid var(--divider);
+}
+/* El detalle se abre girando el chevron (160 ms, como en el diseño) en vez de cambiar de ícono. */
+.f-prs-chev {
+  transition: transform 160ms var(--ease);
+}
+[aria-expanded='true'] > .f-prs-chev {
+  transform: rotate(180deg);
 }
 .f-prs-detail {
   display: flex;
@@ -197,4 +208,36 @@
   font-family: var(--font-mono);
   font-size: var(--fs-12);
   overflow-wrap: anywhere;
+}
+.f-prs-diff {
+  font-family: var(--font-mono);
+}
+.f-prs-check {
+  flex-wrap: wrap;
+}
+.f-prs-check-state {
+  min-width: 72px;
+  color: var(--text-3);
+}
+.f-prs-check-state.is-ok {
+  color: var(--done);
+}
+.f-prs-check-state.is-fail {
+  color: var(--danger);
+}
+.f-prs-check-state.is-pending {
+  color: var(--waiting);
+}
+.f-prs-check-name {
+  overflow-wrap: anywhere;
+}
+.f-prs-check-time {
+  color: var(--text-3);
+}
+.f-prs-delete {
+  align-self: flex-start;
+}
+.f-prs-hint {
+  color: var(--text-3);
+  font-size: var(--fs-12);
 }

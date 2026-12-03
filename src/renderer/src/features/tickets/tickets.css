@@ -413,8 +413,10 @@
 
 .f-tickets-countbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  padding: 8px 16px;
+  gap: 6px 12px;
+  padding: 6px 16px;
   box-shadow: inset 0 1px 0 var(--divider);
   font-size: var(--fs-12);
   color: var(--text-2);
@@ -872,6 +874,30 @@
   font-size: var(--fs-12);
   box-shadow: var(--e-2);
 }
+.f-tickets-activity {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.f-tickets-activity-item {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  font-size: var(--fs-12);
+}
+.f-tickets-activity-kind {
+  min-width: 72px;
+  color: var(--text-3);
+}
+.f-tickets-activity-text {
+  min-width: 0;
+  flex: 1 1 160px;
+  overflow-wrap: anywhere;
+}
 .f-tickets-comments {
   list-style: none;
   margin: 0 0 10px;
@@ -1196,6 +1222,15 @@
   margin-left: auto;
   text-align: right;
 }
+.f-tickets-vista {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.f-tickets-countbar .f-tickets-uso + .f-tickets-vista {
+  margin-left: 0;
+}
 
 .f-tickets-experimental {
   margin: 0;
@@ -1213,4 +1248,103 @@ p.f-tickets-experimental strong {
 .f-tickets-rows--virtual > li {
   box-sizing: border-box;
   padding-bottom: 2px;
+}
+
+/* ---------- Resumen de la semana ---------- */
+.f-tickets-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+.f-tickets-stat {
+  --tono-fg: var(--info);
+  --tono-bg: var(--info-soft);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--r-lg);
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--divider);
+}
+.f-tickets-stat[data-tono='warn'] {
+  --tono-fg: var(--warn-fg);
+  --tono-bg: var(--waiting-soft);
+}
+.f-tickets-stat[data-tono='cyan'] {
+  --tono-fg: var(--info);
+  --tono-bg: var(--accent-soft);
+}
+.f-tickets-stat[data-tono='ok'] {
+  --tono-fg: var(--ok-fg);
+  --tono-bg: var(--done-soft);
+}
+.f-tickets-stat-ico {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-8);
+  background: var(--tono-bg);
+  color: var(--tono-fg);
+}
+.f-tickets-stat-n {
+  display: block;
+  font-size: var(--fs-18);
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--tono-fg);
+}
+.f-tickets-stat-l {
+  display: block;
+  font-size: var(--fs-12);
+  color: var(--text-2);
+}
+
+/* Vista por columnas: la misma fila de la lista, repartida por estado */
+.f-tickets-toggle {
+  display: inline-flex;
+  gap: 2px;
+}
+.f-tickets-cols {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(190px, 1fr));
+  gap: 10px;
+  padding: 12px;
+  overflow-x: auto;
+  align-items: start;
+}
+.f-tickets-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--divider);
+}
+.f-tickets-col-head {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px;
+  font-size: var(--fs-13);
+  font-weight: 600;
+}
+.f-tickets-col-n {
+  font-size: var(--fs-12);
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+.f-tickets-vence {
+  font-size: var(--fs-12);
+  color: var(--text-2);
+}
+.f-tickets-vence.pronto {
+  color: var(--warn-fg);
+  font-weight: 600;
 }

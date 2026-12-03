@@ -169,7 +169,11 @@ pub fn parse_line(linea: &str) -> Option<Entrada> {
     if !linea.contains("\"usage\"") {
         return None;
     }
-    let j: Value = serde_json::from_str(linea).ok()?;
+    entrada_de(&serde_json::from_str(linea).ok()?)
+}
+
+/// Como `parse_line`, para quien ya tiene la línea parseada.
+pub fn entrada_de(j: &Value) -> Option<Entrada> {
     let u = j.get("message")?.get("usage").filter(|u| u.is_object())?;
     if j.get("type").and_then(Value::as_str) != Some("assistant") {
         return None;

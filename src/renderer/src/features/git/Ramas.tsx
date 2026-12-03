@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useUi } from '../host'
 import { BranchIcon, SearchIcon } from '../../icons/SlothIcons'
 import { ArrowDownGlyph, ArrowUpGlyph, CheckGlyph, SpinGlyph } from './glyphs'
 import { errText, plural, type BranchesRes, type GitShared, type StashRes, type StatusRes, type SyncRes } from './util'
 import { Button, Select } from '../../ui'
-import { filtrarRamas, RAMAS_DE_A, UMBRAL_BUSCADOR } from './ramas-filtro'
+import { filtrarRamas, RAMAS_DE_A, soloConPr, soloMergeadas, UMBRAL_BUSCADOR } from './ramas-filtro'
+import { openRamas } from '../worktrees/store'
+import type { PrsSnapshot } from '../../../../shared/prs'
 
 interface Props {
   g: GitShared
@@ -29,6 +31,17 @@ export function Ramas({ g, st, sync, stash, branches, onGoCambios }: Props): Rea
   const [brErr, setBrErr] = useState('')
   const [q, setQ] = useState('')
   const [cuantas, setCuantas] = useState(RAMAS_DE_A)
+  const [ver, setVer] = useState<'todas' | 'pr' | 'mergeadas'>('todas')
+  const [prs, setPrs] = useState<PrsSnapshot | null>(null)
+  const uiRef = useRef(ui)
+  uiRef.current = ui
+
+  useEffect(() => {
+    const { invoke, on } = uiRef.current
+    const off = on('feat:prs:updated', (s: PrsSnapshot) => setPrs(s))
+    invoke<PrsSnapshot>('feat:prs:list').then(setPrs, () => setPrs(null))
+    return off
+  }, [])
 
   const ahead = sync?.ahead ?? 0
   const behind = sync?.behind ?? 0
@@ -37,8 +50,20 @@ export function Ramas({ g, st, sync, stash, branches, onGoCambios }: Props): Rea
   const todasLasOtras = locals.filter((b) => !b.current)
   const todasLasRemotas = branches?.remote ?? []
   const conBuscador = todasLasOtras.length + todasLasRemotas.length > UMBRAL_BUSCADOR
-  const others = useMemo(() => filtrarRamas((branches?.local ?? []).filter((b) => !b.current), q), [branches, q])
-  const remotasFiltradas = useMemo(() => filtrarRamas(branches?.remote ?? [], q), [branches, q])
+  const conPr = Boolean(prs && !prs.problem)
+  const soloPr = ver === 'pr' && conPr
+  const hayMergeadas = todasLasOtras.some((b) => b.merged) || todasLasRemotas.some((b) => b.merged)
+  const mergeadas = ver === 'mergeadas' && hayMergeadas
+  const others = useMemo(() => {
+    const l = filtrarRamas((branches?.local ?? []).filter((b) => !b.current), q)
+    if (mergeadas) return soloMergeadas(l)
+    return soloPr && prs ? soloConPr(l, prs.repos) : l
+  }, [branches, q, soloPr, mergeadas, prs])
+  const remotasFiltradas = useMemo(() => {
+    const l = filtrarRamas(branches?.remote ?? [], q)
+    if (mergeadas) return soloMergeadas(l)
+    return soloPr && prs ? soloConPr(l, prs.repos) : l
+  }, [branches, q, soloPr, mergeadas, prs])
   const remotes = remotasFiltradas.slice(0, cuantas)
   const faltan = remotasFiltradas.length - remotes.length
   const buscar = (v: string): void => {
@@ -235,6 +260,29 @@ export function Ramas({ g, st, sync, stash, branches, onGoCambios }: Props): Rea
         </div>
       </section>
 
+      <div className="g-hist-top">
+        {(conPr || hayMergeadas) && (
+          <div className="g-seg" role="group" aria-label="Qué ramas ver">
+            <button type="button" aria-pressed={!soloPr && !mergeadas} onClick={() => setVer('todas')}>
+              Todas
+            </button>
+            {conPr && (
+              <button type="button" aria-pressed={ver === 'pr'} onClick={() => setVer('pr')}>
+                Con PR
+              </button>
+            )}
+            {hayMergeadas && (
+              <button type="button" aria-pressed={mergeadas} onClick={() => setVer('mergeadas')} title="Sus commits ya están en la rama base. Las mergeadas con squash no aparecen acá.">
+                Mergeadas
+              </button>
+            )}
+          </div>
+        )}
+        <Button look="git" onClick={() => openRamas('limpiar', ui.workspaces.find((w) => w.id === g.wsId)?.repoPath ?? null, g.wsId)} title="Borra las ramas ya mergeadas o borradas en origin que no tienen espacio ni cambios">
+          Limpiar mergeadas
+        </Button>
+      </div>
+
       {conBuscador && (
         <div className="g-hist-top">
           <label className="g-search">
@@ -273,7 +321,7 @@ export function Ramas({ g, st, sync, stash, branches, onGoCambios }: Props): Rea
         </h2>
         <div className="g-table">
           {todasLasRemotas.length === 0 && <div className="g-sec-hint">No hay ramas remotas conocidas. Usá «Subir» para publicar la actual.</div>}
-          {todasLasRemotas.length > 0 && remotes.length === 0 && <div className="g-sec-hint">Ninguna rama remota coincide con «{q.trim()}».</div>}
+          {todasLasRemotas.length > 0 && remotes.length === 0 && <div className="g-sec-hint">{q.trim() ? `Ninguna rama remota coincide con «${q.trim()}».` : 'Ninguna rama remota entra en este filtro.'}</div>}
           {remotes.map((r) => {
             const isCur = r.name === curName
             return (
@@ -287,10 +335,10 @@ export function Ramas({ g, st, sync, stash, branches, onGoCambios }: Props): Rea
                   type="button"
                   look="git"
                   onClick={() => goBranch(r.name, true)}
-                  aria-label={`Cambiar a origin/${r.name}`}
+                  aria-label={`${r.hasLocal ? 'Cambiar' : 'Traer y cambiar'} a origin/${r.name}`}
                   disabled={bsy || isCur}
                 >
-                  Cambiar
+                  {r.hasLocal ? 'Cambiar' : 'Traer y cambiar'}
                 </Button>
               </div>
             )

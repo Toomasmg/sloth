@@ -54,7 +54,9 @@ pub fn output_schema() -> Value {
                         "responsable": { "type": "string" },
                         "responsable_id": { "type": "string" },
                         "descripcion": { "type": "string" },
-                        "fecha": { "type": "string" }
+                        "fecha": { "type": "string" },
+                        "vence": { "type": "string" },
+                        "minutos_semana": { "type": "number" }
                     },
                     "required": ["id", "titulo", "estado"]
                 }
@@ -293,6 +295,7 @@ pub fn info(def: Option<&ConectorDef>, id_pedido: &str, solo_lectura: bool) -> C
             id_regex: ID_LIBRE.into(),
             id_mayusculas: false,
             filtra_personas: false,
+            permite_restar: false,
         };
     };
     let b = def.base();
@@ -310,6 +313,7 @@ pub fn info(def: Option<&ConectorDef>, id_pedido: &str, solo_lectura: bool) -> C
         id_regex: b.id_regex.clone(),
         id_mayusculas: b.id_mayusculas,
         filtra_personas: filtra_personas(def),
+        permite_restar: b.permite_restar,
     }
 }
 
@@ -369,6 +373,14 @@ fn error_de_herramienta(n: &str, listas: &[&str]) -> String {
     format!("Si las herramientas de {n} fallan y no pudiste leer nada, respondé {{\"error\":\"<el motivo que dieron, en pocas palabras>\"{extra}}} en vez de una lista vacía.")
 }
 
+const MINUTOS_DE_UNA_SEMANA: f64 = 7.0 * 24.0 * 60.0;
+
+/// El día que escribió el conector, sin pasarlo a UTC (una hora con huso lo correría) ni completar fechas parciales.
+fn dia_de_vencimiento(v: &Value) -> Option<String> {
+    let dia = v.as_str()?.get(..10)?;
+    fecha_valida(&Value::String(dia.to_string())).filter(|f| f.starts_with(dia)).map(|_| dia.to_string())
+}
+
 /// Con `alcance` y un conector que sabe listar por responsable (`pistas.listaPor`), lee los tickets propios y los de las
 /// personas pedidas, desde una fecha. Sin eso, lee los de TODO el equipo para que la app pueda separar «Míos», «Del
 /// equipo» y «Sin asignar». `assignee_id` fija quién sos si ya se configuró.
@@ -392,6 +404,8 @@ pub fn build_prompt(def: &ConectorMcp, assignee_id: &str, alcance: Option<&Alcan
     } else {
         ticket.insert("descripcion".into(), json!("…"));
     }
+    ticket.insert("vence".into(), json!("<fecha límite AAAA-MM-DD, solo si la da>"));
+    ticket.insert("minutos_semana".into(), json!("<minutos que cargaste vos en los últimos 7 días, solo si los da>"));
     let mut ejemplo = Map::new();
     ejemplo.insert("yo".into(), json!({ "id": "<tu id>", "nombre": "<tu nombre>" }));
     if let (Some(_), Some(primero)) = (&p.estados, primero) {
@@ -409,6 +423,7 @@ pub fn build_prompt(def: &ConectorMcp, assignee_id: &str, alcance: Option<&Alcan
             format!("\"responsable\" es el nombre de quien tiene asignado el ticket y \"responsable_id\" su id; si nadie lo tiene, no pongas ninguno de los dos. \"descripcion\" es el texto de la descripción en una línea, recortado a {DESCRIPCION_MAX} caracteres, si la trae."),
         ),
     };
+    let campos = format!("{campos} \"vence\" y \"minutos_semana\" van solo si la lista que ya leíste los trae: no llames otras herramientas para conseguirlos, no los calcules ni los inventes.");
     let yo = if assignee_id.is_empty() { p.yo.sin_id.clone() } else { p.yo.con_id.replacen("{id}", assignee_id, 1) };
     let mut l: Vec<String> = vec![
         format!("Tarea de solo lectura. No modifiques nada en {n}: no comentes, no muevas, no asignes, no tildes nada."),
@@ -927,6 +942,8 @@ pub fn normalize_tickets(def: &ConectorDef, raw: &Value, opts: Option<OpcionesTi
             t.criterios = Some(criterios);
         }
         t.fecha = fecha_valida(o.get("fecha").unwrap_or(&Value::Null));
+        t.vence = dia_de_vencimiento(nz(o, &["vence", "due_date"]));
+        t.minutos_semana = nz(o, &["minutos_semana", "minutosSemana"]).as_f64().filter(|m| (0.0..=MINUTOS_DE_UNA_SEMANA).contains(m)).map(|m| m.round() as u32);
         match out.iter_mut().find(|x| x.id == id) {
             Some(previo) => *previo = t,
             None => out.push(t),

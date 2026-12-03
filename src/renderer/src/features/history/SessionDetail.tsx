@@ -138,6 +138,16 @@ export function SessionDetail({
       .catch(() => say('No se pudo copiar el resumen'))
   }
 
+  const copyLink = async (): Promise<void> => {
+    setErr(null)
+    try {
+      await window.sloth.clipboardWrite(await inv.current<string>('feat:history:link', row.accountId, row.sessionId))
+      say('Enlace copiado: pegalo en el buscador para abrir la conversación')
+    } catch (e) {
+      setErr(cleanError(e))
+    }
+  }
+
   const exportMd = async (): Promise<void> => {
     setErr(null)
     try {
@@ -195,6 +205,9 @@ export function SessionDetail({
         </Button>
         <Button look="classic" onClick={copy} disabled={!info}>
           Copiar resumen
+        </Button>
+        <Button look="classic" onClick={() => void copyLink()}>
+          Copiar enlace
         </Button>
         <Button look="classic" onClick={() => void exportMd()} disabled={!info}>
           Exportar

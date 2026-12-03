@@ -8,7 +8,7 @@ use sloth_core::versionado::{migrar, EstadoVersion, Migraciones, Objeto};
 use std::path::{Path, PathBuf};
 
 pub const VERSION_SETTINGS: u32 = 1;
-const SECCIONES: [&str; 2] = ["terminal", "notify"];
+const SECCIONES: [&str; 3] = ["terminal", "notify", "ui"];
 
 pub fn campos_desconocidos(raw: &Value) -> Objeto {
     let Some(o) = raw.as_object() else { return Map::new() };
@@ -160,6 +160,28 @@ mod tests {
         assert_eq!(v["nuevo"], 7);
         assert_eq!(v["terminal"]["rarito"], true);
         assert_eq!(v["terminal"]["fontSize"], 14);
+    }
+
+    #[test]
+    fn un_archivo_v1_sin_ui_se_completa_con_defectos_y_conserva_lo_desconocido_de_ui() {
+        let d = carpeta("ui");
+        let f = d.join("settings.json");
+        fs::write(&f, json!({ "version": 1, "theme": "claro", "terminal": { "fontSize": 14 } }).to_string()).unwrap();
+        let avisos = Avisos::nuevo();
+        let a = Ajustes::cargar(&f, &avisos);
+        assert_eq!(a.actuales()["ui"]["corners"], "suaves");
+        assert_eq!(a.actuales()["terminal"]["palette"], "sloth");
+        assert_eq!(a.actuales()["terminal"]["fontSize"], 14);
+
+        fs::write(&f, json!({ "version": 1, "ui": { "corners": "redondas", "futura": 1 } }).to_string()).unwrap();
+        let mut a = Ajustes::cargar(&f, &avisos);
+        assert_eq!(a.actuales()["ui"]["corners"], "redondas");
+        let n = a.actuales().clone();
+        a.cambiar(n, &avisos);
+        let v: Value = serde_json::from_str(&fs::read_to_string(&f).unwrap()).unwrap();
+        assert_eq!(v["ui"]["futura"], 1);
+        assert_eq!(v["ui"]["corners"], "redondas");
+        assert_eq!(v["version"], 1);
     }
 
     #[test]

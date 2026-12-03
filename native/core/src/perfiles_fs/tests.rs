@@ -97,7 +97,7 @@ fn migra_por_copia_la_raiz_queda_igual_el_perfil_idéntico_respaldo_e_indice_val
     assert_eq!(foto(&d, Some(&ORIGINALES)), antes);
     let perfil = d.join("perfiles").join("principal");
     assert_eq!(foto(&perfil, Some(&["sloth-state.json", "features"])), foto(&d, Some(&["sloth-state.json", "features"])));
-    assert_eq!(leer_meta(&perfil), Some(Perfil { id: "principal".into(), nombre: "Mi perfil".into(), creado: AHORA as f64, gh_login: None }));
+    assert_eq!(leer_meta(&perfil), Some(Perfil { id: "principal".into(), nombre: "Mi perfil".into(), creado: AHORA as f64, gh_login: None, color: None }));
     assert_eq!(respaldos_previos(&d), [format!("pre-perfiles-{AHORA}")]);
     assert_eq!(foto(&d.join("respaldos").join(format!("pre-perfiles-{AHORA}")), None), foto(&d, Some(&["sloth-state.json", "features"])));
     assert_eq!(validar_indice(&leer_indice(&d)), Some(r.indice.clone()));
@@ -181,7 +181,7 @@ fn indice_sano_que_apunta_a_un_perfil_que_ya_no_esta_se_respalda_y_se_rearma() {
     iniciar_perfiles_fs(&d, &ahora);
     let con_otro = IndicePerfiles {
         activo: "p-perdido".into(),
-        perfiles: vec![Perfil { id: "p-perdido".into(), nombre: "Perdido".into(), creado: 9.0, gh_login: None }, Perfil { id: "principal".into(), nombre: "Mi perfil".into(), creado: AHORA as f64, gh_login: None }],
+        perfiles: vec![Perfil { id: "p-perdido".into(), nombre: "Perdido".into(), creado: 9.0, gh_login: None, color: None }, Perfil { id: "principal".into(), nombre: "Mi perfil".into(), creado: AHORA as f64, gh_login: None, color: None }],
     };
     guardar_indice(&d, &con_otro).unwrap();
     let r = iniciar_perfiles_fs(&d, &|| AHORA + 1);
@@ -466,6 +466,21 @@ fn gh_login_se_valida_y_queda_en_perfil_json_y_en_el_indice() {
     assert_eq!(p.gh_login.as_deref(), Some("octo-cat"));
     assert_eq!(leer_meta(&d.join("perfiles/principal")).unwrap().gh_login.as_deref(), Some("octo-cat"));
     assert_eq!(leer_indice_vigente(&d).unwrap().perfiles[0].gh_login.as_deref(), Some("octo-cat"));
+}
+
+#[test]
+fn el_color_se_valida_y_queda_en_perfil_json_y_en_el_indice_y_null_lo_quita() {
+    let d = perfiles_listos();
+    assert!(guardar_color(&d, "principal", Some("#123456")).is_err());
+    assert!(guardar_color(&d, "../x", Some("#3b82f6")).is_err());
+    assert!(guardar_color(&d, "p-no-existe", Some("#3b82f6")).is_err());
+    let p = guardar_color(&d, "principal", Some("#159A46")).unwrap();
+    assert_eq!(p.color.as_deref(), Some("#159a46"));
+    assert_eq!(leer_meta(&d.join("perfiles/principal")).unwrap().color.as_deref(), Some("#159a46"));
+    assert_eq!(leer_indice_vigente(&d).unwrap().perfiles[0].color.as_deref(), Some("#159a46"));
+    let sin = guardar_color(&d, "principal", None).unwrap();
+    assert_eq!(sin.color, None);
+    assert_eq!(leer_indice_vigente(&d).unwrap().perfiles[0].color, None);
 }
 
 #[test]

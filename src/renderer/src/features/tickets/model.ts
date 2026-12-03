@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { esMio, type Detalle, type TicketsSnapshot as Snapshot, type Ticket } from '../../../../shared/tickets'
 
-export type { Accion, Categoria, ConectorInfo, Detalle, Estado, EstadoBase, Ticket, TicketsSnapshot as Snapshot } from '../../../../shared/tickets'
+export type { Accion, ActividadEvento, Categoria, ConectorInfo, Detalle, Estado, EstadoBase, Ticket, TicketsSnapshot as Snapshot } from '../../../../shared/tickets'
 
 /** Lo que se muestra del detalle: datos, carga o error. */
 export interface DetView {

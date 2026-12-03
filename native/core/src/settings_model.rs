@@ -11,18 +11,26 @@ pub const THEMES: [&str; 4] = ["oscuro", "noche", "claro", "sistema"];
 pub const DENSITIES: [&str; 2] = ["compacta", "cómoda"];
 pub const TERM_FONTS: [&str; 3] = ["JetBrains Mono", "Cascadia Code", "Consolas"];
 pub const CURSORS: [&str; 3] = ["barra", "bloque", "subrayado"];
-pub const ACCENTS: [&str; 4] = ["cielo", "hoja", "lila", "ambar"];
+pub const ACCENTS: [&str; 5] = ["cielo", "hoja", "lila", "ambar", "hielo"];
 pub const SHELLS: [&str; 4] = ["PowerShell 7", "Windows PowerShell", "Git Bash", "Símbolo del sistema"];
 pub const EDITORS: [&str; 4] = ["VS Code", "Cursor", "Windsurf", "Bloc de notas"];
 pub const SOUND_NAMES: [&str; 3] = ["Gota", "Campana suave", "Clic"];
 pub const UPDATE_CHANNELS: [&str; 2] = ["estable", "beta"];
+pub const UI_CONTRASTS: [&str; 2] = ["normal", "alto"];
+pub const UI_INTENSITIES: [&str; 3] = ["suave", "normal", "fuerte"];
+pub const UI_CORNERS: [&str; 3] = ["cuadradas", "suaves", "redondas"];
+pub const UI_FACES: [&str; 3] = ["inter", "sistema", "mono"];
+pub const UI_CHIPS: [&str; 2] = ["texto", "numeros"];
+pub const TERM_PALETTES: [&str; 3] = ["sloth", "clasica", "contraste"];
 pub const SHORTCUT_IDS: [&str; 14] = [
     "palette", "new", "sidebar", "layout", "settings", "chat", "history", "rename", "help", "focus1", "focus2", "focus3", "focus4", "dictado",
 ];
 pub const SLEEP_MINUTES: [f64; 5] = [0.0, 15.0, 30.0, 60.0, 120.0];
 pub const SECTIONS: [&str; 8] = ["apariencia", "terminal", "cuentas", "general", "notif", "atajos", "updates", "rendimiento"];
 
-pub const UI_FONT: (f64, f64) = (12.0, 16.0);
+pub const UI_FONT: (f64, f64) = (10.0, 20.0);
+pub const VOLUME: (f64, f64) = (0.0, 100.0);
+pub const LIST_WIDTH: (f64, f64) = (280.0, 440.0);
 pub const TERM_FONT: (f64, f64) = (11.0, 18.0);
 pub const LINE_HEIGHT: (f64, f64, f64) = (1.0, 1.4, 0.05);
 pub const SCROLLBACK: (f64, f64) = (1000.0, 20000.0);
@@ -54,10 +62,12 @@ pub fn por_defecto() -> Objeto {
         "density": "compacta",
         "uiFontSize": 13,
         "accent": "cielo",
-        "terminal": { "fontSize": 12.5, "fontFamily": "JetBrains Mono", "fuentePropia": "", "lineHeight": 1, "cursorStyle": "barra", "cursorBlink": true, "shell": "PowerShell 7", "scrollback": 5000, "dictadoPreciso": false },
+        "terminal": { "fontSize": 12.5, "fontFamily": "JetBrains Mono", "fuentePropia": "", "lineHeight": 1, "cursorStyle": "barra", "cursorBlink": true, "shell": "PowerShell 7", "scrollback": 5000, "dictadoPreciso": false, "palette": "sloth", "copyOnSelect": false },
         "accountColors": {},
         "accountPlans": {},
+        "accountCategorias": {},
         "accountCupos": {},
+        "relevoCupo": true,
         "openAtLogin": false,
         "confirmClosePanes": true,
         "reopenSpaces": true,
@@ -69,8 +79,11 @@ pub fn por_defecto() -> Objeto {
         "sounds": false,
         "soundName": "Gota",
         "noMolestar": false,
-        "notify": { "done": true, "perm": true, "team": true, "soundIn": true, "soundOut": true },
+        "noMolestarNoche": false,
+        "notify": { "done": true, "perm": true, "team": true, "soundIn": true, "soundOut": true, "volume": 100 },
+        "ui": { "reduceMotion": false, "workingAnim": true, "contrast": "normal", "intensity": "normal", "corners": "suaves", "uiFont": "inter", "listWidth": 336, "labels": true, "watermark": true, "chips": "texto", "branch": true },
         "updateChannel": "estable",
+        "installOnQuit": false,
         "lightMode": false,
         "shortcuts": {},
         "rendimiento": { "enchufada": { "ramMB": 0, "nucleos": 0 }, "bateria": { "ramMB": 0, "nucleos": 0 }, "bateriaDistinta": false }
@@ -253,7 +266,7 @@ fn carpeta_de_proyectos(v: &Value) -> Result<String, String> {
     Ok(t.to_string())
 }
 
-fn id_de_cuenta_valido(id: &str) -> bool {
+pub(crate) fn id_de_cuenta_valido(id: &str) -> bool {
     (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
@@ -265,15 +278,15 @@ fn sub<'a>(o: &'a mut Objeto, k: &str) -> &'a mut Objeto {
 }
 
 /// Aplica un cambio parcial validado. Cualquier clave desconocida o valor fuera de rango falla (no se aplica nada a
-/// medias). Los mapas son parches: `accountColors` y `shortcuts` asignan con un valor y quitan con null; `terminal` y
-/// `notify` se fusionan campo por campo. Con `existe_cuenta` solo se aceptan datos de cuentas que existen (quitar siempre se puede).
+/// medias). Los mapas son parches: `accountColors` y `shortcuts` asignan con un valor y quitan con null; `terminal`, `notify` y
+/// `ui` se fusionan campo por campo. Con `existe_cuenta` solo se aceptan datos de cuentas que existen (quitar siempre se puede).
 pub fn aplicar_cambio(actual: &Objeto, patch: &Value, existe_cuenta: Option<&dyn Fn(&str) -> bool>) -> Result<Objeto, String> {
     let p = patch.as_object().ok_or("El cambio de configuración tiene que ser un objeto.")?;
     revisar_claves(
         p,
         &[
-            "theme", "density", "uiFontSize", "accent", "terminal", "accountColors", "accountPlans", "accountCupos", "openAtLogin", "confirmClosePanes", "reopenSpaces", "keepTerminalsAlive", "confirmQuit", "sleepAfterMin", "editor",
-            "projectsDir", "sounds", "soundName", "noMolestar", "notify", "updateChannel", "lightMode", "shortcuts", "rendimiento",
+            "theme", "density", "uiFontSize", "accent", "terminal", "accountColors", "accountPlans", "accountCategorias", "accountCupos", "relevoCupo", "openAtLogin", "confirmClosePanes", "reopenSpaces", "keepTerminalsAlive", "confirmQuit", "sleepAfterMin", "editor",
+            "projectsDir", "sounds", "soundName", "noMolestar", "noMolestarNoche", "notify", "ui", "updateChannel", "installOnQuit", "lightMode", "shortcuts", "rendimiento",
         ],
         "",
     )?;
@@ -289,12 +302,13 @@ pub fn aplicar_cambio(actual: &Objeto, patch: &Value, existe_cuenta: Option<&dyn
         poner(&mut next, "density", Value::String(uno_de(v, &DENSITIES, "La densidad")?));
     }
     if let Some(v) = p.get("uiFontSize") {
-        poner(&mut next, "uiFontSize", entero_en(v, UI_FONT.0, UI_FONT.1, "El tamaño de letra")?);
+        poner(&mut next, "uiFontSize", entero_en(v, UI_FONT.0, UI_FONT.1, "El tamaño de la interfaz")?);
     }
     if let Some(v) = p.get("accent") {
         poner(&mut next, "accent", Value::String(uno_de(v, &ACCENTS, "El color de acento")?));
     }
     for (k, etiqueta) in [
+        ("relevoCupo", "«Pasar la sesión a otra cuenta»"),
         ("openAtLogin", "«Abrir al iniciar Windows»"),
         ("confirmClosePanes", "«Confirmar al cerrar»"),
         ("reopenSpaces", "«Reabrir los espacios»"),
@@ -326,15 +340,21 @@ pub fn aplicar_cambio(actual: &Objeto, patch: &Value, existe_cuenta: Option<&dyn
     if let Some(v) = p.get("noMolestar") {
         poner(&mut next, "noMolestar", booleano(v, "«No molestar»")?);
     }
+    if let Some(v) = p.get("noMolestarNoche") {
+        poner(&mut next, "noMolestarNoche", booleano(v, "«No molestar de noche»")?);
+    }
     if let Some(v) = p.get("updateChannel") {
         poner(&mut next, "updateChannel", Value::String(uno_de(v, &UPDATE_CHANNELS, "El canal de actualizaciones")?));
+    }
+    if let Some(v) = p.get("installOnQuit") {
+        poner(&mut next, "installOnQuit", booleano(v, "«Instalar al cerrar Sloth»")?);
     }
     if let Some(v) = p.get("lightMode") {
         poner(&mut next, "lightMode", booleano(v, "«Modo liviano»")?);
     }
     if let Some(t) = p.get("terminal") {
         let t = t.as_object().ok_or("terminal tiene que ser un objeto.")?;
-        revisar_claves(t, &["fontSize", "fontFamily", "fuentePropia", "lineHeight", "cursorStyle", "cursorBlink", "shell", "scrollback", "dictadoPreciso"], "terminal.")?;
+        revisar_claves(t, &["fontSize", "fontFamily", "fuentePropia", "lineHeight", "cursorStyle", "cursorBlink", "shell", "scrollback", "dictadoPreciso", "palette", "copyOnSelect"], "terminal.")?;
         let term = sub(&mut next, "terminal");
         if let Some(v) = t.get("fontSize") {
             term.insert("fontSize".into(), entero_en(v, TERM_FONT.0, TERM_FONT.1, "El tamaño de la terminal")?);
@@ -357,6 +377,12 @@ pub fn aplicar_cambio(actual: &Objeto, patch: &Value, existe_cuenta: Option<&dyn
         if let Some(v) = t.get("dictadoPreciso") {
             term.insert("dictadoPreciso".into(), booleano(v, "«Dictado más preciso»")?);
         }
+        if let Some(v) = t.get("palette") {
+            term.insert("palette".into(), Value::String(uno_de(v, &TERM_PALETTES, "La paleta de la terminal")?));
+        }
+        if let Some(v) = t.get("copyOnSelect") {
+            term.insert("copyOnSelect".into(), booleano(v, "«Copiar al seleccionar»")?);
+        }
         if let Some(v) = t.get("shell") {
             term.insert("shell".into(), Value::String(uno_de(v, &SHELLS, "El shell")?));
         }
@@ -366,12 +392,45 @@ pub fn aplicar_cambio(actual: &Objeto, patch: &Value, existe_cuenta: Option<&dyn
     }
     if let Some(n) = p.get("notify") {
         let n = n.as_object().ok_or("notify tiene que ser un objeto.")?;
-        revisar_claves(n, &["done", "perm", "team", "soundIn", "soundOut"], "notify.")?;
+        revisar_claves(n, &["done", "perm", "team", "soundIn", "soundOut", "volume"], "notify.")?;
         let notify = sub(&mut next, "notify");
+        if let Some(v) = n.get("volume") {
+            notify.insert("volume".into(), entero_en(v, VOLUME.0, VOLUME.1, "El volumen")?);
+        }
         for (k, etiqueta) in [("done", "«Claude termina una tarea»"), ("perm", "«Claude pide permiso»"), ("team", "«Mensajes del equipo»"), ("soundIn", "«Sonido al recibir mensajes»"), ("soundOut", "«Sonido al enviar mensajes»")] {
             if let Some(v) = n.get(k) {
                 notify.insert(k.into(), booleano(v, etiqueta)?);
             }
+        }
+    }
+    if let Some(u) = p.get("ui") {
+        let u = u.as_object().ok_or("ui tiene que ser un objeto.")?;
+        revisar_claves(u, &["reduceMotion", "workingAnim", "contrast", "intensity", "corners", "uiFont", "listWidth", "labels", "watermark", "chips", "branch"], "ui.")?;
+        let ui = sub(&mut next, "ui");
+        for (k, etiqueta) in [
+            ("reduceMotion", "«Reducir animaciones»"),
+            ("workingAnim", "«Animar el ícono de Trabajando»"),
+            ("labels", "«Nombres bajo los íconos»"),
+            ("watermark", "«Perezoso de fondo»"),
+            ("branch", "«Mostrar la rama»"),
+        ] {
+            if let Some(v) = u.get(k) {
+                ui.insert(k.into(), booleano(v, etiqueta)?);
+            }
+        }
+        for (k, lista, etiqueta) in [
+            ("contrast", &UI_CONTRASTS[..], "El contraste"),
+            ("intensity", &UI_INTENSITIES[..], "La intensidad del acento"),
+            ("corners", &UI_CORNERS[..], "Las esquinas"),
+            ("uiFont", &UI_FACES[..], "La fuente de la interfaz"),
+            ("chips", &UI_CHIPS[..], "Los estados de la barra superior"),
+        ] {
+            if let Some(v) = u.get(k) {
+                ui.insert(k.into(), Value::String(uno_de(v, lista, etiqueta)?));
+            }
+        }
+        if let Some(v) = u.get("listWidth") {
+            ui.insert("listWidth".into(), entero_en(v, LIST_WIDTH.0, LIST_WIDTH.1, "El ancho de la lista")?);
         }
     }
     if let Some(r) = p.get("rendimiento") {
@@ -429,6 +488,29 @@ pub fn aplicar_cambio(actual: &Objeto, patch: &Value, existe_cuenta: Option<&dyn
             return Err("Demasiados planes de cuenta.".into());
         }
     }
+    if let Some(ca) = p.get("accountCategorias") {
+        let ca = ca.as_object().ok_or("accountCategorias tiene que ser un objeto.")?;
+        let mapa = sub(&mut next, "accountCategorias");
+        for (id, cat) in ca {
+            if !id_de_cuenta_valido(id) {
+                return Err("Id de cuenta inválido.".into());
+            }
+            if cat.is_null() || cat.as_str() == Some("") {
+                mapa.shift_remove(id);
+                continue;
+            }
+            if !matches!(cat.as_str(), Some("TRABAJO" | "PERSONAL")) {
+                return Err("La categoría tiene que ser TRABAJO o PERSONAL.".into());
+            }
+            if !cuenta_ok(id) {
+                return Err("Esa cuenta no existe.".into());
+            }
+            mapa.insert(id.clone(), cat.clone());
+        }
+        if mapa.len() > MAX_ACCOUNT_COLORS {
+            return Err("Demasiadas categorías de cuenta.".into());
+        }
+    }
     if let Some(cu) = p.get("accountCupos") {
         let cu = cu.as_object().ok_or("accountCupos tiene que ser un objeto.")?;
         let mapa = sub(&mut next, "accountCupos");
@@ -481,14 +563,14 @@ pub fn normalizar(raw: &Value) -> Objeto {
         }
     };
     for k in [
-        "theme", "density", "uiFontSize", "accent", "openAtLogin", "confirmClosePanes", "reopenSpaces", "keepTerminalsAlive", "confirmQuit", "sleepAfterMin", "editor", "projectsDir", "sounds", "soundName", "noMolestar", "updateChannel",
+        "theme", "density", "uiFontSize", "accent", "relevoCupo", "openAtLogin", "confirmClosePanes", "reopenSpaces", "keepTerminalsAlive", "confirmQuit", "sleepAfterMin", "editor", "projectsDir", "sounds", "soundName", "noMolestar", "noMolestarNoche", "updateChannel", "installOnQuit",
         "lightMode",
     ] {
         if let Some(v) = src.get(k) {
             intentar(&mut out, json!({ k: v }));
         }
     }
-    for grupo in ["terminal", "notify"] {
+    for grupo in ["terminal", "notify", "ui"] {
         if let Some(Value::Object(g)) = src.get(grupo) {
             for (k, v) in g {
                 intentar(&mut out, json!({ grupo: { k: v } }));
@@ -507,7 +589,7 @@ pub fn normalizar(raw: &Value) -> Objeto {
             }
         }
     }
-    for (grupo, tope) in [("accountColors", MAX_ACCOUNT_COLORS), ("accountPlans", MAX_ACCOUNT_COLORS), ("accountCupos", MAX_ACCOUNT_COLORS), ("shortcuts", MAX_SHORTCUTS)] {
+    for (grupo, tope) in [("accountColors", MAX_ACCOUNT_COLORS), ("accountPlans", MAX_ACCOUNT_COLORS), ("accountCategorias", MAX_ACCOUNT_COLORS), ("accountCupos", MAX_ACCOUNT_COLORS), ("shortcuts", MAX_SHORTCUTS)] {
         if let Some(Value::Object(g)) = src.get(grupo) {
             for (id, v) in g.iter().take(tope) {
                 intentar(&mut out, json!({ grupo: { id: v } }));
@@ -515,6 +597,21 @@ pub fn normalizar(raw: &Value) -> Objeto {
         }
     }
     out
+}
+
+pub const NOCHE_DESDE_MIN: u32 = 22 * 60;
+pub const NOCHE_HASTA_MIN: u32 = 8 * 60;
+
+/// «No molestar de noche»: de 22:00 a 08:00, así que el tramo cruza la medianoche y no alcanza con un solo rango.
+pub fn en_silencio_nocturno(minutos_del_dia: u32) -> bool {
+    minutos_del_dia >= NOCHE_DESDE_MIN || minutos_del_dia < NOCHE_HASTA_MIN
+}
+
+/// «No molestar» o «No molestar de noche» dentro de su tramo: los avisos del sistema, el celular y el chat leen esto
+/// y no las claves sueltas, para que la noche silencie exactamente lo mismo que «No molestar».
+pub fn avisos_silenciados(ajustes: &Objeto, minutos_del_dia: u32) -> bool {
+    let activo = |k: &str| ajustes.get(k).and_then(Value::as_bool).unwrap_or(false);
+    activo("noMolestar") || (activo("noMolestarNoche") && en_silencio_nocturno(minutos_del_dia))
 }
 
 /// Vuelve una sección a sus valores por defecto (lo demás queda igual).
@@ -527,13 +624,13 @@ pub fn restaurar_seccion(actual: &Objeto, seccion: &Value) -> Result<Objeto, Str
         }
     };
     match seccion.as_str() {
-        Some("apariencia") => copiar(&mut next, &["theme", "density", "uiFontSize", "accent", "lightMode"]),
+        Some("apariencia") => copiar(&mut next, &["theme", "density", "uiFontSize", "accent", "lightMode", "ui"]),
         Some("terminal") => copiar(&mut next, &["terminal"]),
-        Some("cuentas") => copiar(&mut next, &["accountColors", "accountPlans", "accountCupos"]),
+        Some("cuentas") => copiar(&mut next, &["accountColors", "accountPlans", "accountCategorias", "accountCupos", "relevoCupo"]),
         Some("general") => copiar(&mut next, &["reopenSpaces", "keepTerminalsAlive", "confirmQuit", "sleepAfterMin", "openAtLogin", "confirmClosePanes", "editor", "projectsDir"]),
-        Some("notif") => copiar(&mut next, &["notify", "noMolestar", "sounds", "soundName"]),
+        Some("notif") => copiar(&mut next, &["notify", "noMolestar", "noMolestarNoche", "sounds", "soundName"]),
         Some("atajos") => copiar(&mut next, &["shortcuts"]),
-        Some("updates") => copiar(&mut next, &["updateChannel"]),
+        Some("updates") => copiar(&mut next, &["updateChannel", "installOnQuit"]),
         Some("rendimiento") => copiar(&mut next, &["rendimiento"]),
         _ => return Err("Sección desconocida.".into()),
     }

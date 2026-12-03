@@ -159,8 +159,9 @@ pub fn build_doc(sel: &Selection, e: &EntradaDoc) -> ExportDoc {
     if !ws.is_empty() {
         let usadas: HashSet<&str> = ws.iter().filter_map(|w| w.get("accountId").and_then(Value::as_str)).collect();
         let planes = obj("accountPlans");
+        let categorias = obj("accountCategorias");
         let colores = obj("accountColors");
-        doc.cuentas = Some(e.cuentas.iter().filter(|a| a.get("id").and_then(Value::as_str).is_some_and(|id| usadas.contains(id))).map(|a| cuenta_exportada(a, a.get("id").and_then(Value::as_str).and_then(|id| planes.get(id)).and_then(Value::as_str))).collect());
+        doc.cuentas = Some(e.cuentas.iter().filter(|a| a.get("id").and_then(Value::as_str).is_some_and(|id| usadas.contains(id))).map(|a| cuenta_exportada(a, a.get("id").and_then(Value::as_str).and_then(|id| planes.get(id)).and_then(Value::as_str), a.get("id").and_then(Value::as_str).and_then(|id| categorias.get(id)).and_then(Value::as_str))).collect());
         doc.espacios = Some(export_spaces(&ws, e.cuentas, &|id| colores.get(id).and_then(Value::as_str).map(String::from)));
         if sel.permisos {
             let perms = export_rules(e.reglas, &ws);

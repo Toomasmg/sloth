@@ -15,7 +15,8 @@ use std::sync::OnceLock;
 use std::time::UNIX_EPOCH;
 use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
 
-use crate::usage::parsear_iso_ms;
+use crate::cupo::tokens_cupo;
+use crate::usage::{entrada_de, parsear_iso_ms};
 
 pub const BLOQUE: usize = 1024 * 1024;
 /// Una línea más larga que esto (p. ej. imágenes en base64) se saltea.
@@ -528,6 +529,9 @@ pub struct SesionParseada {
     /// ok: la última respuesta es de Claude. int: quedó sin contestar (se cortó, pidió algo, etc.).
     pub status: Estado,
     pub last_answer: String,
+    /// `tokens_cupo` sumado de las respuestas; `None` si ninguna línea trae `usage`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tokens: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -555,6 +559,8 @@ pub struct FilaSesion {
     pub tools: usize,
     pub files: Vec<ArchivoTocado>,
     pub status: Estado,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tokens: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -697,6 +703,8 @@ struct Acumulador {
     tocados: Vec<ArchivoTocado>,
     indice_tocados: HashMap<String, usize>,
     pendientes: HashMap<String, usize>,
+    /// Tokens por id de mensaje: un mensaje ocupa varias líneas con el mismo `usage`.
+    usos: HashMap<String, f64>,
     titulo_resumen: String,
     primer_usuario: String,
     ultimo: Ultimo,
@@ -718,12 +726,14 @@ impl Acumulador {
                     files: Vec::new(),
                     status: Estado::Int,
                     last_answer: String::new(),
+                    tokens: None,
                 },
                 items: Vec::new(),
             },
             tocados: Vec::new(),
             indice_tocados: HashMap::new(),
             pendientes: HashMap::new(),
+            usos: HashMap::new(),
             titulo_resumen: String::new(),
             primer_usuario: String::new(),
             ultimo: Ultimo::Otro,
@@ -762,6 +772,10 @@ impl Acumulador {
                 }
             }
             return;
+        }
+        // Antes de descartar las sidechains: no se muestran, pero gastan.
+        if let Some(e) = entrada_de(&j) {
+            self.usos.insert(e.id, tokens_cupo(e.input, e.output, e.cache_write));
         }
         if verdadero(j.get("isSidechain")) {
             return;
@@ -895,6 +909,7 @@ impl Acumulador {
             "Sin título"
         };
         s.title = clip(titulo, 140);
+        s.tokens = (!self.usos.is_empty()).then(|| self.usos.values().sum::<f64>() as u64);
         s.status = if self.ultimo == Ultimo::Respuesta { Estado::Ok } else { Estado::Int };
         s.last_answer = clip(&s.last_answer, 700);
         self.tocados.truncate(MAX_ARCHIVOS_POR_SESION);

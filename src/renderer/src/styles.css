@@ -57,6 +57,13 @@ textarea {
 ::selection {
   background: var(--selection);
 }
+/* Reacción de todo botón (hoja «Estados»): 120 ms. Con :where() no pesa nada, así que cada componente puede fijar la suya. */
+:where(button) {
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+}
+:where(button:disabled) {
+  cursor: not-allowed;
+}
 
 /* ---------- Layout ---------- */
 .shell {
@@ -436,9 +443,23 @@ textarea {
 .spin {
   animation: spin 0.9s linear infinite;
 }
+/* El ícono de «Trabajando» (flechas de sincronizar) gira despacio, 2,4 s por vuelta como en el diseño. */
+.ic-working.spin {
+  animation-duration: var(--t-spin);
+}
 .ring {
   animation: ring 1.6s var(--ease) infinite;
   transform-origin: 50% 10%;
+}
+/* Latido de lo que está en vivo (grabando): la opacidad baja a 40 % y vuelve. */
+@keyframes latido {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
 }
 @keyframes spin {
   to {
@@ -478,13 +499,14 @@ textarea {
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: background var(--t-fast) var(--ease), box-shadow var(--t-fast), filter var(--t-fast);
+  transition: background var(--t-fast) var(--ease), box-shadow var(--t-fast), filter var(--t-fast), transform var(--t-fast) var(--ease);
 }
 .btn:hover:not(:disabled) {
   background: var(--muted);
 }
 .btn:active:not(:disabled) {
   background: var(--muted);
+  transform: scale(0.98);
 }
 .btn.sm {
   height: var(--h-sm);

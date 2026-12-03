@@ -6,7 +6,8 @@ import { LogoMark } from '../../Logo'
 import { View } from '../../ui/View'
 import { Button } from '../../ui'
 import { FirstRun } from './FirstRun'
-import { onOpen, requestOpen, setDocked, useDocked } from './bus'
+import { Recorrido } from './Recorrido'
+import { onOpen, onRecorrido, requestOpen, requestRecorrido, setDocked, useDocked } from './bus'
 import './onboarding.css'
 
 /** Mientras se inicia sesión se deja ver la terminal: la guía se achica a una tarjeta flotante. */
@@ -55,7 +56,9 @@ function LoginDock({ accountId }: { accountId: string }): React.JSX.Element {
 function Global(): React.JSX.Element | null {
   const docked = useDocked()
   const [open, setOpen] = useState(false)
+  const [recorrido, setRecorrido] = useState(false)
   useEffect(() => onOpen(() => setOpen(true)), [])
+  useEffect(() => onRecorrido(() => setRecorrido(true)), [])
   return (
     <>
       {docked && <LoginDock accountId={docked} />}
@@ -64,6 +67,7 @@ function Global(): React.JSX.Element | null {
           <FirstRun embedded />
         </View>
       )}
+      {recorrido && <Recorrido onClose={() => setRecorrido(false)} />}
     </>
   )
 }
@@ -79,6 +83,14 @@ const ui: FeatureUi = {
       group: 'Ayuda',
       keywords: 'bienvenida onboarding asistente configurar inicio primeros pasos empecemos',
       run: requestOpen
+    },
+    {
+      id: 'onboarding:recorrido',
+      title: 'Recorrido de bienvenida',
+      subtitle: 'Un repaso de tres pantallas',
+      group: 'Ayuda',
+      keywords: 'bienvenida recorrido tour intro',
+      run: requestRecorrido
     }
   ]
 }

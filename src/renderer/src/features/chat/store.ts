@@ -21,6 +21,7 @@ import type { UiCtx } from '../host'
 import { toast } from '../../ui/Toast'
 import { getSettings } from '../settings/store'
 import { playChatChime } from '../sound/audio'
+import { minutosDelReloj } from '../../../../shared/settings-model'
 import { planIncoming, planSent, RecentIds, sameConv, toastText } from './alerts'
 import { applyReaction, clearBefore, mergeUpdate } from './message-ops'
 import { loadLastConv, navReduce, otroUsuario, restoreTarget, saveLastConv, type KeyValueStore, type NavAction, type NavState } from './nav'
@@ -221,9 +222,10 @@ function alertIncoming(m: ChatMessage): void {
     windowFocused: document.hasFocus(),
     viewing: nav.open && sameConv(nav.conv, m.conv),
     mention,
-    settings
+    settings,
+    minutosDelDia: minutosDelReloj(new Date())
   })
-  if (plan.sound) playChatChime(plan.sound, settings.soundName)
+  if (plan.sound) playChatChime(plan.sound, settings.soundName, settings.notify.volume)
   if (!plan.toast) return
   const convName = m.conv.kind === 'team' ? teamOf(snap, m.conv.id)?.name : undefined
   toast({
@@ -508,8 +510,8 @@ async function transmit(m: ChatMessage): Promise<void> {
     // Sin la cita del servidor no se repone la local: main la saca si el citado se borró antes de enviar.
     mergeInto(m.conv, [{ ...sent, status: 'sent' }], 'oldest')
     const { settings } = getSettings()
-    const plan = planSent(settings, alerted.seen(`sent:${m.clientId}`))
-    if (plan.sound) playChatChime(plan.sound, settings.soundName)
+    const plan = planSent(settings, alerted.seen(`sent:${m.clientId}`), minutosDelReloj(new Date()))
+    if (plan.sound) playChatChime(plan.sound, settings.soundName, settings.notify.volume)
   } catch (e) {
     // Si el mensaje ya llegó por realtime, no se lo marca como fallido.
     const cur = msgs.get(convKey(m.conv)) ?? []

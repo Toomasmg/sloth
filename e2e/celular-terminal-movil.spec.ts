@@ -2,7 +2,7 @@ import { networkInterfaces } from 'node:os'
 import { chromium, devices, webkit, type BrowserContext, type Page } from '@playwright/test'
 import { test, expect } from './sloth'
 import { shellReady } from './terminal'
-import { claveQr, emparejar } from './celular-celu'
+import { abrirMas, claveQr, emparejar } from './celular-celu'
 import { elegirIp } from './celu/red'
 
 /**
@@ -67,6 +67,7 @@ test('Celular movil: la terminal anda en un Galaxy y un iPhone simulados, con sa
   await page.getByRole('combobox').first().fill('Ver Sloth en el celular')
   await page.keyboard.press('Enter')
   const panel = page.getByRole('dialog', { name: 'Celular' })
+  await abrirMas(panel)
   await panel.getByLabel('Puerto').fill('47391')
   await panel.getByRole('button', { name: 'Guardar' }).first().click()
   await panel.getByRole('switch', { name: 'Ver Sloth en el celu' }).click()
@@ -81,7 +82,7 @@ test('Celular movil: la terminal anda en un Galaxy y un iPhone simulados, con sa
     await celSin.goto(url)
     await expect(celSin.getByText('web', { exact: true })).toBeVisible()
     await expect(celSin.getByRole('button', { name: /terminal de web/i })).toHaveCount(0)
-    await panel.getByRole('radio', { name: 'Terminal', exact: true }).click()
+    await panel.getByRole('radio', { name: 'Con terminal', exact: true }).click()
     await expect(celSin.getByRole('button', { name: 'Abrir la terminal de web' })).toBeVisible()
   } finally {
     await navegadorSin.close()

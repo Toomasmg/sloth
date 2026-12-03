@@ -7,6 +7,13 @@ export const onOpen = (cb: () => void): (() => void) => {
   return () => listeners.delete(cb)
 }
 
+const recorridoListeners = new Set<() => void>()
+export const onRecorrido = (cb: () => void): (() => void) => {
+  recorridoListeners.add(cb)
+  return () => recorridoListeners.delete(cb)
+}
+export const requestRecorrido = (): void => recorridoListeners.forEach((l) => l())
+
 // «Empecemos» en el área principal (sin espacios): si ya se ve, no se abre una segunda encima.
 let shownFocus: (() => void) | null = null
 export const showingFirstRun = (focus: () => void): (() => void) => {
