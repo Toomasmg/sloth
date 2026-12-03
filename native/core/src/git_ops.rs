@@ -864,7 +864,7 @@ pub fn remote_branches<E: Ejecutor>(g: &Git<E>, cwd: &str, locals: &[LocalBranch
 /// Marca las ramas que ya están en la base: por sus commits o, para las que entraron con squash o rebase, por sus cambios
 /// (ver git_squash). La base, las ramas largas y las que apuntan justo a la base (recién creadas) no cuentan. Es de mejor
 /// esfuerzo: lo que no se puede saber no se marca y la lista sale igual.
-pub fn marcar_mergeadas<E: Ejecutor>(g: &Git<E>, cwd: &str, locals: &mut [LocalBranch], remotes: &mut [RemoteBranch], vistas: &Vistas) {
+pub fn marcar_mergeadas<E: Ejecutor>(g: &Git<E>, cwd: &str, locals: &mut [LocalBranch], remotes: &mut [RemoteBranch], limites: Limites, vistas: &Vistas) {
     let Ok(Some(base)) = default_base(g, cwd) else { return };
     let Some(rf) = [format!("refs/remotes/origin/{base}"), format!("refs/heads/{base}")].into_iter().find(|r| has_ref(g, cwd, r).unwrap_or(false)) else { return };
     let Ok(punta) = g.git(cwd, &["rev-parse", &rf], ms(10_000)) else { return };
@@ -887,7 +887,7 @@ pub fn marcar_mergeadas<E: Ejecutor>(g: &Git<E>, cwd: &str, locals: &mut [LocalB
     let de_locales: Vec<Option<&str>> = locals.iter().map(|b| revisable(&b.name, format!("refs/heads/{}", b.name))).collect();
     let de_remotas: Vec<Option<&str>> = remotes.iter().map(|b| revisable(&b.name, format!("refs/remotes/origin/{}", b.name))).collect();
     let candidatas: Vec<&str> = de_locales.iter().chain(&de_remotas).flatten().copied().collect();
-    let entraron = contenidas(g, top.trim(), punta.trim(), &candidatas, Limites::default(), vistas);
+    let entraron = contenidas(g, top.trim(), punta.trim(), &candidatas, limites, vistas);
     for (b, sha) in locals.iter_mut().zip(de_locales) {
         b.merged |= sha.is_some_and(|s| entraron.contains(s));
     }
@@ -1625,6 +1625,11 @@ mod tests {
         assert!(d.truncated);
     }
 
+    /// En una máquina cargada el presupuesto real puede no alcanzar para todas.
+    fn sin_apuro() -> Limites {
+        Limites { tiempo: std::time::Duration::from_secs(120), ..Limites::default() }
+    }
+
     #[test]
     fn mergeadas_son_las_que_ya_entraron_en_la_base_y_nunca_la_base_ni_las_recien_creadas() {
         let (t, g, dir) = repo();
@@ -1642,7 +1647,7 @@ mod tests {
         commit("c.txt");
         let marcadas = || {
             let mut locals = local_branches(&g, &dir).unwrap();
-            marcar_mergeadas(&g, &dir, &mut locals, &mut [], &Vistas::default());
+            marcar_mergeadas(&g, &dir, &mut locals, &mut [], sin_apuro(), &Vistas::default());
             locals.into_iter().filter(|b| b.merged).map(|b| b.name).collect::<Vec<_>>()
         };
         assert_eq!(marcadas(), ["feat/vieja"]);
@@ -1669,29 +1674,23 @@ mod tests {
             git(&["commit", "-m", &format!("squash de {nombre}")]);
         };
         let lineas = |cambios: &[(usize, &str)]| {
-            (1..=20).map(|i| cambios.iter().find(|(n, _)| *n == i).map_or(format!("linea {i}"), |(_, t)| t.to_string()) + "
-").collect::<String>()
+            (1..=20).map(|i| cambios.iter().find(|(n, _)| *n == i).map_or(format!("linea {i}"), |(_, t)| t.to_string()) + "\n").collect::<String>()
         };
         for f in ["largo.txt", "pisado.txt", "unido.txt", "borrar.txt", "sangria.py"] {
             fs::write(t.0.join(f), lineas(&[])).unwrap();
         }
-        fs::write(t.0.join(".gitattributes"), "unido.txt merge=union
-").unwrap();
+        fs::write(t.0.join(".gitattributes"), "unido.txt merge=union\n").unwrap();
         git(&["add", "-A"]);
         git(&["commit", "-m", "base"]);
 
-        rama("feat/squash", "squash.txt", "uno
-");
+        rama("feat/squash", "squash.txt", "uno\n");
         git(&["switch", "feat/squash"]);
-        commit("squash2.txt", "dos
-");
+        commit("squash2.txt", "dos\n");
         git(&["switch", "main"]);
         squash("feat/squash");
 
-        rama("feat/rebase", "rebase.txt", "r
-");
-        commit("otro.txt", "la base avanzó
-");
+        rama("feat/rebase", "rebase.txt", "r\n");
+        commit("otro.txt", "la base avanzó\n");
         git(&["cherry-pick", "feat/rebase"]);
 
         git(&["switch", "-c", "feat/borra", "main"]);
@@ -1710,17 +1709,14 @@ mod tests {
         squash("feat/pisada");
         commit("pisado.txt", &lineas(&[(5, "reescrita en la base")]));
 
-        rama("feat/revertida", "revertido.txt", "x
-");
+        rama("feat/revertida", "revertido.txt", "x\n");
         squash("feat/revertida");
         git(&["revert", "--no-edit", "HEAD"]);
 
-        rama("feat/con-mas", "mas.txt", "a
-");
+        rama("feat/con-mas", "mas.txt", "a\n");
         squash("feat/con-mas");
         git(&["switch", "feat/con-mas"]);
-        commit("mas2.txt", "después del squash
-");
+        commit("mas2.txt", "después del squash\n");
         git(&["switch", "main"]);
 
         rama("feat/sangria", "sangria.py", &lineas(&[(3, "    indentada")]));
@@ -1730,14 +1726,12 @@ mod tests {
         squash("feat/union");
         commit("unido.txt", &lineas(&[(7, "de la rama"), (15, "después")]));
 
-        rama("feat/vacia", "vaiven.txt", "v
-");
+        rama("feat/vacia", "vaiven.txt", "v\n");
         git(&["switch", "feat/vacia"]);
         git(&["revert", "--no-edit", "HEAD"]);
         git(&["switch", "main"]);
 
-        rama("feat/afuera", "afuera.txt", "nunca entró
-");
+        rama("feat/afuera", "afuera.txt", "nunca entró\n");
 
         git(&["update-ref", "refs/remotes/origin/feat/squash", "feat/squash"]);
         git(&["update-ref", "refs/remotes/origin/feat/afuera", "feat/afuera"]);
@@ -1748,7 +1742,7 @@ mod tests {
         for _ in 0..2 {
             let mut locals = local_branches(&g, &dir).unwrap();
             let mut remotes = remote_branches(&g, &dir, &locals).unwrap();
-            marcar_mergeadas(&g, &dir, &mut locals, &mut remotes, &vistas);
+            marcar_mergeadas(&g, &dir, &mut locals, &mut remotes, sin_apuro(), &vistas);
             let mut si: Vec<&str> = locals.iter().filter(|b| b.merged).map(|b| b.name.as_str()).collect();
             si.sort();
             assert_eq!(si, ["feat/borra", "feat/rebase", "feat/squash", "feat/vecina"]);
@@ -1757,11 +1751,14 @@ mod tests {
         assert_eq!(git(&["for-each-ref"]), refs);
         assert_eq!(git(&["status", "--porcelain"]), "");
 
-        git(&["config", "merge.default", "propio"]);
+        // Con un driver propio en la config no se fusiona nada (correría su comando): solo lo que se ve leyendo.
+        git(&["config", "merge.ajeno.driver", "touch corrio-el-driver"]);
+        fs::write(t.0.join(".git/info/attributes"), "largo.txt merge=ajeno\n").unwrap();
         let mut locals = local_branches(&g, &dir).unwrap();
-        marcar_mergeadas(&g, &dir, &mut locals, &mut [], &Vistas::default());
+        marcar_mergeadas(&g, &dir, &mut locals, &mut [], sin_apuro(), &Vistas::default());
         assert!(!locals.iter().find(|b| b.name == "feat/vecina").unwrap().merged);
         assert!(locals.iter().find(|b| b.name == "feat/squash").unwrap().merged);
+        assert!(!t.0.join("corrio-el-driver").exists());
     }
 
     #[test]

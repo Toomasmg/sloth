@@ -3,7 +3,7 @@
 use crate::avisos::Avisos;
 use crate::git_ops::*;
 use crate::git_run::{is_dir, norm_path, rama_segura, Ejecutor, Git, GitError};
-use crate::git_squash::Vistas;
+use crate::git_squash::{Limites, Vistas};
 use crate::persistencia::{con_version, es_objeto, guardar_json_con, leer_json, OpcionesLectura};
 use crate::versionado::Migraciones;
 use serde_json::{json, Map, Value};
@@ -293,7 +293,7 @@ impl<E: Ejecutor, C: ContextoGit> GitFeature<E, C> {
         }
         let mut local = local_branches(&self.git, &cwd)?;
         let mut remote = remote_branches(&self.git, &cwd, &local)?;
-        marcar_mergeadas(&self.git, &cwd, &mut local, &mut remote, &self.vistas);
+        marcar_mergeadas(&self.git, &cwd, &mut local, &mut remote, Limites::default(), &self.vistas);
         Ok(json!({ "local": local, "remote": remote }))
     }
 

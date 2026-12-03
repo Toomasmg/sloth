@@ -2,8 +2,7 @@
 //! patch-id (`git cherry` ignora los espacios y daría por entrada una rama que difiere en la indentación): se pide que la
 //! base ya tenga exactamente lo que la rama cambió. Ante cualquier duda no se marca.
 //!
-//! Casi todo sale leyendo (`diff-tree`, `ls-tree`). Solo si la base volvió a tocar un archivo de la rama se
-//! la fusiona en memoria con `merge-tree --write-tree`, que no toca refs, índice ni carpeta, pero puede dejar objetos
+//! Casi todo sale leyendo (`diff-tree`, `ls-tree`). Solo si la base volvió a tocar un archivo de la rama se la fusiona en memoria con `merge-tree --write-tree`, que no toca refs, índice ni carpeta, pero puede dejar objetos
 //! sueltos sin referencia en el repo (`git gc` los limpia).
 use crate::git_run::{Ejecutor, Env, Git, OpcionesRun, Resultado};
 use std::collections::{HashMap, HashSet};
@@ -157,14 +156,15 @@ impl<E: Ejecutor> Revision<'_, E> {
     /// La base tiene en esos archivos algo distinto de antes y de la rama (siguió cambiando después de que entrara, o
     /// nunca entró): está adentro solo si fusionar la rama deja el mismo árbol que la base.
     fn fusionar_no_agrega(&self, punta: &str, retocadas: &[&str]) -> Option<bool> {
-        // `merge.default` pone un driver propio a cualquier archivo, y en un clon parcial fusionar baja objetos por la red.
-        let config = self.correr(&["config", "--get-regexp", "^(merge\\.default|remote\\..*\\.promisor)$"], vec![])?;
+        // Un driver propio es un comando que puede venir en el `.git/config` de un repo ajeno, y en un clon parcial fusionar
+        // baja objetos por la red.
+        let config = self.correr(&["config", "--get-regexp", "^(merge\\.default|merge\\..*\\.driver|remote\\..*\\.promisor|extensions\\.partialclone)$"], vec![])?;
         match config.code {
             1 => {}
             0 => return Some(false),
             _ => return None,
         }
-        // Un driver de `.gitattributes` correría un comando, y `union` puede descartar un borrado de la rama sin conflicto.
+        // `merge=union` puede descartar un borrado de la rama sin conflicto.
         for lote in lotes(retocadas) {
             let mut args = vec!["check-attr", "-z", "merge", "--"];
             args.extend_from_slice(&lote);
@@ -175,7 +175,8 @@ impl<E: Ejecutor> Revision<'_, E> {
             }
         }
         let arbol = self.salida(&["rev-parse", "--verify", &format!("{}^{{tree}}", self.base)], vec![])?;
-        let r = self.correr(&["-c", "merge.renormalize=false", "merge-tree", "--write-tree", "--no-messages", self.base, punta], vec![])?;
+        // Sin detectar renombres: así los únicos archivos que se combinan son los que se acaban de revisar.
+        let r = self.correr(&["-c", "merge.renormalize=false", "-c", "merge.renames=false", "merge-tree", "--write-tree", "--no-messages", self.base, punta], vec![])?;
         match r.code {
             0 => Some(r.stdout.lines().next().map(str::trim) == Some(arbol.trim())),
             1 => Some(false),
@@ -232,7 +233,6 @@ mod tests {
     fn ya_adentro() -> Git<Simulado> {
         Git::new(Simulado::con(|l| {
             Ok(match l.sub().first().copied() {
-                Some("merge-base") => Resultado::ok("mb\n"),
                 Some("diff-tree") => Resultado::ok(":100644 100644 viejo nuevo M\0a.txt\0"),
                 Some("ls-tree") => Resultado::ok("100644 blob nuevo\ta.txt\0"),
                 _ => Resultado::falla(128, "no esperado"),
@@ -254,7 +254,7 @@ mod tests {
         assert_eq!(revisar(&g, &["p1", "p1", "p2", "p3"], dos, &vistas), ["p1", "p2"]);
         let llamadas = g.ejecutor.registro().len();
         assert_eq!(revisar(&g, &["p1", "p2", "p3"], dos, &vistas), ["p1", "p2", "p3"]);
-        assert_eq!(g.ejecutor.registro().len(), llamadas + 3);
+        assert_eq!(g.ejecutor.registro().len(), llamadas + 2);
     }
 
     #[test]
