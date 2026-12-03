@@ -90,7 +90,11 @@ const PANTALLAS: Pantalla[] = [
   },
   {
     nombre: 'Ramas aparte',
-    abrir: (page) => desdeBoton(page, 'Ramas'),
+    abrir: async (page) => {
+      const opener = await desdeBoton(page, 'Ramas')
+      await page.getByRole('tab', { name: 'Ramas aparte' }).click()
+      return opener
+    },
     contenedor: pagina,
     salida: rielEspacios
   },
