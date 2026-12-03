@@ -813,8 +813,7 @@ body.is-resizing-side .panes {
 }
 /* Métricas de la cabecera («3 cambios», «3,6M hoy»): sin fondo, con ícono. */
 .pane-chip,
-.pane-actions .f-git-badge,
-.pane-actions .costo-chip {
+.pane-actions .f-git-badge {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -847,22 +846,19 @@ body.is-resizing-side .panes {
   font-weight: 400;
 }
 .pane-chip:hover,
-.pane-actions .f-git-badge:hover,
-.pane-actions .costo-chip:hover {
+.pane-actions .f-git-badge:hover {
   background: var(--hv-7);
   color: var(--text);
 }
 .pane-chip:active,
-.pane-actions .f-git-badge:active,
-.pane-actions .costo-chip:active {
+.pane-actions .f-git-badge:active {
   background: var(--hv-13);
 }
 /* El orden visual no depende de cómo los pinta cada función. */
 .pane-actions .f-git-badge {
   order: 1;
 }
-.pane-chip,
-.pane-actions .costo-chip {
+.pane-chip {
   order: 2;
 }
 .pane-actions .dictado-estado {
