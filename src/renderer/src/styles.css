@@ -751,7 +751,7 @@ textarea:disabled {
   --pane-luz: var(--accent);
   --pane-edge: color-mix(in oklab, var(--pane-luz) 30%, transparent);
   overflow-clip-margin: 1px;
-  box-shadow: 0 0 10px color-mix(in oklab, var(--pane-luz) 20%, transparent);
+  box-shadow: 0 0 8px color-mix(in oklab, var(--pane-luz) 14%, transparent);
 }
 .pane.focused.pane-working {
   --pane-luz: var(--working);
@@ -768,19 +768,19 @@ textarea:disabled {
   z-index: var(--z-sticky);
   width: calc(100% + 2px);
   height: calc(100% + 2px);
-  filter: drop-shadow(0 0 4px var(--pane-luz));
+  filter: drop-shadow(0 0 3px var(--pane-luz));
   /* Capa propia: el brillo que se redibuja en cada cuadro no repinta la terminal de abajo. */
   will-change: transform;
   pointer-events: none;
 }
 .pane-viborita rect {
-  x: 0.75px;
-  y: 0.75px;
-  width: calc(100% - 1.5px);
-  height: calc(100% - 1.5px);
-  rx: 11.75px; /* lint-css-ok: sigue el radio del panel, medido al centro del trazo */
+  x: 0.5px;
+  y: 0.5px;
+  width: calc(100% - 1px);
+  height: calc(100% - 1px);
+  rx: 12px; /* lint-css-ok: sigue el radio del panel, medido al centro del trazo */
   fill: none;
-  stroke-width: 1.5px;
+  stroke-width: 1px;
   stroke-linecap: round;
   stroke-dasharray: calc(var(--largo) * 1px) calc((100 - var(--largo)) * 1px);
   animation: pane-viborita 4s linear infinite;
