@@ -4,16 +4,14 @@ import { SidePanel } from '../../ui/SidePanel'
 import { Skeleton } from '../../ui/Skeleton'
 import { CheckGlyph } from './glyphs'
 import { useUi } from '../host'
-import { isLoginPane } from '../../../../shared/types'
-import { useDocumentVisible } from '../../visibility'
-import { closeDrawer, onRefresh, openDrawer, requestRefresh, useDrawer } from './store'
+import { closeDrawer, useDrawer } from './store'
+import { useGit } from './useGit'
 import { openRamas } from '../worktrees/store'
 import { Cambios } from './Cambios'
 import { Historial } from './Historial'
 import { Ramas } from './Ramas'
 import { PrPanel } from './Pr'
 import { PrTab } from './PrTab'
-import { errText, type BranchesRes, type GitShared, type SessionPr, type StashRes, type StatusRes, type SyncRes } from './util'
 
 type Tab = 'cambios' | 'historial' | 'pr' | 'ramas'
 
@@ -33,100 +31,16 @@ export function Drawer(): React.JSX.Element | null {
   const { wsId, view, nonce } = useDrawer()
   const ws = wsId ? ui.workspaces.find((w) => w.id === wsId) : undefined
   const [tab, setTab] = useState<Tab>('cambios')
-  const [st, setSt] = useState<StatusRes | null>(null)
-  const [sync, setSync] = useState<SyncRes | null>(null)
-  const [stash, setStash] = useState<StashRes | null>(null)
-  const [branches, setBranches] = useState<BranchesRes | null>(null)
-  const [rev, setRev] = useState(0)
-  const [loadErr, setLoadErr] = useState('')
-  const [err, setErr] = useState('')
-  const [toast, setToast] = useState('')
-  const [prOpen, setPrOpen] = useState(false)
-  const [prs, setPrs] = useState<SessionPr[]>([])
+  const { st, sync, stash, branches, rev, loadErr, err, setErr, toast, say, shared, reload, prOpen, setPrOpen } = useGit(wsId, tab, nonce)
   const panelRef = useRef<HTMLDivElement>(null)
-  const toastT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-
-  const say = useCallback((m: string) => {
-    setErr('')
-    setToast(m)
-    clearTimeout(toastT.current)
-    toastT.current = setTimeout(() => setToast(''), 2600)
-  }, [])
-
-  const fail = useCallback((m: string) => setErr(m), [])
-
-  /** Vuelve a leer todo lo del espacio. Lo llaman las pestañas después de cada operación. */
-  const reload = useCallback(async (): Promise<void> => {
-    if (!wsId) return
-    try {
-      const [s, y, t, b] = await Promise.all([
-        ui.invoke<StatusRes>('feat:git:status', wsId),
-        ui.invoke<SyncRes | null>('feat:git:sync', wsId),
-        ui.invoke<StashRes | null>('feat:git:stashInfo', wsId),
-        ui.invoke<BranchesRes>('feat:git:branches', wsId)
-      ])
-      setSt(s)
-      setSync(y)
-      setStash(t)
-      setBranches(b)
-      setLoadErr('')
-      setRev((r) => r + 1)
-      requestRefresh(wsId)
-    } catch (e) {
-      setLoadErr(errText(e))
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wsId])
 
   useEffect(() => {
     if (!wsId) return
-    setSt(null)
-    setSync(null)
-    setStash(null)
-    setBranches(null)
-    setErr('')
-    setToast('')
     setTab('cambios')
     setPrOpen(view === 'pr')
-    void reload()
     setTimeout(() => panelRef.current?.focus(), 0)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wsId, nonce])
-
-  // Ver qué ramas entraron con squash o rebase tarda unos segundos: se pide aparte y solo con la pestaña a la vista.
-  useEffect(() => {
-    if (!wsId || tab !== 'ramas') return
-    let vigente = true
-    ui.invoke<BranchesRes>('feat:git:branches', wsId, true).then(
-      (b) => {
-        if (vigente) setBranches(b)
-      },
-      // La lista ya está en pantalla y un error real lo muestra `reload`: acá solo faltarían marcas.
-      () => undefined
-    )
-    return () => {
-      vigente = false
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wsId, tab, rev])
-
-  // Si Claude cambia archivos mientras el panel está abierto, se vuelve a leer.
-  useEffect(() => {
-    if (!wsId) return
-    let t: ReturnType<typeof setTimeout> | undefined
-    const off = ui.on('feat:git:changed', (id: string) => {
-      if (id !== wsId) return
-      clearTimeout(t)
-      t = setTimeout(() => {
-        if (document.visibilityState === 'visible') void reload()
-      }, 400)
-    })
-    return () => {
-      clearTimeout(t)
-      off()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wsId, reload])
 
   const close = useCallback(() => closeDrawer(), [])
 
@@ -144,11 +58,8 @@ export function Drawer(): React.JSX.Element | null {
     return () => window.removeEventListener('keydown', onKey, true)
   }, [wsId, prOpen, close])
 
-  useEffect(() => () => clearTimeout(toastT.current), [])
+  if (!wsId || !shared) return null
 
-  if (!wsId) return null
-
-  const shared: GitShared = { wsId, reload, say, fail, addPr: (pr) => setPrs((p) => [...p, pr]), prs }
   const cur = st?.branch ?? (st ? 'HEAD separado' : '')
   const nFiles = st?.files.length ?? 0
   const tabs: { id: Tab; label: string; count?: string }[] = [
@@ -222,7 +133,7 @@ export function Drawer(): React.JSX.Element | null {
             )}
             {tab === 'cambios' && <Cambios g={shared} st={st} sync={sync} onOpenPr={() => setPrOpen(true)} />}
             {tab === 'historial' && <Historial g={shared} rev={rev} />}
-            {tab === 'pr' && <PrTab branch={st.branch ?? ''} onCrear={() => setPrOpen(true)} />}
+            {tab === 'pr' && <PrTab wsId={wsId} branch={st.branch ?? ''} onCrear={() => setPrOpen(true)} />}
             {tab === 'ramas' && <Ramas g={shared} st={st} sync={sync} stash={stash} branches={branches} onGoCambios={() => setTab('cambios')} />}
           </div>
         )}
@@ -235,8 +146,9 @@ export function Drawer(): React.JSX.Element | null {
           </div>
         )}
 
-        {prOpen && wsId && (
+        {prOpen && (
           <PrPanel
+            key={wsId}
             wsId={wsId}
             base={st?.base ?? null}
             onClose={() => setPrOpen(false)}
