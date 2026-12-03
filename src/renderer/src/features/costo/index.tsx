@@ -9,17 +9,6 @@ import './costo.css'
 
 const FILAS = 5
 
-function PaneHeader({ paneId }: { paneId: string }): React.JSX.Element | null {
-  const c = useCosto()[paneId]
-  if (!c || cupoDe(c.today) === 0) return null
-  return (
-    <span className="costo-chip" role="img" aria-label={descripcionCosto(c)} title={tituloCosto(c)}>
-      {c.compartido > 1 && <span aria-hidden="true">~</span>}
-      <span aria-hidden="true">{fmtTok(cupoDe(c.today))} hoy</span>
-    </span>
-  )
-}
-
 function Sidebar(): React.JSX.Element | null {
   const ui = useUi()
   const costos = useCosto()
@@ -63,7 +52,6 @@ function Sidebar(): React.JSX.Element | null {
 
 const ui: FeatureUi = {
   name: 'costo',
-  PaneHeader,
   Sidebar,
   commands: (ctx): Command[] => [
     {

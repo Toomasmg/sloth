@@ -1,7 +1,6 @@
 import { TeamIcon } from '../../icons/SlothIcons'
 import type { Command, FeatureUi } from '../host'
 import { openSettings } from '../settings/bus'
-import { PerfilChip } from './PerfilChip'
 import './perfiles.css'
 
 const commands = (): Command[] => [
@@ -16,6 +15,6 @@ const commands = (): Command[] => [
   }
 ]
 
-const feature: FeatureUi = { name: 'perfiles', Titlebar: PerfilChip, commands }
+const feature: FeatureUi = { name: 'perfiles', commands }
 
 export default feature
