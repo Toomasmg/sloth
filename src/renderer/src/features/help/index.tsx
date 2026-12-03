@@ -18,7 +18,7 @@ interface WhatsNewReply {
 }
 
 type Dialog =
-  | { kind: 'ayuda' }
+  | { kind: 'ayuda'; atajos?: boolean }
   | { kind: 'invite' }
   /** `seen`: versión a marcar como vista al cerrar (solo en la apertura automática). */
   | { kind: 'whatsnew'; entries: ChangelogEntry[]; seen?: string }
@@ -54,7 +54,7 @@ function HelpGlobal(): React.JSX.Element {
   useEffect(
     () =>
       onHelp((a: HelpAction) => {
-        if (a === 'ayuda' || a === 'shortcuts') setDialog({ kind: 'ayuda' })
+        if (a === 'ayuda' || a === 'shortcuts') setDialog({ kind: 'ayuda', atajos: a === 'shortcuts' })
         else if (a === 'invite') setDialog({ kind: 'invite' })
         // Desde el menú se muestra siempre la última entrada, sin marcar nada como visto.
         else setDialog({ kind: 'whatsnew', entries: CHANGELOG.slice(0, 1) })
@@ -70,7 +70,7 @@ function HelpGlobal(): React.JSX.Element {
       if (a instanceof HTMLElement && (a.matches('input, textarea, select, [contenteditable]') || a.closest('.xterm'))) return
       if (document.querySelector('[aria-modal="true"], .ui-view')) return
       e.preventDefault()
-      setDialog((cur) => cur ?? { kind: 'ayuda' })
+      setDialog((cur) => cur ?? { kind: 'ayuda', atajos: true })
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -86,7 +86,7 @@ function HelpGlobal(): React.JSX.Element {
   return (
     <Suspense fallback={null}>
       {dialog.kind === 'ayuda' ? (
-        <AyudaPage onClose={close} />
+        <AyudaPage inicial={dialog.atajos ? 'ay-atajos' : undefined} onClose={close} />
       ) : dialog.kind === 'invite' ? (
         <InviteModal onClose={close} />
       ) : (

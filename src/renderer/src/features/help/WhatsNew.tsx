@@ -10,6 +10,29 @@ function fechaLarga(iso: string): string {
   return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' })
 }
 
+export function ListaNovedades({ entries }: { entries: readonly ChangelogEntry[] }): React.JSX.Element {
+  if (entries.length === 0) return <p className="hint">Todavía no hay novedades para mostrar.</p>
+  return (
+    <>
+      {entries.map((e) => (
+        <article key={e.version} className="f-help-entry">
+          <header>
+            <h3>{e.title}</h3>
+            <span className="mono hint">
+              v{e.version} · {fechaLarga(e.date)}
+            </span>
+          </header>
+          <ul>
+            {e.items.map((item, i) => (
+              <li key={i}>{item}</li>
+            ))}
+          </ul>
+        </article>
+      ))}
+    </>
+  )
+}
+
 /** Novedades: entradas de la versión (o versiones) que el usuario todavía no vio. */
 export function WhatsNewModal({
   entries,
@@ -29,25 +52,7 @@ export function WhatsNewModal({
         </Button>
       }
     >
-      {entries.length === 0 ? (
-        <p className="hint">Todavía no hay novedades para mostrar.</p>
-      ) : (
-        entries.map((e) => (
-          <article key={e.version} className="f-help-entry">
-            <header>
-              <h3>{e.title}</h3>
-              <span className="mono hint">
-                v{e.version} · {fechaLarga(e.date)}
-              </span>
-            </header>
-            <ul>
-              {e.items.map((item, i) => (
-                <li key={i}>{item}</li>
-              ))}
-            </ul>
-          </article>
-        ))
-      )}
+      <ListaNovedades entries={entries} />
     </Dialog>
   )
 }

@@ -1,12 +1,33 @@
 /* Página de Ayuda y atajos (AyudaPage). Medidas y colores según el artboard «Ayuda». */
 
+.ay-page {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  background: var(--bg);
+}
+
+.ay-main {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+/* Misma caja que Ajustes. */
 .ay-wrap {
-  max-width: var(--view-max);
-  margin: 0 auto;
-  padding: var(--view-pad-top) var(--view-pad-x) 56px;
+  width: calc(100% - 2 * var(--s-6));
+  max-width: 940px;
+  box-sizing: border-box;
+  margin: var(--s-4) auto var(--s-6);
+  padding: 28px 40px 32px;
   display: flex;
   flex-direction: column;
   gap: 22px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--divider);
 }
 
 .ay-head {
@@ -154,72 +175,38 @@
   padding: 0 12px;
 }
 
-.ay-layout {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 24px;
-}
-
 .ay-nav {
-  flex: 0 1 200px;
-  min-width: 0;
-  position: sticky;
-  top: 16px;
+  flex: 0 0 214px;
+  box-sizing: border-box;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 2px;
+  padding: var(--s-3) var(--s-3) var(--s-4);
 }
 .ay-nav-item {
-  height: 34px;
-  padding: 0 10px;
+  flex: none;
+  min-height: 40px;
+  padding: 0 var(--s-3);
   border: 0;
-  border-radius: var(--r-md);
+  border-radius: var(--r-lg);
   background: transparent;
   color: var(--text-2);
   font: inherit;
   font-weight: 500;
   text-align: left;
-  white-space: nowrap;
   cursor: pointer;
 }
 .ay-nav-item:hover {
   background: var(--hover);
+  color: var(--text);
 }
 .ay-nav-item[aria-current] {
-  background: var(--accent-soft);
+  background: var(--hv-7);
   color: var(--text);
   font-weight: 600;
 }
-.ay-side-help {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  margin-top: 18px;
-  padding: 14px;
-  border-radius: var(--r-lg);
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
-}
-.ay-side-help b {
-  font-size: var(--fs-13);
-  font-weight: 600;
-}
-.ay-side-help p {
-  margin: 0 0 8px;
-  font-size: var(--fs-12);
-  color: var(--text-2);
-  line-height: 1.5;
-}
 
-.ay-main {
-  flex: 999 1 520px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 36px;
-}
 .ay-sec {
   display: flex;
   flex-direction: column;
@@ -444,10 +431,12 @@
 }
 
 @container ui-view (max-width: 712px) {
+  .ay-page {
+    flex-direction: column;
+  }
   .ay-nav {
-    position: static;
+    flex: none;
     flex-direction: row;
     flex-wrap: wrap;
-    width: 100%;
   }
 }
