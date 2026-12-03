@@ -55,12 +55,21 @@ export interface LocalBranch {
   name: string
   current: boolean
   upstream: string | null
+  author: string
+  /** Fecha del último commit en ms; 0 si no se pudo leer. */
+  date: number
+  ahead: number
+  behind: number
+  /** Tenía upstream y ya no está en origin. */
+  gone: boolean
   subject: string
   merged: boolean
 }
 
 export interface RemoteBranch {
   name: string
+  author: string
+  date: number
   subject: string
   hasLocal: boolean
   merged: boolean

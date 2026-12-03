@@ -811,6 +811,14 @@ pub struct LocalBranch {
     pub name: String,
     pub current: bool,
     pub upstream: Option<String>,
+    pub author: String,
+    /// Fecha del último commit, en ms. 0 si no se pudo leer.
+    pub date: i64,
+    /// Contra su upstream, según el último fetch. 0 sin upstream o si ya no existe.
+    pub ahead: usize,
+    pub behind: usize,
+    /// Tenía upstream y ya no está en origin.
+    pub gone: bool,
     pub subject: String,
     /// Ya está en la rama base (`default_base`): sus commits, o sus cambios si entró con squash o rebase.
     pub merged: bool,
@@ -822,6 +830,8 @@ pub struct LocalBranch {
 #[serde(rename_all = "camelCase")]
 pub struct RemoteBranch {
     pub name: String,
+    pub author: String,
+    pub date: i64,
     pub subject: String,
     pub has_local: bool,
     pub merged: bool,
@@ -829,8 +839,26 @@ pub struct RemoteBranch {
     pub sha: String,
 }
 
+/// `%(upstream:track,nobracket)`: «ahead 2, behind 1», «gone» o vacío (al día o sin upstream).
+/// for-each-ref no traduce estas palabras. Devuelve (adelante, atrás, borrada).
+pub fn parse_track(s: &str) -> (usize, usize, bool) {
+    let (mut ahead, mut behind) = (0, 0);
+    for parte in s.split(',') {
+        match parte.trim().split_once(' ') {
+            Some(("ahead", n)) => ahead = n.parse().unwrap_or(0),
+            Some(("behind", n)) => behind = n.parse().unwrap_or(0),
+            _ => {}
+        }
+    }
+    (ahead, behind, s.trim() == "gone")
+}
+
+fn fecha_ms(unix: &str) -> i64 {
+    unix.parse::<i64>().map_or(0, |s| s.saturating_mul(1000))
+}
+
 pub fn local_branches<E: Ejecutor>(g: &Git<E>, cwd: &str) -> R<Vec<LocalBranch>> {
-    let out = g.git(cwd, &["for-each-ref", "--sort=-committerdate", "--format=%(HEAD)%09%(refname)%09%(upstream:short)%09%(objectname)%09%(contents:subject)", "refs/heads/"], ms(15_000))?;
+    let out = g.git(cwd, &["for-each-ref", "--sort=-committerdate", "--format=%(HEAD)%09%(refname)%09%(upstream:short)%09%(objectname)%09%(authorname)%09%(committerdate:unix)%09%(upstream:track,nobracket)%09%(contents:subject)", "refs/heads/"], ms(15_000))?;
     Ok(out
         .split('\n')
         .filter(|l| !l.is_empty())
@@ -840,10 +868,18 @@ pub fn local_branches<E: Ejecutor>(g: &Git<E>, cwd: &str) -> R<Vec<LocalBranch>>
             let rf = it.next().unwrap_or("");
             let up = it.next().unwrap_or("");
             let sha = it.next().unwrap_or("").to_string();
+            let author = it.next().unwrap_or("").to_string();
+            let date = fecha_ms(it.next().unwrap_or(""));
+            let (ahead, behind, gone) = parse_track(it.next().unwrap_or(""));
             LocalBranch {
                 name: rf.strip_prefix("refs/heads/").unwrap_or(rf).to_string(),
                 current: head == "*",
                 upstream: if up.is_empty() { None } else { Some(up.to_string()) },
+                author,
+                date,
+                ahead,
+                behind,
+                gone,
                 subject: it.next().unwrap_or("").to_string(),
                 merged: false,
                 sha,
@@ -853,18 +889,21 @@ pub fn local_branches<E: Ejecutor>(g: &Git<E>, cwd: &str) -> R<Vec<LocalBranch>>
 }
 
 pub fn remote_branches<E: Ejecutor>(g: &Git<E>, cwd: &str, locals: &[LocalBranch]) -> R<Vec<RemoteBranch>> {
-    let out = g.git(cwd, &["for-each-ref", "--sort=-committerdate", "--format=%(refname)%09%(objectname)%09%(contents:subject)", "refs/remotes/origin/"], ms(15_000))?;
+    let out = g.git(cwd, &["for-each-ref", "--sort=-committerdate", "--format=%(refname)%09%(objectname)%09%(authorname)%09%(committerdate:unix)%09%(contents:subject)", "refs/remotes/origin/"], ms(15_000))?;
     Ok(out
         .split('\n')
         .filter(|l| !l.is_empty())
         .map(|l| {
             let mut it = l.split('\t');
             let rf = it.next().unwrap_or("");
+            let name = rf.strip_prefix("refs/remotes/origin/").unwrap_or(rf).to_string();
             let sha = it.next().unwrap_or("").to_string();
-            (rf.strip_prefix("refs/remotes/origin/").unwrap_or(rf).to_string(), sha, it.next().unwrap_or("").to_string())
+            let author = it.next().unwrap_or("").to_string();
+            let date = fecha_ms(it.next().unwrap_or(""));
+            let subject = it.next().unwrap_or("").to_string();
+            RemoteBranch { has_local: locals.iter().any(|l| l.name == name), name, author, date, subject, merged: false, sha }
         })
-        .filter(|(n, ..)| n != "HEAD")
-        .map(|(name, sha, subject)| RemoteBranch { has_local: locals.iter().any(|l| l.name == name), name, subject, merged: false, sha })
+        .filter(|b| b.name != "HEAD")
         .collect())
 }
 
@@ -1257,6 +1296,16 @@ mod tests {
         assert_eq!(c[0].code, FileCode::C);
         let sin_orig = parse_porcelain("R  x.ts\0");
         assert_eq!(sin_orig[0].orig.as_deref(), Some(""));
+    }
+
+    #[test]
+    fn parse_track_lee_adelante_atras_borrada_y_vacio() {
+        assert_eq!(parse_track("ahead 2, behind 1"), (2, 1, false));
+        assert_eq!(parse_track("ahead 3"), (3, 0, false));
+        assert_eq!(parse_track("behind 12"), (0, 12, false));
+        assert_eq!(parse_track("gone"), (0, 0, true));
+        assert_eq!(parse_track(""), (0, 0, false));
+        assert_eq!(parse_track("ahead x, algo"), (0, 0, false));
     }
 
     #[test]
@@ -1832,7 +1881,10 @@ mod tests {
         assert_eq!(pull_ff(&g, &dir).unwrap(), "Already up to date.");
         let locales = local_branches(&g, &dir).unwrap();
         let remotas = remote_branches(&g, &dir, &locales).unwrap();
-        assert!(remotas.iter().any(|b| b.name == "feat/p" && b.has_local));
+        assert!(remotas.iter().any(|b| b.name == "feat/p" && b.has_local && b.author == "Test" && b.date > 0 && b.subject == "p"));
+        let p = locales.iter().find(|b| b.name == "feat/p").unwrap();
+        assert_eq!((p.author.as_str(), p.ahead, p.behind, p.gone, p.subject.as_str()), ("Test", 0, 0, false, "p"));
+        assert!(p.date > 0);
         g.git(&dir, &["push", "origin", "main:otra"], OpcionesRun::timeout(20_000)).unwrap();
         g.git(&dir, &["fetch", "origin"], OpcionesRun::timeout(20_000)).unwrap();
         switch_branch(&g, &dir, "otra", true).unwrap();
