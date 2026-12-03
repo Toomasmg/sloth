@@ -361,7 +361,7 @@ test('applyPatch rechaza ui y terminal nuevos fuera de lista o de rango, sin mut
 test('el acento hielo es válido', () => {
   assert.equal(applyPatch(D, { accent: 'hielo' }).accent, 'hielo')
   assert.ok(ACCENTS.includes('hielo'))
-  assert.throws(() => applyPatch(D, { accent: 'rosa' }))
+  assert.throws(() => applyPatch(D, { accent: 'marron' }))
 })
 
 test('terminal acepta paleta y copiar al seleccionar', () => {

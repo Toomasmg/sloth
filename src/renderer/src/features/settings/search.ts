@@ -134,18 +134,10 @@ const INDEX: readonly [string, SectionId][] = [
   ['Conectores propios de tickets', 'tickets']
 ]
 
-const norm = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-
 export interface SearchHit {
   title: string
   section: SectionId
 }
 
-/** Busca sin tildes ni mayúsculas. Vacío = sin resultados. */
-export function searchSettings(query: string): SearchHit[] {
-  const q = norm(query.trim())
-  if (!q) return []
-  return INDEX.filter(([t]) => norm(t).includes(q))
-    .slice(0, 12)
-    .map(([title, section]) => ({ title, section }))
-}
+/** Cada ajuste con su sección, para que los encuentre el buscador de la barra superior. */
+export const ajustes = (): SearchHit[] => INDEX.map(([title, section]) => ({ title, section }))

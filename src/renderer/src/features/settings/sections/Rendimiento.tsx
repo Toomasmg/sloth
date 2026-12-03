@@ -16,26 +16,29 @@ function opciones(valores: number[], actual: number, tope: number, texto: (v: nu
   return [{ value: '0', label: 'Automático' }, ...lista.sort((a, b) => a - b).map((v) => ({ value: String(v), label: texto(v) }))]
 }
 
+const ESCALONES_GB = [2, 4, 6, 8, 12, 16, 24, 32, 48, 64]
+const ESCALONES_NUCLEOS = [2, 4, 6, 8, 12, 16, 24, 32]
+
 function Perfil({ bateria, perfil, estado, onChange }: { bateria?: boolean; perfil: PerfilRendimiento; estado: EstadoRendimiento; onChange(p: PerfilRendimiento): void }): React.JSX.Element {
   const ram = bateria ? 'RAM máxima con batería' : 'RAM máxima'
   const nucleos = bateria ? 'Núcleos con batería' : 'Núcleos'
   return (
     <>
-      <Row title={ram} hint={bateria ? undefined : 'Tope de memoria para todas las terminales. Si se llega, el programa que pide más puede cerrarse: dejá margen.'}>
+      <Row title={ram} hint={bateria ? undefined : `Tope de memoria para todas las terminales (tu PC tiene ${fmtGB(estado.ramTotalMB)}). Si se llega, el programa que pide más puede cerrarse: dejá margen.`}>
         <Segmented<string>
           aria-label={ram}
           size="sm"
           value={String(perfil.ramMB)}
-          options={opciones((bateria ? [2, 4, 8] : [4, 8, 16]).map((g) => g * GB), perfil.ramMB, estado.ramTotalMB, fmtGB)}
+          options={opciones(ESCALONES_GB.map((g) => g * GB), perfil.ramMB, estado.ramTotalMB, fmtGB)}
           onChange={(v) => onChange({ ...perfil, ramMB: Number(v) })}
         />
       </Row>
-      <Row title={nucleos} hint={bateria ? undefined : 'Cuántos núcleos puede usar Sloth.'}>
+      <Row title={nucleos} hint={bateria ? undefined : `Cuántos núcleos puede usar Sloth, de los ${estado.nucleosTotales} de tu PC.`}>
         <Segmented<string>
           aria-label={nucleos}
           size="sm"
           value={String(perfil.nucleos)}
-          options={opciones(bateria ? [1, 2, 4] : [2, 4, 8], perfil.nucleos, estado.nucleosTotales, String)}
+          options={opciones(ESCALONES_NUCLEOS, perfil.nucleos, estado.nucleosTotales, String)}
           onChange={(v) => onChange({ ...perfil, nucleos: Number(v) })}
         />
       </Row>

@@ -435,7 +435,7 @@ fn aplicar_cambio_rechaza_ui_y_terminal_nuevos_fuera_de_lista_o_de_rango() {
 fn el_acento_hielo_es_valido() {
     assert_eq!(ok(json!({ "accent": "hielo" }))["accent"], json!("hielo"));
     assert!(ACCENTS.contains(&"hielo"));
-    assert!(ap(&d(), json!({ "accent": "rosa" })).is_err());
+    assert!(ap(&d(), json!({ "accent": "marron" })).is_err());
 }
 
 #[test]

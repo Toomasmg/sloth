@@ -55,63 +55,7 @@
   box-shadow: inset 0 0 0 1px var(--divider);
 }
 
-.f-set-search {
-  width: 220px;
-  max-width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 32px;
-  padding: 0 10px;
-  border-radius: var(--r-md);
-  background: var(--input-bg);
-  color: var(--text-3);
-  box-shadow: inset 0 0 0 1px var(--divider);
-}
-.f-set-search input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  box-shadow: none;
-}
-.f-set-search input:hover,
-.f-set-search input:focus {
-  box-shadow: none;
-}
 
-.f-set-results {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.f-set-results-h {
-  padding: 4px 8px;
-  font-size: var(--fs-11);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-3);
-}
-.f-set-result {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
-  padding: 7px 8px;
-  border: 0;
-  border-radius: var(--r-md);
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.f-set-result:hover {
-  background: var(--hover);
-}
 
 .f-set-list {
   list-style: none;
@@ -155,15 +99,6 @@
 }
 .f-set-item.on::before {
   background: var(--text);
-}
-.f-set-version {
-  margin-left: var(--s-3);
-  padding: 2px var(--s-2);
-  border-radius: var(--r-sm);
-  background: var(--hv-7);
-  color: var(--text-2);
-  font-size: var(--fs-11);
-  font-weight: 500;
 }
 .f-set-item-name {
   flex: 1;
@@ -884,16 +819,14 @@ button.f-set-toggle:disabled {
   border-radius: var(--r-md);
   display: flex;
   overflow: hidden;
-  box-shadow: inset 0 0 0 1px var(--divider);
-}
-.f-set-pv-side {
-  width: 30%;
+  border: 1px solid var(--divider-strong);
 }
 .f-set-pv-main {
   flex: 1;
-  padding: 10px;
+  padding: 0 var(--s-3);
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 6px;
 }
 .f-set-pv-main i {
@@ -1126,23 +1059,6 @@ button.f-set-toggle:disabled {
   color: var(--warn-fg);
 }
 
-.f-set-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 4px 8px;
-}
-.f-set-empty-main {
-  padding: 24px 0;
-}
-.f-set-empty-main h1 {
-  margin: 0;
-  font-size: var(--fs-15);
-}
-.f-set-empty-main h1:focus {
-  outline: none;
-}
 
 @container ui-view (max-width: 720px) {
   .f-set-cuenta-campos {
@@ -1242,4 +1158,21 @@ button.f-set-toggle:disabled {
 }
 .f-set-bloque {
   display: block;
+}
+
+.f-set-version {
+  margin-top: auto;
+  align-self: flex-start;
+  padding: var(--s-1) var(--s-3);
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--text-3);
+  font: inherit;
+  font-size: var(--fs-12);
+  cursor: pointer;
+}
+.f-set-version:hover {
+  background: var(--hover);
+  color: var(--text);
 }

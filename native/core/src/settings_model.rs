@@ -11,7 +11,9 @@ pub const THEMES: [&str; 4] = ["oscuro", "noche", "claro", "sistema"];
 pub const DENSITIES: [&str; 2] = ["compacta", "cómoda"];
 pub const TERM_FONTS: [&str; 3] = ["JetBrains Mono", "Cascadia Code", "Consolas"];
 pub const CURSORS: [&str; 3] = ["barra", "bloque", "subrayado"];
-pub const ACCENTS: [&str; 5] = ["cielo", "hoja", "lila", "ambar", "hielo"];
+pub const ACCENTS: [&str; 12] = [
+    "cielo", "indigo", "lila", "fucsia", "rosa", "coral", "naranja", "ambar", "lima", "hoja", "turquesa", "hielo",
+];
 pub const SHELLS: [&str; 4] = ["PowerShell 7", "Windows PowerShell", "Git Bash", "Símbolo del sistema"];
 pub const EDITORS: [&str; 4] = ["VS Code", "Cursor", "Windsurf", "Bloc de notas"];
 pub const SOUND_NAMES: [&str; 3] = ["Gota", "Campana suave", "Clic"];
