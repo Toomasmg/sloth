@@ -1557,7 +1557,6 @@
   function cerrarTerminal(desdeHistoria) {
     if (!termId) return;
     soltarAjuste();
-    var id = termId;
     termId = null;
     termCola = [];
     soltarMirar();
