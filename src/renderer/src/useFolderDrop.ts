@@ -11,7 +11,7 @@ export interface FolderDropOptions {
 
 const hasFiles = (e: DragEvent): boolean => Array.from(e.dataTransfer?.types ?? []).includes('Files')
 const baseName = (p: string): string => p.split(/[\\/]/).filter(Boolean).pop() ?? ''
-const inModal = (t: EventTarget | null): boolean => t instanceof Element && t.closest('[aria-modal="true"]') !== null
+const inModal = (t: EventTarget | null): boolean => t instanceof Element && t.closest('[aria-modal="true"], .ui-view') !== null
 /** Sobre una terminal, soltar pega las rutas ahí (TerminalView): no se crea un espacio. */
 const inTerminal = (t: EventTarget | null): boolean => t instanceof Element && t.closest('.terminal-host') !== null
 

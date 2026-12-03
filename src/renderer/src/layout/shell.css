@@ -394,7 +394,8 @@
   .sl-body.no-side > .sl-side > * {
     transition: opacity 0.14s ease, transform 0.2s ease;
   }
-  .sl-body > .sl-side {
+  /* Solo al plegar: al abrir tiene que ser visible ya, o la hoja no puede tomar el foco. */
+  .sl-body.no-side > .sl-side {
     transition: visibility 0.24s;
   }
 }
@@ -409,13 +410,14 @@
   bottom: 0;
   left: 0;
   width: min(var(--side-w), 100%);
-  z-index: var(--z-panel);
+  /* La hoja también se abre sobre las páginas, que usan --z-panel y vienen después en el documento. */
+  z-index: calc(var(--z-panel) + 2);
   box-shadow: var(--e-2);
 }
 .sl-scrim {
   position: absolute;
   inset: 0;
-  z-index: calc(var(--z-panel) - 1);
+  z-index: calc(var(--z-panel) + 1);
   background: var(--scrim);
 }
 

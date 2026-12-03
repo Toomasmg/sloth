@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { DiscardConfirm } from '../Modal'
 import { captureOpener } from '../return-focus'
 import { FOCUSABLE, nextFocusIndex } from '../focus-trap'
+import { conPanel, destOf, esPaginaPrincipal } from '../layout/nav-model'
+import { usePanelAlLado } from './panel-lado'
 import { isTopView, pushView, type ViewEntry } from './view-stack'
 import { useExit } from './useExit'
 import './View.css'
@@ -26,7 +28,8 @@ export interface ViewProps {
 
 /**
  * Destino a la derecha del riel y debajo de la barra superior: cabecera con volver, título y acciones;
- * Esc vuelve; el foco entra al abrir y regresa a donde estaba al salir; Tab queda adentro.
+ * Esc vuelve; el foco entra al abrir y regresa a donde estaba al salir. Con el panel «Espacios» fijo
+ * al lado no es modal y las páginas principales no llevan volver; si no, Tab queda adentro.
  * Las terminales siguen vivas detrás.
  */
 export function View({ labelId, title, onClose, actions, backLabel = 'Espacios', dirty, flush, className, children }: ViewProps): React.JSX.Element {
@@ -46,9 +49,12 @@ export function View({ labelId, title, onClose, actions, backLabel = 'Espacios',
   // En la limpieza al desmontar React ya soltó rootRef: se guarda el nodo para saber cuál era la capa propia.
   const lastRoot = useRef<HTMLDivElement | null>(null)
   const backRef = useRef<HTMLButtonElement>(null)
+  const panelFijo = usePanelAlLado()
+  const alLado = panelFijo && conPanel(destOf(labelId))
+  const sinVolver = alLado && esPaginaPrincipal(labelId) && backLabel === 'Espacios'
 
   const trapTab = (e: React.KeyboardEvent<HTMLDivElement>): void => {
-    if (e.key !== 'Tab' || e.defaultPrevented || !rootRef.current) return
+    if (alLado || e.key !== 'Tab' || e.defaultPrevented || !rootRef.current) return
     const list = [...rootRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.getClientRects().length > 0)
     const i = nextFocusIndex(list.length, list.indexOf(document.activeElement as HTMLElement), e.shiftKey)
     if (i < 0) return
@@ -68,7 +74,7 @@ export function View({ labelId, title, onClose, actions, backLabel = 'Espacios',
   useEffect(() => {
     // Si el contenido ya tomó el foco al montarse (p. ej. el título de Ajustes), se respeta.
     lastRoot.current = rootRef.current
-    if (!rootRef.current?.contains(document.activeElement)) backRef.current?.focus()
+    if (!rootRef.current?.contains(document.activeElement)) (backRef.current ?? rootRef.current)?.focus()
     const onKey = (e: KeyboardEvent): void => {
       // Con Vistas apiladas cada una escucha, pero solo cierra la de arriba (la que se ve).
       if (e.key === 'Escape' && !e.defaultPrevented && entryRef.current && isTopView(entryRef.current)) {
@@ -83,16 +89,25 @@ export function View({ labelId, title, onClose, actions, backLabel = 'Espacios',
     }
   }, [restore])
 
+  // Si el botón de volver se va teniendo el foco (el panel pasa a fijo), el foco no queda en el body.
+  useEffect(() => {
+    if (sinVolver && document.activeElement === document.body) rootRef.current?.focus()
+  }, [sinVolver])
+
   return (
-    <div ref={rootRef} className={`ui-view${closing ? ' is-closing' : ''} ${className ?? ''}`} inert={closing} role="dialog" aria-modal="true" aria-labelledby={labelId} onKeyDown={trapTab}>
+    <div ref={rootRef} className={`ui-view${alLado ? ' al-lado' : ''}${closing ? ' is-closing' : ''} ${className ?? ''}`} inert={closing} role="dialog" aria-modal={!alLado} aria-labelledby={labelId} tabIndex={-1} onKeyDown={trapTab}>
       <header className="ui-view-head">
-        <button ref={backRef} type="button" className="ui-view-back" title="Volver (Esc)" aria-label={backLabel === 'Espacios' ? 'Volver a los espacios' : `Volver a ${backLabel}`} onClick={request}>
-          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
-          {backLabel}
-        </button>
-        <span className="ui-view-sep" aria-hidden="true" />
+        {!sinVolver && (
+          <>
+            <button ref={backRef} type="button" className="ui-view-back" title="Volver (Esc)" aria-label={backLabel === 'Espacios' ? 'Volver a los espacios' : `Volver a ${backLabel}`} onClick={request}>
+              <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M15 5l-7 7 7 7" />
+              </svg>
+              {backLabel}
+            </button>
+            <span className="ui-view-sep" aria-hidden="true" />
+          </>
+        )}
         <span className="ui-view-title" id={labelId}>
           {title}
         </span>

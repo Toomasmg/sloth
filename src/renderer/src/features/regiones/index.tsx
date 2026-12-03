@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { siguienteRegion } from '../../regiones'
 import type { FeatureUi } from '../host'
 
-const ZONAS = ['.sl-top', '.sl-rail', '.sl-side', '.sl-main']
+const ZONAS = ['.sl-top', '.sl-rail', '.sl-side', '.sl-main', '.ui-view:not(.is-closing)']
 const PRIMER_CONTROL = 'button:not([disabled]), input, a[href], [tabindex="0"]'
 
 function visible(el: HTMLElement): boolean {
@@ -10,6 +10,8 @@ function visible(el: HTMLElement): boolean {
 }
 
 function destino(zona: Element): HTMLElement | null {
+  // Con una página abierta los paneles quedan inertes: su terminal no puede tomar el foco.
+  if (zona.closest('[inert]')) return null
   if (zona.matches('.sl-main')) {
     const term = zona.querySelector<HTMLElement>('.pane.focused .xterm-helper-textarea') ?? zona.querySelector<HTMLElement>('.xterm-helper-textarea')
     if (term) return term

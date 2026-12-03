@@ -17,7 +17,7 @@ export function captureOpener(propia?: () => Element | null): () => void {
   }
   // Con otra capa ya en primer plano (la vista que reemplazó a esta) el foco es suyo: devolverlo a quien
   // abrió esta lo dejaría en una terminal oculta detrás.
-  const otraCapa = (): boolean => !!propia && capaAjena(document.activeElement?.closest('[role="dialog"][aria-modal="true"]'), propia())
+  const otraCapa = (): boolean => !!propia && capaAjena(document.activeElement?.closest('.ui-view, [role="dialog"][aria-modal="true"]'), propia())
   return () => {
     if (otraCapa()) return
     target()?.focus()
