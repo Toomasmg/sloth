@@ -1,11 +1,12 @@
 import type { SessionInfo, SessionRow } from './types'
 import { matchesAll, wordsOf } from '../help/text'
 
-export type Range = 'hoy' | '7' | '30'
+export type Range = 'hoy' | '7' | '30' | 'todo'
 export const RANGES: { id: Range; name: string; maxDay: number }[] = [
   { id: 'hoy', name: 'Hoy', maxDay: 0 },
   { id: '7', name: '7 días', maxDay: 6 },
-  { id: '30', name: '30 días', maxDay: 29 }
+  { id: '30', name: '30 días', maxDay: 29 },
+  { id: 'todo', name: 'Todo', maxDay: Infinity }
 ]
 
 const DAY_MS = 86_400_000

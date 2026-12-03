@@ -39,6 +39,8 @@ export interface ListReply {
   sessions: SessionRow[]
   pinned: string[]
   hidden: string[]
+  /** Se llegó al tope de conversaciones leídas: hay más viejas que no se listan. */
+  truncado?: boolean
 }
 
 export interface PrefsReply {

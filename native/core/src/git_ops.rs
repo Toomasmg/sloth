@@ -810,6 +810,8 @@ pub struct LocalBranch {
     pub current: bool,
     pub upstream: Option<String>,
     pub subject: String,
+    /// Todos sus commits ya están en la rama base (`default_base`).
+    pub merged: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -818,6 +820,7 @@ pub struct RemoteBranch {
     pub name: String,
     pub subject: String,
     pub has_local: bool,
+    pub merged: bool,
 }
 
 pub fn local_branches<E: Ejecutor>(g: &Git<E>, cwd: &str) -> R<Vec<LocalBranch>> {
@@ -835,6 +838,7 @@ pub fn local_branches<E: Ejecutor>(g: &Git<E>, cwd: &str) -> R<Vec<LocalBranch>>
                 current: head == "*",
                 upstream: if up.is_empty() { None } else { Some(up.to_string()) },
                 subject: it.next().unwrap_or("").to_string(),
+                merged: false,
             }
         })
         .collect())
@@ -851,8 +855,25 @@ pub fn remote_branches<E: Ejecutor>(g: &Git<E>, cwd: &str, locals: &[LocalBranch
             (rf.strip_prefix("refs/remotes/origin/").unwrap_or(rf).to_string(), it.next().unwrap_or("").to_string())
         })
         .filter(|(n, _)| n != "HEAD")
-        .map(|(name, subject)| RemoteBranch { has_local: locals.iter().any(|l| l.name == name), name, subject })
+        .map(|(name, subject)| RemoteBranch { has_local: locals.iter().any(|l| l.name == name), name, subject, merged: false })
         .collect())
+}
+
+/// Marca las ramas que ya entraron en la base. La base y las ramas largas no cuentan: «mergeada» acá es «se puede borrar».
+pub fn marcar_mergeadas<E: Ejecutor>(g: &Git<E>, cwd: &str, locals: &mut [LocalBranch], remotes: &mut [RemoteBranch]) -> R<()> {
+    let Some(base) = default_base(g, cwd)? else { return Ok(()) };
+    let remota = format!("refs/remotes/origin/{base}");
+    let rf = if has_ref(g, cwd, &remota)? { remota } else { format!("refs/heads/{base}") };
+    let out = g.git(cwd, &["for-each-ref", &format!("--merged={rf}"), "--format=%(refname)", "refs/heads/", "refs/remotes/origin/"], ms(15_000))?;
+    let dentro: std::collections::HashSet<&str> = out.lines().map(str::trim).collect();
+    let larga = |n: &str| n == base || ["main", "master", "staging"].contains(&n);
+    for b in locals {
+        b.merged = !larga(&b.name) && dentro.contains(format!("refs/heads/{}", b.name).as_str());
+    }
+    for b in remotes {
+        b.merged = !larga(&b.name) && dentro.contains(format!("refs/remotes/origin/{}", b.name).as_str());
+    }
+    Ok(())
 }
 
 /// Cambia de rama. Si es remota sin copia local, crea la local siguiendo origin.
@@ -1582,6 +1603,22 @@ mod tests {
         let d = diff_file(&g, &dir, &st.files[0], true, 100).unwrap();
         assert_eq!(d.lines.len(), 100);
         assert!(d.truncated);
+    }
+
+    #[test]
+    fn mergeadas_son_las_que_ya_entraron_en_la_base_y_nunca_la_base() {
+        let (t, g, dir) = repo();
+        create_branch(&g, &dir, "feat/adentro", None).unwrap();
+        create_branch(&g, &dir, "feat/afuera", None).unwrap();
+        fs::write(t.0.join("b.txt"), "b
+").unwrap();
+        stage_all(&g, &dir).unwrap();
+        commit_staged(&g, &dir, "Agrego b").unwrap();
+        let mut locals = local_branches(&g, &dir).unwrap();
+        marcar_mergeadas(&g, &dir, &mut locals, &mut []).unwrap();
+        let mut dentro: Vec<&str> = locals.iter().filter(|b| b.merged).map(|b| b.name.as_str()).collect();
+        dentro.sort_unstable();
+        assert_eq!(dentro, ["feat/adentro"]);
     }
 
     #[test]

@@ -58,6 +58,10 @@ export function Av({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' | '
 }
 
 export interface TarjetaTicketProps {
+  /** Texto de la fecha límite, ya armado; sin valor = no hay o el ticket está hecho. */
+  vence?: string
+  vencePronto?: boolean
+  horas?: string
   id: string
   titulo: string
   estado: string
@@ -99,6 +103,8 @@ export const TarjetaTicket = memo(function TarjetaTicket(p: TarjetaTicketProps):
               {p.prioridad}
             </span>
           )}
+          {p.vence && <span className={`f-tickets-vence${p.vencePronto ? ' pronto' : ''}`}>{p.vence}</span>}
+          {p.horas && <span className="f-tickets-muted mono">{p.horas} esta semana</span>}
           {p.responsable ? (
             <span className="f-tickets-who">
               <Av name={p.responsable} size="sm" />
