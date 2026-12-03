@@ -16,7 +16,7 @@ import { api } from './api'
 import { UiContext, type NewWorkspacePreset, type PaneGuard, type UiCtx } from './features/host'
 import { FEATURE_UIS } from './features/registry'
 import { resolveAccountColor, useSettings } from './features/settings/store'
-import { openChat, useChatAttach, useChatSnapshot, useDrawer } from './features/chat/store'
+import { closeChat, openChat, useChatAttach, useChatSnapshot, useDrawer } from './features/chat/store'
 import { chatButtonLabel } from './features/chat/alerts'
 import { Badge, Button, EmptyState as EmptyStateBase } from './ui'
 import { dropAlVolver, openSettings } from './features/settings/bus'
@@ -1059,7 +1059,7 @@ export function App(): React.JSX.Element {
             </div>
             <TitlebarOnly name="celular" />
             <Tooltip text="Chat del equipo" shortcut={comboLabel('chat')}>
-              <button type="button" className="sl-chat" onClick={() => openChat()} aria-expanded={chatOpen} aria-label={chatButtonLabel(chatUnread)}>
+              <button type="button" className="sl-chat" onClick={() => (chatOpen ? closeChat() : openChat())} aria-expanded={chatOpen} aria-label={chatButtonLabel(chatUnread)}>
                 <ChatIcon size={18} aria-hidden="true" />
                 {chatUnread > 0 && (
                   <span className="sl-chat-badge" aria-hidden="true">
@@ -1226,7 +1226,6 @@ export function App(): React.JSX.Element {
                     aria-describedby={canDragPanes ? 'pane-move-hint' : undefined}
                     aria-label={login ? `Terminal de la cuenta ${acc?.label}` : `${ws?.name} con ${acc?.label}`}
                   >
-                    {focused === paneId && !hidden && <Viborita />}
                     <header
                       className={`pane-head ${canDragPanes ? 'draggable' : ''} ${compacto ? 'is-compact' : ''}`}
                       onPointerDown={canDragPanes ? (e) => paneDrag.onPointerDown(e, paneId) : undefined}
@@ -1339,6 +1338,7 @@ export function App(): React.JSX.Element {
                     ) : (
                       <TerminalView id={paneId} label={isLoginPane(paneId) ? 'Terminal de cuenta' : (wsById.get(paneId)?.name ?? 'Panel')} generation={generations[paneId] ?? 0} onError={onTermError} />
                     )}
+                    {focused === paneId && !hidden && <Viborita />}
                   </section>
                 )
               })}

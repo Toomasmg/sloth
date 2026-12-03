@@ -11,7 +11,7 @@ export const MAX_LINEAS = 3
 /** Sin eventos por este tiempo, el gesto terminó y la pantalla se acomoda en la línea más cercana. */
 export const PAUSA_MS = 150
 /** Constante de tiempo del acercamiento: sigue a los dedos sin sentirse pegajoso. */
-const TAU_MS = 45
+const TAU_MS = 65
 const DOM_DELTA_LINE = 1
 const DOM_DELTA_PAGE = 2
 

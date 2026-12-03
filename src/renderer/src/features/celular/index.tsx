@@ -3,7 +3,7 @@ import { PhoneIcon } from '../../icons/SlothIcons'
 import { toast } from '../../ui'
 import { closeChat, useDrawer } from '../chat/store'
 import { useUi, type FeatureUi } from '../host'
-import { onOpenCelular, openCelular } from './bus'
+import { onOpenCelular, openCelular, toggleCelular } from './bus'
 import { useVistaCelular } from './vista'
 import './celular.css'
 const CelularPanel = lazy(() => import('./CelularPanel').then((m) => ({ default: m.CelularPanel })))
@@ -16,9 +16,9 @@ function Global(): React.JSX.Element | null {
   const chatAbierto = useDrawer().open
   useEffect(
     () =>
-      onOpenCelular(() => {
+      onOpenCelular((alternar) => {
         closeChat()
-        setOpen(true)
+        setOpen((abierto) => !(alternar && abierto))
       }),
     []
   )
@@ -58,7 +58,7 @@ function Chip(): React.JSX.Element {
     texto = `Celular: abierto ${donde}, ${quien}`
   }
   return (
-    <button type="button" className={`f-cel-btn${abierto ? ' is-on' : ''}`} onClick={openCelular} aria-haspopup="dialog" aria-label={texto} title={texto}>
+    <button type="button" className={`f-cel-btn${abierto ? ' is-on' : ''}`} onClick={toggleCelular} aria-haspopup="dialog" aria-label={texto} title={texto}>
       <PhoneIcon size={18} />
       {n > 0 && <span className="f-cel-btn-dot" aria-hidden="true" />}
     </button>

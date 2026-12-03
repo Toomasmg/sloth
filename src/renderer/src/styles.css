@@ -751,6 +751,7 @@ textarea:disabled {
   --pane-luz: var(--accent);
   --pane-edge: color-mix(in oklab, var(--pane-luz) 30%, transparent);
   overflow-clip-margin: 1px;
+  box-shadow: 0 0 10px color-mix(in oklab, var(--pane-luz) 20%, transparent);
 }
 .pane.focused.pane-working {
   --pane-luz: var(--working);
@@ -763,22 +764,26 @@ textarea:disabled {
 .pane-viborita {
   position: absolute;
   inset: -1px;
-  z-index: var(--z-pane);
+  /* Por encima de la cabecera y de las capas de la terminal, que si no le tapan el trazo y las esquinas. */
+  z-index: var(--z-sticky);
   width: calc(100% + 2px);
   height: calc(100% + 2px);
+  filter: drop-shadow(0 0 4px var(--pane-luz));
+  /* Capa propia: el brillo que se redibuja en cada cuadro no repinta la terminal de abajo. */
+  will-change: transform;
   pointer-events: none;
 }
 .pane-viborita rect {
-  x: 1.5px;
-  y: 1.5px;
-  width: calc(100% - 3px);
-  height: calc(100% - 3px);
-  rx: 11px; /* lint-css-ok: sigue el radio del panel, medido al centro del trazo */
+  x: 0.75px;
+  y: 0.75px;
+  width: calc(100% - 1.5px);
+  height: calc(100% - 1.5px);
+  rx: 11.75px; /* lint-css-ok: sigue el radio del panel, medido al centro del trazo */
   fill: none;
-  stroke-width: 3px;
+  stroke-width: 1.5px;
   stroke-linecap: round;
   stroke-dasharray: calc(var(--largo) * 1px) calc((100 - var(--largo)) * 1px);
-  animation: pane-viborita 6s linear infinite;
+  animation: pane-viborita 4s linear infinite;
 }
 @keyframes pane-viborita {
   from {
@@ -788,20 +793,20 @@ textarea:disabled {
     stroke-dashoffset: calc((var(--largo) - 100) * 1px);
   }
 }
-/* Sin movimiento queda el borde entero en color, no un pedazo quieto. */
-html[data-reduce-motion='true'] .pane.focused {
+/* Sigue girando aunque Windows tenga apagados los «Efectos de animación» (es un adorno pedido, lento y chico);
+   la frenan «Reducir animaciones» y el modo liviano de Sloth, y ahí queda el borde entero en color. */
+@media (prefers-reduced-motion: reduce) {
+  .pane-viborita rect {
+    animation: pane-viborita 4s linear infinite !important;
+  }
+}
+html[data-reduce-motion='true'] .pane.focused,
+html[data-lite='true'] .pane.focused {
   --pane-edge: var(--pane-luz);
 }
-html[data-reduce-motion='true'] .pane-viborita {
+html[data-reduce-motion='true'] .pane-viborita,
+html[data-lite='true'] .pane-viborita {
   display: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .pane.focused {
-    --pane-edge: var(--pane-luz);
-  }
-  .pane-viborita {
-    display: none;
-  }
 }
 .pane-head {
   display: flex;
@@ -844,26 +849,9 @@ html[data-reduce-motion='true'] .pane-viborita {
   padding: 20px var(--s-4) 0 24px;
   overflow: clip;
 }
-/* Barra de desplazamiento de xterm: una línea fina al borde en vez del bloque gris de 14 px
-   (que además quedaba debajo del micrófono). Más marcada solo al pasarle el mouse.
-   La prioridad forzada es porque xterm le pone style en línea a la barra y al tirador. */
-.terminal-host .xterm .xterm-scrollable-element > .scrollbar.vertical {
-  width: 10px !important;
-}
-.terminal-host .xterm .xterm-scrollable-element > .scrollbar.vertical > .slider {
-  left: auto !important;
-  right: 2px;
-  width: 4px !important;
-  border-radius: var(--r-full);
-  background: color-mix(in srgb, var(--text) 18%, transparent);
-}
-.terminal-host .xterm .xterm-scrollable-element > .scrollbar.vertical:hover > .slider,
-.terminal-host .xterm .xterm-scrollable-element > .scrollbar.vertical > .slider.active {
-  width: 6px !important;
-  background: color-mix(in srgb, var(--text) 35%, transparent);
-}
-/* Claude Code, vim o nano desplazan por su cuenta: la barra de xterm no se movería (TerminalView). */
-.terminal-host.sin-barra .xterm .xterm-scrollable-element > .scrollbar {
+/* Sin barra de desplazamiento: el historial se mueve con el touchpad o la rueda.
+   La prioridad forzada es porque xterm le pone style en línea. */
+.terminal-host .xterm .xterm-scrollable-element > .scrollbar {
   display: none !important;
 }
 /* Arrastrando archivos sobre la terminal: se van a pegar sus rutas ahí. */
