@@ -272,7 +272,7 @@ export function Ramas({ g, st, sync, stash, branches, onGoCambios }: Props): Rea
               </button>
             )}
             {hayMergeadas && (
-              <button type="button" aria-pressed={mergeadas} onClick={() => setVer('mergeadas')} title="Sus commits ya están en la rama base. Las mergeadas con squash no aparecen acá.">
+              <button type="button" aria-pressed={mergeadas} onClick={() => setVer('mergeadas')} title="Sus cambios ya están en la rama base, también si entraron con squash o rebase. Ante la duda, una rama no aparece. «Limpiar mergeadas» arma su propia lista.">
                 Mergeadas
               </button>
             )}

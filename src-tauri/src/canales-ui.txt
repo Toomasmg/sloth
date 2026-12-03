@@ -110,6 +110,7 @@ feat:help:whatsnew
 feat:history:cancel
 feat:history:delete
 feat:history:detail
+feat:history:enlacePendiente
 feat:history:export
 feat:history:hide
 feat:history:link

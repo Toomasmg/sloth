@@ -16,7 +16,7 @@ use sloth_core::history_core::{
     sesion_markdown, ArchivoSesion, CuentaBusqueda, FilaSesion, InfoSesion, ItemHistorial, Lista, OpcionesBusqueda, PrefsHistorial, SesionParseada, DIAS_RANGO_SESIONES,
     MAX_ARCHIVOS_SESIONES, MAX_LINEA_TRANSCRIPT, MAX_RESULTADOS,
 };
-use sloth_core::history_enlace::armar as armar_enlace;
+use sloth_core::history_enlace::{armar as armar_enlace, Buzon};
 use sloth_core::persistencia::{actualizar_json, con_version, es_objeto, leer_json, OpcionesLectura};
 use sloth_core::versionado::Migraciones;
 use sloth_core::proveedores::{capacidades_de, motivo_sin_capacidad};
@@ -32,6 +32,19 @@ const ALTA_DE_ESPACIO: Duration = Duration::from_secs(180);
 
 /// `history.json`: sin `version` es la v1, el mismo formato.
 const VERSION_PREFS: u32 = 1;
+
+/// El enlace que llegó de Windows y la interfaz todavía no pidió. Es del proceso: el de arranque llega antes que el router.
+static ENLACE: Buzon = Buzon::nuevo();
+
+/// Los argumentos con los que se abrió Sloth, o los de una segunda instancia. Si son un enlace queda esperando a la
+/// interfaz y, con la app ya armada (`entorno`), se le avisa.
+pub fn recibir_argumentos(entorno: Option<&Entorno>, args: &[String]) {
+    if ENLACE.recibir(args) {
+        if let Some(e) = entorno {
+            e.emitir(NOMBRE, "enlace", &[]);
+        }
+    }
+}
 
 fn misma_ruta(a: &str, b: &str) -> bool {
     normalizar_ruta(a) == normalizar_ruta(b)
@@ -231,6 +244,17 @@ impl Historial {
         Ok(json!(armar_enlace(&c, &s).ok_or("No se puede armar el enlace de esa conversación.")?))
     }
 
+    /// El enlace de Windows que espera. Puede venir de cualquier web: solo se devuelve la fila para mostrarla, y solo si
+    /// la cuenta y la conversación existen. Retomarla sigue siendo un botón que toca la persona.
+    fn enlace_pendiente(&self) -> Result<Value, String> {
+        let Some((c, s)) = ENLACE.tomar() else { return Ok(Value::Null) };
+        let fila = self.buscar_archivo(&c, &s).and_then(|f| {
+            let d = parsear_transcript(&f.file, false, MAX_LINEA_TRANSCRIPT).map_err(|e| e.to_string())?;
+            self.fila(&f, &d.sesion).ok_or_else(|| "La conversación no tiene carpeta registrada.".to_string())
+        });
+        a_json(fila.map_err(|e| format!("No pude abrir el enlace. {e}")))
+    }
+
     fn marcar(&self, cual: Lista, clave: &Value, on: &Value) -> Result<Value, String> {
         let (Some(k), Some(on)) = (clave.as_str().filter(|k| es_clave_sesion(k)), on.as_bool()) else { return Err("Datos inválidos.".into()) };
         let siguiente = self.actualizar_prefs(|actual| fijar_pref(actual, cual, k, on))?.ok_or("Datos inválidos.")?;
@@ -400,6 +424,7 @@ pub fn registrar(router: &mut Router, entorno: Arc<Entorno>) {
     canal!("search", |f, a| f.search(arg(&a, 0), arg(&a, 1), arg(&a, 2)));
     canal!("cancel", |f, a| f.cancel(arg(&a, 0)));
     canal!("link", |f, a| f.link(arg(&a, 0), arg(&a, 1)));
+    canal!("enlacePendiente", |f, a| f.enlace_pendiente());
     canal!("open", |f, a| f.open(arg(&a, 0)));
 }
 
@@ -471,12 +496,28 @@ mod tests {
     }
 
     #[test]
-    fn registra_los_diez_canales() {
+    fn registra_los_once_canales() {
         let p = armar_prueba("hist-canales", false, false);
-        for op in ["list", "detail", "delete", "pin", "hide", "export", "search", "cancel", "open", "link"] {
+        for op in ["list", "detail", "delete", "pin", "hide", "export", "search", "cancel", "open", "link", "enlacePendiente"] {
             assert!(p.router.atiende(&format!("feat:history:{op}")), "{op}");
         }
-        assert_eq!(p.router.canales().len(), 10);
+        assert_eq!(p.router.canales().len(), 11);
+    }
+
+    /// Todo en una sola prueba: el buzón es del proceso.
+    #[tokio::test]
+    async fn el_enlace_de_windows_solo_entrega_la_fila_de_una_conversacion_que_existe() {
+        let p = armar_prueba("hist-enlace", true, false);
+        let abrir = |cuenta: &str, sesion: &str| recibir_argumentos(None, &["sloth.exe".to_string(), format!("sloth://historial/{cuenta}/{sesion}")]);
+        abrir("acc", SID);
+        let fila = p.pedir("enlacePendiente", vec![]).await.unwrap();
+        assert_eq!((fila["accountId"].as_str(), fila["sessionId"].as_str()), (Some("acc"), Some(SID)));
+        assert_eq!(p.pedir("enlacePendiente", vec![]).await.unwrap(), Value::Null);
+        abrir("otra", SID);
+        assert_eq!(p.pedir("enlacePendiente", vec![]).await.unwrap_err(), "No pude abrir el enlace. Esa cuenta ya no existe en Sloth.");
+        abrir("acc", "99999999-2222-3333-4444-555555555555");
+        assert_eq!(p.pedir("enlacePendiente", vec![]).await.unwrap_err(), "No pude abrir el enlace. No encontré esa conversación en la carpeta de la cuenta.");
+        assert!(p.canales_pedidos().iter().all(|c| !c.starts_with("pty:") && c != "workspaces:add"), "{:?}", p.canales_pedidos());
     }
 
     #[tokio::test]

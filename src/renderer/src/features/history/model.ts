@@ -106,6 +106,15 @@ export function spaceOptions(rows: SessionRow[], f: Pick<Filters, 'acc' | 'range
 /** Clave para pedir/recordar el detalle de una fila. */
 export const rowKey = (r: { accountId: string; sessionId: string }): string => `${r.accountId}:${r.sessionId}`
 
+/**
+ * La conversación de un enlace de Windows se ve aunque la dejen afuera el rango, el tope de la lista o que esté oculta.
+ * Con filtros puestos por la persona, mandan los filtros.
+ */
+export function conEnlazada(visibles: SessionRow[], enlazada: SessionRow | undefined, conFiltros: boolean): SessionRow[] {
+  if (!enlazada || conFiltros || visibles.some((r) => rowKey(r) === rowKey(enlazada))) return visibles
+  return [...visibles, enlazada]
+}
+
 export function groupRows(rows: SessionRow[], pinned: Set<string>, now = Date.now()) {
   const pins = rows.filter((r) => pinned.has(r.key)).sort((a, b) => b.start - a.start)
   const rest = rows.filter((r) => !pinned.has(r.key)).sort((a, b) => b.start - a.start)

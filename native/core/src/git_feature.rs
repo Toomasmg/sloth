@@ -3,6 +3,7 @@
 use crate::avisos::Avisos;
 use crate::git_ops::*;
 use crate::git_run::{is_dir, norm_path, rama_segura, Ejecutor, Git, GitError};
+use crate::git_squash::{Limites, Vistas};
 use crate::persistencia::{con_version, es_objeto, guardar_json_con, leer_json, OpcionesLectura};
 use crate::versionado::Migraciones;
 use serde_json::{json, Map, Value};
@@ -61,6 +62,7 @@ pub struct GitFeature<E: Ejecutor, C: ContextoGit> {
     /// Base elegida por repo (clave: ruta normalizada del top).
     bases: Mutex<BTreeMap<String, String>>,
     ocupados: Mutex<HashSet<String>>,
+    vistas: Vistas,
 }
 
 impl<E: Ejecutor, C: ContextoGit> GitFeature<E, C> {
@@ -76,7 +78,7 @@ impl<E: Ejecutor, C: ContextoGit> GitFeature<E, C> {
             .and_then(Value::as_object)
             .map(|o| o.iter().filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string()))).collect())
             .unwrap_or_default();
-        GitFeature { git, ctx, archivo, bases: Mutex::new(bases), ocupados: Mutex::new(HashSet::new()) }
+        GitFeature { git, ctx, archivo, bases: Mutex::new(bases), ocupados: Mutex::new(HashSet::new()), vistas: Vistas::default() }
     }
 
     /// La foto de las bases se toma bajo el cerrojo del archivo: con dos `git:setBase` a la vez, la última escritura
@@ -284,14 +286,19 @@ impl<E: Ejecutor, C: ContextoGit> GitFeature<E, C> {
         self.mutando(ws_id, |cwd| pull_ff(&self.git, cwd))
     }
 
-    pub fn branches(&self, ws_id: &Value) -> R<Value> {
+    /// Revisar cuáles entraron con squash o rebase tarda: solo se hace si se pide; si no, salen las ya sabidas.
+    pub fn branches(&self, ws_id: &Value, revisar: &Value) -> R<Value> {
         let cwd = self.cwd_de(ws_id)?;
         if !repo_info(&self.git, &cwd)?.is_repo {
             return Ok(json!({ "local": [], "remote": [] }));
         }
         let mut local = local_branches(&self.git, &cwd)?;
         let mut remote = remote_branches(&self.git, &cwd, &local)?;
-        marcar_mergeadas(&self.git, &cwd, &mut local, &mut remote);
+        let mut limites = Limites::default();
+        if revisar.as_bool() != Some(true) {
+            limites.puntas = 0;
+        }
+        marcar_mergeadas(&self.git, &cwd, &mut local, &mut remote, limites, &self.vistas);
         Ok(json!({ "local": local, "remote": remote }))
     }
 
@@ -497,7 +504,7 @@ mod tests {
         assert_eq!(f.sync(&ws).unwrap()["ahead"], 2);
         assert_eq!(f.push(&ws, &json!(5)).unwrap_err().mensaje, "Rama inválida.");
         assert_eq!(f.switch(&ws, &json!(""), &Value::Null).unwrap_err().mensaje, "Rama inválido.");
-        assert_eq!(f.branches(&ws).unwrap()["local"].as_array().unwrap().len(), 2);
+        assert_eq!(f.branches(&ws, &Value::Null).unwrap()["local"].as_array().unwrap().len(), 2);
         assert_eq!(f.stash_info(&ws).unwrap(), None);
         f.al_hook("Stop", Some("ws1"));
         f.al_hook("Otro", Some("ws1"));

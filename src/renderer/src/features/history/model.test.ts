@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { filasDeGrupos, groupRows, resumenDe, tiempoConClaude, tilesDe } from './model'
+import { conEnlazada, filasDeGrupos, groupRows, resumenDe, tiempoConClaude, tilesDe } from './model'
 import type { SessionRow } from './types'
 
 const DIA = 86_400_000
@@ -23,6 +23,15 @@ const fila = (key: string, start: number): SessionRow => ({
   tools: 0,
   files: [],
   status: 'ok'
+})
+
+test('conEnlazada: suma la del enlace una sola vez y los filtros de la persona la pueden sacar', () => {
+  const vieja = { ...fila('s1', AHORA - 90 * DIA), key: 'a:s1' }
+  const otra = fila('s2', AHORA)
+  assert.deepEqual(conEnlazada([otra], vieja, false), [otra, vieja])
+  assert.deepEqual(conEnlazada([otra, vieja], vieja, false), [otra, vieja])
+  assert.deepEqual(conEnlazada([otra], vieja, true), [otra])
+  assert.deepEqual(conEnlazada([otra], undefined, false), [otra])
 })
 
 test('filasDeGrupos: sin filas, lista vacía', () => {

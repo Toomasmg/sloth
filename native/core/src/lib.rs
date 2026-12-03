@@ -18,6 +18,7 @@ pub mod features;
 pub mod git_feature;
 pub mod git_ops;
 pub mod git_run;
+pub mod git_squash;
 pub mod history_core;
 pub mod history_enlace;
 pub mod hook_env;

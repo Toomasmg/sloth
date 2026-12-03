@@ -101,7 +101,7 @@ pub fn registrar(router: &mut Router, entorno: Arc<Entorno>) -> Arc<dyn AlHook> 
     canal!("sync", |f, a| e(f.sync(arg(&a, 0))));
     canal!("push", |f, a| e(f.push(arg(&a, 0), arg(&a, 1))));
     canal!("pull", |f, a| e(f.pull(arg(&a, 0))));
-    canal!("branches", |f, a| e(f.branches(arg(&a, 0))));
+    canal!("branches", |f, a| e(f.branches(arg(&a, 0), arg(&a, 1))));
     canal!("switch", |f, a| e(f.switch(arg(&a, 0), arg(&a, 1), arg(&a, 2))));
     canal!("stashInfo", |f, a| e(f.stash_info(arg(&a, 0))));
     canal!("stashPush", |f, a| e(f.stash_push(arg(&a, 0))));
