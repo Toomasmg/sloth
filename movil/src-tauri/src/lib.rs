@@ -1,8 +1,10 @@
 mod enlace;
 mod guardado;
+mod version;
 
 use std::{net::TcpStream, time::Duration};
 use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri_plugin_opener::OpenerExt;
 use url::Url;
 
 const ESPERA: Duration = Duration::from_secs(4);
@@ -50,6 +52,19 @@ fn olvidar(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn hay_nueva(app: AppHandle, releases: String) -> Option<version::Nueva> {
+    version::nueva(&app.package_info().version.to_string(), &releases)
+}
+
+#[tauri::command]
+fn descargar(app: AppHandle, url: String) -> Result<(), String> {
+    if !version::es_descarga(&url) {
+        return Err("Esa descarga no es de Sloth.".into());
+    }
+    app.opener().open_url(url, None::<&str>).map_err(|e| format!("No pude abrir la descarga: {e}"))
+}
+
+#[tauri::command]
 fn salir(app: AppHandle) {
     app.exit(0);
 }
@@ -77,10 +92,10 @@ fn salida() -> tauri::plugin::TauriPlugin<tauri::Wry> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let app = tauri::Builder::default().plugin(salida());
+    let app = tauri::Builder::default().plugin(salida()).plugin(tauri_plugin_opener::init());
     #[cfg(mobile)]
     let app = app.plugin(tauri_plugin_barcode_scanner::init());
-    app.invoke_handler(tauri::generate_handler![pc, vincular, abrir, olvidar, salir])
+    app.invoke_handler(tauri::generate_handler![pc, vincular, abrir, olvidar, salir, hay_nueva, descargar])
         .run(tauri::generate_context!())
         .expect("no pude arrancar la app");
 }

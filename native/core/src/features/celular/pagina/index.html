@@ -59,6 +59,11 @@
     <button type="button" id="ajustes-cerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
   </div>
   <div class="aj-prefs">
+    <button type="button" class="aj-switch" id="aj-avisos" role="switch" aria-checked="false" hidden><span><b>Avisarme con la app cerrada</b><small>Android deja un aviso fijo y gasta algo de batería.</small></span><i aria-hidden="true"></i></button>
+    <div class="aj-prueba" id="aj-prueba" hidden>
+      <div><button type="button" id="aj-probar">Probar aviso</button><button type="button" id="aj-cartel">Ajustes de Android</button></div>
+      <p class="aj-nota">Si no salta arriba de la pantalla, en los ajustes de Android activá «Mostrar como emergente».</p>
+    </div>
     <button type="button" class="aj-switch" id="aj-vibrar" role="switch" aria-checked="false"><span><b>Vibrar cuando te necesita</b><small>Mientras tengas Sloth abierto.</small></span><i aria-hidden="true"></i></button>
     <div class="aj-grupo" role="group" aria-labelledby="aj-texto-t"><b id="aj-texto-t">Tamaño del texto</b><div class="aj-seg" id="aj-texto"><button type="button" data-v="normal" aria-pressed="false">Normal</button><button type="button" data-v="grande" aria-pressed="false">Grande</button></div></div>
     <div class="aj-grupo" role="group" aria-labelledby="aj-letra-t"><b id="aj-letra-t">Letra de la terminal</b><div class="aj-seg" id="aj-letra"><button type="button" data-v="" aria-pressed="false">Auto</button><button type="button" data-v="10" aria-pressed="false">Chica</button><button type="button" data-v="14" aria-pressed="false">Media</button><button type="button" data-v="18" aria-pressed="false">Grande</button></div></div>
@@ -93,9 +98,9 @@
   <div class="term-pantalla" id="term-pantalla"></div>
   <div class="term-cola" id="term-cola" role="status" hidden><span class="term-cola-texto" id="term-cola-texto"></span><button type="button" id="term-descartar">Descartar</button></div>
   <form class="term-escribir" id="term-escribir" autocomplete="off">
-    <input id="term-texto" type="text" enterkeyhint="send" maxlength="4000" placeholder="Escribí o dictá un mensaje" aria-label="Mensaje para la terminal">
+    <input id="term-texto" type="text" enterkeyhint="send" maxlength="4000" placeholder="Escribí o dictá…" aria-label="Mensaje para la terminal">
     <button type="button" class="term-hist" id="term-hist" aria-label="Lo último que mandaste" disabled>↺</button>
-    <button type="submit" class="term-mandar" id="term-mandar">Mandar</button>
+    <button type="submit" class="term-mandar" id="term-mandar" aria-label="Mandar"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg></button>
   </form>
   <div class="term-teclas" role="group" aria-label="Teclas">
     <button type="button" class="term-a-texto" id="term-a-texto" aria-label="Escribir un mensaje">Aa</button>

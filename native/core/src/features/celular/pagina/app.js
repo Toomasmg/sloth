@@ -227,12 +227,25 @@
     html.toggle('texto-grande', textoGrande);
     html.toggle('quieto', !animar);
     $('aj-vibrar').setAttribute('aria-checked', String(vibrar));
+    $('aj-avisos').setAttribute('aria-checked', String(!!avisos && avisos.activo()));
+    $('aj-prueba').hidden = !avisos || !avisos.activo() || !avisos.probar;
     $('aj-animar').setAttribute('aria-checked', String(animar));
     var elegida = { 'aj-texto': textoGrande ? 'grande' : 'normal', 'aj-letra': leer(claveZoom) || '' };
     Object.keys(elegida).forEach(function (id) {
       [].forEach.call($(id).querySelectorAll('button'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === elegida[id])); });
     });
   }
+  // Solo la app de Android avisa con todo cerrado, y solo cuando habla directo con la PC (no por «Desde cualquier red»).
+  var avisos = !remota && window.SlothAvisos ? window.SlothAvisos : null;
+  $('aj-avisos').hidden = !avisos;
+  $('aj-avisos').addEventListener('click', function () {
+    if (avisos.activo()) avisos.apagar();
+    else if (token) avisos.vigilar(token);
+    // Android contesta por su cuenta: se vuelve a preguntar cómo quedó.
+    setTimeout(aplicarPrefs, 400);
+  });
+  $('aj-probar').addEventListener('click', function () { avisos.probar(); });
+  $('aj-cartel').addEventListener('click', function () { avisos.ajustes(); });
   $('aj-vibrar').hidden = !navigator.vibrate;
   $('aj-vibrar').addEventListener('click', function () {
     vibrar = !vibrar;
@@ -281,6 +294,7 @@
   }
   function cerrarSesion() {
     clearTimeout(timer);
+    if (avisos) avisos.apagar();
     token = null;
     qr = null;
     ['sloth-clave', 'sloth-par', 'sloth-qr', 'sloth-token'].forEach(function (k) { guardar(k, null); });
@@ -823,6 +837,7 @@
         if (!e) return;
         avisoHora = false;
         if (!ultimo) {
+          if (avisos && avisos.activo()) avisos.vigilar(token);
           $('app').classList.add('entrando');
           setTimeout(function () { $('app').classList.remove('entrando'); }, 800);
         }
@@ -963,6 +978,13 @@
     return xtermCargando;
   }
 
+  // xterm mide la celda con la letra que haya al abrirse: si la suya llega después, las letras quedan encimadas.
+  function fuenteLista() {
+    if (!document.fonts || !document.fonts.load) return Promise.resolve();
+    var espera = new Promise(function (listo) { setTimeout(listo, 1500); });
+    return Promise.race([document.fonts.load('12px "JetBrains Mono"').then(null, function () { /* queda la del sistema */ }), espera]);
+  }
+
   function avisoTerm(texto) {
     $('term-aviso').hidden = !texto;
     $('term-aviso').textContent = texto || '';
@@ -1024,7 +1046,9 @@
   }
   // La elección se recuerda por orientación: acostado conviene otra que parado.
   function elegirVista() {
-    termVista = leer(claveVista()) === 'celu' ? 'celu' : 'pc';
+    var guardada = leer(claveVista());
+    // En la app y parado, ajustar todas las columnas de la PC deja una letra ilegible: se arranca con la cómoda.
+    termVista = guardada === 'celu' || (!guardada && enSlothApp && !termHoriz) ? 'celu' : 'pc';
     pintarVista();
   }
 
@@ -1414,7 +1438,7 @@
       window.addEventListener('popstate', function () { if (termId) cerrarTerminal(true); });
     }
     try { history.pushState({ terminal: id }, ''); } catch (e) { /* sin historial */ }
-    cargarXterm().then(function () {
+    Promise.all([cargarXterm(), fuenteLista()]).then(function () {
       if (termId !== id) return;
       if (!term) {
         term = new window.Terminal({

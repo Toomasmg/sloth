@@ -57,6 +57,40 @@ function mostrarInicio() {
   setTimeout(() => { $('portada').hidden = true }, 450)
 }
 
+const RELEASES = 'https://api.github.com/repos/Toomasmg/sloth/releases?per_page=100'
+
+// Sin internet o con GitHub lento la app entra igual: avisar de una versión no puede frenar a nadie.
+async function buscarNueva() {
+  try {
+    const r = await fetch(RELEASES, { signal: AbortSignal.timeout(PORTADA_MS) })
+    return r.ok ? await invoke('hay_nueva', { releases: await r.text() }) : null
+  } catch {
+    return null
+  }
+}
+
+async function entrar() {
+  sessionStorage.setItem('abierta', '1')
+  try {
+    await invoke('abrir')
+  } catch (e) {
+    sessionStorage.removeItem('abierta')
+    mostrarInicio()
+    decir(String(e?.message ?? e))
+  }
+}
+
+function ofrecer(nueva, direccion) {
+  mostrarInicio()
+  $('version').hidden = false
+  $('version-n').textContent = nueva.version
+  $('version-si').onclick = () => invoke('descargar', { url: nueva.url }).catch((e) => decir(String(e)))
+  $('version-no').onclick = () => {
+    $('version').hidden = true
+    if (direccion) entrar()
+  }
+}
+
 async function arrancar() {
   const direccion = await pintar()
   if (sessionStorage.getItem('abierta')) {
@@ -67,17 +101,11 @@ async function arrancar() {
     $('inicio').hidden = false
     return
   }
-  await new Promise((listo) => setTimeout(listo, PORTADA_MS))
+  const [nueva] = await Promise.all([buscarNueva(), new Promise((listo) => setTimeout(listo, PORTADA_MS))])
   if (cancelado) return
+  if (nueva) return ofrecer(nueva, direccion)
   if (!direccion) return mostrarInicio()
-  sessionStorage.setItem('abierta', '1')
-  try {
-    await invoke('abrir')
-  } catch (e) {
-    sessionStorage.removeItem('abierta')
-    mostrarInicio()
-    decir(String(e?.message ?? e))
-  }
+  await entrar()
 }
 
 // Salida de emergencia sin botón: si la PC dejó afuera a este celu y su página no ofrece volver a escanear,
@@ -105,6 +133,7 @@ $('olvidar').addEventListener('click', async () => {
   boton.textContent = 'Cerrar sesión'
   try {
     await invoke('olvidar')
+    window.SlothAvisos?.apagar()
     await pintar()
   } catch (e) {
     decir(String(e))
