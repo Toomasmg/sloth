@@ -9,7 +9,7 @@ import { categoriaDeCuenta } from '../../../../../shared/cuenta-categoria'
 import { capacidadesDe, motivoSinCapacidad, nombreProveedor } from '../../../../../shared/proveedores'
 import type { Account, AccountStatus, AccountUsage } from '../../../../../shared/types'
 import type { LecturaLimitesCodex } from '../../../../../shared/celular'
-import { ACCOUNT_PALETTE, PLAN_SUGGESTIONS, type CategoriaCuenta } from '../../../../../shared/settings-model'
+import { ACCOUNT_PALETTE, type CategoriaCuenta } from '../../../../../shared/settings-model'
 import { TITULO_LIMITES, filasLimites, textoSinLimites } from '../agente-form'
 import { PREAJUSTES, opcionDePlan, preajusteDe, topeDePreajuste, type OpcionPlan, type PreajusteActual } from '../cupo-preajuste'
 import { Button, IconButton, Segmented, Select, Tag } from '../../../ui'
@@ -305,7 +305,7 @@ function PlanCampo({ label, value, onCommit }: { label: string; value: string | 
   )
 }
 
-/** Plan escrito a mano: etiqueta opcional, con sugerencias. Se guarda al salir del campo o al Enter. */
+/** Plan escrito a mano: etiqueta opcional. Se guarda al salir del campo o al Enter. */
 function PlanField({ label, value, onCommit }: { label: string; value: string; onCommit(plan: string): void }): React.JSX.Element {
   const [draft, setDraft] = useState(value)
   const commit = (): void => {
@@ -317,7 +317,6 @@ function PlanField({ label, value, onCommit }: { label: string; value: string; o
       <span className="sr-only">Nombre del plan de {label}</span>
       <input
         className="f-set-input f-set-plan-input"
-        list="f-set-plan-list"
         value={draft}
         maxLength={20}
         placeholder="Plan"
@@ -331,16 +330,6 @@ function PlanField({ label, value, onCommit }: { label: string; value: string; o
         }}
       />
     </label>
-  )
-}
-
-export function ListaDePlanes(): React.JSX.Element {
-  return (
-    <datalist id="f-set-plan-list">
-      {PLAN_SUGGESTIONS.map((x) => (
-        <option key={x} value={x} />
-      ))}
-    </datalist>
   )
 }
 

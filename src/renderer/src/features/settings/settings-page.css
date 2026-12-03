@@ -175,14 +175,20 @@
 }
 
 .f-set-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
 }
+/* El botón comparte renglón con el título y la bajada usa todo el ancho. */
 .f-set-head-text {
-  flex: 1 1 280px;
-  min-width: 0;
+  display: contents;
+}
+.f-set-head .f-set-add {
+  grid-area: 1 / 2;
+}
+.f-set-head p {
+  grid-column: 1 / -1;
 }
 .f-set-head h1 {
   margin: 0;
@@ -737,8 +743,19 @@ button.f-set-toggle:disabled {
   align-items: center;
   gap: var(--s-2);
 }
+/* Toda la paleta en una sola fila: los círculos se achican antes que pasar a un segundo renglón. */
 .f-set-swatches.f-set-cuenta-colores {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 26px);
+  justify-content: space-between;
+  gap: var(--s-1);
   padding: 0;
+}
+.f-set-cuenta-colores .f-set-sw {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
 }
 .f-set-cuenta-pie {
   display: flex;

@@ -12,7 +12,7 @@ import { resolveAccountColor, updateSettings, useSettings } from '../store'
 import { PLAN_SUGGESTIONS } from '../../../../../shared/settings-model'
 import { Group, Row, ToggleRow, useSave, SectionHint } from '../ui'
 import { Button, Input, Select, Tag } from '../../../ui'
-import { CuentaTarjeta, ListaDePlanes } from './CuentaTarjeta'
+import { CuentaTarjeta } from './CuentaTarjeta'
 /* ---------- Cuentas ---------- */
 
 export function AccountsSection({ onClose, adding, setAdding }: { onClose(): void; adding: boolean; setAdding(v: boolean | ((v: boolean) => boolean)): void }): React.JSX.Element {
@@ -195,7 +195,6 @@ export function AccountsSection({ onClose, adding, setAdding }: { onClose(): voi
         </form>
       )}
 
-      <ListaDePlanes />
       <section id="g-cuentas" className="f-set-group f-set-cuentas" aria-labelledby="g-cuentas-h">
         <h2 id="g-cuentas-h" className="f-set-group-h">
           Tus cuentas · {ui.accounts.length}
