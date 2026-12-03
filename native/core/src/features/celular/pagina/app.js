@@ -303,6 +303,50 @@
     elegirCuenta(ids[(i + (dx < 0 ? 1 : -1) + ids.length) % ids.length]);
   }, { passive: true });
 
+  // Seguir deslizando estando arriba de todo recarga la pantalla. Solo si la PC contesta: recargar sin ella deja la
+  // página de error del teléfono, de la que no se vuelve.
+  var TIRON = 130, tiron = null, actualizando = false;
+  function avisoTiron(texto, bajada) {
+    var t = $('tirar');
+    t.hidden = !texto;
+    $('tirar-texto').textContent = texto;
+    t.style.translate = '-50% ' + (bajada || 0) + 'px';
+  }
+  function recargar() {
+    actualizando = true;
+    $('tirar').classList.add('girando');
+    avisoTiron('Actualizando…', 56);
+    var fallo = function () {
+      $('tirar').classList.remove('girando');
+      avisoTiron('Sin conexión con la PC', 56);
+      setTimeout(function () { actualizando = false; avisoTiron(''); }, 2500);
+    };
+    pedirApi('/api/estado').then(function (r) {
+      if (r.ok || r.status === 401) window.location.reload();
+      else fallo();
+    }, fallo);
+  }
+  raiz.addEventListener('touchstart', function (ev) {
+    var arriba = document.scrollingElement.scrollTop <= 0;
+    tiron = arriba && !actualizando && ev.touches.length === 1 && $('term').hidden ? { x: ev.touches[0].clientX, y: ev.touches[0].clientY, d: 0 } : null;
+  }, { passive: true });
+  raiz.addEventListener('touchmove', function (ev) {
+    if (!tiron) return;
+    var dx = ev.touches[0].clientX - tiron.x, dy = ev.touches[0].clientY - tiron.y;
+    tiron.d = dy > 1.5 * Math.abs(dx) && document.scrollingElement.scrollTop <= 0 ? dy : 0;
+    if (tiron.d < 20) avisoTiron('');
+    else avisoTiron(tiron.d >= TIRON ? 'Soltá para actualizar' : 'Seguí para actualizar', Math.min(72, tiron.d / 2));
+  }, { passive: true });
+  var finTiron = function (soltado) {
+    var d = tiron ? tiron.d : 0;
+    tiron = null;
+    if (actualizando) return;
+    if (soltado && d >= TIRON) recargar();
+    else avisoTiron('');
+  };
+  raiz.addEventListener('touchend', function () { finTiron(true); }, { passive: true });
+  raiz.addEventListener('touchcancel', function () { finTiron(false); }, { passive: true });
+
   function ventanaCompacta(nombre, v) {
     var cel = el('div', 'lim-v');
     cel.appendChild(el('span', 'lim-n', nombre));
