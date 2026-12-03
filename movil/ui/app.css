@@ -78,3 +78,49 @@ input { width: 100%; padding: 0 0.875rem; border: 1px solid var(--borde-control)
   header img { width: 9rem; }
   .acciones { margin-top: 0; }
 }
+
+[hidden] { display: none !important; }
+
+.portada { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; padding: 2rem; text-align: center; overflow: hidden; user-select: none; touch-action: none; background: radial-gradient(120% 70% at 50% 38%, #151b2e, var(--fondo) 70%); transition: opacity 400ms ease, scale 400ms ease; }
+.portada.fuera { opacity: 0; scale: 1.04; pointer-events: none; }
+/* Las líneas de circuito de la rama del logo llegan desde los bordes y lo encienden. */
+.escena { position: relative; width: min(24rem, 100vw); aspect-ratio: 9 / 5; display: grid; place-items: center; }
+.escena::before { content: ''; position: absolute; inset: -14% 8%; background: radial-gradient(closest-side, rgba(110, 150, 255, 0.3), transparent); }
+.circuito { position: absolute; inset: 0; width: 100%; height: 100%; stroke-width: 1.2; }
+.pista { stroke: rgba(138, 180, 255, 0.22); stroke-dasharray: 1; }
+.pulso { stroke: #b9d2ff; stroke-width: 1.8; stroke-dasharray: 0.16 2; stroke-dashoffset: 0.16; filter: drop-shadow(0 0 4px #8ab4ff); }
+.circuito circle { fill: var(--fondo); stroke: #8ab4ff; }
+.perezoso { position: relative; width: 62%; aspect-ratio: 5 / 4; }
+.perezoso img { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 0 14px rgba(138, 180, 255, 0.45)); }
+.barrido { position: absolute; inset: 0; background: linear-gradient(105deg, transparent 38%, rgba(205, 225, 255, 0.85) 50%, transparent 62%) 140% 0 / 300% 100% no-repeat; -webkit-mask: url(logo.png) center / contain no-repeat; mask: url(logo.png) center / contain no-repeat; opacity: 0; }
+.nombre { display: flex; align-items: center; gap: 0.34em; margin-top: 0.5rem; padding-left: 0.34em; font: 700 2rem/1 'JetBrains Mono', monospace; color: var(--texto); }
+.nombre i { width: 0.5em; height: 1.05em; border-radius: 2px; background: #8ab4ff; box-shadow: 0 0 12px rgba(138, 180, 255, 0.8); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .escena::before { animation: aparecer 1.4s 600ms ease both; }
+  .pista { animation: trazar 700ms cubic-bezier(.5,0,.2,1) both; }
+  .pulso { animation: viajar 800ms 150ms cubic-bezier(.45,0,.35,1) both; }
+  .circuito circle { transform-box: fill-box; transform-origin: center; animation: nodo 420ms 800ms cubic-bezier(.2,.9,.3,1.6) both; }
+  .v2 > * { animation-delay: 90ms, 0s; }
+  .v2 .pulso { animation-delay: 240ms; }
+  .v5 .pulso { animation-delay: 300ms; }
+  .v3 .pulso, .v4 .pulso { animation-delay: 200ms; }
+  .perezoso { animation: revelar 900ms 650ms cubic-bezier(.2,.7,.2,1) both, respiro 4s 1.6s ease-in-out infinite; }
+  .barrido { animation: barrer 900ms 1.35s cubic-bezier(.4,0,.3,1) both; }
+  .nombre span { animation: tecla 1ms both; }
+  .nombre span:nth-child(1) { animation-delay: 1.45s; }
+  .nombre span:nth-child(2) { animation-delay: 1.57s; }
+  .nombre span:nth-child(3) { animation-delay: 1.69s; }
+  .nombre span:nth-child(4) { animation-delay: 1.81s; }
+  .nombre span:nth-child(5) { animation-delay: 1.93s; }
+  .nombre i { animation: tecla 1ms 1.3s both, cursor 760ms 2.1s steps(1) infinite; }
+}
+@keyframes aparecer { from { opacity: 0; } }
+@keyframes trazar { from { stroke-dashoffset: 1; } }
+@keyframes viajar { to { stroke-dashoffset: -1; } }
+@keyframes nodo { from { opacity: 0; scale: 0; } }
+@keyframes revelar { from { opacity: 0; scale: 0.9; filter: brightness(0.15) blur(10px); } }
+@keyframes respiro { 50% { translate: 0 0.35rem; rotate: -1.2deg; } }
+@keyframes barrer { 0% { opacity: 1; background-position: 140% 0; } 100% { opacity: 1; background-position: -40% 0; } }
+@keyframes tecla { from { opacity: 0; } }
+@keyframes cursor { 50% { opacity: 0; } }

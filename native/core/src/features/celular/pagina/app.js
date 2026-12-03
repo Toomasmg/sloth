@@ -182,29 +182,122 @@
     guardar('sloth-cuenta', id);
     pintar();
   }
+  function armarHoja(hoja, asa, cruz) {
+    var cerrar = function () { if (hoja.open) hoja.close(); };
+    cruz.addEventListener('click', cerrar);
+    // Safari todavía no entiende closedby: tocar afuera de la hoja la cierra igual.
+    hoja.addEventListener('click', function (ev) {
+      if (ev.target === hoja && ev.clientY < hoja.getBoundingClientRect().top) cerrar();
+    });
+    // Arrastrar el encabezado hacia abajo la cierra, como cualquier hoja del teléfono.
+    var arrastre = null;
+    asa.addEventListener('touchstart', function (ev) { arrastre = ev.touches[0].clientY; hoja.classList.add('arrastrando'); }, { passive: true });
+    asa.addEventListener('touchmove', function (ev) {
+      if (arrastre !== null) hoja.style.translate = '0 ' + Math.max(0, ev.touches[0].clientY - arrastre) + 'px';
+    }, { passive: true });
+    var soltar = function (ev) {
+      var bajo = arrastre === null || !ev.changedTouches.length ? 0 : ev.changedTouches[0].clientY - arrastre;
+      arrastre = null;
+      hoja.classList.remove('arrastrando');
+      hoja.style.translate = '';
+      if (bajo > 70) cerrar();
+    };
+    asa.addEventListener('touchend', soltar, { passive: true });
+    asa.addEventListener('touchcancel', soltar, { passive: true });
+    return cerrar;
+  }
   var hoja = $('hoja');
-  var cerrarHoja = function () { if (hoja.open) hoja.close(); };
+  var cerrarHoja = armarHoja(hoja, $('hoja-asa'), $('hoja-cerrar'));
   $('cuentas').addEventListener('click', function () { if (!hoja.open) hoja.showModal(); });
-  $('hoja-cerrar').addEventListener('click', cerrarHoja);
-  // Safari todavía no entiende closedby: tocar afuera de la hoja la cierra igual.
-  hoja.addEventListener('click', function (ev) {
-    if (ev.target === hoja && ev.clientY < hoja.getBoundingClientRect().top) cerrarHoja();
+
+  // La app de Android marca su navegador: solo ahí hay una pantalla propia a la que volver para escanear otro QR.
+  var enSlothApp = / SlothApp\b/.test(navigator.userAgent), SALIDA = 'https://salir.sloth.invalid/';
+  var ajustes = $('ajustes'), botonSalir = $('aj-salir'), seguro = null;
+  function armarSalida(si) {
+    clearTimeout(seguro);
+    botonSalir.classList.toggle('seguro', si);
+    var directo = ajustes.classList.contains('solo-salir');
+    botonSalir.textContent = si ? (directo ? 'Sí, cerrar sesión' : 'Tocá de nuevo para cerrar sesión') : 'Cerrar sesión en este celu';
+    if (si) seguro = setTimeout(function () { armarSalida(false); }, 5000);
+  }
+  var cerrarAjustes = armarHoja(ajustes, $('ajustes-asa'), $('ajustes-cerrar'));
+  var vibrar = leer('sloth-vibrar') !== 'no', textoGrande = leer('sloth-texto') === 'grande', animar = leer('sloth-animar') !== 'no';
+  function aplicarPrefs() {
+    var html = document.documentElement.classList;
+    html.toggle('texto-grande', textoGrande);
+    html.toggle('quieto', !animar);
+    $('aj-vibrar').setAttribute('aria-checked', String(vibrar));
+    $('aj-animar').setAttribute('aria-checked', String(animar));
+    var elegida = { 'aj-texto': textoGrande ? 'grande' : 'normal', 'aj-letra': leer(claveZoom) || '' };
+    Object.keys(elegida).forEach(function (id) {
+      [].forEach.call($(id).querySelectorAll('button'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === elegida[id])); });
+    });
+  }
+  $('aj-vibrar').hidden = !navigator.vibrate;
+  $('aj-vibrar').addEventListener('click', function () {
+    vibrar = !vibrar;
+    guardar('sloth-vibrar', vibrar ? 'si' : 'no');
+    if (vibrar && navigator.vibrate) navigator.vibrate(60);
+    aplicarPrefs();
   });
-  // Arrastrar el encabezado hacia abajo la cierra, como cualquier hoja del teléfono.
-  var arrastre = null;
-  $('hoja-asa').addEventListener('touchstart', function (ev) { arrastre = ev.touches[0].clientY; hoja.classList.add('arrastrando'); }, { passive: true });
-  $('hoja-asa').addEventListener('touchmove', function (ev) {
-    if (arrastre !== null) hoja.style.translate = '0 ' + Math.max(0, ev.touches[0].clientY - arrastre) + 'px';
-  }, { passive: true });
-  var soltar = function (ev) {
-    var bajo = arrastre === null || !ev.changedTouches.length ? 0 : ev.changedTouches[0].clientY - arrastre;
-    arrastre = null;
-    hoja.classList.remove('arrastrando');
-    hoja.style.translate = '';
-    if (bajo > 70) cerrarHoja();
-  };
-  $('hoja-asa').addEventListener('touchend', soltar, { passive: true });
-  $('hoja-asa').addEventListener('touchcancel', soltar, { passive: true });
+  $('aj-animar').addEventListener('click', function () {
+    animar = !animar;
+    guardar('sloth-animar', animar ? 'si' : 'no');
+    aplicarPrefs();
+  });
+  $('aj-texto').addEventListener('click', function (ev) {
+    var v = ev.target.getAttribute('data-v');
+    if (v === null) return;
+    textoGrande = v === 'grande';
+    guardar('sloth-texto', v);
+    aplicarPrefs();
+  });
+  // Es la misma preferencia que deja la pinza sobre la terminal.
+  $('aj-letra').addEventListener('click', function (ev) {
+    var v = ev.target.getAttribute('data-v');
+    if (v === null) return;
+    termZoom = v ? Number(v) : null;
+    guardar(claveZoom, v);
+    aplicarPrefs();
+  });
+  // Vibra solo por lo que aparece: lo que ya estaba esperando al abrir no cuenta.
+  var yaEsperaban = null;
+  function avisarSiTeNecesita(e) {
+    var ahora = e.pedidos.map(function (p) { return 'p' + p.id; })
+      .concat(e.sesiones.filter(function (s) { return s.estado === 'waiting'; }).map(function (s) { return 's' + s.id; }));
+    var nuevo = yaEsperaban !== null && ahora.some(function (id) { return yaEsperaban.indexOf(id) < 0; });
+    yaEsperaban = ahora;
+    if (nuevo && vibrar && navigator.vibrate) navigator.vibrate([120, 80, 120]);
+  }
+  function abrirAjustes(paraSalir) {
+    aplicarPrefs();
+    ajustes.classList.toggle('solo-salir', paraSalir);
+    $('ajustes-t').textContent = paraSalir ? 'Cerrar sesión' : 'Ajustes';
+    $('aj-conexion').textContent = $('conexion-texto').textContent;
+    $('aj-direccion').textContent = remota ? 'Desde cualquier red' : location.host;
+    $('aj-permiso').textContent = !ultimo ? 'Sin datos todavía' : ultimo.terminal ? 'Ver, aprobar y usar terminales' : ultimo.aprobar ? 'Ver y aprobar' : 'Solo ver';
+    armarSalida(paraSalir);
+    if (!ajustes.open) ajustes.showModal();
+  }
+  function cerrarSesion() {
+    clearTimeout(timer);
+    token = null;
+    qr = null;
+    ['sloth-clave', 'sloth-par', 'sloth-qr', 'sloth-token'].forEach(function (k) { guardar(k, null); });
+    if (enSlothApp) { window.location.href = SALIDA; return; }
+    sinToken('Cerraste la sesión', 'Para volver a entrar, escaneá el QR de Sloth.');
+  }
+  $('marca').addEventListener('click', function () { abrirAjustes(false); });
+  $('salir').addEventListener('click', function () { abrirAjustes(true); });
+  ajustes.addEventListener('close', function () { armarSalida(false); });
+  botonSalir.addEventListener('click', function () {
+    if (!botonSalir.classList.contains('seguro')) return armarSalida(true);
+    cerrarAjustes();
+    cerrarSesion();
+  });
+  $('aj-actualizar').addEventListener('click', function () { cerrarAjustes(); if (!actualizando) recargar(); });
+  $('sin-salir').hidden = !enSlothApp;
+  $('sin-salir').addEventListener('click', cerrarSesion);
 
   var opciones = [];
   function armarOpciones(e) {
@@ -697,6 +790,7 @@
   var perdioEscrito = false;
   function sinToken(titulo, texto) {
     cerrarHoja();
+    cerrarAjustes();
     $('app').hidden = true;
     $('sin-token').hidden = false;
     if (titulo) $('sin-token-titulo').textContent = titulo;
@@ -728,10 +822,15 @@
       .then(function (e) {
         if (!e) return;
         avisoHora = false;
+        if (!ultimo) {
+          $('app').classList.add('entrando');
+          setTimeout(function () { $('app').classList.remove('entrando'); }, 800);
+        }
         ultimo = e;
         desfase = e.ahora - Date.now();
         ultimoOk = Date.now();
         pintar();
+        avisarSiTeNecesita(e);
       }, function () { pintarConexion(); })
       .then(function () { if (token && !document.hidden) timer = setTimeout(consultar, CADA_MS); });
   }
@@ -775,9 +874,12 @@
     var propia = leer('sloth-par') || leer('sloth-clave') || claveNueva();
     guardar('sloth-par', propia);
     token = qr;
-    $('app').hidden = true;
+    // La app abre siempre el enlace del QR. Un celu que ya entró no tiene que ver la pantalla de vincular cada vez:
+    // aparece solo si la PC pide aprobarlo de nuevo.
+    var conocido = !!leer('sloth-clave');
+    var verEspera = function (si) { $('app').hidden = si; $('emparejando').hidden = !si; };
+    if (!parPidio) verEspera(!conocido);
     $('sin-token').hidden = true;
-    $('emparejando').hidden = false;
     pedirApi('/api/emparejar', parPidio ? { clave: propia, consultar: true } : { clave: propia })
       .then(function (r) {
         if (r.status === 401) { guardar('sloth-par', null); sinEntrar('Este QR ya no sirve', 'En Sloth se regeneró el código. Escaneá el QR nuevo.'); return null; }
@@ -791,6 +893,7 @@
           if (j.estado === 'listo') { entro(propia); return null; }
           if (j.estado === 'rechazado') { guardar('sloth-par', null); sinEntrar('No te dejaron entrar', 'En la PC tocaron «No». Si fue un error, escaneá el QR de nuevo.'); return null; }
           if (j.estado === 'vencido') { guardar('sloth-par', null); sinEntrar('Se venció el pedido', 'Pasaron 5 minutos sin respuesta en la PC. Escaneá el QR de nuevo.'); return null; }
+          verEspera(true);
           $('par-estado').textContent = 'Esperando la respuesta de la PC…';
           return true;
         });
@@ -802,25 +905,8 @@
       .then(function (seguir) { if (seguir && qr && !document.hidden) timer = setTimeout(emparejar, PAR_CADA_MS); });
   }
 
-  // Sin la barra del navegador. Una página http no se puede instalar como app en Android, pero sí
-  // puede pedir pantalla completa con un toque; el iPhone no deja, y la única salida es el ícono de inicio.
   var enApp = window.matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true;
-  var raiz = document.documentElement;
-  var pedir = raiz.requestFullscreen ? function () { return raiz.requestFullscreen({ navigationUI: 'hide' }); } : raiz.webkitRequestFullscreen ? function () { raiz.webkitRequestFullscreen(); return Promise.resolve(); } : null;
-  var enCompleta = function () { return !!(document.fullscreenElement || document.webkitFullscreenElement); };
-  if (pedir && !enApp) {
-    var boton = $('completa');
-    var entrar = function () {
-      if (enCompleta()) return;
-      try { var r = pedir(); if (r && r.catch) r.catch(function () { /* el navegador no quiso */ }); } catch (e) { /* idem */ }
-    };
-    var actualizar = function () { boton.hidden = enCompleta(); };
-    boton.addEventListener('click', entrar);
-    document.addEventListener('pointerup', entrar);
-    document.addEventListener('fullscreenchange', actualizar);
-    document.addEventListener('webkitfullscreenchange', actualizar);
-    actualizar();
-  } else if (!enApp && /iP(hone|od)/.test(navigator.userAgent) && !leer('sloth-pista-ios')) {
+  if (!enApp && /iP(hone|od)/.test(navigator.userAgent) && !leer('sloth-pista-ios')) {
     $('pista-ios').hidden = false;
     $('pista-ok').addEventListener('click', function () { $('pista-ios').hidden = true; guardar('sloth-pista-ios', '1'); });
   }
@@ -844,6 +930,7 @@
   // Con dos dedos la letra se agranda o achica a mano (más allá del ajuste automático); «Vista PC/celu» vuelve al automático.
   var TERM_ZOOM_MIN = 6, TERM_ZOOM_MAX = 28, claveZoom = 'sloth-term-zoom';
   var termZoom = (function () { var z = parseFloat(leer(claveZoom)); return z >= TERM_ZOOM_MIN && z <= TERM_ZOOM_MAX ? z : null; })();
+  aplicarPrefs();
   var termMas = false, termParada = false, termTipo = '', termIguales = 0;
   var termGen = 0, termCtl = null, termMirando = false, termFallas = 0, termPausa = 0, termMirarTimer = null, termWatchdog = null;
   var termEscribiendo = false, termEscFallas = 0, termEscTok = 0, termEscTimer = null, termEscCtl = null, termEscWatchdog = null, termN = 0;

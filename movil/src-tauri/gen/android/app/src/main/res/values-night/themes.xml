@@ -1,6 +1,8 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Base application theme. -->
     <style name="Theme.sloth_celu" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your theme here. -->
+        <item name="android:windowBackground">@color/sloth_fondo</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/sloth_fondo</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/sin_icono</item>
     </style>
 </resources>

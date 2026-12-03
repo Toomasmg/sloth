@@ -3,6 +3,7 @@ package com.toomasmg.sloth.celu
 import android.graphics.Color
 import android.os.Bundle
 import android.view.View
+import android.webkit.WebView
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
@@ -22,5 +23,11 @@ class MainActivity : TauriActivity() {
       vista.setPadding(libre.left, libre.top, libre.right, libre.bottom)
       WindowInsetsCompat.CONSUMED
     }
+  }
+
+  // La página que sirve la PC reconoce la app por esta marca y le ofrece volver a escanear.
+  override fun onWebViewCreate(webView: WebView) {
+    super.onWebViewCreate(webView)
+    webView.settings.userAgentString = webView.settings.userAgentString + " SlothApp"
   }
 }
