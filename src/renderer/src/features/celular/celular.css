@@ -3,6 +3,30 @@
   display: flex;
   flex-direction: column;
 }
+/* Cabecera propia del diseño: más alta, título grande y sin filete; la primera sección arranca pegada. */
+.f-cel .ui-side-head {
+  min-height: 60px; /* lint-css-ok: medida del diseño */
+  padding: 0 var(--s-3) 0 var(--s-5);
+  box-shadow: none;
+}
+.f-cel .ui-side-title {
+  font-size: var(--fs-18);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.f-cel .ui-side-x {
+  width: 36px; /* lint-css-ok: medida del diseño */
+  height: 36px; /* lint-css-ok: medida del diseño */
+  border-radius: var(--r-8);
+}
+.f-cel .ui-side-x:active {
+  background: var(--hv-13);
+}
+.f-cel .ui-side-x svg {
+  width: 18px; /* lint-css-ok: medida del diseño */
+  height: 18px; /* lint-css-ok: medida del diseño */
+  stroke-width: 1.6;
+}
 .f-cel-pad {
   padding: var(--s-4) var(--s-5);
 }
