@@ -814,6 +814,8 @@ pub struct LocalBranch {
     pub subject: String,
     /// Ya está en la rama base (`default_base`): sus commits, o sus cambios si entró con squash o rebase.
     pub merged: bool,
+    #[serde(skip)]
+    pub sha: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -823,10 +825,12 @@ pub struct RemoteBranch {
     pub subject: String,
     pub has_local: bool,
     pub merged: bool,
+    #[serde(skip)]
+    pub sha: String,
 }
 
 pub fn local_branches<E: Ejecutor>(g: &Git<E>, cwd: &str) -> R<Vec<LocalBranch>> {
-    let out = g.git(cwd, &["for-each-ref", "--sort=-committerdate", "--format=%(HEAD)%09%(refname)%09%(upstream:short)%09%(contents:subject)", "refs/heads/"], ms(15_000))?;
+    let out = g.git(cwd, &["for-each-ref", "--sort=-committerdate", "--format=%(HEAD)%09%(refname)%09%(upstream:short)%09%(objectname)%09%(contents:subject)", "refs/heads/"], ms(15_000))?;
     Ok(out
         .split('\n')
         .filter(|l| !l.is_empty())
@@ -835,29 +839,32 @@ pub fn local_branches<E: Ejecutor>(g: &Git<E>, cwd: &str) -> R<Vec<LocalBranch>>
             let head = it.next().unwrap_or("");
             let rf = it.next().unwrap_or("");
             let up = it.next().unwrap_or("");
+            let sha = it.next().unwrap_or("").to_string();
             LocalBranch {
                 name: rf.strip_prefix("refs/heads/").unwrap_or(rf).to_string(),
                 current: head == "*",
                 upstream: if up.is_empty() { None } else { Some(up.to_string()) },
                 subject: it.next().unwrap_or("").to_string(),
                 merged: false,
+                sha,
             }
         })
         .collect())
 }
 
 pub fn remote_branches<E: Ejecutor>(g: &Git<E>, cwd: &str, locals: &[LocalBranch]) -> R<Vec<RemoteBranch>> {
-    let out = g.git(cwd, &["for-each-ref", "--sort=-committerdate", "--format=%(refname)%09%(contents:subject)", "refs/remotes/origin/"], ms(15_000))?;
+    let out = g.git(cwd, &["for-each-ref", "--sort=-committerdate", "--format=%(refname)%09%(objectname)%09%(contents:subject)", "refs/remotes/origin/"], ms(15_000))?;
     Ok(out
         .split('\n')
         .filter(|l| !l.is_empty())
         .map(|l| {
             let mut it = l.split('\t');
             let rf = it.next().unwrap_or("");
-            (rf.strip_prefix("refs/remotes/origin/").unwrap_or(rf).to_string(), it.next().unwrap_or("").to_string())
+            let sha = it.next().unwrap_or("").to_string();
+            (rf.strip_prefix("refs/remotes/origin/").unwrap_or(rf).to_string(), sha, it.next().unwrap_or("").to_string())
         })
-        .filter(|(n, _)| n != "HEAD")
-        .map(|(name, subject)| RemoteBranch { has_local: locals.iter().any(|l| l.name == name), name, subject, merged: false })
+        .filter(|(n, ..)| n != "HEAD")
+        .map(|(name, sha, subject)| RemoteBranch { has_local: locals.iter().any(|l| l.name == name), name, subject, merged: false, sha })
         .collect())
 }
 
@@ -879,20 +886,21 @@ pub fn marcar_mergeadas<E: Ejecutor>(g: &Git<E>, cwd: &str, locals: &mut [LocalB
         b.merged = !larga(&b.name) && dentro(&format!("refs/remotes/origin/{}", b.name));
     }
 
-    let Ok(top) = g.git(cwd, &["rev-parse", "--show-toplevel"], ms(10_000)) else { return };
-    let Ok(todas) = g.git(cwd, &["for-each-ref", "--format=%(objectname) %(refname)", "refs/heads/", "refs/remotes/origin/"], ms(15_000)) else { return };
-    let puntas: HashMap<&str, &str> = todas.lines().filter_map(|l| l.trim().split_once(' ')).map(|(sha, r)| (r, sha)).collect();
     // Las que no son ancestras de la base. Primero las locales, que es lo que más importa si el presupuesto no alcanza.
-    let revisable = |nombre: &str, r: String| if larga(nombre) || ancestras.contains_key(r.as_str()) { None } else { puntas.get(r.as_str()).copied() };
-    let de_locales: Vec<Option<&str>> = locals.iter().map(|b| revisable(&b.name, format!("refs/heads/{}", b.name))).collect();
-    let de_remotas: Vec<Option<&str>> = remotes.iter().map(|b| revisable(&b.name, format!("refs/remotes/origin/{}", b.name))).collect();
-    let candidatas: Vec<&str> = de_locales.iter().chain(&de_remotas).flatten().copied().collect();
-    let entraron = contenidas(g, top.trim(), punta.trim(), &candidatas, limites, vistas);
-    for (b, sha) in locals.iter_mut().zip(de_locales) {
-        b.merged |= sha.is_some_and(|s| entraron.contains(s));
+    let revisable = |nombre: &str, r: String| !larga(nombre) && !ancestras.contains_key(r.as_str());
+    let de_locales = locals.iter().filter(|b| revisable(&b.name, format!("refs/heads/{}", b.name))).map(|b| b.sha.as_str());
+    let de_remotas = remotes.iter().filter(|b| revisable(&b.name, format!("refs/remotes/origin/{}", b.name))).map(|b| b.sha.as_str());
+    let candidatas: Vec<&str> = de_locales.chain(de_remotas).collect();
+    if candidatas.is_empty() {
+        return;
     }
-    for (b, sha) in remotes.iter_mut().zip(de_remotas) {
-        b.merged |= sha.is_some_and(|s| entraron.contains(s));
+    let Ok(top) = g.git(cwd, &["rev-parse", "--show-toplevel"], ms(10_000)) else { return };
+    let entraron = contenidas(g, top.trim(), punta.trim(), &candidatas, limites, vistas);
+    for b in locals.iter_mut() {
+        b.merged |= !larga(&b.name) && entraron.contains(&b.sha);
+    }
+    for b in remotes.iter_mut() {
+        b.merged |= !larga(&b.name) && entraron.contains(&b.sha);
     }
 }
 
@@ -1737,6 +1745,7 @@ mod tests {
         git(&["update-ref", "refs/remotes/origin/feat/afuera", "feat/afuera"]);
         git(&["update-ref", "refs/remotes/origin/main", "main"]);
         let refs = git(&["for-each-ref"]);
+        let objetos = git(&["count-objects", "-v"]);
 
         let vistas = Vistas::default();
         for _ in 0..2 {
@@ -1750,6 +1759,7 @@ mod tests {
         }
         assert_eq!(git(&["for-each-ref"]), refs);
         assert_eq!(git(&["status", "--porcelain"]), "");
+        assert_eq!(git(&["count-objects", "-v"]), objetos);
 
         // Con un driver propio en la config no se fusiona nada (correría su comando): solo lo que se ve leyendo.
         git(&["config", "merge.ajeno.driver", "touch corrio-el-driver"]);
@@ -1758,6 +1768,14 @@ mod tests {
         marcar_mergeadas(&g, &dir, &mut locals, &mut [], sin_apuro(), &Vistas::default());
         assert!(!locals.iter().find(|b| b.name == "feat/vecina").unwrap().merged);
         assert!(locals.iter().find(|b| b.name == "feat/squash").unwrap().merged);
+        assert!(!t.0.join("corrio-el-driver").exists());
+
+        // `merge.default` lo elige sin ningún atributo: `check-attr` no lo ve, solo la consulta a la config.
+        fs::remove_file(t.0.join(".git/info/attributes")).unwrap();
+        git(&["config", "merge.default", "ajeno"]);
+        let mut locals = local_branches(&g, &dir).unwrap();
+        marcar_mergeadas(&g, &dir, &mut locals, &mut [], sin_apuro(), &Vistas::default());
+        assert!(!locals.iter().find(|b| b.name == "feat/vecina").unwrap().merged);
         assert!(!t.0.join("corrio-el-driver").exists());
     }
 

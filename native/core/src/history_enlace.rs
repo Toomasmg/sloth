@@ -37,6 +37,12 @@ pub fn de_argumentos(args: &[String]) -> Option<(String, String)> {
     leer(enlace)
 }
 
+/// Si una segunda instancia con estos argumentos muestra la ventana: abrir Sloth sin nada o con un enlace válido.
+/// Cualquier otra cosa la puede disparar una web en bucle para robar el foco.
+pub fn trae_al_frente(args: &[String]) -> bool {
+    args.len() <= 1 || de_argumentos(args).is_some()
+}
+
 /// El último enlace de Windows que la interfaz todavía no abrió: uno nuevo pisa al anterior.
 pub struct Buzon(Mutex<Option<(String, String)>>);
 
@@ -124,6 +130,14 @@ mod tests {
         ] {
             assert_eq!(de_argumentos(&a), None, "{a:?}");
         }
+    }
+
+    #[test]
+    fn solo_abrir_sin_nada_o_con_un_enlace_valido_trae_la_ventana() {
+        assert!(trae_al_frente(&args(&["sloth.exe"])));
+        assert!(trae_al_frente(&args(&["sloth.exe", &armar("acc", SID).unwrap()])));
+        assert!(!trae_al_frente(&args(&["sloth.exe", "sloth://x"])));
+        assert!(!trae_al_frente(&args(&["sloth.exe", "sloth://x", "--force-run"])));
     }
 
     #[test]

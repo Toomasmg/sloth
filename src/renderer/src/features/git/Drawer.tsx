@@ -93,6 +93,23 @@ export function Drawer(): React.JSX.Element | null {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wsId, nonce])
 
+  // Ver qué ramas entraron con squash o rebase tarda unos segundos: se pide aparte y solo con la pestaña a la vista.
+  useEffect(() => {
+    if (!wsId || tab !== 'ramas') return
+    let vigente = true
+    ui.invoke<BranchesRes>('feat:git:branches', wsId, true).then(
+      (b) => {
+        if (vigente) setBranches(b)
+      },
+      // La lista ya está en pantalla y un error real lo muestra `reload`: acá solo faltarían marcas.
+      () => undefined
+    )
+    return () => {
+      vigente = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wsId, tab, rev])
+
   // Si Claude cambia archivos mientras el panel está abierto, se vuelve a leer.
   useEffect(() => {
     if (!wsId) return

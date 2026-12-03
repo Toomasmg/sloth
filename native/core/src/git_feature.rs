@@ -286,14 +286,19 @@ impl<E: Ejecutor, C: ContextoGit> GitFeature<E, C> {
         self.mutando(ws_id, |cwd| pull_ff(&self.git, cwd))
     }
 
-    pub fn branches(&self, ws_id: &Value) -> R<Value> {
+    /// Revisar cuáles entraron con squash o rebase tarda: solo se hace si se pide; si no, salen las ya sabidas.
+    pub fn branches(&self, ws_id: &Value, revisar: &Value) -> R<Value> {
         let cwd = self.cwd_de(ws_id)?;
         if !repo_info(&self.git, &cwd)?.is_repo {
             return Ok(json!({ "local": [], "remote": [] }));
         }
         let mut local = local_branches(&self.git, &cwd)?;
         let mut remote = remote_branches(&self.git, &cwd, &local)?;
-        marcar_mergeadas(&self.git, &cwd, &mut local, &mut remote, Limites::default(), &self.vistas);
+        let mut limites = Limites::default();
+        if revisar.as_bool() != Some(true) {
+            limites.puntas = 0;
+        }
+        marcar_mergeadas(&self.git, &cwd, &mut local, &mut remote, limites, &self.vistas);
         Ok(json!({ "local": local, "remote": remote }))
     }
 
@@ -499,7 +504,7 @@ mod tests {
         assert_eq!(f.sync(&ws).unwrap()["ahead"], 2);
         assert_eq!(f.push(&ws, &json!(5)).unwrap_err().mensaje, "Rama inválida.");
         assert_eq!(f.switch(&ws, &json!(""), &Value::Null).unwrap_err().mensaje, "Rama inválido.");
-        assert_eq!(f.branches(&ws).unwrap()["local"].as_array().unwrap().len(), 2);
+        assert_eq!(f.branches(&ws, &Value::Null).unwrap()["local"].as_array().unwrap().len(), 2);
         assert_eq!(f.stash_info(&ws).unwrap(), None);
         f.al_hook("Stop", Some("ws1"));
         f.al_hook("Otro", Some("ws1"));

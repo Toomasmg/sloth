@@ -2,10 +2,12 @@
 //! patch-id (`git cherry` ignora los espacios y daría por entrada una rama que difiere en la indentación): se pide que la
 //! base ya tenga exactamente lo que la rama cambió. Ante cualquier duda no se marca.
 //!
-//! Casi todo sale leyendo (`diff-tree`, `ls-tree`). Solo si la base volvió a tocar un archivo de la rama se la fusiona en memoria con `merge-tree --write-tree`, que no toca refs, índice ni carpeta, pero puede dejar objetos
-//! sueltos sin referencia en el repo (`git gc` los limpia).
+//! Casi todo sale leyendo (`diff-tree`, `ls-tree`). Solo si la base volvió a tocar un archivo de la rama se la fusiona
+//! con `merge-tree --write-tree`, que no toca refs, índice ni carpeta; los objetos que arma van a una carpeta temporal.
 use crate::git_run::{Ejecutor, Env, Git, OpcionesRun, Resultado};
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -97,6 +99,25 @@ fn lotes<'a>(rutas: &[&'a str]) -> Vec<Vec<&'a str>> {
     v
 }
 
+/// Dónde escribe `merge-tree` los objetos del resultado, para no dejar nada en el repo (tampoco si se lo corta a mitad).
+struct ObjetosAparte(PathBuf);
+
+impl ObjetosAparte {
+    fn nuevo() -> Option<Self> {
+        static N: AtomicU32 = AtomicU32::new(0);
+        let dir = std::env::temp_dir().join(format!("sloth-merge-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+        std::fs::create_dir(&dir).ok()?;
+        Some(ObjetosAparte(dir))
+    }
+}
+
+impl Drop for ObjetosAparte {
+    fn drop(&mut self) {
+        // Si no se puede borrar queda en la carpeta temporal del sistema: no es motivo para perder el veredicto.
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 struct Revision<'a, E: Ejecutor> {
     g: &'a Git<E>,
     /// La raíz del repo: `ls-tree` y `check-attr` toman las rutas desde ahí.
@@ -114,14 +135,22 @@ impl<E: Ejecutor> Revision<'_, E> {
         self.g.git_raw(self.top, args, opts).ok().filter(|r| !r.cortado)
     }
 
-    fn salida(&self, args: &[&str], env: Env) -> Option<String> {
-        self.correr(args, env).filter(|r| r.code == 0).map(|r| r.stdout)
+    /// `Some(None)`: corrió y git contestó con un error.
+    fn salida(&self, args: &[&str], env: Env) -> Option<Option<String>> {
+        self.correr(args, env).map(|r| (r.code == 0).then_some(r.stdout))
     }
 
-    /// `None`: no se pudo saber (no se recuerda el veredicto).
+    /// En un clon parcial, comparar árboles o fusionar baja objetos por la red.
+    fn clon_completo(&self) -> bool {
+        self.correr(&["config", "--get-regexp", "^(remote\\..*\\.promisor|extensions\\.partialclone)$"], vec![]).is_some_and(|r| r.code == 1)
+    }
+
+    /// `None`: algún comando no llegó a correr entero (se reintenta). Si git contesta que no puede es `Some(false)` y se
+    /// recuerda: con los mismos commits lo va a repetir y gastaría el presupuesto de las demás.
     fn ya_esta(&self, punta: &str) -> Option<bool> {
         // Con más de un ancestro común git se niega: queda sin marcar.
-        let crudo = self.salida(&["diff-tree", "-r", "-z", "--no-renames", "--no-abbrev", "--ignore-submodules=none", "--merge-base", self.base, punta], vec![])?;
+        let diff = self.salida(&["diff-tree", "-r", "-z", "--no-renames", "--no-abbrev", "--ignore-submodules=none", "--merge-base", self.base, punta], vec![])?;
+        let Some(crudo) = diff else { return Some(false) };
         let Some(cambios) = parsear_cambios(&crudo, self.archivos) else { return Some(false) };
         // Sin cambios netos no hay nada que haya podido entrar (commits que se deshacen entre sí).
         if cambios.is_empty() {
@@ -133,7 +162,8 @@ impl<E: Ejecutor> Revision<'_, E> {
         for lote in lotes(&rutas) {
             let mut args = vec!["ls-tree", "-z", "--full-tree", self.base, "--"];
             args.extend_from_slice(&lote);
-            let arbol = self.salida(&args, vec![("GIT_LITERAL_PATHSPECS".into(), "1".into())])?;
+            let listado = self.salida(&args, vec![("GIT_LITERAL_PATHSPECS".into(), "1".into())])?;
+            let Some(arbol) = listado else { return Some(false) };
             let en_base = parsear_arbol(&arbol);
             for c in resto.by_ref().take(lote.len()) {
                 let hoy = en_base.get(c.ruta.as_str()).cloned().unwrap_or_else(|| ("000000".into(), String::new()));
@@ -156,32 +186,30 @@ impl<E: Ejecutor> Revision<'_, E> {
     /// La base tiene en esos archivos algo distinto de antes y de la rama (siguió cambiando después de que entrara, o
     /// nunca entró): está adentro solo si fusionar la rama deja el mismo árbol que la base.
     fn fusionar_no_agrega(&self, punta: &str, retocadas: &[&str]) -> Option<bool> {
-        // Un driver propio es un comando que puede venir en el `.git/config` de un repo ajeno, y en un clon parcial fusionar
-        // baja objetos por la red.
-        let config = self.correr(&["config", "--get-regexp", "^(merge\\.default|merge\\..*\\.driver|remote\\..*\\.promisor|extensions\\.partialclone)$"], vec![])?;
-        match config.code {
-            1 => {}
-            0 => return Some(false),
-            _ => return None,
+        // Un driver propio es un comando que puede venir en el `.git/config` de un repo ajeno.
+        if self.correr(&["config", "--get-regexp", "^(merge\\.default|merge\\..*\\.driver)$"], vec![])?.code != 1 {
+            return Some(false);
         }
         // `merge=union` puede descartar un borrado de la rama sin conflicto.
         for lote in lotes(retocadas) {
             let mut args = vec!["check-attr", "-z", "merge", "--"];
             args.extend_from_slice(&lote);
-            let salida = self.salida(&args, vec![])?;
+            let Some(salida) = self.salida(&args, vec![])? else { return Some(false) };
             let valores: Vec<&str> = salida.split('\0').skip(2).step_by(3).collect();
             if valores.len() != lote.len() || valores.iter().any(|v| !matches!(*v, "unspecified" | "set")) {
                 return Some(false);
             }
         }
-        let arbol = self.salida(&["rev-parse", "--verify", &format!("{}^{{tree}}", self.base)], vec![])?;
+        let Some(arbol) = self.salida(&["rev-parse", "--verify", &format!("{}^{{tree}}", self.base)], vec![])? else { return Some(false) };
+        let Some(objetos) = self.salida(&["rev-parse", "--path-format=absolute", "--git-path", "objects"], vec![])? else { return Some(false) };
+        let aparte = ObjetosAparte::nuevo()?;
+        let env = vec![
+            ("GIT_OBJECT_DIRECTORY".into(), aparte.0.to_string_lossy().into_owned()),
+            ("GIT_ALTERNATE_OBJECT_DIRECTORIES".into(), objetos.trim().to_string()),
+        ];
         // Sin detectar renombres: así los únicos archivos que se combinan son los que se acaban de revisar.
-        let r = self.correr(&["-c", "merge.renormalize=false", "-c", "merge.renames=false", "merge-tree", "--write-tree", "--no-messages", self.base, punta], vec![])?;
-        match r.code {
-            0 => Some(r.stdout.lines().next().map(str::trim) == Some(arbol.trim())),
-            1 => Some(false),
-            _ => None,
-        }
+        let r = self.correr(&["-c", "merge.renormalize=false", "-c", "merge.renames=false", "merge-tree", "--write-tree", "--no-messages", self.base, punta], env)?;
+        Some(r.code == 0 && r.stdout.lines().next().map(str::trim) == Some(arbol.trim()))
     }
 }
 
@@ -192,6 +220,7 @@ pub fn contenidas<E: Ejecutor>(g: &Git<E>, top: &str, base: &str, puntas: &[&str
     let mut dentro = HashSet::new();
     let mut hechas = HashSet::new();
     let mut revisadas = 0;
+    let mut completo = None;
     for punta in puntas {
         if !hechas.insert(*punta) {
             continue;
@@ -200,7 +229,7 @@ pub fn contenidas<E: Ejecutor>(g: &Git<E>, top: &str, base: &str, puntas: &[&str
         let vista = vistas.0.lock().unwrap_or_else(|e| e.into_inner()).get(&clave).copied();
         let veredicto = match vista {
             Some(v) => Some(v),
-            None if revisadas < limites.puntas => {
+            None if revisadas < limites.puntas && *completo.get_or_insert_with(|| revision.clon_completo()) => {
                 revisadas += 1;
                 let v = revision.ya_esta(punta);
                 if let Some(v) = v {
@@ -235,6 +264,7 @@ mod tests {
             Ok(match l.sub().first().copied() {
                 Some("diff-tree") => Resultado::ok(":100644 100644 viejo nuevo M\0a.txt\0"),
                 Some("ls-tree") => Resultado::ok("100644 blob nuevo\ta.txt\0"),
+                Some("config") => Resultado::falla(1, ""),
                 _ => Resultado::falla(128, "no esperado"),
             })
         }))
@@ -254,7 +284,35 @@ mod tests {
         assert_eq!(revisar(&g, &["p1", "p1", "p2", "p3"], dos, &vistas), ["p1", "p2"]);
         let llamadas = g.ejecutor.registro().len();
         assert_eq!(revisar(&g, &["p1", "p2", "p3"], dos, &vistas), ["p1", "p2", "p3"]);
-        assert_eq!(g.ejecutor.registro().len(), llamadas + 2);
+        assert_eq!(g.ejecutor.registro().len(), llamadas + 3);
+    }
+
+    #[test]
+    fn sin_puntas_para_revisar_solo_salen_las_ya_sabidas_y_no_corre_nada() {
+        let g = ya_adentro();
+        let vistas = Vistas::default();
+        revisar(&g, &["p1"], Limites::default(), &vistas);
+        let llamadas = g.ejecutor.registro().len();
+        let ninguna = Limites { puntas: 0, ..Limites::default() };
+        assert_eq!(revisar(&g, &["p1", "p2"], ninguna, &vistas), ["p1"]);
+        assert_eq!(g.ejecutor.registro().len(), llamadas);
+    }
+
+    #[test]
+    fn lo_que_git_contesta_que_no_puede_se_recuerda_y_no_se_repite() {
+        let g = Git::new(Simulado::con(|l| Ok(if l.sub().first() == Some(&"config") { Resultado::falla(1, "") } else { Resultado::falla(128, "multiple merge bases found") })));
+        let vistas = Vistas::default();
+        assert!(revisar(&g, &["p1"], Limites::default(), &vistas).is_empty());
+        let llamadas = g.ejecutor.registro().len();
+        assert!(revisar(&g, &["p1"], Limites::default(), &vistas).is_empty());
+        assert_eq!(g.ejecutor.registro().len(), llamadas);
+    }
+
+    #[test]
+    fn en_un_clon_parcial_no_se_comparan_arboles() {
+        let g = Git::new(Simulado::con(|_| Ok(Resultado::ok("remote.origin.promisor true\n"))));
+        assert!(revisar(&g, &["p1", "p2"], Limites::default(), &Vistas::default()).is_empty());
+        assert_eq!(g.ejecutor.registro().len(), 1);
     }
 
     #[test]
