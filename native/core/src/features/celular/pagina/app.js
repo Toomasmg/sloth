@@ -24,13 +24,14 @@
     if (cacheClaves.t !== t || !cacheClaves.c) cacheClaves = { t: t, c: window.slothSello.abrirClave(t) };
     return cacheClaves.c;
   };
-  var sellado = function (ruta, objeto, senal) {
+  var sellado = function (ruta, objeto, senal, alIrse) {
     return new Promise(function (resolve, reject) {
       var claves = clavesDe(token);
       if (!claves) { resolve({ ok: false, status: 401 }); return; }
       var s = window.slothSello.sellarPedido(claves, ruta, objeto);
       var opciones = { method: 'POST', cache: 'no-store', headers: { 'content-type': 'text/plain' }, body: s.sobre };
       if (senal) opciones.signal = senal;
+      if (alIrse) opciones.keepalive = true;
       fetch(ruta, opciones)
         .then(function (r) {
           if (r.status !== 200 && r.status !== 400 && r.status !== 403 && r.status !== 404 && r.status !== 409) return { ok: false, status: r.status };
@@ -44,9 +45,9 @@
         .then(resolve, reject);
     });
   };
-  var pedirApi = function (ruta, objeto, senal) {
+  var pedirApi = function (ruta, objeto, senal, alIrse) {
     if (window.slothFetch) return window.slothFetch(ruta, objeto ? { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify(objeto) } : { cache: 'no-store' });
-    return sellado(ruta, objeto || {}, senal);
+    return sellado(ruta, objeto || {}, senal, alIrse);
   };
 
   var viejo = leer('sloth-token');
@@ -945,6 +946,12 @@
   // Con dos dedos la letra se agranda o achica a mano (más allá del ajuste automático); «Vista PC/celu» vuelve al automático.
   var TERM_ZOOM_MIN = 6, TERM_ZOOM_MAX = 28, claveZoom = 'sloth-term-zoom';
   var termZoom = (function () { var z = parseFloat(leer(claveZoom)); return z >= TERM_ZOOM_MIN && z <= TERM_ZOOM_MAX ? z : null; })();
+  // «Ajustar» le pide a la PC que angoste la terminal al ancho del celu mientras se la mira. Apagado de fábrica.
+  var claveAjustar = 'sloth-term-ajustar', termAjustar = leer(claveAjustar) === 'si';
+  // termCols: lo último pedido (0: no hay nada que devolver). termCedido: la PC tomó el control, queda apagado hasta reabrir.
+  var termCols = 0, termCedido = false, termTamN = 0, termTamTok = 0, termTamHora = 0, termTamTimer = null, termAjusteTimer = null;
+  var TERM_REPEDIR_MS = 3000;
+  var ajustando = function () { return termAjustar && !termCedido; };
   aplicarPrefs();
   var termMas = false, termParada = false, termTipo = '', termIguales = 0;
   var termGen = 0, termCtl = null, termMirando = false, termFallas = 0, termPausa = 0, termMirarTimer = null, termWatchdog = null;
@@ -999,9 +1006,9 @@
   // Lo que queda para las columnas: el padding y la barra de scroll de xterm.
   var anchoUtil = function () { return $('term-pantalla').clientWidth - 8 - 14; };
 
-  // La terminal de la PC nunca cambia de tamaño: el celu solo elige cómo mirarla. «PC» muestra todas las columnas con la
-  // letra que entre (con un piso legible; si ni así entran, se desliza de costado). «Celu» usa una letra cómoda y la
-  // ventana recorre la pantalla de la PC. El texto no se reacomoda al ancho del celu: eso exigiría achicar la terminal de la PC.
+  // Sin «Ajustar», la terminal de la PC no cambia de tamaño y el celu solo elige cómo mirarla. «PC» muestra todas las
+  // columnas con la letra que entre (con un piso legible; si ni así entran, se desliza de costado). «Celu» usa una letra
+  // cómoda y la ventana recorre la pantalla de la PC. Con «Ajustar», letra cómoda y la PC angosta las columnas.
   function encajar(quieto) {
     if (!term || !termTam) return;
     if (term.cols !== termTam.cols || term.rows !== termTam.rows) term.resize(termTam.cols, termTam.rows);
@@ -1009,7 +1016,7 @@
     for (var i = 0; i < 3; i++) {
       var c = celda();
       if (!c || !c.w) break;
-      var nuevo = termZoom ? termZoom : termVista === 'celu' ? TERM_FUENTE_CELU : Math.max(TERM_FUENTE_MIN, Math.min(TERM_FUENTE_MAX, Math.floor(px * anchoUtil() / (c.w * termTam.cols) * 10) / 10));
+      var nuevo = termZoom ? termZoom : ajustando() || termVista === 'celu' ? TERM_FUENTE_CELU : Math.max(TERM_FUENTE_MIN, Math.min(TERM_FUENTE_MAX, Math.floor(px * anchoUtil() / (c.w * termTam.cols) * 10) / 10));
       if (Math.abs(nuevo - px) < 0.1) break;
       term.options.fontSize = px = nuevo;
     }
@@ -1034,6 +1041,81 @@
     if (!term) return;
     term.scrollToBottom();
     seguirCursor();
+  }
+
+  function columnasQueEntran() {
+    var c = celda(), p = $('term-pantalla');
+    if (!c || !c.w) return 0;
+    var s = window.getComputedStyle(p);
+    var util = p.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - 14;
+    return Math.max(20, Math.min(500, Math.floor(util / c.w)));
+  }
+
+  // El ancho viaja aparte de lo tipeado y con su propia numeración: la PC descarta uno atrasado que llegue después.
+  function enviarTam(tam, fallas) {
+    var id = termId, tok = ++termTamTok;
+    clearTimeout(termTamTimer);
+    termTamHora = Date.now();
+    var reintentar = function () {
+      if (tok !== termTamTok || termId !== id || document.hidden) return;
+      var n = (fallas || 0) + 1;
+      termTamTimer = setTimeout(function () { enviarTam(tam, n); }, retardoTerm(n));
+    };
+    pedirApi('/api/terminal', { id: id, desde: termDesde, soloEscribir: true, sesion: TERM_SESION, n: ++termTamN, tam: tam }, null, tam === 'pc')
+      .then(function (r) {
+        if (!r.json) throw new Error('http ' + r.status);
+        return r.json().then(function (j) {
+          if (!r.ok || tok !== termTamTok || termId !== id) return;
+          aplicarTam(j);
+          if (j.pcMando && tam !== 'pc') cederALaPc();
+        });
+      })
+      .then(null, reintentar);
+  }
+
+  function pedirAjuste(forzar) {
+    clearTimeout(termAjusteTimer);
+    if (!termId || !term || !termTam || !ajustando() || termCerrada || termParada || document.hidden) return;
+    var cols = columnasQueEntran();
+    if (!cols || (!forzar && cols === termCols)) return;
+    termCols = cols;
+    enviarTam({ cols: cols, rows: Math.max(5, Math.min(200, termTam.rows)) });
+  }
+
+  // Al girar el celu o abrir el teclado la ventana cambia varias veces seguidas: se pide cuando se queda quieta.
+  function reajustar() {
+    clearTimeout(termAjusteTimer);
+    if (termCols) termAjusteTimer = setTimeout(function () { pedirAjuste(false); }, 200);
+  }
+
+  function soltarAjuste() {
+    clearTimeout(termAjusteTimer);
+    if (!termCols) return;
+    termCols = 0;
+    enviarTam('pc');
+  }
+
+  function pintarAjuste() {
+    $('term-ajustar').setAttribute('aria-pressed', String(ajustando()));
+    // Ajustada, la terminal entra entera con letra cómoda: no hay otra vista que elegir.
+    $('term-vista').hidden = ajustando();
+  }
+
+  function cederALaPc() {
+    termCedido = true;
+    soltarAjuste();
+    termNota = 'La PC cambió el tamaño de la terminal: «Ajustar» quedó apagado por esta vez.';
+    avisoTerm(termNota);
+    pintarAjuste();
+    encajar();
+  }
+
+  // Lo que dice cada respuesta de mirar: si la PC recuperó el control se le cede; si el ancho se perdió (venció, se cortó la red) se repide.
+  function conciliarAjuste(j) {
+    if (!ajustando()) return;
+    if (!termCols) pedirAjuste(true);
+    else if (j.pcMando) cederALaPc();
+    else if (!j.ajustado && Date.now() - termTamHora > TERM_REPEDIR_MS) pedirAjuste(true);
   }
 
   var esHorizontal = function () { return !!(window.matchMedia && window.matchMedia('(orientation: landscape)').matches); };
@@ -1070,6 +1152,7 @@
     var h = esHorizontal();
     if (h !== termHoriz) { termHoriz = h; elegirVista(); }
     encajar();
+    reajustar();
     if (alto < termAlto) alFondo();
     termAlto = alto;
   }
@@ -1301,6 +1384,7 @@
         termDesde = j.hasta;
         termMas = !!j.mas;
         aplicarEstado(j);
+        conciliarAjuste(j);
         // Una respuesta vacía casi enseguida (la PC soltó la espera) no puede volverse un lazo apretado.
         if (termCerrada) termPausa = 2000;
         else if (espera > 0 && !j.datos && !j.reinicio && !j.mas && !cambio && Date.now() - t0 < 400) termPausa = 500;
@@ -1403,6 +1487,7 @@
     termEscTimer = null;
     mirar();
     enviarEscritura();
+    pedirAjuste(true);
   }
 
   function abrirTerminal(id, nombre, cuenta) {
@@ -1422,6 +1507,9 @@
     termIguales = 0;
     termNota = '';
     termHistI = -1;
+    termCols = 0;
+    termCedido = false;
+    pintarAjuste();
     $('term-texto').value = '';
     $('term-nombre').textContent = nombre;
     $('term-sub').textContent = cuenta || '';
@@ -1468,7 +1556,7 @@
 
   function cerrarTerminal(desdeHistoria) {
     if (!termId) return;
-    var id = termId;
+    soltarAjuste();
     termId = null;
     termCola = [];
     soltarMirar();
@@ -1489,6 +1577,17 @@
     pintarVista();
     encajar();
   });
+  $('term-ajustar').addEventListener('click', function () {
+    termAjustar = !ajustando();
+    termCedido = false;
+    guardar(claveAjustar, termAjustar ? 'si' : 'no');
+    termNota = '';
+    if (!termCerrada) avisoTerm('');
+    pintarAjuste();
+    if (!termAjustar) soltarAjuste();
+    encajar();
+    pedirAjuste(true);
+  });
   var pinza = null;
   var entreDedos = function (t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); };
   $('term-pantalla').addEventListener('touchstart', function (ev) {
@@ -1508,7 +1607,7 @@
   }, { passive: true });
   var soltarPinza = function (ev) {
     if (ev.touches.length >= 2) return;
-    if (pinza && termZoom) guardar(claveZoom, String(termZoom));
+    if (pinza && termZoom) { guardar(claveZoom, String(termZoom)); reajustar(); }
     pinza = null;
   };
   $('term-pantalla').addEventListener('touchend', soltarPinza, { passive: true });
@@ -1544,7 +1643,7 @@
   $('term-texto').addEventListener('blur', function () { if ($('term').classList) $('term').classList.remove('escribiendo'); });
 
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) { clearTimeout(timer); soltarMirar(); clearTimeout(termEscTimer); termEscTimer = null; }
+    if (document.hidden) { clearTimeout(timer); soltarAjuste(); soltarMirar(); clearTimeout(termEscTimer); termEscTimer = null; }
     else { consultar(); reanudarTerm(); }
   });
   window.addEventListener('online', reanudarTerm);

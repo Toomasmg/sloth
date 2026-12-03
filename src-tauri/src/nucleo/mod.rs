@@ -595,14 +595,21 @@ impl Nucleo {
         }
     }
 
+    /// `recordar`: el cambio viene de la PC; queda como su tamaño y le saca al celu el ancho que tenía prestado.
     pub fn redimensionar(&self, id: &str, cols: u32, rows: u32, recordar: bool) {
         if self.es_ajena(id) {
             return;
         }
-        if recordar {
-            bloquear(&self.tam_pc).insert(id.to_string(), (cols, rows));
+        let aplicar = || {
+            if recordar {
+                bloquear(&self.tam_pc).insert(id.to_string(), (cols, rows));
+            }
+            self.terminales.resize(id, cols, rows);
+        };
+        match self.celular.get() {
+            Some(cel) if recordar => cel.al_redimensionar_la_pc(id, aplicar),
+            _ => aplicar(),
         }
-        self.terminales.resize(id, cols, rows);
     }
 
     pub fn matar(&self, id: &str) -> Result<(), String> {

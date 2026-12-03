@@ -150,6 +150,12 @@ impl ContextoCelular for Contexto {
         self.n()?.tam_pc.lock().unwrap_or_else(|e| e.into_inner()).get(id).copied()
     }
 
+    fn redimensionar_pty(&self, id: &str, cols: u32, rows: u32) {
+        if let Some(n) = self.n() {
+            n.redimensionar(id, cols, rows, false);
+        }
+    }
+
     fn interfaces_de_red(&self) -> Vec<(String, Vec<InterfazRed>)> {
         interfaces_de_red()
     }

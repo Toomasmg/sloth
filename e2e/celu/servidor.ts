@@ -25,6 +25,9 @@ const HTML = leer('index.html')
 const CSS = leer('app.css')
 // Igual que PAGINA_JS en Rust: el sello y después la página.
 const JS = `${leer('sello.js')}\n${leer('app.js')}`
+const XTERM = join(__dirname, '..', '..', 'node_modules', '@xterm', 'xterm')
+const XTERM_JS = readFileSync(join(XTERM, 'lib', 'xterm.js'), 'utf8')
+const XTERM_CSS = readFileSync(join(XTERM, 'css', 'xterm.css'), 'utf8')
 const MAX_CUERPO = 8192
 
 function enviar(res: ServerResponse, status: number, tipo: string | null, cuerpo?: string): void {
@@ -88,6 +91,8 @@ export function crearServidorDePrueba(p: ProveedorDePrueba): { iniciar(): Promis
     if (ruta === '/') return enviar(res, 200, 'text/html; charset=utf-8', HTML)
     if (ruta === '/app.css') return enviar(res, 200, 'text/css; charset=utf-8', CSS)
     if (ruta === '/app.js') return enviar(res, 200, 'text/javascript; charset=utf-8', JS)
+    if (ruta === '/xterm.js') return enviar(res, 200, 'text/javascript; charset=utf-8', XTERM_JS)
+    if (ruta === '/xterm.css') return enviar(res, 200, 'text/css; charset=utf-8', XTERM_CSS)
     return enviar(res, 404, null)
   }
 

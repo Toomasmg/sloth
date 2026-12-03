@@ -300,7 +300,7 @@ html.quieto *, html.quieto *::before, html.quieto *::after, html.quieto ::backdr
 .term-volver { flex: none; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 12px; background: transparent; color: var(--texto); }
 .term-nombre {  min-width: 0; font-size: 15px; font-weight: 600; color: var(--fuerte); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .term-vista { flex: none; min-height: 44px; padding: 0 12px; border: 1px solid var(--borde); border-radius: 12px; background: var(--panel); color: var(--texto); font-size: 13px; font-weight: 600; }
-.term-vista[data-vista="celu"] { background: var(--pista); color: var(--fuerte); }
+.term-vista[data-vista="celu"], .term-vista[aria-pressed="true"] { background: var(--pista); color: var(--fuerte); }
 .term-aviso { flex: none; padding: 8px 14px; font-size: 13px; color: var(--espera); background: rgba(255,159,67,0.10); border-bottom: 1px solid rgba(255,176,103,0.3); }
 .term-pantalla { touch-action: pan-x pan-y; flex: 1; min-height: 0; overflow: auto; padding: 6px 4px; background: var(--fondo); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .term-pantalla .xterm { padding: 0; }
