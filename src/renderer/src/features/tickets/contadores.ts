@@ -1,6 +1,24 @@
 import { categoriaDe, type Categoria, type Estado, type Ticket } from '../../../../shared/tickets'
 
 export const SEMANA_MS = 7 * 24 * 60 * 60 * 1000
+const DIA_MS = 24 * 60 * 60 * 1000
+/** «Vence pronto»: dentro de estos días, contando lo ya vencido. */
+export const DIAS_PRONTO = 3
+
+/** Días de calendario (locales) hasta la fecha AAAA-MM-DD: 0 = hoy, negativo = vencida, NaN si no se lee. */
+export function venceEnDias(vence: string, ahora: number): number {
+  const [a, m, d] = vence.split('-').map(Number)
+  const hoy = new Date(ahora)
+  return Math.round((new Date(a, m - 1, d).getTime() - new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).getTime()) / DIA_MS)
+}
+
+export function textoVence(vence: string, ahora: number): string {
+  const dias = venceEnDias(vence, ahora)
+  if (dias === 0) return 'Vence hoy'
+  if (dias === 1) return 'Vence mañana'
+  const [, m, d] = vence.split('-').map(Number)
+  return `${dias < 0 ? 'Venció' : 'Vence'} el ${d}/${m}`
+}
 
 export type ColumnaId = 'por_hacer' | 'en_curso' | 'revision' | 'hecho'
 
@@ -39,12 +57,16 @@ export interface Contadores {
 export function contadores(tickets: readonly Ticket[], estados: readonly (readonly Estado[])[], ahora: number): Contadores {
   let enCurso = 0
   let hechosSemana = 0
+  let vencenPronto: number | null = null
+  let horasSemanaMin: number | null = null
   for (const t of tickets) {
     const cat = categoriaDe(t.estado, ...estados)
+    if (t.vence) vencenPronto = (vencenPronto ?? 0) + (cat !== 'hecho' && venceEnDias(t.vence, ahora) <= DIAS_PRONTO ? 1 : 0)
+    if (t.minutosSemana !== undefined) horasSemanaMin = (horasSemanaMin ?? 0) + t.minutosSemana
     if (cat === 'en_curso') enCurso++
     if (cat === 'hecho' && cerradoEnLaSemana(t.fecha, ahora)) hechosSemana++
   }
-  return { enCurso, vencenPronto: null, horasSemanaMin: null, hechosSemana }
+  return { enCurso, vencenPronto, horasSemanaMin, hechosSemana }
 }
 
 function cerradoEnLaSemana(fecha: string | undefined, ahora: number): boolean {

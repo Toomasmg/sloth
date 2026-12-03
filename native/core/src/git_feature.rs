@@ -289,8 +289,9 @@ impl<E: Ejecutor, C: ContextoGit> GitFeature<E, C> {
         if !repo_info(&self.git, &cwd)?.is_repo {
             return Ok(json!({ "local": [], "remote": [] }));
         }
-        let local = local_branches(&self.git, &cwd)?;
-        let remote = remote_branches(&self.git, &cwd, &local)?;
+        let mut local = local_branches(&self.git, &cwd)?;
+        let mut remote = remote_branches(&self.git, &cwd, &local)?;
+        marcar_mergeadas(&self.git, &cwd, &mut local, &mut remote);
         Ok(json!({ "local": local, "remote": remote }))
     }
 

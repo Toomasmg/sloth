@@ -12,6 +12,7 @@ import { espacioDelTicket } from '../../../../shared/templates-shared'
 import { VUELTAS_DEFECTO, VUELTAS_MAX } from '../../../../shared/tickets-uso'
 import {
   consumirPedidoFiltro,
+  fmtHoras,
   etiquetaTablero,
   isMine,
   norm,
@@ -35,7 +36,7 @@ import { hace } from './tiempo'
 import { FiltroBar, type CambioFiltro } from './FiltroBar'
 import { Grupos } from './Grupos'
 import { Resumen } from './Resumen'
-import { columnasDe, contadores, esAltaPrioridad } from './contadores'
+import { columnasDe, contadores, DIAS_PRONTO, esAltaPrioridad, textoVence, venceEnDias } from './contadores'
 import { grupoDe, gruposDe, GRUPO_TODOS, hayFaltante, ordenarPorGrupo } from './filtro-vista'
 
 type Modo = 'todo' | 'faltante' | 'personas'
@@ -461,6 +462,7 @@ export function Board(): React.JSX.Element {
 
   const tarjeta = (t: Ticket, i?: number): React.JSX.Element => {
     const ws = wsOf(t)
+    const vence = t.vence && categoriaDe(t.estado, estados, snap?.conector.estados ?? []) !== 'hecho' ? t.vence : undefined
     return (
       <TarjetaTicket
         key={t.id}
@@ -469,6 +471,9 @@ export function Board(): React.JSX.Element {
         estado={estadoName(t.estado)}
         estadoClase={kindOf(t.estado)}
         prioridad={t.prioridad}
+        vence={vence && textoVence(vence, ahora)}
+        vencePronto={vence !== undefined && venceEnDias(vence, ahora) <= DIAS_PRONTO}
+        horas={t.minutosSemana ? fmtHoras(t.minutosSemana) : undefined}
         responsable={t.responsable}
         mine={isMineT(t)}
         sel={current?.id === t.id}

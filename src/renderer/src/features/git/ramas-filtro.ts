@@ -21,3 +21,6 @@ export function filtrarRamas<T extends { name: string; subject: string }>(lista:
 
 /** Las ramas que tienen un PR en el último snapshot de GitHub (el PR se busca por el nombre de la rama, sin el «origin/»). */
 export const soloConPr = <T extends { name: string }>(lista: readonly T[], repos: readonly RepoPrs[]): T[] => lista.filter((b) => prDeRama([...repos], b.name) !== null)
+
+/** Las que ya entraron en la rama base: lo marca el lado Rust (`marcar_mergeadas`). */
+export const soloMergeadas = <T extends { merged: boolean }>(lista: readonly T[]): T[] => lista.filter((b) => b.merged)

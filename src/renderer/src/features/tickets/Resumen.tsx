@@ -24,7 +24,7 @@ function Stat({ icono, tono, valor, etiqueta, nota }: { icono: keyof typeof ICON
   )
 }
 
-const SIN_DATO = 'Este conector todavía no trae el dato en la lista'
+const SIN_DATO = 'Ningún ticket tuyo trae este dato en la lista'
 
 /** Los cuatro números del diseño sobre los tickets de la persona; lo que el conector no trae se muestra como «—». */
 export function Resumen({ c }: { c: Contadores }): React.JSX.Element {
@@ -35,7 +35,7 @@ export function Resumen({ c }: { c: Contadores }): React.JSX.Element {
       <Stat
         icono="horas"
         tono="cyan"
-        valor={c.horasSemanaMin === null ? '—' : fmtHoras(c.horasSemanaMin)}
+        valor={c.horasSemanaMin === null ? '—' : c.horasSemanaMin === 0 ? '0 h' : fmtHoras(c.horasSemanaMin)}
         etiqueta="Horas de la semana"
         nota={c.horasSemanaMin === null ? SIN_DATO : undefined}
       />

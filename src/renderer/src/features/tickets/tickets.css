@@ -1339,3 +1339,12 @@ p.f-tickets-experimental strong {
   font-weight: 400;
   color: var(--text-2);
 }
+
+.f-tickets-vence {
+  font-size: var(--fs-12);
+  color: var(--text-2);
+}
+.f-tickets-vence.pronto {
+  color: var(--warn-fg);
+  font-weight: 600;
+}

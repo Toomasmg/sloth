@@ -79,6 +79,10 @@ export interface Ticket {
   criterios?: Criterio[]
   /** ISO: cuándo se creó, o cuándo se cerró si el estado es de categoría 'hecho'. Sin valor = el conector no la dio o no era una fecha. */
   fecha?: string
+  /** AAAA-MM-DD: fecha límite. Sin valor = el conector no la trae en la lista. */
+  vence?: string
+  /** Minutos cargados en los últimos 7 días, solo si la lista del conector los trae. */
+  minutosSemana?: number
 }
 
 /** Una persona del equipo, solo para elegir a quién filtrar: id y nombre, nunca mails ni teléfonos. */

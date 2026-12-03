@@ -22,6 +22,8 @@ import { fuzzyFilter, splitHighlight, type FuzzyMatch } from './fuzzy'
 import { coreCommands, focusPaneTerminal, peopleCommands } from './core-commands'
 import { knownPeople } from './personas'
 import { cachedMembers, useChatSnapshot } from '../chat/store'
+import { abrirEnlace } from '../history/abrirEnlace'
+import { leer as leerEnlace, type Enlace } from '../history/enlace'
 import './palette.css'
 import { Button } from '../../ui'
 
@@ -132,6 +134,8 @@ interface Item {
   disabled?: boolean
   /** Si es un espacio: Tab abre sus acciones. */
   spaceId?: string
+  /** Sale de lo escrito y no vuelve a existir: no entra en Recientes. */
+  efimero?: boolean
   run(): void
 }
 
@@ -215,6 +219,21 @@ function buildItems(ctx: UiCtx, colorOf: (accountId: string) => string, people: 
     })
   }
   return out
+}
+
+function itemEnlace(ctx: UiCtx, enlace: Enlace): Item {
+  const acc = ctx.accounts.find((a) => a.id === enlace.accountId)
+  return {
+    id: 'history:enlace',
+    section: 'acciones',
+    group: 'Historial',
+    title: 'Abrir la conversación enlazada',
+    subtitle: acc ? `${acc.label} · la retoma en su espacio` : 'Esa cuenta no está en este Sloth',
+    icon: <FolderIcon size={15} />,
+    disabled: !acc,
+    efimero: true,
+    run: () => void abrirEnlace(ctx, enlace).catch((e) => ctx.notifyError(cleanError(e)))
+  }
 }
 
 const SECTION_LABEL: Record<Section, string> = { espacios: 'Espacios', acciones: 'Acciones', equipo: 'Equipo' }
@@ -330,7 +349,8 @@ export function PaletteBar(): React.JSX.Element {
   }
   const nq = q.trim()
   const pool = scoped ? spaceActions(ctx, scoped) : items.filter((it) => kind === 'todo' || it.section === kind)
-  const found = open ? fuzzyFilter(pool, nq) : []
+  const enlace = open && !scoped ? leerEnlace(query) : null
+  const found = !open ? [] : enlace ? [{ item: itemEnlace(ctx, enlace), match: { score: 0, title: [], subtitle: [] } }] : fuzzyFilter(pool, nq)
   const byId = new Map(items.map((it) => [it.id, it]))
   // Recientes solo en la vista general, sin texto.
   const showRecent = !scoped && !nq && kind === 'todo'
@@ -371,7 +391,7 @@ export function PaletteBar(): React.JSX.Element {
 
   const run = (item: Item | undefined): void => {
     if (!item || item.disabled) return
-    pushRecent(item.id)
+    if (!item.efimero) pushRecent(item.id)
     close(true)
     setTimeout(() => {
       try {

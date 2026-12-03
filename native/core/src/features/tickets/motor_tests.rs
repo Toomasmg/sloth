@@ -557,3 +557,18 @@ fn las_constantes_del_motor_son_las_esperadas() {
     assert_eq!(detail_schema()["required"], json!(["criterios", "comentarios"]));
     let _ = Ordenado::<u8>::default();
 }
+
+#[test]
+fn la_lista_toma_vencimiento_y_horas_de_la_semana_solo_si_son_validos() {
+    let raw = json!([
+        { "id": "TCK-1", "titulo": "a", "estado": "abierto", "vence": "2026-12-05T15:00:00Z", "minutos_semana": 90.4 },
+        { "id": "TCK-2", "titulo": "b", "estado": "abierto", "vence": "el viernes", "minutos_semana": -5 },
+        { "id": "TCK-3", "titulo": "c", "estado": "abierto", "minutos_semana": 20000, "vence": "2026-12" },
+        { "id": "TCK-4", "titulo": "d", "estado": "abierto", "vence": "2026-12-05T23:00:00-03:00" },
+    ]);
+    let t = normalize_tickets(gruv_def(), &raw, None).unwrap();
+    assert_eq!((t[0].vence.as_deref(), t[0].minutos_semana), (Some("2026-12-05"), Some(90)));
+    assert_eq!((t[1].vence.as_deref(), t[1].minutos_semana), (None, None));
+    assert_eq!((t[2].vence.as_deref(), t[2].minutos_semana), (None, None));
+    assert_eq!(t[3].vence.as_deref(), Some("2026-12-05"));
+}

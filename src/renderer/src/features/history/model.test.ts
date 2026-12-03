@@ -56,7 +56,7 @@ test('filasDeGrupos: mantiene todas las filas y en el orden de los grupos', () =
 })
 
 test('resumenDe: sin filas, todo en cero', () => {
-  assert.deepEqual(resumenDe([], new Set(), new Set()), { sesiones: 0, tiempo: '—', completadas: 0, fijadas: 0 })
+  assert.deepEqual(resumenDe([], new Set(), new Set()), { sesiones: 0, tiempo: '—', completadas: 0, fijadas: 0, usoTotal: '—' })
 })
 
 test('resumenDe: cuenta fijadas y no cuenta como completada la interrumpida ni la que espera permiso', () => {
@@ -84,4 +84,11 @@ test('tiempoConClaude suma las duraciones y dice «—» sin sesiones', () => {
   assert.equal(tiempoConClaude([m(20), m(25)]), '45 min')
   assert.equal(tiempoConClaude([m(90), m(30)]), '2 h')
   assert.equal(tiempoConClaude([m(90)]), '1 h 30 min')
+})
+
+test('el uso suma solo las sesiones con dato y dice «—» si ninguna lo tiene', () => {
+  const uso = (rows: SessionRow[]): string => resumenDe(rows, new Set(), new Set()).usoTotal
+  assert.equal(uso([fila('a', AHORA)]), '—')
+  assert.equal(uso([{ ...fila('a', AHORA), tokens: 900 }, { ...fila('b', AHORA), tokens: 1300 }, fila('c', AHORA)]), '2k')
+  assert.equal(tilesDe({ files: [] }, { ...fila('a', AHORA), tokens: 0 })[1].valor, '0')
 })

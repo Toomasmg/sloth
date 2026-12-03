@@ -480,6 +480,7 @@ fn info(items: Vec<ItemDetalle>) -> InfoSesion {
             tools: 1,
             files: vec![ArchivoTocado { path: "a|b".into(), add: 1, del: 2 }],
             status: Estado::Int,
+            tokens: None,
         },
         last_answer: "Última".into(),
         items,
@@ -632,4 +633,36 @@ fn rutas_de_papelera() {
     for malo in ["", ".", "..", "a/b", "a\\b", "../x"] {
         assert!(rutas_papelera(cfg, malo, U1).is_none(), "{malo}");
     }
+}
+
+fn respuesta(id: &str, output: u64, extra: &str) -> String {
+    format!(
+        r#"{{"type":"assistant",{extra}"timestamp":"2026-11-20T10:00:00Z","message":{{"id":"{id}","role":"assistant","content":[{{"type":"text","text":"ok"}}],"usage":{{"input_tokens":10,"output_tokens":{output},"cache_creation_input_tokens":5,"cache_read_input_tokens":1000}}}}}}"#
+    )
+}
+
+fn tokens_de(lineas: &[String]) -> Option<u64> {
+    let t = Temporal::nuevo();
+    let f = t.escribir("s.jsonl", &lineas.join("
+"));
+    parsear_transcript(&f, false, MAX_LINEA_TRANSCRIPT).unwrap().sesion.tokens
+}
+
+#[test]
+fn tokens_suma_las_respuestas_sin_la_cache_leida() {
+    assert_eq!(tokens_de(&[respuesta("a", 20, ""), respuesta("b", 30, "")]), Some(80));
+}
+
+#[test]
+fn tokens_sin_usage_es_none_y_no_se_serializa() {
+    let linea = r#"{"type":"user","timestamp":"2026-11-20T10:00:00Z","message":{"role":"user","content":"hola"}}"#.to_string();
+    assert_eq!(tokens_de(&[linea]), None);
+    let v = serde_json::to_value(info(vec![])).unwrap();
+    assert!(v.get("tokens").is_none());
+}
+
+#[test]
+fn tokens_no_cuenta_dos_veces_el_mismo_mensaje_y_suma_las_sidechains() {
+    let lineas = [respuesta("a", 20, ""), respuesta("a", 20, ""), respuesta("b", 1, r#""isSidechain":true,"#)];
+    assert_eq!(tokens_de(&lineas), Some(35 + 16));
 }

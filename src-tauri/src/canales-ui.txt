@@ -112,6 +112,7 @@ feat:history:delete
 feat:history:detail
 feat:history:export
 feat:history:hide
+feat:history:link
 feat:history:list
 feat:history:open
 feat:history:pin

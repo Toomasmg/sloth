@@ -56,12 +56,14 @@ export interface LocalBranch {
   current: boolean
   upstream: string | null
   subject: string
+  merged: boolean
 }
 
 export interface RemoteBranch {
   name: string
   subject: string
   hasLocal: boolean
+  merged: boolean
 }
 
 export interface BranchesRes {

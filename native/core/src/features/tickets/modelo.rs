@@ -218,6 +218,12 @@ pub struct Ticket {
     /// ISO: cuándo se creó, o cuándo se cerró si el estado es de categoría 'hecho'.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub fecha: Option<String>,
+    /// Fecha límite, AAAA-MM-DD. Sin valor = el conector no la trae en la lista.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub vence: Option<String>,
+    /// Minutos cargados en los últimos 7 días, solo si la lista del conector los trae.
+    #[serde(rename = "minutosSemana", skip_serializing_if = "Option::is_none", default)]
+    pub minutos_semana: Option<u32>,
     /// Lo que un tickets.json de otra versión haya agregado: se conserva.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
