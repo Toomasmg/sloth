@@ -13,6 +13,9 @@ use tauri_plugin_opener::OpenerExt;
 /// Canal por el que la UI recibe todo lo que antes era `webContents.send` (lo reparte tauri-bridge.ts).
 pub const EVENTO_UI: &str = "sloth://event";
 
+/// La pone `reiniciar` para el proceso nuevo, que hereda el entorno.
+pub const REINICIO: &str = "SLOTH_REINICIO";
+
 /// La carpeta de datos es la misma que usaba la versión Electron (`%APPDATA%\Sloth`); `SLOTH_USER_DATA` la cambia en pruebas.
 pub fn carpeta_de_datos(appdata: Option<PathBuf>, override_pruebas: Option<String>) -> PathBuf {
     match override_pruebas.filter(|s| !s.is_empty()) {
@@ -77,6 +80,7 @@ impl Plataforma for PlataformaTauri {
     }
 
     fn reiniciar(&self) {
+        std::env::set_var(REINICIO, "1");
         self.app.restart();
     }
 

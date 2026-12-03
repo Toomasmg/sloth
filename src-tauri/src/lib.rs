@@ -207,12 +207,27 @@ fn crear_ventana(app: &tauri::App) -> tauri::Result<()> {
 }
 
 pub fn run() {
+    let argumentos: Vec<String> = std::env::args_os().map(|a| a.to_string_lossy().into_owned()).collect();
+    // Un reinicio (cambio de perfil) repite los argumentos: el enlace con el que se abrió Sloth ya se atendió. La marca
+    // se saca acá para que no la hereden el daemon ni las terminales.
+    let reinicio = std::env::var_os(plataforma::REINICIO).is_some();
+    std::env::remove_var(plataforma::REINICIO);
+    if !reinicio {
+        handlers::history::recibir_argumentos(None, &argumentos);
+    }
+    // El instalador de una actualización reabre Sloth repitiendo los argumentos y pone los suyos al final: con uno de
+    // más, el enlace ya no tiene la forma que se acepta.
+    let mut actualizaciones = tauri_plugin_updater::Builder::new();
+    if sloth_core::history_enlace::de_argumentos(&argumentos).is_some() {
+        actualizaciones = actualizaciones.installer_arg("--sin-enlace");
+    }
     let mut builder = tauri::Builder::default();
-    // Primero: una segunda instancia solo trae la primera al frente y se va. Una de prueba con su propia carpeta de
+    // Primero: una segunda instancia solo trae la primera al frente (y le pasa el enlace `sloth://`, si venía con uno) y
+    // se va. Una de prueba con su propia carpeta de
     // datos (SLOTH_USER_DATA: los e2e, o `npm run dev` al lado de la instalada) abre aparte: si no, el Sloth instalado
     // (mismo identificador) se la quedaba y la de prueba se cerraba sin abrir.
     if std::env::var("SLOTH_USER_DATA").map_or(true, |v| v.is_empty()) {
-        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             // Con la ventana oculta en la bandeja, abrir Sloth otra vez la muestra.
             if let Some(b) = app.try_state::<Arc<handlers::tray::Bandeja>>() {
                 b.mostrar();
@@ -221,6 +236,8 @@ pub fn run() {
                 let _ = w.show();
                 let _ = w.set_focus();
             }
+            let entorno = app.try_state::<Arc<entorno::Entorno>>();
+            handlers::history::recibir_argumentos(entorno.as_ref().map(|e| e.inner().as_ref()), &args);
         }));
     }
     builder
@@ -229,7 +246,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(actualizaciones.build())
         .invoke_handler(tauri::generate_handler![ipc_invoke, ipc_send])
         .setup(|app| {
             crear_ventana(app)?;

@@ -1,7 +1,9 @@
-import { useEffect, useSyncExternalStore, lazy, Suspense } from 'react'
+import { useEffect, useRef, useSyncExternalStore, lazy, Suspense } from 'react'
 import { HistoryIcon } from '../../icons/SlothIcons'
+import { cleanError } from '../../format'
 import { comboLabel, isCapturingShortcut, matchShortcut } from '../../shortcuts'
-import type { FeatureUi } from '../host'
+import { useUi, type FeatureUi } from '../host'
+import type { SessionRow } from './types'
 const HistoryPage = lazy(() => import('./HistoryPage').then((m) => ({ default: m.HistoryPage })))
 import './history.css'
 
@@ -10,6 +12,9 @@ import './history.css'
 let isOpen = false
 // Espacio con el que se abre (menú «más» del panel): la página lo toma como filtro inicial.
 let initialSpace: string | undefined
+// La conversación de un enlace de Windows. El contador rearma la página con cada enlace, aunque ya esté abierta.
+let enlazada: SessionRow | undefined
+let enlaces = 0
 const listeners = new Set<() => void>()
 const setOpen = (v: boolean): void => {
   isOpen = v
@@ -19,20 +24,47 @@ const setOpen = (v: boolean): void => {
 /** Abre el historial; `spaceKey` (id del espacio) lo deja filtrado por ese espacio. */
 export function openHistory(spaceKey?: string): void {
   initialSpace = spaceKey
+  enlazada = undefined
   setOpen(true)
 }
-const useOpen = (): boolean =>
+function mostrarEnlazada(fila: SessionRow): void {
+  initialSpace = undefined
+  enlazada = fila
+  enlaces++
+  setOpen(true)
+}
+/** -1 con la página cerrada. */
+const useVista = (): number =>
   useSyncExternalStore(
     (l) => {
       listeners.add(l)
       return () => listeners.delete(l)
     },
-    () => isOpen
+    () => (isOpen ? enlaces : -1)
   )
 
-/** Global: la página del historial (a pantalla completa) y el atajo Ctrl+Shift+F. */
+/** Global: la página del historial (a pantalla completa), el atajo Ctrl+Shift+F y los enlaces `sloth://` de Windows. */
 function Global(): React.JSX.Element | null {
-  const open = useOpen()
+  const vista = useVista()
+  const ui = useUi()
+  const uiRef = useRef(ui)
+  uiRef.current = ui
+  // El enlace puede venir de cualquier web: solo muestra la conversación, nunca la retoma (eso es `abrirEnlace`, para el
+  // que la persona pega en la paleta).
+  useEffect(() => {
+    const tomar = (): void => {
+      uiRef.current
+        .invoke<SessionRow | null>('feat:history:enlacePendiente')
+        .then((fila) => {
+          if (fila) mostrarEnlazada(fila)
+        })
+        .catch((e) => uiRef.current.notifyError(cleanError(e)))
+    }
+    const off = uiRef.current.on('feat:history:enlace', tomar)
+    // El de arranque llegó antes de que hubiera quien escuche.
+    tomar()
+    return off
+  }, [])
   // Fase de captura: funciona aunque la terminal (xterm) tenga el foco.
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -46,9 +78,9 @@ function Global(): React.JSX.Element | null {
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [])
-  return open ? (
+  return vista >= 0 ? (
     <Suspense fallback={null}>
-      <HistoryPage key={initialSpace ?? 'todos'} initialSpace={initialSpace} onClose={() => setOpen(false)} />
+      <HistoryPage key={`${vista}:${initialSpace ?? 'todos'}`} initialSpace={initialSpace} enlazada={enlazada} onClose={() => setOpen(false)} />
     </Suspense>
   ) : null
 }

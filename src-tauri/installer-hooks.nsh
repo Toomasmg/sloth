@@ -8,12 +8,26 @@
     DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\0169b5fe-df85-51bc-8c3c-54b3276a08d2"
 !macroend
 
+; Los enlaces sloth:// los registra solo el instalador: así una copia de desarrollo o de prueba nunca se los quita a
+; la instalada. Sloth acepta únicamente esa forma, el enlace como único argumento.
 ; electron-updater lanza el instalador con --force-run y espera que la app vuelva a abrirse sola.
 !macro NSIS_HOOK_POSTINSTALL
+  WriteRegStr HKCU "Software\Classes\sloth" "" "URL:Sloth"
+  WriteRegStr HKCU "Software\Classes\sloth" "URL Protocol" ""
+  WriteRegStr HKCU "Software\Classes\sloth\DefaultIcon" "" '"$INSTDIR\${MAINBINARYNAME}.exe",0'
+  WriteRegStr HKCU "Software\Classes\sloth\shell\open\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" "%1"'
   ClearErrors
   ${GetParameters} $R1
   ${GetOptions} $R1 "--force-run" $R0
   ${IfNot} ${Errors}
     Exec '"$INSTDIR\${MAINBINARYNAME}.exe"'
+  ${EndIf}
+!macroend
+
+; Si el registro apunta a otra copia, no se toca.
+!macro NSIS_HOOK_POSTUNINSTALL
+  ReadRegStr $R0 HKCU "Software\Classes\sloth\shell\open\command" ""
+  ${If} $R0 == '"$INSTDIR\${MAINBINARYNAME}.exe" "%1"'
+    DeleteRegKey HKCU "Software\Classes\sloth"
   ${EndIf}
 !macroend

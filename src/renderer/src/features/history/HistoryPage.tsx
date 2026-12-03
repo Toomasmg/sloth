@@ -11,6 +11,7 @@ import { capacidadesDe, motivoSinCapacidad } from '../../../../shared/proveedore
 import { SessionDetail } from './SessionDetail'
 import { ListaVirtual } from '../tickets/ListaVirtual'
 import {
+  conEnlazada,
   filasDeGrupos,
   filterRows,
   fmtTime,
@@ -33,7 +34,7 @@ import './history.css'
 const DEFAULTS: Omit<Filters, 'q' | 'range'> = { space: 'todos', acc: 'todas', showHidden: false }
 const defaultRange = (): Range => (getSettings().settings.lightMode ? '7' : '30')
 
-export function HistoryPage({ onClose, initialSpace }: { onClose: () => void; initialSpace?: string }): React.JSX.Element {
+export function HistoryPage({ onClose, initialSpace, enlazada }: { onClose: () => void; initialSpace?: string; enlazada?: SessionRow }): React.JSX.Element {
   const ui = useUi()
   const inv = useRef(ui.invoke)
   inv.current = ui.invoke
@@ -50,7 +51,8 @@ export function HistoryPage({ onClose, initialSpace }: { onClose: () => void; in
   const todo = range === 'todo'
   const pedido = useRef(0)
   const [showHidden, setShowHidden] = useState(DEFAULTS.showHidden)
-  const [sel, setSel] = useState<string | null>(null)
+  const [sel, setSel] = useState<string | null>(enlazada ? rowKey(enlazada) : null)
+  const [delEnlace, setDelEnlace] = useState(enlazada)
   const [textHits, setTextHits] = useState<Record<string, TextHit>>({})
   const [searching, setSearching] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -148,17 +150,17 @@ export function HistoryPage({ onClose, initialSpace }: { onClose: () => void; in
   const all = rows ?? []
   const total = all.filter((r) => !hidden.has(rowKey(r))).length
   const filters: Filters = { q, space, acc, range, showHidden }
+  const filtersOn = q.trim() !== '' || space !== 'todos' || acc !== 'todas' || range !== defaultRange()
   const visible = useMemo(
-    () => (rows ? filterRows(rows, filters, hidden, textKeys) : []),
+    () => (rows ? conEnlazada(filterRows(rows, filters, hidden, textKeys), delEnlace, filtersOn) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rows, q, space, acc, range, showHidden, hidden, textKeys]
+    [rows, q, space, acc, range, showHidden, hidden, textKeys, delEnlace, filtersOn]
   )
   const resumen = useMemo(() => resumenDe(visible, pinned, livePerm), [visible, pinned, livePerm])
   const filas = useMemo(() => filasDeGrupos(groupRows(visible, pinned)), [visible, pinned])
   const ids = useMemo(() => filas.map((f) => rowKey(f.row)), [filas])
   const spaces = useMemo(() => spaceOptions(all, { acc, range, showHidden }, hidden), [all, acc, range, showHidden, hidden])
 
-  const filtersOn = q.trim() !== '' || space !== 'todos' || acc !== 'todas' || range !== defaultRange()
   const topeLabel = truncado ? ' · solo las más recientes' : ''
   const countLabel = !rows
     ? ''
@@ -184,6 +186,8 @@ export function HistoryPage({ onClose, initialSpace }: { onClose: () => void; in
   }
 
   const applyPrefs = (p: PrefsReply): void => {
+    // Recién ocultada o borrada, la del enlace deja de forzarse en la lista.
+    if (delEnlace && p.hidden.includes(rowKey(delEnlace)) && !hidden.has(rowKey(delEnlace))) setDelEnlace(undefined)
     setPinned(new Set(p.pinned))
     setHidden(new Set(p.hidden))
   }
@@ -191,6 +195,7 @@ export function HistoryPage({ onClose, initialSpace }: { onClose: () => void; in
   /** Tras borrar: la conversación sale de la lista y se deselecciona. */
   const onDeleted = (key: string, p: PrefsReply): void => {
     applyPrefs(p)
+    if (delEnlace && key === rowKey(delEnlace)) setDelEnlace(undefined)
     setRows((cur) => (cur ? cur.filter((r) => rowKey(r) !== key) : cur))
     setSel(null)
     setNotice(null)
