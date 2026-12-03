@@ -20,9 +20,7 @@
 }
 
 .f-set-nav {
-  /* En una ventana ancha la lista y la caja se centran juntas; la barra de desplazamiento sigue en el borde. */
-  --set-margen: max(var(--s-3), calc((100% - 1180px) / 2));
-  flex: 0 0 calc(214px + var(--set-margen));
+  flex: 0 0 214px;
   max-width: 100%;
   box-sizing: border-box;
   height: 100%;
@@ -30,7 +28,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
-  padding: var(--s-4) var(--s-3) var(--s-4) var(--set-margen);
+  padding: var(--s-3) var(--s-3) var(--s-4);
 }
 
 .f-set-main {
@@ -47,7 +45,7 @@
   width: calc(100% - 2 * var(--s-6));
   max-width: 940px;
   box-sizing: border-box;
-  margin: var(--s-4) var(--s-6) var(--s-6) var(--s-3);
+  margin: var(--s-4) auto var(--s-6);
   padding: 28px 40px 32px;
   display: flex;
   flex-direction: column;
