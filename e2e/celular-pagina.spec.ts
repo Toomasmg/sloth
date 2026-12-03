@@ -14,6 +14,7 @@ const MIN = 60_000
 let estado: EstadoCelular
 let claveActual = CLAVE
 const decisiones: string[] = []
+let terminalDePrueba: (cuerpo: unknown) => Promise<{ status: number; error: string } | Record<string, unknown>> = async () => ({ status: 403, error: 'apagada' })
 const fuente = crearServidorDePrueba({
   estado: async () => ({ ...estado, ahora: Date.now() }),
   decidir: (id, d) => {
@@ -22,7 +23,7 @@ const fuente = crearServidorDePrueba({
   },
   puedeAprobar: () => estado.aprobar,
   clave: () => claveActual,
-  terminal: async () => ({ status: 403, error: 'apagada' })
+  terminal: (cuerpo) => terminalDePrueba(cuerpo)
 })
 
 test.beforeAll(() => fuente.iniciar())
@@ -320,6 +321,92 @@ test('Celu: acostado con 18 sesiones no corta filas a la mitad, cuenta las que n
     await expect(page.locator('#lista-mas')).toHaveText(`+${18 - n} más · parado se ven todas`)
     await expect(page.getByRole('button', { name: 'Abrir la terminal de espacio-0' })).toBeInViewport({ ratio: 1 })
   } finally {
+    await navegador.close()
+  }
+})
+
+test('Celu: «Ajustar» pide el ancho que entra, lo devuelve al ocultarse o cerrar y cede si la PC toma el control', async () => {
+  estado = { ...BASE, terminal: true, sesiones: [sesion('api', 'working')] }
+  const PC = { cols: 150, rows: 40 }
+  let prestado: number | null = null
+  let pcMando = false
+  const tamanos: (number | 'pc')[] = []
+  terminalDePrueba = async (cuerpo) => {
+    const b = cuerpo as { desde: number; espera?: number; tam?: 'pc' | { cols: number } }
+    if (b.tam === 'pc') {
+      tamanos.push('pc')
+      prestado = null
+      pcMando = false
+    } else if (b.tam) {
+      tamanos.push(b.tam.cols)
+      if (!pcMando) prestado = b.tam.cols
+    }
+    if (b.espera) await new Promise((listo) => setTimeout(listo, 200))
+    const datos = b.desde < 0 && !b.tam ? 'hola desde la PC\r\n' : ''
+    return { reinicio: !!datos, datos, hasta: 1, mas: false, viva: true, cols: prestado ?? PC.cols, rows: PC.rows, ajustado: prestado !== null, pcMando }
+  }
+  const navegador = await chromium.launch()
+  try {
+    const { page } = await abrir(navegador, MOTORES[0].ficha)
+    const abrirTerm = page.getByRole('button', { name: 'Abrir la terminal de api' })
+    await abrirTerm.click()
+    await expect(page.locator('.xterm-rows')).toContainText('hola desde la PC')
+    const ajustar = page.getByRole('button', { name: /^Ajustar/ })
+    const vista = page.locator('#term-vista')
+    await expect(ajustar).toHaveAttribute('aria-pressed', 'false')
+    expect(tamanos, 'apagado de fábrica').toEqual([])
+
+    await ajustar.click()
+    await expect(ajustar).toHaveAttribute('aria-pressed', 'true')
+    await expect(vista).toBeHidden()
+    await expect.poll(() => tamanos.length).toBeGreaterThan(0)
+    const parado = tamanos[0] as number
+    expect(parado).toBeGreaterThanOrEqual(30)
+    expect(parado).toBeLessThanOrEqual(55)
+    const sobra = (): Promise<number> =>
+      page.locator('#term-pantalla').evaluate((p) => p.clientWidth - 16 - (p.querySelector('.xterm-screen') as HTMLElement).offsetWidth)
+    await expect.poll(sobra, { message: 'entra sin deslizar y casi no sobra' }).toBeLessThan(30)
+    expect(await sobra()).toBeGreaterThanOrEqual(13)
+    await page.screenshot({ path: test.info().outputPath('ajustada.png') })
+
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 740, height: 360, deviceScaleFactor: 1, mobile: true })
+    await expect.poll(() => tamanos.at(-1), { message: 'girar recalcula' }).toBeGreaterThan(parado + 20)
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 740, deviceScaleFactor: 1, mobile: true })
+    await expect.poll(() => tamanos.at(-1)).toBe(parado)
+
+    const ocultar = (si: boolean): Promise<void> =>
+      page.evaluate((oculta) => {
+        Object.defineProperty(document, 'hidden', { value: oculta, configurable: true })
+        document.dispatchEvent(new Event('visibilitychange'))
+      }, si)
+    await ocultar(true)
+    await expect.poll(() => tamanos.at(-1), { message: 'al ocultarse se devuelve' }).toBe('pc')
+    await ocultar(false)
+    await expect.poll(() => tamanos.at(-1), { message: 'al volver se repide' }).toBe(parado)
+
+    prestado = null
+    pcMando = true
+    await expect(ajustar).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.locator('#term-aviso')).toContainText('La PC cambió el tamaño')
+    await expect(vista).toBeVisible()
+    await expect.poll(() => tamanos.at(-1)).toBe('pc')
+    const hasta = tamanos.length
+    await page.waitForTimeout(1500)
+    expect(tamanos.slice(hasta), 'sin pelearle a la PC').toEqual([])
+
+    await ajustar.click()
+    await expect.poll(() => tamanos.at(-1)).toBe(parado)
+    await page.getByRole('button', { name: 'Volver a las sesiones' }).click()
+    await expect.poll(() => tamanos.at(-1), { message: 'al cerrar se devuelve' }).toBe('pc')
+    await abrirTerm.click()
+    await expect(ajustar, 'se recuerda').toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(() => tamanos.at(-1)).toBe(parado)
+    await ajustar.click()
+    await expect.poll(() => tamanos.at(-1), { message: 'al apagarlo se devuelve' }).toBe('pc')
+    await expect(vista).toBeVisible()
+  } finally {
+    terminalDePrueba = async () => ({ status: 403, error: 'apagada' })
     await navegador.close()
   }
 })
