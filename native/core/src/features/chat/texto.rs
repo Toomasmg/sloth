@@ -1,6 +1,6 @@
 //! Texto de los mensajes (menciones y búsqueda), host de Supabase y borrado automático. Equivale a
 //! src/shared/chat-text.ts y src/shared/chat-retention.ts. Los índices de las menciones son unidades UTF-16, como en la UI.
-use super::tipos::{ChatNotice, ChatRole, TipoConv, CHAT_RETENTION_HOURS};
+use super::tipos::{ChatLastMessage, ChatNotice, ChatProfile, ChatRole, TipoConv, CHAT_RETENTION_HOURS};
 use super::Res;
 use serde_json::Value;
 use url::Url;
@@ -22,6 +22,63 @@ fn bloquea_arroba(u: u16) -> bool {
 
 fn s16(u: &[u16]) -> String {
     String::from_utf16_lossy(u)
+}
+
+const LARGO_ULTIMA_LINEA: usize = 120;
+
+/// Controles y marcas de dirección: en una sola línea con «Autor: texto» dejarían disfrazar quién dijo qué.
+pub(crate) fn desfigura(c: char) -> bool {
+    (c.is_control() && !c.is_whitespace()) || matches!(c, '\u{61c}' | '\u{200b}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}')
+}
+
+fn en_una_linea(s: &str) -> String {
+    s.chars().filter(|&c| !desfigura(c)).collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// El nombre de GitHub lo elige cada uno: va sin controles ni invisibles, y sin «@» para que no imite al @login que lo acompaña.
+pub(crate) fn nombre_de_persona(s: &str) -> Option<String> {
+    let sobra = |c: char| {
+        matches!(c, '@' | '\u{fe6b}' | '\u{ff20}' | '\u{ad}' | '\u{34f}' | '\u{115f}' | '\u{1160}' | '\u{17b4}' | '\u{17b5}' | '\u{180b}'..='\u{180f}' | '\u{200c}' | '\u{200d}' | '\u{206a}'..='\u{206f}' | '\u{2800}' | '\u{3164}' | '\u{ffa0}' | '\u{fff9}'..='\u{fffb}' | '\u{e0000}'..='\u{e007f}')
+    };
+    let limpio = en_una_linea(&s.chars().filter(|&c| !sobra(c)).collect::<String>());
+    (!limpio.is_empty()).then_some(limpio)
+}
+
+/// `[texto](url)` o `<url>` al principio de `s`: lo que se muestra y cuántos bytes ocupa.
+fn enlace_al_principio(s: &str) -> Option<(&str, usize)> {
+    let es_url = |u: &str| (u.starts_with("https://") || u.starts_with("http://")) && !u.contains(char::is_whitespace);
+    if let Some(r) = s.strip_prefix('<') {
+        let fin = r.find('>')?;
+        return es_url(&r[..fin]).then(|| (&r[..fin], fin + 2));
+    }
+    let r = s.strip_prefix('[')?;
+    let medio = r.find("](")?;
+    let cola = &r[medio + 2..];
+    let fin = cola.find(')')?;
+    (!r[..medio].contains(['[', ']']) && es_url(&cola[..fin])).then(|| (&r[..medio], medio + fin + 4))
+}
+
+fn sin_sintaxis_de_enlaces(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut resto = s;
+    while let Some(i) = resto.find(['[', '<']) {
+        out.push_str(&resto[..i]);
+        let desde = &resto[i..];
+        let (visible, largo) = enlace_al_principio(desde).unwrap_or((&desde[..1], 1));
+        out.push_str(visible);
+        resto = &desde[largo..];
+    }
+    out.push_str(resto);
+    out
+}
+
+pub fn resumir_ultima_linea(autor: &ChatProfile, cuerpo: &str, borrado: bool, en: i64) -> ChatLastMessage {
+    let mut text = if borrado { "Mensaje borrado".to_string() } else { en_una_linea(&sin_sintaxis_de_enlaces(cuerpo)) };
+    if text.chars().count() > LARGO_ULTIMA_LINEA {
+        text = text.chars().take(LARGO_ULTIMA_LINEA - 1).chain(['…']).collect();
+    }
+    // El renglón no tiene lugar para nombre y @login, y el nombre solo dejaría hacerse pasar por otro.
+    ChatLastMessage { author: autor.login.clone(), text, at: en }
 }
 
 pub fn dividir_menciones(text: &str) -> Vec<ParteTexto> {
@@ -364,5 +421,24 @@ mod tests {
         assert_eq!(texto_de_aviso(&ChatNotice::Clear, "ana"), "ana vació la conversación");
         assert_eq!(texto_de_aviso(&ChatNotice::Retention { hours: Some(168) }, "ana"), "ana activó el borrado automático: 7 días");
         assert_eq!(texto_de_aviso(&ChatNotice::Retention { hours: None }, "ana"), "ana desactivó el borrado automático");
+    }
+
+    #[test]
+    fn el_nombre_de_una_persona_va_sin_controles_invisibles_ni_arrobas() {
+        assert_eq!(nombre_de_persona(" Ana\u{202e}\u{0}\n Paz\u{200d}\u{e0041} ").as_deref(), Some("Ana Paz"));
+        assert_eq!(nombre_de_persona("Ana (@ana) \u{ff20}beto").as_deref(), Some("Ana (ana) beto"));
+        assert_eq!(nombre_de_persona("\u{200b}\u{3164} @\u{2066}"), None);
+    }
+
+    #[test]
+    fn la_ultima_linea_va_en_un_renglon_sin_sintaxis_de_enlaces_y_con_el_login() {
+        let ana = ChatProfile { name: Some(" Ana\u{202e} Paz ".into()), ..ChatProfile::simple("a", "ana") };
+        let r = resumir_ultima_linea(&ana, "mirá [el plan](https://x.com/a)\n\n y <https://y.com> [no](javascript:x) [a]", false, 5);
+        assert_eq!((r.author.as_str(), r.text.as_str(), r.at), ("ana", "mirá el plan y https://y.com [no](javascript:x) [a]", 5));
+        assert_eq!(resumir_ultima_linea(&ana, "lo que decía", true, 0).text, "Mensaje borrado");
+        let largo = resumir_ultima_linea(&ana, &"ñ".repeat(500), false, 0).text;
+        assert_eq!(largo.chars().count(), 120);
+        assert!(largo.ends_with('…'));
+        assert_eq!(resumir_ultima_linea(&ana, &"a".repeat(120), false, 0).text, "a".repeat(120));
     }
 }

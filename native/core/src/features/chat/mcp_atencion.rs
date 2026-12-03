@@ -40,8 +40,8 @@ pub trait AtencionDeps: Send + Sync {
     fn guardar_grant(&self, cuenta: &str, conv: &ChatConvRef, nombre: &str);
     /// Usuario del chat con sesión abierta, si hay.
     fn usuario_id(&self) -> Option<String>;
-    /// «Siempre» en un pedido de enviar: el main lo guarda en la config a nombre de ese usuario.
-    fn guardar_enviar_siempre(&self, usuario: &str);
+    /// «Siempre» en un pedido de enviar: el main guarda la regla para ese destino a nombre de ese usuario.
+    fn guardar_regla_envio(&self, usuario: &str, conv: &ChatConvRef);
     /// Una línea en el log de Sloth. Nunca lleva el texto de un mensaje.
     fn registrar(&self, msg: &str);
     fn modo_riesgoso(&self, cuenta: &str, ws: &str) -> Option<ModoRiesgoso>;
@@ -202,12 +202,12 @@ impl<D: AtencionDeps> Atencion<D> {
         Ok(())
     }
 
-    /// Enviar sin preguntar: solo si el «siempre» lo dejó el usuario que está ahora, la cuenta no corre en un modo que
+    /// Enviar sin preguntar: solo si una regla del usuario que está ahora cubre el destino, la cuenta no corre en un modo que
     /// saltea permisos y no pasó el tope de envíos automáticos, que es uno solo para todas las cuentas (pasado el tope se
     /// vuelve a preguntar). El tope va al final para no gastarlo cuando alguna de las otras condiciones ya dice que no.
     fn auto_enviar(&self, cuenta: &str, ws: &str, conv: &ChatConvRef) -> bool {
-        let activo = self.d.config().enviar_siempre;
-        if activo.is_none() || activo != self.d.usuario_id() || self.d.modo_riesgoso(cuenta, ws).is_some() {
+        let Some(usuario) = self.d.usuario_id() else { return false };
+        if !regla_cubre(&self.d.config().reglas_envio, &usuario, conv) || self.d.modo_riesgoso(cuenta, ws).is_some() {
             return false;
         }
         let ahora = self.d.ahora();
@@ -321,7 +321,7 @@ impl<D: AtencionDeps> Atencion<D> {
             if enviar {
                 // Sin sesión no hay a nombre de quién guardarlo: este mensaje sale igual y el próximo vuelve a preguntar.
                 if let Some(u) = self.d.usuario_id() {
-                    self.d.guardar_enviar_siempre(&u);
+                    self.d.guardar_regla_envio(&u, &conv);
                 }
             } else {
                 self.d.guardar_grant(&cuenta, &conv, &nombre);
@@ -366,6 +366,7 @@ mod tests {
     use std::thread;
 
     const T1: &str = "11111111-1111-4111-8111-111111111111";
+    const D1: &str = "33333333-3333-4333-8333-333333333333";
 
     fn tok_a() -> String {
         "a".repeat(64)
@@ -395,7 +396,10 @@ mod tests {
             vec!["A".into(), "B".into()]
         }
         fn conversaciones(&self) -> Res<Vec<ConvCandidata>> {
-            Ok(vec![ConvCandidata { conv: ChatConvRef::equipo(T1), nombre: "Diseño\u{202e}".into(), tipo: TipoCandidata::Equipo }])
+            Ok(vec![
+                ConvCandidata { conv: ChatConvRef::equipo(T1), nombre: "Diseño\u{202e}".into(), tipo: TipoCandidata::Equipo },
+                ConvCandidata { conv: ChatConvRef::directo(D1), nombre: "ana".into(), tipo: TipoCandidata::Directo },
+            ])
         }
         fn leer_ultimos(&self, _: &ChatConvRef, _: usize) -> Res<Vec<MsgLeido>> {
             Ok(vec![MsgLeido { author_login: "ana".into(), body: "hola".into(), created_at: 0, deleted_at: None, notice: false, via_claude: false }])
@@ -425,8 +429,9 @@ mod tests {
         fn usuario_id(&self) -> Option<String> {
             bloquear(&self.usuario).clone()
         }
-        fn guardar_enviar_siempre(&self, usuario: &str) {
-            bloquear(&self.cfg).enviar_siempre = Some(usuario.into());
+        fn guardar_regla_envio(&self, usuario: &str, conv: &ChatConvRef) {
+            let mut c = bloquear(&self.cfg);
+            c.reglas_envio = con_regla(&c.reglas_envio, ReglaEnvio::nueva(usuario, Destino::de_conv(conv)));
         }
         fn registrar(&self, msg: &str) {
             bloquear(&self.logs).push(msg.into());
@@ -471,7 +476,7 @@ mod tests {
             cuentas: vec!["A".into(), "B".into()],
             grants: vec![],
             tokens: vec![("A".into(), hash_token(&tok_a())), ("B".into(), hash_token(&tok_b()))],
-            enviar_siempre: None,
+            reglas_envio: vec![],
             otros: Default::default(),
         }
     }
@@ -626,7 +631,22 @@ mod tests {
     }
 
     fn con_siempre() -> McpConfig {
-        McpConfig { enviar_siempre: Some("u1".into()), ..cfg_base() }
+        McpConfig { reglas_envio: vec![ReglaEnvio::nueva("u1", Destino::Todos)], ..cfg_base() }
+    }
+
+    fn solo_el_equipo() -> McpConfig {
+        McpConfig { reglas_envio: vec![ReglaEnvio::nueva("u1", Destino::Equipo(T1.into()))], ..cfg_base() }
+    }
+
+    #[test]
+    fn la_regla_de_un_equipo_no_deja_mandar_un_directo_sin_preguntar() {
+        let s = armar_con(solo_el_equipo(), 5000);
+        assert!(s.atender_linea(&linea(&tok_a(), enviar("al equipo"), "")).is_ok());
+        assert!(bloquear(&s.d.asks).is_empty());
+        let h = lanzar(&s, linea(&tok_a(), json!({"op": "enviar", "conversacion": D1, "texto": "al directo"}), ""), 1);
+        assert_eq!(enviados(&s), vec!["al equipo".to_string()]);
+        s.responder(&ultimo(&s)[0].id, ChatMcpChoice::Deny).unwrap();
+        assert_eq!(h.join().unwrap(), Err(NO_PERMITIDO.into()));
     }
 
     fn enviados(s: &Atencion<Falsa>) -> Vec<String> {
@@ -634,7 +654,7 @@ mod tests {
     }
 
     #[test]
-    fn enviar_muestra_el_texto_exacto_y_siempre_guarda_al_usuario_actual() {
+    fn enviar_muestra_el_texto_exacto_y_siempre_deja_una_regla_para_ese_destino() {
         let s = armar();
         let h = lanzar(&s, linea(&tok_a(), enviar("  hola\r\nchau "), ""), 1);
         let ask = ultimo(&s).remove(0);
@@ -643,8 +663,11 @@ mod tests {
         s.responder(&ask.id, ChatMcpChoice::Always).unwrap();
         assert_eq!(h.join().unwrap(), Ok(format!("Enviado a team:{T1}.")));
         assert_eq!(enviados(&s), vec!["hola\nchau".to_string()]);
-        assert_eq!(s.d.config().enviar_siempre.as_deref(), Some("u1"));
+        assert_eq!(s.d.config().reglas_envio, [ReglaEnvio::nueva("u1", Destino::Equipo(T1.into()))]);
         assert!(bloquear(&s.d.grants).is_empty());
+        let h = lanzar(&s, linea(&tok_a(), json!({"op": "enviar", "conversacion": D1, "texto": "a ana"}), ""), 1);
+        s.responder(&ultimo(&s)[0].id, ChatMcpChoice::Deny).unwrap();
+        assert!(h.join().unwrap().is_err());
     }
 
     #[test]
@@ -654,7 +677,7 @@ mod tests {
         let h = lanzar(&s, linea(&tok_a(), enviar("hola"), ""), 1);
         s.responder(&ultimo(&s)[0].id, ChatMcpChoice::Always).unwrap();
         assert!(h.join().unwrap().is_ok());
-        assert_eq!(s.d.config().enviar_siempre, None);
+        assert!(s.d.config().reglas_envio.is_empty());
     }
 
     #[test]
@@ -753,7 +776,7 @@ mod tests {
         *bloquear(&s.d.modo) = Some(ModoRiesgoso::AcceptEdits);
         let h = lanzar(&s, linea(&tok_a(), enviar("hola"), ""), 1);
         assert!(s.responder(&ultimo(&s)[0].id, ChatMcpChoice::Always).is_err());
-        assert_eq!(s.d.config().enviar_siempre, None);
+        assert!(s.d.config().reglas_envio.is_empty());
         s.denegar_todos();
         assert!(h.join().unwrap().is_err());
     }

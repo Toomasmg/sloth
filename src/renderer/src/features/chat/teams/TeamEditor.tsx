@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ChangeEvent, type PointerEvent
 import { Camera } from '@phosphor-icons/react'
 import { CheckIcon, TeamIcon } from '../../../icons/SlothIcons'
 import { CHAT_LIMITS, type ChatTeam, type ChatTeamInput } from '../../../../../shared/chat'
+import { ACCOUNT_PALETTE } from '../../../../../shared/settings-model'
 import { useUi } from '../../host'
 import { cleanError } from '../../../format'
 import {
@@ -15,13 +16,14 @@ import {
   ZOOM_MIN
 } from './photo-crop'
 import { canManage, TeamModal } from './shared'
+import { fotoAlElegirEstilo, TEAM_EMOJIS, type PhotoMode } from './estilo'
+import { useTeamStyle } from '../store'
 import { Button } from '../../../ui'
 
-type PhotoMode = 'keep' | 'none' | 'remove' | 'new'
 const STEP = 4
 const codepoints = (s: string): number => [...s].length
 
-/** Crear (sin `team`) o editar (con `team`, solo owner/admin) nombre, descripción y foto (con recorte). */
+/** Crear (sin `team`) o editar (con `team`, solo owner/admin) nombre, descripción y foto (con recorte) o color y emoji. */
 export function TeamEditor({
   team,
   onClose,
@@ -47,6 +49,10 @@ export function TeamEditor({
   const [name, setName] = useState(team?.name ?? '')
   const [description, setDescription] = useState(team?.description ?? '')
   const [photoMode, setPhotoMode] = useState<PhotoMode>(hasTeamPhoto ? 'keep' : 'none')
+  const quitadaPorEstilo = useRef(false)
+  const withStyle = useTeamStyle()
+  const [color, setColor] = useState<string | null>(team?.color ?? null)
+  const [emoji, setEmoji] = useState<string | null>(team?.emoji ?? null)
   const [bitmap, setBitmap] = useState<ImageBitmap | null>(null)
   const [zoom, setZoom] = useState(ZOOM_MIN)
   const [ox, setOx] = useState(0)
@@ -87,7 +93,10 @@ export function TeamEditor({
       setZoom(ZOOM_MIN)
       setOx(0)
       setOy(0)
+      quitadaPorEstilo.current = false
       setPhotoMode('new')
+      setColor(null)
+      setEmoji(null)
     } catch {
       setErr('No se pudo leer la imagen. Probá con otra.')
     }
@@ -143,13 +152,28 @@ export function TeamEditor({
   const removePhoto = (): void => {
     setErr(null)
     setBitmap(null)
+    quitadaPorEstilo.current = false
     setPhotoMode('remove')
   }
 
   const undoPhoto = (): void => {
     setErr(null)
     setBitmap(null)
+    quitadaPorEstilo.current = false
     setPhotoMode(hasTeamPhoto ? 'keep' : 'none')
+    if (hasTeamPhoto) {
+      setColor(null)
+      setEmoji(null)
+    }
+  }
+
+  const pickStyle = (set: (v: string | null) => void, value: string | null, other: string | null): void => {
+    set(value)
+    const next = fotoAlElegirEstilo(photoMode, quitadaPorEstilo.current, value !== null || other !== null, hasTeamPhoto)
+    quitadaPorEstilo.current = next.quitadaPorEstilo
+    if (next.modo === photoMode) return
+    setBitmap(null)
+    setPhotoMode(next.modo)
   }
 
   const save = async (): Promise<void> => {
@@ -165,7 +189,10 @@ export function TeamEditor({
       } else if (photoMode === 'remove' && editing) {
         photoBase64 = null
       }
-      const base = { name: name.trim(), description: description.trim() }
+      const base: ChatTeamInput = { name: name.trim(), description: description.trim() }
+      // Solo lo que cambió: sin la 0010 el selector no está y no se manda nada.
+      if (withStyle && color !== (team?.color ?? null)) base.color = color
+      if (withStyle && emoji !== (team?.emoji ?? null)) base.emoji = emoji
       if (!team) {
         const input: ChatTeamInput = photoBase64 ? { ...base, photoBase64 } : base
         const saved = await ui.invoke<ChatTeam>('feat:chat:createTeam', input)
@@ -297,6 +324,42 @@ export function TeamEditor({
           <input ref={fileRef} type="file" accept={PHOTO_ACCEPT_ATTR} hidden onChange={(e) => void pickFile(e)} aria-label="Elegir imagen de la foto del equipo" />
           <p className="field-help">PNG, JPG o WebP de hasta 10 MB. Se recorta cuadrada y se guarda en 256 × 256.</p>
         </section>
+
+        {withStyle && (
+          <section className="f-chat-team-photo-block" aria-labelledby={`${titleId}-style`}>
+            <h3 id={`${titleId}-style`}>Color y emoji</h3>
+            <div className="f-chat-team-picks" role="group" aria-label="Color del grupo">
+              <button type="button" className="f-chat-team-pick" aria-pressed={color === null} disabled={locked} onClick={() => pickStyle(setColor, null, emoji)}>
+                Sin color
+              </button>
+              {ACCOUNT_PALETTE.map((c) => (
+                <button
+                  key={c.hex}
+                  type="button"
+                  className="f-chat-team-pick"
+                  aria-pressed={color === c.hex}
+                  aria-label={c.name}
+                  title={c.name}
+                  disabled={locked}
+                  onClick={() => pickStyle(setColor, c.hex, emoji)}
+                >
+                  <span className="f-chat-team-swatch" style={{ background: c.hex }} />
+                </button>
+              ))}
+            </div>
+            <div className="f-chat-team-picks" role="group" aria-label="Emoji del grupo">
+              <button type="button" className="f-chat-team-pick" aria-pressed={emoji === null} disabled={locked} onClick={() => pickStyle(setEmoji, null, color)}>
+                Sin emoji
+              </button>
+              {TEAM_EMOJIS.map((e) => (
+                <button key={e} type="button" className="f-chat-team-pick" aria-pressed={emoji === e} disabled={locked} onClick={() => pickStyle(setEmoji, e, color)}>
+                  {e}
+                </button>
+              ))}
+            </div>
+            <p className="field-help">Los ve todo el equipo. Reemplazan a la foto.</p>
+          </section>
+        )}
 
         {err && (
           <p className="form-error" role="alert">

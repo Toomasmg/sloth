@@ -243,6 +243,11 @@
   flex-direction: column;
   gap: 1px;
 }
+.f-chat-row-last {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .f-chat-row-main strong {
   font-weight: 500;
   white-space: nowrap;
@@ -288,6 +293,7 @@
   background: var(--raised);
 }
 .f-chat-av-init {
+  background: color-mix(in srgb, var(--grupo, var(--raised)) 35%, var(--raised));
   display: inline-grid;
   place-items: center;
   color: var(--text-2);
@@ -405,6 +411,7 @@
   font-weight: 600;
   font-size: var(--fs-12);
 }
+.f-chat-msg-login,
 .f-chat-msg-head time {
   color: var(--text-3);
   font-size: var(--fs-11);

@@ -348,6 +348,8 @@ export function useChatAttach(ui: UiCtx): void {
 
 // ---------- hooks de lectura ----------
 
+export const getChatSnapshot = (): ChatSnapshot | null => snap
+
 export function useChatSnapshot(): ChatSnapshot | null {
   return useSyncExternalStore(subscribe, () => snap)
 }
@@ -375,6 +377,10 @@ export function useExtras(): boolean {
 
 export function useDmClearForMe(): boolean {
   return useSyncExternalStore(subscribe, () => snap?.dmClearForMe === true)
+}
+
+export function useTeamStyle(): boolean {
+  return useSyncExternalStore(subscribe, () => snap?.teamStyle === true)
 }
 
 /** Hay snapshot y el servidor no tiene la 0004. */
@@ -614,6 +620,16 @@ export async function mentionCandidates(conv: ChatConvRef): Promise<ChatProfile[
   const list = (await call<ChatMember[]>('members', conv.id)).map((m) => m.profile).filter((p) => p.id !== me)
   if (me === meId()) membersCache.set(conv.id, { count, list })
   return list
+}
+
+/** Los miembros ya pedidos en esta sesión, solo de equipos en los que seguís. */
+export function cachedMembers(): ChatProfile[] {
+  return [...membersCache].filter(([id]) => teamOf(snap, id)).flatMap(([, v]) => v.list)
+}
+
+export async function openDmWith(userId: string): Promise<void> {
+  const thread = await call<ChatThread>('openDm', userId)
+  openChat({ kind: 'dm', id: thread.id })
 }
 
 export function searchMessages(conv: ChatConvRef, query: string): Promise<ChatMessage[]> {

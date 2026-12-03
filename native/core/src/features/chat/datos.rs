@@ -12,7 +12,7 @@ use super::fotos_red::{bajar_foto, borrar_foto, subir_foto};
 use super::mapa::*;
 use super::postgrest::{comprobar, falta_esquema, Consulta, ErrorPg, ResPg, Supabase};
 use super::realtime::{Canal, EstadoCanal, EventoRealtime};
-use super::texto::{contiene_texto, escapar_like, menciona_a, parsear_retencion, puede_gestionar};
+use super::texto::{contiene_texto, escapar_like, menciona_a, parsear_retencion, puede_gestionar, resumir_ultima_linea, vencido};
 use super::tipos::*;
 use super::topicos::*;
 use super::{cortar_utf16, Res};
@@ -34,6 +34,7 @@ const PURGE_EVERY_MS: u64 = 3_600_000;
 const EXTRAS_RETRY_MS: u64 = 30_000;
 const REPLY_GONE: &str = "Solo podés responder a un mensaje de esta conversación.";
 const SIN_SESION: &str = "Iniciá sesión en el chat.";
+const SIN_LA_0010: &str = "Para el color y el emoji, el servidor del chat necesita la actualización 0010.";
 const INBOX: &str = "sloth-inbox";
 
 /// Lo que `chat` (config y login) le da a la parte de datos.
@@ -128,6 +129,15 @@ struct Listas {
     invites: Vec<ChatInvite>,
 }
 
+/// Lo último que pasó por acá en una conversación: la vista previa de la lista sale de esto, sin consultas aparte.
+#[derive(PartialEq)]
+struct Ultimo {
+    id: String,
+    /// Fecha de lo más nuevo que tiene en cuenta (también un aviso): si el servidor conoce algo posterior, está atrasado.
+    hasta: i64,
+    linea: ChatLastMessage,
+}
+
 struct CachePerfiles {
     mapa: HashMap<String, ChatProfile>,
     orden: VecDeque<String>,
@@ -181,6 +191,9 @@ struct Estado {
     via_col: bool,
     limites_codigo: bool,
     dm_vaciar_para_mi: bool,
+    /// El servidor tiene la 0010 (color y emoji del equipo).
+    aspecto: bool,
+    ultimos: HashMap<String, Ultimo>,
     escribiendo: Limitador,
     lectura: LimitadorConCola,
     canales: Option<Arc<dyn Canales>>,
@@ -212,11 +225,75 @@ impl Estado {
             via_col: false,
             limites_codigo: false,
             dm_vaciar_para_mi: false,
+            aspecto: false,
+            ultimos: HashMap::new(),
             escribiendo: Limitador::default(),
             lectura: LimitadorConCola::nuevo(READ_MIN_MS),
             canales: None,
             parar_purga: None,
         }
+    }
+
+    /// Toma un mensaje confirmado para la vista previa. Devuelve si cambió algo de lo que ve la UI.
+    fn anotar(&mut self, m: &ChatMessage) -> bool {
+        if m.status != EstadoMensaje::Sent {
+            return false;
+        }
+        let listas = &mut self.listas;
+        let fechas = match m.conv.kind {
+            TipoConv::Team => listas.teams.iter_mut().find(|t| t.id == m.conv.id).map(|t| &mut t.last_message_at),
+            TipoConv::Dm => listas.threads.iter_mut().find(|t| t.id == m.conv.id).map(|t| &mut t.last_message_at),
+        };
+        let mut cambio = false;
+        if let Some(f) = fechas.filter(|f| f.is_none_or(|v| v < m.created_at)) {
+            *f = Some(m.created_at);
+            cambio = true;
+        }
+        let clave = conv_key(&m.conv);
+        match &m.notice {
+            Some(ChatNotice::Clear) => {
+                if self.ultimos.get(&clave).is_some_and(|u| u.hasta <= m.created_at) {
+                    self.ultimos.remove(&clave);
+                    cambio = true;
+                }
+            }
+            Some(_) => {
+                if let Some(u) = self.ultimos.get_mut(&clave) {
+                    u.hasta = u.hasta.max(m.created_at);
+                }
+            }
+            None => {
+                let previo = self.ultimos.get(&clave);
+                if previo.is_some_and(|u| u.id != m.id && m.created_at < u.linea.at) {
+                    return cambio;
+                }
+                let hasta = previo.map_or(m.created_at, |u| u.hasta.max(m.created_at));
+                let nuevo = Ultimo { id: m.id.clone(), hasta, linea: resumir_ultima_linea(&m.author, &m.body, m.deleted_at.is_some(), m.created_at) };
+                if previo != Some(&nuevo) {
+                    self.ultimos.insert(clave, nuevo);
+                    cambio = true;
+                }
+            }
+        }
+        cambio
+    }
+
+    fn ultima_linea(&self, conv: &ChatConvRef, en_el_servidor: Option<i64>, retencion: Option<u32>, ahora: i64) -> Option<ChatLastMessage> {
+        let u = self.ultimos.get(&conv_key(conv))?;
+        let atrasado = en_el_servidor.is_some_and(|s| u.hasta < s);
+        (!atrasado && !vencido(u.linea.at, retencion, ahora)).then(|| u.linea.clone())
+    }
+
+    /// Con las listas nuevas: se va lo de conversaciones que ya no están y lo que el servidor dejó de tener (vaciado, purga).
+    fn podar_ultimos(&mut self) {
+        let fechas: HashMap<String, Option<i64>> = self
+            .listas
+            .teams
+            .iter()
+            .map(|t| (conv_key(&ChatConvRef::equipo(&t.id)), t.last_message_at))
+            .chain(self.listas.threads.iter().map(|t| (conv_key(&ChatConvRef::directo(&t.id)), t.last_message_at)))
+            .collect();
+        self.ultimos.retain(|k, u| fechas.get(k).copied().flatten().is_some_and(|f| u.hasta <= f));
     }
 
     /// Lo que vuelve a cero al parar: todo menos la generación, que solo sube.
@@ -452,7 +529,11 @@ impl ChatDatos {
         if conv.kind == TipoConv::Dm && para_mi.as_bool() != Some(dm_para_mi) {
             return Err("Cambió lo que hace el servidor al vaciar: cerrá este aviso y volvé a intentarlo.".into());
         }
-        comprobar(&c.rpc("chat_clear", &arg_de(&conv)), "No se pudo vaciar la conversación.")
+        comprobar(&c.rpc("chat_clear", &arg_de(&conv)), "No se pudo vaciar la conversación.")?;
+        if bloquear(&self.i.estado).ultimos.remove(&conv_key(&conv)).is_some() {
+            self.i.entorno.al_cambiar();
+        }
+        Ok(())
     }
 
     pub fn poner_retencion(&self, equipo: &Value, horas: &Value) -> Res<ChatTeam> {
@@ -478,13 +559,18 @@ impl ChatDatos {
             Some(Some(b)) => Some(decodificar_foto_del_equipo(b)?),
             _ => None,
         };
+        let aspecto = self.i.cambios_de_aspecto(&f)?;
         let r = c.rpc("create_team", &json!({"p_name": f.name.clone().unwrap_or_default(), "p_description": f.description.clone().unwrap_or_default()}));
         comprobar(&r, "No se pudo crear el equipo.")?;
         let id = r.data.as_str().filter(|x| !x.is_empty()).ok_or("No se pudo crear el equipo.")?.to_string();
         let error_foto = foto.and_then(|f| self.i.aplicar_foto(&c, &id, Some(&f)).err());
+        let error_aspecto = if aspecto.is_empty() { None } else { self.i.editar_equipo(&c, &id, aspecto).err() };
         self.i.refrescar_listas(true);
         if let Some(e) = error_foto {
             return Err(format!("El equipo se creó, pero la foto no se guardó: {e}"));
+        }
+        if let Some(e) = error_aspecto {
+            return Err(format!("El equipo se creó, pero el color y el emoji no se guardaron: {e}"));
         }
         self.i.equipo_ahora(&id)
     }
@@ -499,7 +585,7 @@ impl ChatDatos {
             Some(None) => Some(None),
             Some(Some(b)) => Some(Some(decodificar_foto_del_equipo(b)?)),
         };
-        let mut cambios = Map::new();
+        let mut cambios = self.i.cambios_de_aspecto(&f)?;
         if let Some(n) = &f.name {
             cambios.insert("name".into(), json!(n));
         }
@@ -507,11 +593,7 @@ impl ChatDatos {
             cambios.insert("description".into(), json!(d));
         }
         if !cambios.is_empty() {
-            let r = c.ejecutar(&Consulta::update("teams", Value::Object(cambios)).eq("id", &id).columnas("id"));
-            comprobar(&r, "No podés editar este equipo.")?;
-            if r.filas().is_empty() {
-                return Err("No podés editar este equipo.".into());
-            }
+            self.i.editar_equipo(&c, &id, cambios)?;
         }
         if let Some(f) = foto {
             self.i.aplicar_foto(&c, &id, f.as_ref())?;
@@ -637,7 +719,22 @@ impl ChatDatos {
         comprobar(&r, "No se pudo abrir el mensaje directo.")?;
         let id = r.data.as_str().filter(|x| !x.is_empty()).ok_or("No se pudo abrir el mensaje directo.")?.to_string();
         self.i.refrescar_listas(true);
-        bloquear(&self.i.estado).listas.threads.iter().find(|t| t.id == id).cloned().ok_or_else(|| "No se pudo abrir el mensaje directo.".to_string())
+        let hilo = bloquear(&self.i.estado).listas.threads.iter().find(|t| t.id == id).cloned().ok_or_else(|| "No se pudo abrir el mensaje directo.".to_string())?;
+        Ok(self.i.con_linea_de_hilo(hilo))
+    }
+
+    pub fn abrir_directo_por_login(&self, login: &Value) -> Res<ChatThread> {
+        let c = self.i.cliente()?;
+        let login = parsear_login(login)?;
+        let r = c.ejecutar(&Consulta::select("profiles", "id, login, name, avatar_url").eq("login_lower", &login).limite(2));
+        comprobar(&r, "No se pudo buscar a esa persona.")?;
+        let mut filas = r.filas().iter();
+        match (filas.next(), filas.next()) {
+            (Some(f), None) => self.abrir_directo(&json!(s(f.get("id")))),
+            // La RLS esconde a quien no comparte nada con vos: para la app es lo mismo que no estar.
+            (None, _) => Err("Esa persona todavía no usa el chat de Sloth.".into()),
+            _ => Err("Hay más de un perfil con ese usuario: escribile desde los miembros del equipo.".into()),
+        }
     }
 
     #[cfg(test)]
@@ -702,6 +799,31 @@ impl Inner {
         }
     }
 
+    // ---------- vista previa ----------
+
+    /// `g` es la generación de cuando se pidió: lo que vuelve después de cerrar sesión no entra en la sesión siguiente.
+    fn anotar(&self, g: u64, mensajes: &[ChatMessage]) {
+        let cambio = {
+            let mut e = bloquear(&self.estado);
+            e.gen == g && mensajes.iter().fold(false, |c, m| e.anotar(m) || c)
+        };
+        if cambio {
+            self.entorno.al_cambiar();
+        }
+    }
+
+    fn con_linea_de_equipo(&self, mut t: ChatTeam) -> ChatTeam {
+        let ahora = self.entorno.ahora_ms();
+        t.last_message = bloquear(&self.estado).ultima_linea(&ChatConvRef::equipo(&t.id), t.last_message_at, t.retention_hours, ahora);
+        t
+    }
+
+    fn con_linea_de_hilo(&self, mut t: ChatThread) -> ChatThread {
+        let ahora = self.entorno.ahora_ms();
+        t.last_message = bloquear(&self.estado).ultima_linea(&ChatConvRef::directo(&t.id), t.last_message_at, None, ahora);
+        t
+    }
+
     // ---------- detección de migraciones ----------
 
     fn detectar_extras(&self, c: &Supabase) -> Res<()> {
@@ -740,6 +862,26 @@ impl Inner {
             let mut e = bloquear(&self.estado);
             let cambio = e.via_col != nuevo;
             e.via_col = nuevo;
+            cambio
+        };
+        if cambio {
+            self.entorno.al_cambiar();
+        }
+    }
+
+    fn detectar_aspecto(&self, c: &Supabase) {
+        let r = c.ejecutar(&Consulta::select("teams", "color, emoji").limite(1));
+        if let Some(e) = &r.error {
+            if !falta_esquema(e.codigo()) {
+                self.entorno.log(&format!("chat: no se pudo comprobar la actualización 0010: {}", if e.codigo().is_empty() { "?" } else { e.codigo() }));
+                return;
+            }
+        }
+        let nuevo = r.error.is_none();
+        let cambio = {
+            let mut e = bloquear(&self.estado);
+            let cambio = e.aspecto != nuevo;
+            e.aspecto = nuevo;
             cambio
         };
         if cambio {
@@ -823,6 +965,33 @@ impl Inner {
             .collect()
     }
 
+    // ---------- datos del equipo ----------
+
+    /// Las columnas de la 0010 a escribir. Sin ella no se mandan: quitar no hace falta y poner avisa antes de tocar nada.
+    fn cambios_de_aspecto(&self, f: &CamposEquipo) -> Res<Map<String, Value>> {
+        let hay = bloquear(&self.estado).aspecto;
+        let mut cambios = Map::new();
+        for (columna, valor) in [("color", &f.color), ("emoji", &f.emoji)] {
+            match valor {
+                Some(v) if hay => {
+                    cambios.insert(columna.into(), json!(v));
+                }
+                Some(Some(_)) => return Err(SIN_LA_0010.into()),
+                _ => {}
+            }
+        }
+        Ok(cambios)
+    }
+
+    fn editar_equipo(&self, c: &Supabase, id: &str, cambios: Map<String, Value>) -> Res<()> {
+        let r = c.ejecutar(&Consulta::update("teams", Value::Object(cambios)).eq("id", id).columnas("id"));
+        comprobar(&r, "No podés editar este equipo.")?;
+        if r.filas().is_empty() {
+            return Err("No podés editar este equipo.".into());
+        }
+        Ok(())
+    }
+
     // ---------- fotos ----------
 
     fn con_foto(self: &Arc<Self>, mut t: ChatTeam) -> ChatTeam {
@@ -895,9 +1064,9 @@ impl Inner {
     // ---------- listas ----------
 
     fn cargar_listas(&self, c: &Supabase, me: &ChatProfile) -> Res<(Listas, HashMap<String, String>)> {
-        let (extras, limites) = {
+        let (extras, limites, aspecto) = {
             let e = bloquear(&self.estado);
-            (e.extras, e.limites_codigo)
+            (e.extras, e.limites_codigo, e.aspecto)
         };
         let mem = c.ejecutar(&Consulta::select("team_members", "team_id, role").eq("user_id", &me.id));
         let inv = c.ejecutar(&Consulta::select("team_invites", "id, team_id, invited_by, created_at").eq("github_login_lower", &me.login.to_lowercase()));
@@ -914,7 +1083,8 @@ impl Inner {
         let ids_todos = unicos(ids_miembro.iter().cloned().chain(inv.filas().iter().map(|i| s(i.get("team_id")).to_string())));
 
         let vacio = ResPg { data: json!([]), error: None };
-        let equipos = if ids_todos.is_empty() { vacio.clone() } else { c.ejecutar(&Consulta::select("teams", if extras { "id, name, description, photo_path, retention_hours" } else { "id, name, description, photo_path" }).en("id", &ids_todos)) };
+        let columnas = format!("id, name, description, photo_path{}{}", if extras { ", retention_hours" } else { "" }, if aspecto { ", color, emoji" } else { "" });
+        let equipos = if ids_todos.is_empty() { vacio.clone() } else { c.ejecutar(&Consulta::select("teams", &columnas).en("id", &ids_todos)) };
         let cuentas = if ids_miembro.is_empty() { vacio.clone() } else { c.ejecutar(&Consulta::select("team_members", "team_id").en("team_id", &ids_miembro)) };
         let codigos = if ids_admin.is_empty() { vacio } else { c.ejecutar(&Consulta::select("team_invite_codes", if limites { "team_id, code, expires_at, uses_left" } else { "team_id, code" }).en("team_id", &ids_admin)) };
         comprobar(&equipos, "No se pudieron leer los equipos.")?;
@@ -1009,6 +1179,7 @@ impl Inner {
                 return;
             }
             e.listas = listas;
+            e.podar_ultimos();
             e.listas_cargadas = true;
             e.ruta_foto = rutas;
             e.foto_fallida.clear();
@@ -1022,17 +1193,18 @@ impl Inner {
 
     fn equipo_ahora(self: &Arc<Self>, id: &str) -> Res<ChatTeam> {
         let t = bloquear(&self.estado).listas.teams.iter().find(|t| t.id == id).cloned().ok_or("No se pudo leer el equipo.")?;
-        Ok(self.con_foto(t))
+        Ok(self.con_foto(self.con_linea_de_equipo(t)))
     }
 
     fn parte(self: &Arc<Self>) -> Value {
-        let (teams, threads, invites, conexion, extras, dm, cargadas) = {
+        let (teams, threads, invites, conexion, extras, dm, cargadas, aspecto) = {
             let e = bloquear(&self.estado);
-            (e.listas.teams.clone(), e.listas.threads.clone(), e.listas.invites.clone(), e.conexion, e.extras, e.dm_vaciar_para_mi, e.listas_cargadas)
+            (e.listas.teams.clone(), e.listas.threads.clone(), e.listas.invites.clone(), e.conexion, e.extras, e.dm_vaciar_para_mi, e.listas_cargadas, e.aspecto)
         };
-        let teams: Vec<ChatTeam> = teams.into_iter().map(|t| self.con_foto(t)).collect();
+        let teams: Vec<ChatTeam> = teams.into_iter().map(|t| self.con_foto(self.con_linea_de_equipo(t))).collect();
+        let threads: Vec<ChatThread> = threads.into_iter().map(|t| self.con_linea_de_hilo(t)).collect();
         let total: u32 = teams.iter().map(|t| t.unread).sum::<u32>() + threads.iter().map(|t| t.unread).sum::<u32>();
-        json!({"connection": conexion.como_str(), "teams": teams, "threads": threads, "invites": invites, "unreadTotal": total, "extras": extras, "dmClearForMe": dm, "listsLoaded": cargadas})
+        json!({"connection": conexion.como_str(), "teams": teams, "threads": threads, "invites": invites, "unreadTotal": total, "extras": extras, "dmClearForMe": dm, "listsLoaded": cargadas, "teamStyle": aspecto})
     }
 
     // ---------- no leídos ----------
@@ -1135,6 +1307,7 @@ impl Inner {
         this.comprobar_extras(&c, g);
         this.detectar_via(&c);
         this.detectar_limites_de_codigo(&c);
+        this.detectar_aspecto(&c);
         this.refrescar_listas(true);
         if !this.vigente(g) {
             return;
@@ -1250,6 +1423,10 @@ impl Inner {
                         e.topicos_fallidos.clear();
                     }
                     e.suscripto_una_vez = true;
+                    if r {
+                        // Mientras no había canal pudo editarse o borrarse lo que se muestra.
+                        e.ultimos.clear();
+                    }
                     r
                 };
                 // Reconexión: las listas y los no leídos no vienen por realtime, se piden una vez.
@@ -1258,6 +1435,7 @@ impl Inner {
                         self.comprobar_extras(&cl, g);
                         self.detectar_via(&cl);
                         self.detectar_limites_de_codigo(&cl);
+                        self.detectar_aspecto(&cl);
                     }
                     if self.vigente(g) {
                         self.refrescar_listas(true);
@@ -1345,6 +1523,7 @@ impl Inner {
         }
         // Propio o ajeno: la UI reemplaza su «enviando…» por clientId, así que no se duplica.
         self.entorno.emitir("message", json!(msg));
+        self.anotar(g, std::slice::from_ref(&msg));
         if let Some(n) = &msg.notice {
             if matches!(n, ChatNotice::Retention { .. }) {
                 self.refrescar_listas(true);
@@ -1392,6 +1571,7 @@ impl Inner {
         let msg = self.enriquecer(&c, std::slice::from_ref(&fila), vec![base.clone()], false).into_iter().next().unwrap_or(base);
         if self.vigente(g) {
             self.entorno.emitir("message", json!(msg));
+            self.anotar(g, std::slice::from_ref(&msg));
         }
     }
 
@@ -1466,6 +1646,7 @@ impl Inner {
 
     fn leer_mensajes(&self, conv: &ChatConvRef, antes: Option<&str>, limite: u32) -> Res<Vec<ChatMessage>> {
         let c = self.cliente()?;
+        let g = bloquear(&self.estado).gen;
         let mut q = Consulta::select("messages", &self.columnas()).eq(col_de(conv), &conv.id);
         if let Some(b) = antes {
             let r = c.ejecutar(&Consulta::select("messages", "created_at").eq("id", b).limite(1));
@@ -1479,12 +1660,20 @@ impl Inner {
         self.cargar_perfiles(&c, filas.iter().map(|f| s(f.get("author_id")).to_string()).collect());
         let ordenadas = mas_viejo_primero(&filas);
         let msgs: Vec<ChatMessage> = ordenadas.iter().filter_map(|f| mensaje_de_fila(f, self.perfil(s(f.get("author_id"))), EstadoMensaje::Sent)).collect();
-        Ok(self.enriquecer(&c, &ordenadas, msgs, true))
+        let msgs = self.enriquecer(&c, &ordenadas, msgs, true);
+        if antes.is_none() {
+            if msgs.is_empty() {
+                bloquear(&self.estado).ultimos.remove(&conv_key(conv));
+            }
+            self.anotar(g, &msgs);
+        }
+        Ok(msgs)
     }
 
     fn enviar_mensaje(&self, conv: &ChatConvRef, texto: &str, client_id: &str, responde_a: Option<&str>, via_claude: bool) -> Res<ChatMessage> {
         let c = self.cliente()?;
         let me = self.yo()?;
+        let g = bloquear(&self.estado).gen;
         let col = col_de(conv);
         let (extras, via_col) = {
             let e = bloquear(&self.estado);
@@ -1512,6 +1701,7 @@ impl Inner {
         let Some(e) = r.error.clone() else {
             let fila = r.primera().and_then(fila_de).ok_or("No se pudo enviar el mensaje.")?;
             let msg = mensaje_de_fila(&fila, me, EstadoMensaje::Sent).ok_or("No se pudo enviar el mensaje.")?;
+            self.anotar(g, std::slice::from_ref(&msg));
             return Ok(self.enriquecer(&c, &[fila], vec![msg.clone()], false).into_iter().next().unwrap_or(msg));
         };
         if e.codigo() == "23505" {
@@ -1541,6 +1731,7 @@ impl Inner {
         let me = self.yo()?;
         let conv = parsear_conv(conv)?;
         let id = parsear_uuid(id, "Mensaje inválido.")?;
+        let g = bloquear(&self.estado).gen;
         let r = c.ejecutar(&Consulta::update("messages", cambios).eq("id", &id).eq("author_id", &me.id).eq(col_de(&conv), &conv.id).columnas(&self.columnas()));
         if r.error.as_ref().map(ErrorPg::codigo) == Some("42501") {
             return Err(denegado.to_string());
@@ -1548,6 +1739,7 @@ impl Inner {
         comprobar(&r, denegado)?;
         let fila = r.primera().and_then(fila_de).ok_or(denegado)?;
         let msg = mensaje_de_fila(&fila, me, EstadoMensaje::Sent).ok_or(denegado)?;
+        self.anotar(g, std::slice::from_ref(&msg));
         Ok(self.enriquecer(&c, &[fila], vec![msg.clone()], true).into_iter().next().unwrap_or(msg))
     }
 
@@ -1684,7 +1876,7 @@ mod tests {
     /// Router de Supabase de mentira: cada pedido se contesta según método y ruta; lo no previsto da 404.
     fn mundo(router: impl Fn(&Pedido) -> Result<Respuesta, ErrorRed> + Send + Sync + 'static) -> Mundo {
         let http = HttpFalso::nuevo(move |p| {
-            if p.url.contains("/rest/v1/profiles") {
+            if p.url.contains("/rest/v1/profiles") && !p.url.contains("login_lower=") {
                 return json_resp(200, perfil_json());
             }
             router(p)
@@ -2041,6 +2233,22 @@ mod tests {
     }
 
     #[test]
+    fn color_y_emoji_se_guardan_solo_con_la_0010() {
+        let sin = mundo(|_| panic!("no debería llamar"));
+        for datos in [json!({"color": "#3b82f6"}), json!({"emoji": "🚀"})] {
+            assert_eq!(sin.datos.actualizar_equipo(&json!(EQ), &datos), Err(SIN_LA_0010.to_string()));
+        }
+        assert_eq!(sin.datos.crear_equipo(&json!({"name": "n", "emoji": "🚀"})), Err(SIN_LA_0010.to_string()));
+        let m = mundo(|p| if p.metodo == "PATCH" { json_resp(200, json!([])) } else { ok_vacio() });
+        bloquear(&m.datos.interno().estado).aspecto = true;
+        assert_eq!(m.datos.actualizar_equipo(&json!(EQ), &json!({"color": "#3B82F6", "emoji": null})), Err("No podés editar este equipo.".to_string()));
+        let enviado = m.http.pedidos.lock().unwrap().iter().find(|p| p.metodo == "PATCH").and_then(|p| p.cuerpo.clone()).unwrap();
+        let enviado: Value = serde_json::from_slice(&enviado).unwrap();
+        assert_eq!(enviado, json!({"color": "#3b82f6", "emoji": null}));
+        assert_eq!(m.datos.parte()["teamStyle"], true);
+    }
+
+    #[test]
     fn actualizar_equipo_sin_filas_afectadas_dice_que_no_podes() {
         let m = mundo(|p| if p.metodo == "PATCH" { ok_vacio() } else { panic!("{}", p.url) });
         assert_eq!(m.datos.actualizar_equipo(&json!(EQ), &json!({"name": "Otro"})), Err("No podés editar este equipo.".to_string()));
@@ -2063,6 +2271,35 @@ mod tests {
         assert_eq!(dup.datos.invitar_por_login(&json!(EQ), &json!("ana")), Err("Ya invitaste a esa persona.".to_string()));
         let no = mundo(|_| json_resp(403, json!({"code": "42501", "message": "x"})));
         assert_eq!(no.datos.invitar_por_login(&json!(EQ), &json!("ana")), Err("Solo owner o admin pueden invitar.".to_string()));
+    }
+
+    #[test]
+    fn escribirle_por_usuario_de_github_abre_el_directo_solo_si_el_perfil_existe() {
+        let m = mundo(|p| {
+            if p.url.contains("login_lower=eq.ana") {
+                json_resp(200, json!([{"id": OTRO, "login": "Ana"}]))
+            } else if p.url.contains("login_lower=eq.yo") {
+                json_resp(200, json!([{"id": ME, "login": "yo"}]))
+            } else if p.url.contains("login_lower=eq.dos") {
+                json_resp(200, json!([{"id": OTRO}, {"id": ME}]))
+            } else if p.url.contains("/rpc/open_dm") {
+                json_resp(200, json!(DM))
+            } else if p.url.contains("/rpc/unread_counts") {
+                json_resp(200, json!([]))
+            } else if p.url.contains("/rest/v1/dm_threads") {
+                json_resp(200, json!([{"id": DM, "user_a": ME, "user_b": OTRO}]))
+            } else {
+                ok_vacio()
+            }
+        });
+        en_marcha(&m);
+        assert_eq!(m.datos.abrir_directo_por_login(&json!("@ana")).unwrap_err(), "Usuario de GitHub no válido. Solo letras, números y guiones, sin @.");
+        assert!(m.http.urls().is_empty());
+        assert_eq!(m.datos.abrir_directo_por_login(&json!("nadie")).unwrap_err(), "Esa persona todavía no usa el chat de Sloth.");
+        assert_eq!(m.datos.abrir_directo_por_login(&json!("yo")).unwrap_err(), "Elegí a otra persona.");
+        assert!(m.datos.abrir_directo_por_login(&json!("dos")).unwrap_err().starts_with("Hay más de un perfil"));
+        assert!(!pidio(&m, "/rpc/open_dm"));
+        assert_eq!(m.datos.abrir_directo_por_login(&json!(" Ana ")).unwrap().id, DM);
     }
 
     #[test]
@@ -2223,6 +2460,69 @@ mod tests {
 
     fn insertar_ajeno(m: &Mundo, id: &str, cuerpo: &str) {
         m.datos.interno().procesar(1, EventoRealtime::Cambio { canal: INBOX.into(), tipo: "INSERT".into(), fila: fila_msg(id, OTRO, cuerpo, "2024-01-01T00:00:05+00:00") });
+    }
+
+    fn evento(tipo: &str, fila: Value) -> EventoRealtime {
+        EventoRealtime::Cambio { canal: INBOX.into(), tipo: tipo.into(), fila }
+    }
+
+    fn vista_previa(m: &Mundo) -> Value {
+        m.datos.parte()["teams"][0]["lastMessage"].clone()
+    }
+
+    #[test]
+    fn la_vista_previa_sale_de_lo_ultimo_que_paso_y_sigue_sus_ediciones() {
+        let m = mundo(|_| ok_vacio());
+        en_marcha(&m);
+        listas(&m, vec![equipo(EQ, ChatRole::Member)], vec![]);
+        assert_eq!(vista_previa(&m), Value::Null);
+        insertar_ajeno(&m, M1, "hola\nche");
+        assert_eq!(vista_previa(&m), json!({"author": "ana", "text": "hola che", "at": 1_704_067_205_000i64}));
+        assert_eq!(m.datos.parte()["teams"][0]["lastMessageAt"], 1_704_067_205_000i64);
+        m.datos.interno().procesar(1, evento("UPDATE", fila_msg(M2, OTRO, "uno viejo", "2024-01-01T00:00:01+00:00")));
+        assert_eq!(vista_previa(&m)["text"], "hola che");
+        let mut borrada = fila_msg(M1, OTRO, "", "2024-01-01T00:00:05+00:00");
+        borrada["deleted_at"] = json!("2024-01-01T00:01:00+00:00");
+        m.datos.interno().procesar(1, evento("UPDATE", borrada));
+        assert_eq!(vista_previa(&m)["text"], "Mensaje borrado");
+    }
+
+    #[test]
+    fn la_vista_previa_no_muestra_lo_atrasado_lo_vencido_ni_lo_que_el_servidor_ya_no_tiene() {
+        let m = mundo(|_| ok_vacio());
+        en_marcha(&m);
+        listas(&m, vec![equipo(EQ, ChatRole::Member)], vec![]);
+        insertar_ajeno(&m, M1, "hola");
+        let poner = |at: Option<i64>, horas: Option<u32>| {
+            let mut e = bloquear(&m.datos.interno().estado);
+            e.listas.teams[0].last_message_at = at;
+            e.listas.teams[0].retention_hours = horas;
+        };
+        poner(Some(1_704_067_999_000), None);
+        assert_eq!(vista_previa(&m), Value::Null);
+        poner(Some(1_704_067_205_000), Some(24));
+        m.entorno.reloj.store(1_704_067_205_000 + 25 * 3_600_000, Ordering::SeqCst);
+        assert_eq!(vista_previa(&m), Value::Null);
+        poner(None, None);
+        bloquear(&m.datos.interno().estado).podar_ultimos();
+        assert!(bloquear(&m.datos.interno().estado).ultimos.is_empty());
+    }
+
+    #[test]
+    fn un_aviso_de_vaciado_saca_la_vista_previa_y_otra_generacion_no_la_pone() {
+        let m = mundo(|_| ok_vacio());
+        en_marcha(&m);
+        listas(&m, vec![], vec![hilo(DM)]);
+        let fila = fila_msg(M1, OTRO, "hola", "2024-01-01T00:00:05+00:00");
+        let msg = mensaje_de_fila(fila.as_object().unwrap(), ChatProfile::simple(OTRO, "ana"), EstadoMensaje::Sent).unwrap();
+        let msg = ChatMessage { conv: ChatConvRef::directo(DM), ..msg };
+        m.datos.interno().anotar(7, std::slice::from_ref(&msg));
+        assert_eq!(m.datos.parte()["threads"][0]["lastMessage"], Value::Null);
+        m.datos.interno().anotar(1, std::slice::from_ref(&msg));
+        assert_eq!(m.datos.parte()["threads"][0]["lastMessage"]["author"], "ana");
+        let vaciado = ChatMessage { id: M2.into(), created_at: msg.created_at + 1, notice: Some(ChatNotice::Clear), ..msg };
+        m.datos.interno().anotar(1, &[vaciado]);
+        assert_eq!(m.datos.parte()["threads"][0]["lastMessage"], Value::Null);
     }
 
     #[test]

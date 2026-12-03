@@ -44,7 +44,7 @@ export function OptionsPanel({ conv, team, title, subtitle, photo, initial, role
       </header>
       <div className="f-chat-opts-body">
         <section className="f-chat-opts-id">
-          <Av src={photo} initial={initial} size={96} />
+          <Av src={photo} initial={initial} color={team?.color} emoji={team?.emoji} size={96} />
           <strong className="f-chat-opts-name">{title}</strong>
           <span className="f-chat-subtitle">{subtitle}</span>
           {shape.editPhoto && (

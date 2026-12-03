@@ -423,6 +423,7 @@ fn registrar_canales(router: &mut Router, c: &Arc<Chat>) {
     canal!("leaveTeam", |p, a| nulo(p.principal.datos().salir_del_equipo(arg(&a, 0))));
     canal!("removeMember", |p, a| a_json(p.principal.datos().sacar_miembro(arg(&a, 0), arg(&a, 1))));
     canal!("openDm", |p, a| a_json(p.principal.datos().abrir_directo(arg(&a, 0))));
+    canal!("openDmByLogin", |p, a| a_json(p.principal.datos().abrir_directo_por_login(arg(&a, 0))));
     // chat-mcp.ts: el MCP del chat para Claude.
     canal!("mcpConfig", |p, a| Ok(p.mcp.config()));
     canal!("mcpSetEnabled", |p, a| p.mcp.poner_activado(arg(&a, 0)));
@@ -430,6 +431,7 @@ fn registrar_canales(router: &mut Router, c: &Arc<Chat>) {
     canal!("mcpRevoke", |p, a| p.mcp.revocar(arg(&a, 0), arg(&a, 1)));
     canal!("mcpRevokeAll", |p, a| p.mcp.revocar_todo());
     canal!("mcpSendAlwaysOff", |p, a| p.mcp.apagar_enviar_siempre());
+    canal!("mcpRemoveRule", |p, a| p.mcp.quitar_regla(arg(&a, 0)));
     canal!("mcpPending", |p, a| Ok(p.mcp.pendientes()));
     canal!("mcpAnswer", |p, a| nulo(p.mcp.responder(arg(&a, 0), arg(&a, 1))));
 }

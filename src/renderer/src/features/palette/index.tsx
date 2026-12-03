@@ -19,7 +19,9 @@ import { isCapturingShortcut, matchShortcut } from '../../shortcuts'
 import { resolveAccountColor, useSettings } from '../settings/store'
 import { useUi, type Command, type FeatureUi, type UiCtx } from '../host'
 import { fuzzyFilter, splitHighlight, type FuzzyMatch } from './fuzzy'
-import { coreCommands, focusPaneTerminal } from './core-commands'
+import { coreCommands, focusPaneTerminal, peopleCommands } from './core-commands'
+import { knownPeople } from './personas'
+import { cachedMembers, getChatSnapshot } from '../chat/store'
 import { abrirEnlace } from '../history/abrirEnlace'
 import { leer as leerEnlace, type Enlace } from '../history/enlace'
 import './palette.css'
@@ -194,11 +196,11 @@ function spaceActions(ctx: UiCtx, ws: Workspace): Item[] {
   return items
 }
 
-function buildItems(ctx: UiCtx, colorOf: (accountId: string) => string): Item[] {
+function buildItems(ctx: UiCtx, colorOf: (accountId: string) => string, people: Command[]): Item[] {
   const out: Item[] = ctx.workspaces.map((ws) => spaceItem(ctx, ws, colorOf))
-  for (const c of allCommands(ctx)) {
+  for (const c of [...allCommands(ctx), ...people]) {
     if (c.id.startsWith('palette:go:')) continue
-    const section: Section = c.group === 'Espacios' ? 'espacios' : c.group === 'Equipo' ? 'equipo' : 'acciones'
+    const section: Section = c.group === 'Espacios' ? 'espacios' : c.group === 'Equipo' || c.group === 'Personas' ? 'equipo' : 'acciones'
     out.push({
       id: c.id,
       section,
@@ -282,11 +284,14 @@ export function PaletteBar(): React.JSX.Element {
   const accountIndex = useMemo(() => new Map(ctx.accounts.map((a, i) => [a.id, i])), [ctx.accounts])
   const colorOf = (accountId: string): string => resolveAccountColor(accountId, accountIndex.get(accountId) ?? 0, settings)
 
+  // La gente se lee una sola vez al abrir: si la lista se reordenara con la paleta abierta, el Enter caería sobre otra persona.
+  const people = useMemo(() => (open ? peopleCommands(knownPeople(getChatSnapshot(), cachedMembers())) : []), [open])
+
   // Los elementos se arman al abrir y cuando cambia el estado de la app (no en cada tecla).
   const items = useMemo(
-    () => (open ? buildItems(ctx, colorOf) : []),
+    () => (open ? buildItems(ctx, colorOf, people) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [open, ctx.accounts, ctx.workspaces, ctx.statuses, ctx.agents, ctx.permissions, ctx.openPanes, ctx.focused, ctx.maximized, settings]
+    [open, ctx.accounts, ctx.workspaces, ctx.statuses, ctx.agents, ctx.permissions, ctx.openPanes, ctx.focused, ctx.maximized, settings, people]
   )
 
   // Foco desde fuera (Ctrl+K, openPalette) y atajos globales.

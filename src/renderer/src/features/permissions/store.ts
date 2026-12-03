@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
-import { chatSendAlways, listPermissions, type PermissionsList } from './api'
+import type { ChatMcpSendRule, ChatMcpView } from '../../../../shared/chat-mcp'
+import { chatSendRules, listPermissions, type PermissionsList } from './api'
 import { cleanError } from '../../format'
 
 export type PermissionTab = 'pedidos' | 'reglas' | 'decisiones'
@@ -59,22 +60,22 @@ export function usePermissionsList(): { data: PermissionsList | null; refresh: (
   return { data, refresh, error }
 }
 
-/** Si el chat manda sin preguntar. main avisa cuando cambia la config; la sesión del chat no avisa, por eso también se relee con el snapshot. */
-export function useChatSendAlways(): { on: boolean; refresh: () => void } {
-  const [on, setOn] = useState(false)
+/** A quién manda el chat sin preguntar. main avisa cuando cambia la config; la sesión del chat no avisa, por eso también se relee con el snapshot. */
+export function useChatSendRules(): { rules: ChatMcpSendRule[]; refresh: () => void } {
+  const [rules, setRules] = useState<ChatMcpSendRule[]>([])
   const refresh = useCallback(() => {
-    chatSendAlways().then(setOn, () => setOn(false))
+    chatSendRules().then(setRules, () => setRules([]))
   }, [])
   useEffect(() => {
     refresh()
-    const offCfg = window.sloth.feat.on('feat:chat:mcpConfig', (v: { sendAlways?: boolean }) => setOn(v.sendAlways === true))
+    const offCfg = window.sloth.feat.on('feat:chat:mcpConfig', (v: ChatMcpView) => setRules(v.sendRules))
     const offSnap = window.sloth.feat.on('feat:chat:snapshot', refresh)
     return () => {
       offCfg()
       offSnap()
     }
   }, [refresh])
-  return { on, refresh }
+  return { rules, refresh }
 }
 
 /** Hora HH:MM en español (local). */

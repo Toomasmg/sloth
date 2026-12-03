@@ -61,7 +61,9 @@ export const MessageItem = memo(function MessageItem({ msg, mine, me, head, extr
   const menuId = useId()
   const deleted = msg.deletedAt !== undefined
   const sent = msg.status === 'sent'
-  const name = msg.author.login === 'ex-miembro' ? 'Ex miembro' : msg.author.login
+  const name = msg.author.login === 'ex-miembro' ? 'Ex miembro' : msg.author.name || msg.author.login
+  // El nombre lo elige cada uno y puede repetir el de otro: el login es lo único que lo identifica.
+  const showLogin = msg.author.login !== 'ex-miembro' && !!msg.author.name && msg.author.name.toLowerCase() !== msg.author.login.toLowerCase()
   const menuOpen = open && !deleted
   const canAct = extras && sent && !deleted && !!me
   const quote = deleted ? undefined : msg.replyTo
@@ -168,6 +170,7 @@ export const MessageItem = memo(function MessageItem({ msg, mine, me, head, extr
         {head && (
           <div className="f-chat-msg-head">
             {!mine && <strong>{name}</strong>}
+            {!mine && showLogin && <span className="f-chat-msg-login">@{msg.author.login}</span>}
             {msg.via === 'claude' && (
               <span className="f-chat-via" title={`Lo mandó Claude Code en nombre de ${name}`}>
                 vía Claude
