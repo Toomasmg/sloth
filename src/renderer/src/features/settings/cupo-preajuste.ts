@@ -24,3 +24,12 @@ export function preajusteDe(topeActual: number | undefined, topePlan: number | u
   for (const p of ['bajo', 'medio', 'alto'] as const) if (topeDePreajuste(p, topePlan) === topeActual) return p
   return 'personalizado'
 }
+
+export type OpcionPlan = 'pro' | 'max' | 'team' | 'otro'
+
+/** Solo el nombre exacto cuenta como botón: «Max 20x» tiene otro tope y no se puede pisar con «Max». */
+export function opcionDePlan(texto: string | undefined): OpcionPlan | null {
+  const p = (texto ?? '').trim().toLowerCase()
+  if (!p) return null
+  return p === 'pro' || p === 'max' || p === 'team' ? p : 'otro'
+}

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { preajusteDe, topeDePreajuste } from './cupo-preajuste'
+import { opcionDePlan, preajusteDe, topeDePreajuste } from './cupo-preajuste'
 
 const PRO = 2_000_000
 
@@ -29,4 +29,14 @@ test('ida y vuelta: lo que arma cada preajuste se reconoce', () => {
     assert.equal(typeof tope, 'number')
     assert.equal(preajusteDe(tope as number, 10_000_000), p)
   }
+})
+
+test('opcionDePlan: solo los nombres exactos tienen botón, el resto es «otro»', () => {
+  assert.equal(opcionDePlan(undefined), null)
+  assert.equal(opcionDePlan('  '), null)
+  assert.equal(opcionDePlan('Pro'), 'pro')
+  assert.equal(opcionDePlan(' MAX '), 'max')
+  assert.equal(opcionDePlan('team'), 'team')
+  assert.equal(opcionDePlan('Max 20x'), 'otro')
+  assert.equal(opcionDePlan('Enterprise'), 'otro')
 })

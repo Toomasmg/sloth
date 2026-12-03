@@ -495,9 +495,6 @@ body.is-resizing-side .panes {
   background: var(--card-hover);
   box-shadow: inset 0 0 0 1px var(--divider-strong);
 }
-.f-set-acc-menu .btn.danger {
-  align-self: flex-start;
-}
 
 /* ---------- Área de paneles ---------- */
 .sl-main {

@@ -38,3 +38,9 @@ export function textoRenueva(renueva: number | undefined, ahora: number, zona?: 
   const t = textoRenovacion(renueva, ahora, zona)
   return t.startsWith('mañana') ? 'Cupo de 5 h · renueva mañana' : `Cupo de 5 h · renueva a las ${t}`
 }
+
+export function textoSeRenueva(renueva: number | undefined, ahora: number, zona?: string): string {
+  if (renueva === undefined) return 'Sin uso en las últimas 5 h'
+  const t = textoRenovacion(renueva, ahora, zona)
+  return t.startsWith('mañana') ? t.replace('mañana', 'Se renueva mañana a las') : `Se renueva a las ${t}`
+}
