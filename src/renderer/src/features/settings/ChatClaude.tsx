@@ -114,11 +114,11 @@ export function ChatClaudeGroup(): React.JSX.Element {
       {view && view.sendRules.length > 0 && (
         <Row title="Destinos sin preguntar" hint="Al resto Claude te sigue preguntando antes de cada mensaje." stack>
           <ul className="f-set-chatclaude-list">
-            {view.sendRules.map((r, i) => (
+            {view.sendRules.map((r) => (
               <li key={r.destino}>
                 <strong>{r.label}</strong>
                 <span className="f-set-chatclaude-ops">
-                  <Button variant="ghost" size="xs" disabled={busy} aria-label={`Volver a preguntar antes de mandar a ${r.label}`} onClick={() => void run('feat:chat:mcpRemoveRule', i)}>
+                  <Button variant="ghost" size="xs" disabled={busy} aria-label={`Volver a preguntar antes de mandar a ${r.label}`} onClick={() => void run('feat:chat:mcpRemoveRule', r.destino)}>
                     Quitar
                   </Button>
                 </span>

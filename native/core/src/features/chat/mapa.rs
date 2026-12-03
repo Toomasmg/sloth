@@ -1,7 +1,7 @@
 //! Chat (datos): mapeo PURO de filas de Supabase a los tipos del chat y validación de los argumentos que llegan por IPC.
 //! Equivale a chat-map.ts. Nunca loguea nada: lo que devuelve sí puede llevar contenido de mensajes.
 use super::fecha::parsear_ms;
-use super::texto::{aviso_de_fila, desfigura, retencion_de};
+use super::texto::{aviso_de_fila, desfigura, nombre_de_persona, retencion_de};
 use super::tipos::*;
 use super::{cortar_utf16, trim_js, Res};
 use serde_json::{Map, Value};
@@ -263,7 +263,7 @@ pub fn perfil_de_fila(row: &Value) -> Option<ChatProfile> {
     let o = row.as_object()?;
     let id = o.get("id")?.as_str().filter(|s| !s.is_empty())?;
     let login = o.get("login")?.as_str().filter(|s| !s.is_empty())?;
-    let name = o.get("name").and_then(Value::as_str).filter(|s| !s.is_empty()).map(|s| cortar_utf16(s, 255));
+    let name = o.get("name").and_then(Value::as_str).and_then(nombre_de_persona).map(|s| cortar_utf16(&s, 255));
     Some(ChatProfile { id: id.into(), login: login.into(), name, avatar_url: avatar_de(o.get("avatar_url")) })
 }
 
@@ -771,6 +771,9 @@ mod tests {
         assert_eq!(p.avatar_url.as_deref(), Some("https://avatars.githubusercontent.com/u/1"));
         assert_eq!(perfil_de_fila(&json!({"id": A, "login": "ana", "avatar_url": "https://evil.example/x.png"})).unwrap().avatar_url, None);
         assert_eq!(perfil_de_fila(&json!({"id": A, "login": ""})), None);
+        let nombre = |n: &str| perfil_de_fila(&json!({"id": A, "login": "ana", "name": n})).unwrap().name;
+        assert_eq!(nombre("\u{202e}Beto"), Some("Beto".into()));
+        assert_eq!(nombre("\u{200b} "), None);
         assert_eq!(perfil_ex_miembro(A).login, "ex-miembro");
     }
 

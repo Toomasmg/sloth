@@ -441,23 +441,23 @@ fn el_siempre_no_se_guarda_si_ya_se_apago_el_chat_o_cambio_el_usuario() {
 }
 
 #[test]
-fn quitar_una_regla_valida_el_indice_y_solo_toca_las_propias() {
+fn quitar_una_regla_va_por_destino_y_solo_toca_las_propias() {
     let regla = |u: &str, d: &str| json!({"usuario": u, "destino": d});
     let propia = format!("dm:{UUID}");
     let config = json!({"version": 2, "enabled": false, "cuentas": [], "grants": [], "tokens": {}, "reglasEnvio": [regla("u2", "todos"), regla("u1", "todos"), regla("u1", &propia)]});
     let m = mundo_con_nucleo("mm-sa-8", Some(config.clone()), Arc::new(ConSesion));
     assert_eq!(m.mcp.config()["sendRules"].as_array().unwrap().len(), 2);
-    for malo in [json!("0"), json!(-1), json!(1.5), json!(null)] {
+    for malo in [json!(0), json!(null), json!(["todos"])] {
         assert_eq!(m.mcp.quitar_regla(&malo), Err("Regla inválida.".to_string()));
     }
-    assert_eq!(m.mcp.quitar_regla(&json!(2)), Err("Esa regla ya no existe.".to_string()));
-    let v = m.mcp.quitar_regla(&json!(0)).unwrap();
+    assert_eq!(m.mcp.quitar_regla(&json!(format!("team:{UUID}"))), Err("Esa regla ya no existe.".to_string()));
+    let v = m.mcp.quitar_regla(&json!("todos")).unwrap();
     assert_eq!(v["sendRules"][0]["destino"], propia.as_str());
     assert_eq!(guardado(&m)["reglasEnvio"], json!([regla("u2", "todos"), regla("u1", &propia)]));
 
     let sin_sesion = mundo_con("mm-sa-9", Some(config));
     assert_eq!(sin_sesion.mcp.config()["sendRules"], json!([]));
-    assert_eq!(sin_sesion.mcp.quitar_regla(&json!(0)), Err("Iniciá sesión en el chat.".to_string()));
+    assert_eq!(sin_sesion.mcp.quitar_regla(&json!("todos")), Err("Iniciá sesión en el chat.".to_string()));
 }
 
 #[test]

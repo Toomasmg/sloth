@@ -1,3 +1,4 @@
+import type { ChatMcpSendRule } from '../../../../shared/chat-mcp'
 import type { DecisionEntry, PermissionRule } from '../../../../shared/permissions-core'
 import { kindOf, labelOf, otherName, str } from '../../../../shared/permissions-core'
 
@@ -101,9 +102,11 @@ export interface FilaRegla {
   /** null: la fila no se puede apagar, solo quitar. */
   on: boolean | null
   origen: 'espacio' | 'chat'
+  /** Solo en las del chat: con qué se quita. */
+  destino?: string
 }
 
-export function filasDeReglas(rules: PermissionRule[], spaces: Record<string, { name: string }>, chatSendAlways: boolean): FilaRegla[] {
+export function filasDeReglas(rules: PermissionRule[], spaces: Record<string, { name: string }>, chat: readonly ChatMcpSendRule[]): FilaRegla[] {
   const filas = [...rules]
     .sort((a, b) => b.createdAt - a.createdAt)
     .map((r): FilaRegla => ({
@@ -114,6 +117,9 @@ export function filasDeReglas(rules: PermissionRule[], spaces: Record<string, { 
       on: r.on,
       origen: 'espacio'
     }))
-  if (chatSendAlways) filas.push({ clave: 'chat-enviar', label: 'Chat: enviar mensajes sin preguntar', mono: false, espacio: 'Chat', on: null, origen: 'chat' })
+  for (const r of chat) {
+    const aQuien = r.destino === 'todos' ? 'cualquier conversación' : r.label
+    filas.push({ clave: `chat:${r.destino}`, label: `Chat: enviar sin preguntar a ${aQuien}`, mono: false, espacio: 'Chat', on: null, origen: 'chat', destino: r.destino })
+  }
   return filas
 }

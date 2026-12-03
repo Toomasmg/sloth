@@ -370,9 +370,9 @@ pub fn con_regla(reglas: &[ReglaEnvio], regla: ReglaEnvio) -> Vec<ReglaEnvio> {
     v.split_off(sobran)
 }
 
-/// `indice` cuenta solo las reglas de `usuario`, que son las que ve en la lista. `None` si no hay una en ese lugar.
-pub fn sin_regla(reglas: &[ReglaEnvio], usuario: &str, indice: usize) -> Option<Vec<ReglaEnvio>> {
-    let (posicion, _) = reglas.iter().enumerate().filter(|(_, r)| r.usuario == usuario).nth(indice)?;
+/// Por destino y no por lugar: con la lista de la UI atrasada, un índice sacaría otra regla. `None` si `usuario` no la tiene.
+pub fn sin_regla(reglas: &[ReglaEnvio], usuario: &str, destino: &str) -> Option<Vec<ReglaEnvio>> {
+    let posicion = reglas.iter().position(|r| r.usuario == usuario && r.destino.clave() == destino)?;
     let mut v = reglas.to_vec();
     v.remove(posicion);
     Some(v)
@@ -403,9 +403,7 @@ fn usuario_de(v: Option<&Value>) -> Option<&str> {
 fn reglas_de(o: &Map<String, Value>) -> Vec<ReglaEnvio> {
     let guardadas = o.get("reglasEnvio").and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]);
     let leidas = guardadas.iter().filter_map(|v| Some(ReglaEnvio::nueva(usuario_de(v.get("usuario"))?, Destino::de_clave(v.get("destino")?.as_str()?)?)));
-    // El «siempre» global de la v1 valía para cualquier conversación.
-    let global = usuario_de(o.get("enviarSiempre")).map(|u| ReglaEnvio::nueva(u, Destino::Todos));
-    leidas.take(MAX_REGLAS).chain(global).fold(Vec::new(), |v, r| con_regla(&v, r))
+    leidas.take(MAX_REGLAS).fold(Vec::new(), |v, r| con_regla(&v, r))
 }
 
 /// Una cuenta lleva el MCP solo con el interruptor prendido, marcada y todavía existente.
@@ -473,9 +471,11 @@ const CLAVES_CONFIG: [&str; 8] = ["version", "v", "enabled", "cuentas", "grants"
 
 pub fn migraciones_config() -> Migraciones {
     let mut m = Migraciones::new();
-    // En la v1 no había reglas: una lista ahí no la escribió la app y no da permisos. `enviarSiempre` lo lee `reglas_de`.
+    // En la v1 no había reglas: una lista ahí no la escribió la app y no da permisos. Su «siempre» global valía para cualquier conversación.
     m.insert(1, Box::new(|mut d| {
-        d.insert("reglasEnvio".into(), Value::Array(Vec::new()));
+        let global = d.remove("enviarSiempre");
+        let reglas = usuario_de(global.as_ref()).map(|u| serde_json::json!({"usuario": u, "destino": Destino::Todos.clave()}));
+        d.insert("reglasEnvio".into(), Value::Array(reglas.into_iter().collect()));
         Ok(d)
     }));
     m
@@ -805,7 +805,8 @@ mod tests {
         assert_eq!(r.estado, EstadoVersion::Migrado);
         let mut esperado = v1.clone();
         esperado["version"] = json!(2);
-        esperado["reglasEnvio"] = json!([]);
+        esperado["reglasEnvio"] = json!([{"usuario": "u1", "destino": "todos"}]);
+        esperado.as_object_mut().unwrap().remove("enviarSiempre");
         assert_eq!(r.datos, esperado);
         let c = parsear_config(&r.datos);
         assert_eq!(c.reglas_envio, [ReglaEnvio::nueva("u1", Destino::Todos)]);
@@ -828,10 +829,11 @@ mod tests {
     #[test]
     fn un_siempre_o_una_regla_que_no_se_entienden_no_dan_permisos() {
         for malo in [json!(5), json!(true), json!(null), json!(["u1"]), json!(""), json!("x".repeat(65))] {
-            assert!(parsear_config(&json!({"enabled": true, "enviarSiempre": malo})).reglas_envio.is_empty());
+            assert!(parsear_config(&migrar(&json!({"enabled": true, "enviarSiempre": malo}), &migraciones_config(), VERSION_CONFIG).datos).reglas_envio.is_empty());
             assert!(parsear_config(&json!({"enabled": true, "reglasEnvio": [{"usuario": malo, "destino": "todos"}]})).reglas_envio.is_empty());
         }
-        assert_eq!(parsear_config(&json!({"enabled": true, "enviarSiempre": "x".repeat(64)})).reglas_envio.len(), 1);
+        assert_eq!(parsear_config(&migrar(&json!({"enviarSiempre": "x".repeat(64)}), &migraciones_config(), VERSION_CONFIG).datos).reglas_envio.len(), 1);
+        assert!(parsear_config(&json!({"version": 2, "enviarSiempre": "u1"})).reglas_envio.is_empty());
         let malas = json!([null, "todos", {"usuario": "u1"}, {"usuario": "u1", "destino": "*"}, {"usuario": "u1", "destino": "team:x"}, {"usuario": "u1", "destino": 1}]);
         assert!(parsear_config(&json!({"reglasEnvio": malas})).reglas_envio.is_empty());
     }
@@ -853,15 +855,15 @@ mod tests {
     }
 
     #[test]
-    fn las_reglas_no_se_repiten_se_quitan_por_su_lugar_en_la_lista_propia_y_se_etiquetan() {
+    fn las_reglas_no_se_repiten_se_quitan_por_destino_en_la_lista_propia_y_se_etiquetan() {
         let a = ReglaEnvio::nueva("u2", Destino::Todos);
         let b = ReglaEnvio::nueva("u1", Destino::Equipo(T1.into()));
         let c = ReglaEnvio::nueva("u1", Destino::Directo(D1.into()));
         let reglas = [a.clone(), b.clone(), c.clone(), b.clone()].into_iter().fold(Vec::new(), |v, r| con_regla(&v, r));
         assert_eq!(reglas, [a.clone(), b.clone(), c.clone()]);
-        assert_eq!(sin_regla(&reglas, "u1", 1), Some(vec![a.clone(), b.clone()]));
-        assert_eq!(sin_regla(&reglas, "u1", 2), None);
-        assert_eq!(sin_regla(&reglas, "u3", 0), None);
+        assert_eq!(sin_regla(&reglas, "u1", &c.destino.clave()), Some(vec![a.clone(), b.clone()]));
+        assert_eq!(sin_regla(&reglas, "u1", "todos"), None);
+        assert_eq!(sin_regla(&reglas, "u3", &b.destino.clave()), None);
         let v = vista_de_reglas(&reglas, "u1", &convs());
         assert_eq!(v.iter().map(|r| r.label.as_str()).collect::<Vec<_>>(), ["Diseño", "@ana"]);
         assert_eq!(v[1].destino, format!("dm:{D1}"));

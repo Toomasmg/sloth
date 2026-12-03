@@ -609,12 +609,17 @@ impl McpMain {
         Ok(json!(self.i.vista()))
     }
 
-    pub fn quitar_regla(&self, indice: &Value) -> Res<Value> {
-        let Some(indice) = indice.as_u64().and_then(|n| usize::try_from(n).ok()) else { return Err("Regla inválida.".into()) };
+    pub fn quitar_regla(&self, destino: &Value) -> Res<Value> {
+        let Some(destino) = destino.as_str() else { return Err("Regla inválida.".into()) };
         let Some(usuario) = self.i.datos.usuario_id() else { return Err("Iniciá sesión en el chat.".into()) };
         {
             let mut c = bloquear(&self.i.cfg);
-            c.reglas_envio = sin_regla(&c.reglas_envio, &usuario, indice).ok_or("Esa regla ya no existe.")?;
+            let Some(quedan) = sin_regla(&c.reglas_envio, &usuario, destino) else {
+                drop(c);
+                self.i.emitir_config();
+                return Err("Esa regla ya no existe.".into());
+            };
+            c.reglas_envio = quedan;
         }
         self.i.guardar()?;
         self.i.emitir_config();

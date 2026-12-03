@@ -10,7 +10,7 @@
  *   mcpRevoke(accountId: string, convKey: string) → ChatMcpView
  *   mcpRevokeAll()                           → ChatMcpView
  *   mcpSendAlwaysOff()                       → ChatMcpView   (quita todas las reglas: vuelve a preguntar antes de cada envío)
- *   mcpRemoveRule(index: number)             → ChatMcpView   (quita la regla en ese lugar de `sendRules`)
+ *   mcpRemoveRule(destino: string)           → ChatMcpView   (quita la regla de `sendRules` con ese `destino`)
  *   mcpPending()                             → ChatMcpAsk[]
  *   mcpAnswer(id: string, choice: ChatMcpChoice) → void
  * Eventos: «mcpAsks» (ChatMcpAsk[]) cuando cambian los pedidos pendientes; «mcpConfig» (ChatMcpView)

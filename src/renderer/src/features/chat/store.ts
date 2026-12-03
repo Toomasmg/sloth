@@ -348,6 +348,8 @@ export function useChatAttach(ui: UiCtx): void {
 
 // ---------- hooks de lectura ----------
 
+export const getChatSnapshot = (): ChatSnapshot | null => snap
+
 export function useChatSnapshot(): ChatSnapshot | null {
   return useSyncExternalStore(subscribe, () => snap)
 }

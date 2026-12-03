@@ -411,6 +411,7 @@
   font-weight: 600;
   font-size: var(--fs-12);
 }
+.f-chat-msg-login,
 .f-chat-msg-head time {
   color: var(--text-3);
   font-size: var(--fs-11);

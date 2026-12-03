@@ -333,7 +333,7 @@ pub struct ChatMcpView {
     pub via_column: bool,
     /// El usuario actual tiene alguna regla de envío sin preguntar. Si cambió el usuario, queda en false.
     pub send_always: bool,
-    /// Sus reglas, en el orden que usa `mcpRemoveRule`.
+    /// Sus reglas. `mcpRemoveRule` las quita por `destino`.
     pub send_rules: Vec<ChatMcpSendRule>,
 }
 

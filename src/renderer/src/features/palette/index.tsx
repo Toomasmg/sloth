@@ -21,7 +21,7 @@ import { useUi, type Command, type FeatureUi, type UiCtx } from '../host'
 import { fuzzyFilter, splitHighlight, type FuzzyMatch } from './fuzzy'
 import { coreCommands, focusPaneTerminal, peopleCommands } from './core-commands'
 import { knownPeople } from './personas'
-import { cachedMembers, useChatSnapshot } from '../chat/store'
+import { cachedMembers, getChatSnapshot } from '../chat/store'
 import { abrirEnlace } from '../history/abrirEnlace'
 import { leer as leerEnlace, type Enlace } from '../history/enlace'
 import './palette.css'
@@ -271,7 +271,6 @@ function Highlight({ text, pos }: { text: string; pos?: number[] }): React.JSX.E
 export function PaletteBar(): React.JSX.Element {
   const ctx = useUi()
   const settings = useSettings()
-  const chat = useChatSnapshot()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('todo')
@@ -285,11 +284,14 @@ export function PaletteBar(): React.JSX.Element {
   const accountIndex = useMemo(() => new Map(ctx.accounts.map((a, i) => [a.id, i])), [ctx.accounts])
   const colorOf = (accountId: string): string => resolveAccountColor(accountId, accountIndex.get(accountId) ?? 0, settings)
 
+  // La gente se lee una sola vez al abrir: si la lista se reordenara con la paleta abierta, el Enter caería sobre otra persona.
+  const people = useMemo(() => (open ? peopleCommands(knownPeople(getChatSnapshot(), cachedMembers())) : []), [open])
+
   // Los elementos se arman al abrir y cuando cambia el estado de la app (no en cada tecla).
   const items = useMemo(
-    () => (open ? buildItems(ctx, colorOf, peopleCommands(knownPeople(chat, cachedMembers()))) : []),
+    () => (open ? buildItems(ctx, colorOf, people) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [open, ctx.accounts, ctx.workspaces, ctx.statuses, ctx.agents, ctx.permissions, ctx.openPanes, ctx.focused, ctx.maximized, settings, chat]
+    [open, ctx.accounts, ctx.workspaces, ctx.statuses, ctx.agents, ctx.permissions, ctx.openPanes, ctx.focused, ctx.maximized, settings, people]
   )
 
   // Foco desde fuera (Ctrl+K, openPalette) y atajos globales.

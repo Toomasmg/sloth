@@ -16,11 +16,10 @@ import {
   ZOOM_MIN
 } from './photo-crop'
 import { canManage, TeamModal } from './shared'
-import { TEAM_EMOJIS } from './estilo'
+import { fotoAlElegirEstilo, TEAM_EMOJIS, type PhotoMode } from './estilo'
 import { useTeamStyle } from '../store'
 import { Button } from '../../../ui'
 
-type PhotoMode = 'keep' | 'none' | 'remove' | 'new'
 const STEP = 4
 const codepoints = (s: string): number => [...s].length
 
@@ -50,6 +49,7 @@ export function TeamEditor({
   const [name, setName] = useState(team?.name ?? '')
   const [description, setDescription] = useState(team?.description ?? '')
   const [photoMode, setPhotoMode] = useState<PhotoMode>(hasTeamPhoto ? 'keep' : 'none')
+  const quitadaPorEstilo = useRef(false)
   const withStyle = useTeamStyle()
   const [color, setColor] = useState<string | null>(team?.color ?? null)
   const [emoji, setEmoji] = useState<string | null>(team?.emoji ?? null)
@@ -93,6 +93,7 @@ export function TeamEditor({
       setZoom(ZOOM_MIN)
       setOx(0)
       setOy(0)
+      quitadaPorEstilo.current = false
       setPhotoMode('new')
       setColor(null)
       setEmoji(null)
@@ -151,12 +152,14 @@ export function TeamEditor({
   const removePhoto = (): void => {
     setErr(null)
     setBitmap(null)
+    quitadaPorEstilo.current = false
     setPhotoMode('remove')
   }
 
   const undoPhoto = (): void => {
     setErr(null)
     setBitmap(null)
+    quitadaPorEstilo.current = false
     setPhotoMode(hasTeamPhoto ? 'keep' : 'none')
     if (hasTeamPhoto) {
       setColor(null)
@@ -164,11 +167,13 @@ export function TeamEditor({
     }
   }
 
-  const pickStyle = (set: (v: string | null) => void, value: string | null): void => {
+  const pickStyle = (set: (v: string | null) => void, value: string | null, other: string | null): void => {
     set(value)
-    if (value === null || (photoMode !== 'keep' && photoMode !== 'new')) return
+    const next = fotoAlElegirEstilo(photoMode, quitadaPorEstilo.current, value !== null || other !== null, hasTeamPhoto)
+    quitadaPorEstilo.current = next.quitadaPorEstilo
+    if (next.modo === photoMode) return
     setBitmap(null)
-    setPhotoMode(hasTeamPhoto ? 'remove' : 'none')
+    setPhotoMode(next.modo)
   }
 
   const save = async (): Promise<void> => {
@@ -324,7 +329,7 @@ export function TeamEditor({
           <section className="f-chat-team-photo-block" aria-labelledby={`${titleId}-style`}>
             <h3 id={`${titleId}-style`}>Color y emoji</h3>
             <div className="f-chat-team-picks" role="group" aria-label="Color del grupo">
-              <button type="button" className="f-chat-team-pick" aria-pressed={color === null} disabled={locked} onClick={() => pickStyle(setColor, null)}>
+              <button type="button" className="f-chat-team-pick" aria-pressed={color === null} disabled={locked} onClick={() => pickStyle(setColor, null, emoji)}>
                 Sin color
               </button>
               {ACCOUNT_PALETTE.map((c) => (
@@ -336,18 +341,18 @@ export function TeamEditor({
                   aria-label={c.name}
                   title={c.name}
                   disabled={locked}
-                  onClick={() => pickStyle(setColor, c.hex)}
+                  onClick={() => pickStyle(setColor, c.hex, emoji)}
                 >
                   <span className="f-chat-team-swatch" style={{ background: c.hex }} />
                 </button>
               ))}
             </div>
             <div className="f-chat-team-picks" role="group" aria-label="Emoji del grupo">
-              <button type="button" className="f-chat-team-pick" aria-pressed={emoji === null} disabled={locked} onClick={() => pickStyle(setEmoji, null)}>
+              <button type="button" className="f-chat-team-pick" aria-pressed={emoji === null} disabled={locked} onClick={() => pickStyle(setEmoji, null, color)}>
                 Sin emoji
               </button>
               {TEAM_EMOJIS.map((e) => (
-                <button key={e} type="button" className="f-chat-team-pick" aria-pressed={emoji === e} disabled={locked} onClick={() => pickStyle(setEmoji, e)}>
+                <button key={e} type="button" className="f-chat-team-pick" aria-pressed={emoji === e} disabled={locked} onClick={() => pickStyle(setEmoji, e, color)}>
                   {e}
                 </button>
               ))}

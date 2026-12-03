@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { ChatProfile, ChatSnapshot } from '../../../../shared/chat'
 import { fuzzyFilter } from './fuzzy'
-import { knownPeople } from './personas'
+import { entradaDePersona, knownPeople } from './personas'
 
 const p = (id: string, login: string, name?: string): ChatProfile => ({ id, login, name })
 const snap = (auth: ChatSnapshot['auth']): ChatSnapshot => ({ auth, threads: [{ id: 't1', other: p('2', 'ana', 'Ana Paz'), unread: 0 }] }) as unknown as ChatSnapshot
@@ -22,7 +22,7 @@ test('sin sesión de chat no hay personas', () => {
 })
 
 test('se encuentran por nombre o por login', () => {
-  const items = knownPeople(snap({ status: 'signedIn', me: p('1', 'yo') }), []).map((g) => ({ title: g.name ?? g.login, subtitle: `@${g.login}` }))
+  const items = knownPeople(snap({ status: 'signedIn', me: p('1', 'yo') }), []).map(entradaDePersona)
   assert.equal(fuzzyFilter(items, 'paz').length, 1)
   assert.equal(fuzzyFilter(items, 'ana').length, 1)
   assert.equal(fuzzyFilter(items, 'zzz').length, 0)

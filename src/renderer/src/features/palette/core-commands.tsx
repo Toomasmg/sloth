@@ -4,6 +4,7 @@ import { STATE_LABEL, cleanError, shortPath } from '../../format'
 import { toolLabel } from '../permissions/cajon-core'
 import { decidePermission } from '../permissions/api'
 import { openDmWith } from '../chat/store'
+import { entradaDePersona } from './personas'
 import type { Command, UiCtx } from '../host'
 import { AccountIcon, ArrowsInIcon, CheckIcon, CloseIcon, FolderIcon, HideIcon, MaximizeIcon, PlusIcon, RestoreIcon, TagIcon } from '../../icons/SlothIcons'
 
@@ -18,9 +19,7 @@ export function focusPaneTerminal(id: string, tries = 10): void {
 /** Una entrada por persona del chat. El nombre lo eligió otro: solo se muestra. */
 export function peopleCommands(people: readonly ChatProfile[]): Command[] {
   return people.map((p) => ({
-    id: `palette:person:${p.id}`,
-    title: p.name || p.login,
-    subtitle: `@${p.login}`,
+    ...entradaDePersona(p),
     group: 'Personas',
     icon: <AccountIcon size={16} />,
     keywords: 'persona chat escribirle mensaje directo',

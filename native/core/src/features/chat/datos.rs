@@ -2477,7 +2477,7 @@ mod tests {
         listas(&m, vec![equipo(EQ, ChatRole::Member)], vec![]);
         assert_eq!(vista_previa(&m), Value::Null);
         insertar_ajeno(&m, M1, "hola\nche");
-        assert_eq!(vista_previa(&m), json!({"author": "Ana", "text": "hola che", "at": 1_704_067_205_000i64}));
+        assert_eq!(vista_previa(&m), json!({"author": "ana", "text": "hola che", "at": 1_704_067_205_000i64}));
         assert_eq!(m.datos.parte()["teams"][0]["lastMessageAt"], 1_704_067_205_000i64);
         m.datos.interno().procesar(1, evento("UPDATE", fila_msg(M2, OTRO, "uno viejo", "2024-01-01T00:00:01+00:00")));
         assert_eq!(vista_previa(&m)["text"], "hola che");
