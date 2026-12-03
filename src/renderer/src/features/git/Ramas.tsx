@@ -6,6 +6,9 @@ import { errText, plural, type BranchesRes, type GitShared, type StashRes, type 
 import { Button, Select } from '../../ui'
 import { filtrarRamas, RAMAS_DE_A, soloConPr, soloMergeadas, UMBRAL_BUSCADOR } from './ramas-filtro'
 import { openRamas } from '../worktrees/store'
+import { reposDelEspacio } from '../worktrees/resumen-ramas'
+import { RamasPagina } from './RamasPagina'
+import { traerRama } from './useGit'
 import type { PrsSnapshot } from '../../../../shared/prs'
 
 interface Props {
@@ -15,17 +18,28 @@ interface Props {
   stash: StashRes | null
   branches: BranchesRes | null
   onGoCambios: () => void
+  /** El cajón es una columna; la página «Ramas» reparte las mismas operaciones en dos. */
+  disposicion?: 'cajon' | 'pagina'
+  /** La página comparte el «ocupado» con el botón de traer de su cabecera. */
+  ocupacion?: [string, (v: string) => void]
+  onLimpiar?: () => void
+  onCrearPr?: () => void
+  mergeListas?: boolean
+  rev?: number
 }
 
 /** Pestaña Ramas: subir/traer, cambiar (con stash si hay cambios), locales, remotas y rama nueva. */
-export function Ramas({ g, st, sync, stash, branches, onGoCambios }: Props): React.JSX.Element {
+export function Ramas({ g, st, sync, stash, branches, onGoCambios, disposicion = 'cajon', ocupacion, onLimpiar, onCrearPr, mergeListas = false, rev = 0 }: Props): React.JSX.Element {
   const ui = useUi()
   const cur = st.branch ?? 'HEAD separado'
   const curName = st.branch ?? null
   const nFiles = st.files.length
   const [ask, setAsk] = useState<{ name: string; remote: boolean } | null>(null)
   const [askErr, setAskErr] = useState('')
-  const [busy, setBusy] = useState('')
+  const propia = useState('')
+  const [busy, setBusy] = ocupacion ?? propia
+  const [creando, setCreando] = useState(false)
+  const avisoRef = useRef<HTMLDivElement>(null)
   const [newName, setNewName] = useState('')
   const [base, setBase] = useState(curName ?? '')
   const [brErr, setBrErr] = useState('')
@@ -35,6 +49,11 @@ export function Ramas({ g, st, sync, stash, branches, onGoCambios }: Props): Rea
   const [prs, setPrs] = useState<PrsSnapshot | null>(null)
   const uiRef = useRef(ui)
   uiRef.current = ui
+
+  // En la página la lista es larga: el aviso de «tenés cambios» puede quedar fuera de la vista.
+  useEffect(() => {
+    if (ask) avisoRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [ask])
 
   useEffect(() => {
     const { invoke, on } = uiRef.current
@@ -47,23 +66,28 @@ export function Ramas({ g, st, sync, stash, branches, onGoCambios }: Props): Rea
   const behind = sync?.behind ?? 0
   const upstream = sync?.upstream ?? null
   const locals = branches?.local ?? []
-  const todasLasOtras = locals.filter((b) => !b.current)
-  const todasLasRemotas = branches?.remote ?? []
+  const enPagina = disposicion === 'pagina'
+  const ws = ui.workspaces.find((w) => w.id === g.wsId)
+  const repos = reposDelEspacio(prs, ws)
+  const entraEnLocales = (b: { current: boolean }): boolean => enPagina || !b.current
+  const entraEnRemotas = (b: { hasLocal: boolean }): boolean => !enPagina || !b.hasLocal
+  const todasLasOtras = locals.filter(entraEnLocales)
+  const todasLasRemotas = (branches?.remote ?? []).filter(entraEnRemotas)
   const conBuscador = todasLasOtras.length + todasLasRemotas.length > UMBRAL_BUSCADOR
-  const conPr = Boolean(prs && !prs.problem)
+  const conPr = repos !== null
   const soloPr = ver === 'pr' && conPr
   const hayMergeadas = todasLasOtras.some((b) => b.merged) || todasLasRemotas.some((b) => b.merged)
   const mergeadas = ver === 'mergeadas' && hayMergeadas
   const others = useMemo(() => {
-    const l = filtrarRamas((branches?.local ?? []).filter((b) => !b.current), q)
+    const l = filtrarRamas((branches?.local ?? []).filter(entraEnLocales), q)
     if (mergeadas) return soloMergeadas(l)
-    return soloPr && prs ? soloConPr(l, prs.repos) : l
-  }, [branches, q, soloPr, mergeadas, prs])
+    return soloPr && repos ? soloConPr(l, repos) : l
+  }, [branches, q, soloPr, mergeadas, prs, ws, enPagina])
   const remotasFiltradas = useMemo(() => {
-    const l = filtrarRamas(branches?.remote ?? [], q)
+    const l = filtrarRamas((branches?.remote ?? []).filter(entraEnRemotas), q)
     if (mergeadas) return soloMergeadas(l)
-    return soloPr && prs ? soloConPr(l, prs.repos) : l
-  }, [branches, q, soloPr, mergeadas, prs])
+    return soloPr && repos ? soloConPr(l, repos) : l
+  }, [branches, q, soloPr, mergeadas, prs, ws, enPagina])
   const remotes = remotasFiltradas.slice(0, cuantas)
   const faltan = remotasFiltradas.length - remotes.length
   const buscar = (v: string): void => {
@@ -132,12 +156,7 @@ export function Ramas({ g, st, sync, stash, branches, onGoCambios }: Props): Rea
       await g.reload()
     })
 
-  const pull = (): void =>
-    void act('pull', async () => {
-      const out = await ui.invoke<string>('feat:git:pull', g.wsId)
-      g.say(/already up to date|Ya está/i.test(out ?? '') ? `Ya estás al día con origin/${curName}` : `Traído de origin/${curName}`)
-      await g.reload()
-    })
+  const pull = (): void => void act('pull', () => traerRama(ui.invoke, g, curName))
 
   const push = (): void =>
     void act('push', async () => {
@@ -159,6 +178,7 @@ export function Ramas({ g, st, sync, stash, branches, onGoCambios }: Props): Rea
     try {
       await ui.invoke('feat:git:createBranch', g.wsId, name, base)
       setNewName('')
+      setCreando(false)
       g.say(`Rama nueva «${name}» desde ${base} · ahora estás en ella`)
       await g.reload()
     } catch (err) {
@@ -169,9 +189,12 @@ export function Ramas({ g, st, sync, stash, branches, onGoCambios }: Props): Rea
   }
 
   const bsy = busy !== ''
+  const limpiar = onLimpiar ?? (() => openRamas('limpiar', ws?.repoPath ?? null, g.wsId))
+  const tituloLimpiar = 'Borra las ramas ya mergeadas o borradas en origin que no tienen espacio ni cambios'
+  const tituloMergeadas = 'Sus cambios ya están en la rama base, también si entraron con squash o rebase. Ante la duda, una rama no aparece. «Limpiar mergeadas» arma su propia lista.'
 
-  return (
-    <div className="g-branches">
+  const avisos = (
+    <>
       {g.prs.map((p) => (
         <div key={p.url} role="status" className="g-banner ok">
           <CheckGlyph />
@@ -188,7 +211,7 @@ export function Ramas({ g, st, sync, stash, branches, onGoCambios }: Props): Rea
       ))}
 
       {ask && (
-        <div role="status" className="g-banner warn">
+        <div ref={avisoRef} role="status" className="g-banner warn">
           <div className="g-banner-body">
             <div className="g-banner-t">
               Tenés {plural(nFiles, 'archivo sin confirmar', 'archivos sin confirmar')}.
@@ -229,6 +252,91 @@ export function Ramas({ g, st, sync, stash, branches, onGoCambios }: Props): Rea
           </Button>
         </div>
       )}
+    </>
+  )
+
+  const buscador = conBuscador && (
+    <div className="g-hist-top">
+      <label className="g-search">
+        <SearchIcon size={14} aria-hidden="true" />
+        <input type="search" value={q} onChange={(e) => buscar(e.target.value)} placeholder="Buscar una rama" aria-label="Buscar ramas por nombre o commit" />
+      </label>
+      {q.trim() && <span className="g-info">{plural(others.length + remotasFiltradas.length, 'rama', 'ramas')}</span>}
+    </div>
+  )
+
+  const formNueva = (
+    <form className="g-newbranch" onSubmit={(e) => void createBranch(e)}>
+      <div className="g-newbranch-t">Nueva rama desde…</div>
+      <div className="g-newbranch-row">
+        <label className="g-field">
+          <span>Nombre</span>
+          <input className="mono" autoFocus={enPagina} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Ej.: fix/tabla-vacia" autoComplete="off" spellCheck={false} />
+        </label>
+        <label className="g-field">
+          <span>Desde</span>
+          <Select value={base} onChange={(e) => setBase(e.target.value)}>
+            {locals.map((b) => (
+              <option key={b.name} value={b.name}>
+                {b.name}
+              </option>
+            ))}
+          </Select>
+        </label>
+      </div>
+      {brErr && (
+        <div role="alert" className="form-error">
+          {brErr}
+        </div>
+      )}
+      <div className="g-newbranch-actions">
+        <Button type="submit" look="git" variant="primary" disabled={bsy || locals.length === 0}>
+          {busy === 'new' ? <SpinGlyph /> : null}
+          Crear y cambiar
+        </Button>
+      </div>
+    </form>
+  )
+
+  if (enPagina) {
+    return (
+      <RamasPagina
+        g={g}
+        st={st}
+        sync={sync}
+        branches={branches}
+        mergeListas={mergeListas}
+        rev={rev}
+        repos={repos}
+        ver={soloPr ? 'pr' : mergeadas ? 'mergeadas' : 'todas'}
+        onVer={setVer}
+        filtradas={others}
+        remotas={remotes}
+        hayRemotas={todasLasRemotas.length > 0}
+        hayMergeadas={hayMergeadas}
+        faltan={faltan}
+        onMas={() => setCuantas((n) => n + RAMAS_DE_A)}
+        q={q}
+        busy={busy}
+        avisos={avisos}
+        buscador={buscador}
+        formNueva={creando ? formNueva : null}
+        onNueva={() => setCreando((v) => !v)}
+        onLimpiar={limpiar}
+        tituloLimpiar={tituloLimpiar}
+        tituloMergeadas={tituloMergeadas}
+        onCambiar={goBranch}
+        onTraer={pull}
+        onSubir={push}
+        onCrearPr={onCrearPr}
+        onVerCambios={onGoCambios}
+      />
+    )
+  }
+
+  return (
+    <div className="g-branches">
+      {avisos}
 
       <section aria-labelledby="g-rm-cur" className="g-section">
         <h2 id="g-rm-cur" className="g-section-t">
@@ -272,26 +380,18 @@ export function Ramas({ g, st, sync, stash, branches, onGoCambios }: Props): Rea
               </button>
             )}
             {hayMergeadas && (
-              <button type="button" aria-pressed={mergeadas} onClick={() => setVer('mergeadas')} title="Sus cambios ya están en la rama base, también si entraron con squash o rebase. Ante la duda, una rama no aparece. «Limpiar mergeadas» arma su propia lista.">
+              <button type="button" aria-pressed={mergeadas} onClick={() => setVer('mergeadas')} title={tituloMergeadas}>
                 Mergeadas
               </button>
             )}
           </div>
         )}
-        <Button look="git" onClick={() => openRamas('limpiar', ui.workspaces.find((w) => w.id === g.wsId)?.repoPath ?? null, g.wsId)} title="Borra las ramas ya mergeadas o borradas en origin que no tienen espacio ni cambios">
+        <Button look="git" onClick={limpiar} title={tituloLimpiar}>
           Limpiar mergeadas
         </Button>
       </div>
 
-      {conBuscador && (
-        <div className="g-hist-top">
-          <label className="g-search">
-            <SearchIcon size={14} aria-hidden="true" />
-            <input type="search" value={q} onChange={(e) => buscar(e.target.value)} placeholder="Buscar una rama" aria-label="Buscar ramas por nombre o commit" />
-          </label>
-          {q.trim() && <span className="g-info">{plural(others.length + remotasFiltradas.length, 'rama', 'ramas')}</span>}
-        </div>
-      )}
+      {buscador}
 
       {others.length > 0 && (
         <section aria-labelledby="g-rm-loc" className="g-section">
@@ -353,36 +453,7 @@ export function Ramas({ g, st, sync, stash, branches, onGoCambios }: Props): Rea
         </div>
       </section>
 
-      <form className="g-newbranch" onSubmit={(e) => void createBranch(e)}>
-        <div className="g-newbranch-t">Nueva rama desde…</div>
-        <div className="g-newbranch-row">
-          <label className="g-field">
-            <span>Nombre</span>
-            <input className="mono" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Ej.: fix/tabla-vacia" autoComplete="off" spellCheck={false} />
-          </label>
-          <label className="g-field">
-            <span>Desde</span>
-            <Select value={base} onChange={(e) => setBase(e.target.value)}>
-              {locals.map((b) => (
-                <option key={b.name} value={b.name}>
-                  {b.name}
-                </option>
-              ))}
-            </Select>
-          </label>
-        </div>
-        {brErr && (
-          <div role="alert" className="form-error">
-            {brErr}
-          </div>
-        )}
-        <div className="g-newbranch-actions">
-          <Button type="submit" look="git" variant="primary" disabled={bsy || locals.length === 0}>
-            {busy === 'new' ? <SpinGlyph /> : null}
-            Crear y cambiar
-          </Button>
-        </div>
-      </form>
+      {formNueva}
     </div>
   )
 }

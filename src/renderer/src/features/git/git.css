@@ -1279,3 +1279,219 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* ---------- Pestaña Ramas de la página ---------- */
+.g-pg {
+  width: 100%;
+  max-width: var(--view-max-wide);
+  margin: 0 auto;
+  box-sizing: border-box;
+  padding: var(--s-4) var(--view-pad-x) 40px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+.g-pg-card {
+  border-radius: var(--r-lg);
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--divider);
+}
+.g-pg-actual {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3) var(--s-4);
+  padding: var(--s-4) var(--s-4);
+}
+.g-pg-actual-body {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.g-pg-actual-nombre {
+  margin: var(--s-1) 0;
+  font-size: var(--fs-18);
+  overflow-wrap: anywhere;
+}
+.g-pg-fuerte {
+  color: var(--text);
+}
+.g-pg-rot {
+  margin: 0;
+  font-size: var(--fs-11);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.g-pg-rama {
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.g-pg-ico {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-md);
+  display: grid;
+  place-items: center;
+}
+.g-pg-tag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-height: 22px;
+  padding: 0 var(--s-2);
+  border-radius: var(--r-md);
+  background: var(--btn-2);
+  color: var(--text-2);
+  font-size: var(--fs-12);
+  white-space: nowrap;
+}
+.g-pg .ok {
+  background: var(--done-soft);
+  color: var(--ok-fg);
+}
+.g-pg .info {
+  background: var(--info-soft);
+  color: var(--info);
+}
+.g-pg .warn {
+  background: var(--waiting-soft);
+  color: var(--warn-fg);
+}
+.g-pg .err {
+  background: var(--danger-soft);
+  color: var(--danger-fg);
+}
+.g-pg .g-pg-n.err {
+  background: transparent;
+}
+.g-pg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.g-pg-cifras {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s-3);
+}
+.g-pg-cifra {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+}
+.g-pg-n {
+  display: block;
+  font-size: var(--fs-18);
+  font-weight: 700;
+}
+.g-pg-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(440px, 40%));
+  align-items: start;
+  gap: var(--s-4);
+}
+.g-pg-col,
+.g-pg-lado,
+.g-pg-sec {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.g-pg-col {
+  gap: var(--s-4);
+}
+.g-pg-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+.g-pg-lista,
+.g-pg-archivos,
+.g-pg-commits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.g-pg-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  min-height: 52px;
+  box-sizing: border-box;
+  padding: var(--s-2) var(--s-4);
+}
+.g-pg-fila + .g-pg-fila {
+  border-top: 1px solid var(--divider);
+}
+.g-pg-fila .g-trow-body {
+  flex: 1 1 180px;
+}
+.g-pg-dif {
+  font-size: var(--fs-12);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.g-pg-vacio {
+  margin: 0;
+  padding: var(--s-6) var(--s-4);
+  text-align: center;
+  color: var(--text-2);
+}
+.g-pg-caja {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-2);
+  padding: var(--s-4);
+}
+.g-pg-caja .g-pg-barra,
+.g-pg-archivos,
+.g-pg-commits {
+  align-self: stretch;
+}
+.g-pg-caja p {
+  margin: 0;
+}
+.g-pg-archivos li {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 26px;
+}
+.g-pg-commits li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px var(--s-3);
+  padding: var(--s-2) 0;
+}
+.g-pg-commits li + li {
+  border-top: 1px solid var(--divider);
+}
+.g-pg-commit-t {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.g-pg-commits .g-card-s {
+  grid-column: 2;
+}
+@container ui-view (max-width: 1000px) {
+  .g-pg-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container ui-view (max-width: 760px) {
+  .g-pg-cifras {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

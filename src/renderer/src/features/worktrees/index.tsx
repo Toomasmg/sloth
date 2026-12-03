@@ -4,14 +4,14 @@ import { WorktreeIcon } from '../../icons/SlothIcons'
 import { openRamas, useRamas } from './store'
 import './worktrees.css'
 
-// La página (escaneo de repos y tabla) se carga recién al abrirla: esta función siempre está montada.
-const RamasPage = lazy(() => import('./RamasPage').then((m) => ({ default: m.RamasPage })))
+// La página se carga recién al abrirla: esta función siempre está montada.
+const GitPage = lazy(() => import('./GitPage').then((m) => ({ default: m.GitPage })))
 
 function RamasGlobal(): React.JSX.Element | null {
   const { open } = useRamas()
   return open ? (
     <Suspense fallback={null}>
-      <RamasPage />
+      <GitPage />
     </Suspense>
   ) : null
 }
