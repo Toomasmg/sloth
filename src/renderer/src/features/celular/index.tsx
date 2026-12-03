@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { PhoneIcon } from '../../icons/SlothIcons'
 import { toast } from '../../ui'
+import { closeChat, useDrawer } from '../chat/store'
 import { useUi, type FeatureUi } from '../host'
 import { onOpenCelular, openCelular } from './bus'
 import { useVistaCelular } from './vista'
@@ -11,7 +12,19 @@ const CelularPanel = lazy(() => import('./CelularPanel').then((m) => ({ default:
 function Global(): React.JSX.Element | null {
   const ui = useUi()
   const [open, setOpen] = useState(false)
-  useEffect(() => onOpenCelular(() => setOpen(true)), [])
+  // El celu y el chat son paneles del mismo lado: abrir uno cierra el otro.
+  const chatAbierto = useDrawer().open
+  useEffect(
+    () =>
+      onOpenCelular(() => {
+        closeChat()
+        setOpen(true)
+      }),
+    []
+  )
+  useEffect(() => {
+    if (chatAbierto) setOpen(false)
+  }, [chatAbierto])
   useEffect(
     () =>
       ui.on('feat:celular:ip-cambio', () => {

@@ -1,6 +1,7 @@
 //! Lo puro de «celular»: elegir la IP, validar lo que llega por IPC y por el archivo, leer los límites, armar el JSON de
 //! `/api/estado` y los avisos de ntfy. Equivale a `celular-core.ts`. La clasificación de permisos entra por
 //! `ClasificadorPermisos`: la de verdad es `features::permissions` (`DePermisos`) y los tests usan una mínima.
+use super::tipos::PUERTO_POR_DEFECTO;
 use super::sello::derivar_claves;
 use super::tipos::{CuentaCelular, EstadoCelular, EstadoSesion, PedidoCelular, SesionCelular, UsoDelDia, VentanaLimite};
 use super::{cortar_utf16, largo_utf16};
@@ -591,6 +592,28 @@ pub fn debe_avisar(ultimos: &mut HashMap<String, i64>, clave: &str, ahora: i64, 
 }
 
 pub const VENTANA_AVISOS_MS: i64 = 10_000;
+
+/// Puertos para abrir el Wi-Fi. El de fábrica (y sus vecinos) se corre solo si está ocupado, p. ej. por otro Sloth;
+/// uno elegido a mano fuera de ese rango no se cambia por atrás.
+pub fn puertos_a_probar(puerto: u16) -> Vec<u16> {
+    let propios = PUERTO_POR_DEFECTO..PUERTO_POR_DEFECTO + 10;
+    if !propios.contains(&puerto) {
+        return vec![puerto];
+    }
+    std::iter::once(puerto).chain(propios.filter(|p| *p != puerto)).collect()
+}
+
+#[cfg(test)]
+mod pruebas_puertos {
+    use super::*;
+
+    #[test]
+    fn el_puerto_de_fabrica_tiene_reemplazos_y_el_elegido_a_mano_no() {
+        let p = puertos_a_probar(PUERTO_POR_DEFECTO + 2);
+        assert_eq!((p.len(), p[0], p[1]), (10, PUERTO_POR_DEFECTO + 2, PUERTO_POR_DEFECTO));
+        assert_eq!(puertos_a_probar(50000), vec![50000]);
+    }
+}
 
 #[cfg(test)]
 mod tests {

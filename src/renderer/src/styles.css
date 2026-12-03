@@ -749,7 +749,7 @@ textarea:disabled {
 /* Con foco el borde toma el color del estado: ámbar si te necesita, azul si trabaja, acento en el resto. */
 .pane.focused {
   --pane-luz: var(--accent);
-  --pane-edge: transparent;
+  --pane-edge: color-mix(in oklab, var(--pane-luz) 30%, transparent);
   overflow-clip-margin: 1px;
 }
 .pane.focused.pane-working {
@@ -759,35 +759,48 @@ textarea:disabled {
 .pane.focused.pane-perm {
   --pane-luz: var(--waiting);
 }
-@property --pane-giro {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
-/* Anillo por encima del borde de 1 px: engrosar el borde real redimensionaría la terminal con cada foco. */
-.pane.focused::after {
-  content: '';
+/* Encima del borde de 1 px: engrosar el borde real redimensionaría la terminal con cada foco. */
+.pane-viborita {
   position: absolute;
   inset: -1px;
   z-index: var(--z-pane);
-  padding: 2px;
-  border-radius: var(--r-12);
-  background: conic-gradient(
-    from var(--pane-giro),
-    color-mix(in oklab, var(--pane-luz) 45%, transparent) 0 55%,
-    var(--pane-luz) 82%,
-    color-mix(in oklab, var(--pane-luz) 45%, transparent)
-  );
-  mask:
-    linear-gradient(var(--text) 0 0) content-box,
-    linear-gradient(var(--text) 0 0);
-  mask-composite: exclude;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
   pointer-events: none;
-  animation: pane-giro 4s linear infinite;
 }
-@keyframes pane-giro {
+.pane-viborita rect {
+  x: 1.5px;
+  y: 1.5px;
+  width: calc(100% - 3px);
+  height: calc(100% - 3px);
+  rx: 11px; /* lint-css-ok: sigue el radio del panel, medido al centro del trazo */
+  fill: none;
+  stroke-width: 3px;
+  stroke-linecap: round;
+  stroke-dasharray: calc(var(--largo) * 1px) calc((100 - var(--largo)) * 1px);
+  animation: pane-viborita 6s linear infinite;
+}
+@keyframes pane-viborita {
+  from {
+    stroke-dashoffset: calc(var(--largo) * 1px);
+  }
   to {
-    --pane-giro: 360deg;
+    stroke-dashoffset: calc((var(--largo) - 100) * 1px);
+  }
+}
+/* Sin movimiento queda el borde entero en color, no un pedazo quieto. */
+html[data-reduce-motion='true'] .pane.focused {
+  --pane-edge: var(--pane-luz);
+}
+html[data-reduce-motion='true'] .pane-viborita {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pane.focused {
+    --pane-edge: var(--pane-luz);
+  }
+  .pane-viborita {
+    display: none;
   }
 }
 .pane-head {
@@ -1174,7 +1187,7 @@ textarea:disabled {
 /* Sin animaciones infinitas con la ventana oculta. */
 .doc-hidden .spin,
 .doc-hidden .ring,
-.doc-hidden .pane.focused::after {
+.doc-hidden .pane-viborita rect {
   animation-play-state: paused;
 }
 

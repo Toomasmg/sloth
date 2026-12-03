@@ -93,6 +93,7 @@ import { IconButton, Tag, ToastHost, Tooltip, toast } from './ui'
 import './layout/layout.css'
 import './layout/shell.css'
 import { WorkspaceIconPicker } from './WorkspaceIconPicker'
+import { Viborita } from './Viborita'
 import { useFolderDrop } from './useFolderDrop'
 import './workspace.css'
 import { cleanError } from './format'
@@ -1225,6 +1226,7 @@ export function App(): React.JSX.Element {
                     aria-describedby={canDragPanes ? 'pane-move-hint' : undefined}
                     aria-label={login ? `Terminal de la cuenta ${acc?.label}` : `${ws?.name} con ${acc?.label}`}
                   >
+                    {focused === paneId && !hidden && <Viborita />}
                     <header
                       className={`pane-head ${canDragPanes ? 'draggable' : ''} ${compacto ? 'is-compact' : ''}`}
                       onPointerDown={canDragPanes ? (e) => paneDrag.onPointerDown(e, paneId) : undefined}
