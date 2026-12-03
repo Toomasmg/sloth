@@ -23,7 +23,12 @@ export function dayLabel(ms: number, now = Date.now()): string {
   const i = dayIndex(ms, now)
   if (i === 0) return 'Hoy'
   if (i === 1) return 'Ayer'
-  const s = new Date(ms).toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })
+  const s = new Date(ms).toLocaleDateString('es-AR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: new Date(ms).getFullYear() === new Date(now).getFullYear() ? undefined : 'numeric'
+  })
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 

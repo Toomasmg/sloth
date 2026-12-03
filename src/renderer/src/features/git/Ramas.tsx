@@ -263,7 +263,7 @@ export function Ramas({ g, st, sync, stash, branches, onGoCambios }: Props): Rea
       <div className="g-hist-top">
         {(conPr || hayMergeadas) && (
           <div className="g-seg" role="group" aria-label="Qué ramas ver">
-            <button type="button" aria-pressed={ver === 'todas'} onClick={() => setVer('todas')}>
+            <button type="button" aria-pressed={!soloPr && !mergeadas} onClick={() => setVer('todas')}>
               Todas
             </button>
             {conPr && (
@@ -272,7 +272,7 @@ export function Ramas({ g, st, sync, stash, branches, onGoCambios }: Props): Rea
               </button>
             )}
             {hayMergeadas && (
-              <button type="button" aria-pressed={ver === 'mergeadas'} onClick={() => setVer('mergeadas')}>
+              <button type="button" aria-pressed={mergeadas} onClick={() => setVer('mergeadas')} title="Sus commits ya están en la rama base. Las mergeadas con squash no aparecen acá.">
                 Mergeadas
               </button>
             )}

@@ -291,7 +291,7 @@ impl<E: Ejecutor, C: ContextoGit> GitFeature<E, C> {
         }
         let mut local = local_branches(&self.git, &cwd)?;
         let mut remote = remote_branches(&self.git, &cwd, &local)?;
-        marcar_mergeadas(&self.git, &cwd, &mut local, &mut remote)?;
+        marcar_mergeadas(&self.git, &cwd, &mut local, &mut remote);
         Ok(json!({ "local": local, "remote": remote }))
     }
 

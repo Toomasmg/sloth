@@ -90,6 +90,7 @@ export function HistoryPage({ onClose, initialSpace }: { onClose: () => void; in
 
   // «Todo» trae más del disco que los otros rangos: se vuelve a pedir al entrar y al salir.
   useEffect(() => {
+    setRows(null)
     void load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [todo])
@@ -158,7 +159,7 @@ export function HistoryPage({ onClose, initialSpace }: { onClose: () => void; in
   const spaces = useMemo(() => spaceOptions(all, { acc, range, showHidden }, hidden), [all, acc, range, showHidden, hidden])
 
   const filtersOn = q.trim() !== '' || space !== 'todos' || acc !== 'todas' || range !== defaultRange()
-  const topeLabel = truncado ? ' · hay más viejas que no se listan' : ''
+  const topeLabel = truncado ? ' · solo las más recientes' : ''
   const countLabel = !rows
     ? ''
     : filtersOn

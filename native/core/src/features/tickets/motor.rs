@@ -375,6 +375,12 @@ fn error_de_herramienta(n: &str, listas: &[&str]) -> String {
 
 const MINUTOS_DE_UNA_SEMANA: f64 = 7.0 * 24.0 * 60.0;
 
+/// El día que escribió el conector, sin pasarlo a UTC (una hora con huso lo correría) ni completar fechas parciales.
+fn dia_de_vencimiento(v: &Value) -> Option<String> {
+    let dia = v.as_str()?.get(..10)?;
+    fecha_valida(&Value::String(dia.to_string())).filter(|f| f.starts_with(dia)).map(|_| dia.to_string())
+}
+
 /// Con `alcance` y un conector que sabe listar por responsable (`pistas.listaPor`), lee los tickets propios y los de las
 /// personas pedidas, desde una fecha. Sin eso, lee los de TODO el equipo para que la app pueda separar «Míos», «Del
 /// equipo» y «Sin asignar». `assignee_id` fija quién sos si ya se configuró.
@@ -399,7 +405,7 @@ pub fn build_prompt(def: &ConectorMcp, assignee_id: &str, alcance: Option<&Alcan
         ticket.insert("descripcion".into(), json!("…"));
     }
     ticket.insert("vence".into(), json!("<fecha límite AAAA-MM-DD, solo si la da>"));
-    ticket.insert("minutos_semana".into(), json!("<minutos cargados en los últimos 7 días, solo si los da>"));
+    ticket.insert("minutos_semana".into(), json!("<minutos que cargaste vos en los últimos 7 días, solo si los da>"));
     let mut ejemplo = Map::new();
     ejemplo.insert("yo".into(), json!({ "id": "<tu id>", "nombre": "<tu nombre>" }));
     if let (Some(_), Some(primero)) = (&p.estados, primero) {
@@ -936,7 +942,7 @@ pub fn normalize_tickets(def: &ConectorDef, raw: &Value, opts: Option<OpcionesTi
             t.criterios = Some(criterios);
         }
         t.fecha = fecha_valida(o.get("fecha").unwrap_or(&Value::Null));
-        t.vence = fecha_valida(nz(o, &["vence", "due_date"])).and_then(|f| f.get(..10).map(str::to_string));
+        t.vence = dia_de_vencimiento(nz(o, &["vence", "due_date"]));
         t.minutos_semana = nz(o, &["minutos_semana", "minutosSemana"]).as_f64().filter(|m| (0.0..=MINUTOS_DE_UNA_SEMANA).contains(m)).map(|m| m.round() as u32);
         match out.iter_mut().find(|x| x.id == id) {
             Some(previo) => *previo = t,
