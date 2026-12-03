@@ -20,7 +20,8 @@ export const CHANGELOG: ChangelogEntry[] = [
       'Historial rediseñado, con rango «Todo» y enlaces a una conversación. Ramas muestra la vista de git del espacio y reconoce las que entraron con squash.',
       'Chat del equipo: color y emoji del grupo, última línea de cada conversación, las personas en la paleta (Ctrl+K) y Miembros, Invitar y Editar a la vista.',
       'Celular con panel nuevo. Si el puerto está ocupado se usa el siguiente, y los botones del celular y del chat abren y cierran su panel.',
-      'En Rendimiento podés poner un tope de RAM y de núcleos a tu medida. Y se puede instalar la actualización al cerrar Sloth.'
+      'En Rendimiento podés poner un tope de RAM y de núcleos a tu medida. Y se puede instalar la actualización al cerrar Sloth.',
+      'La página del celu estrena diseño: la cuenta se elige en una hoja que sube desde abajo, se actualiza al deslizar hacia abajo y, tocando el logo, tenés ajustes y «Cerrar sesión». La terminal se ve más prolija.'
     ]
   },
   {
