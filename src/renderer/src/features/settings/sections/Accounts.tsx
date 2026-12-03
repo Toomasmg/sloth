@@ -196,7 +196,7 @@ export function AccountsSection({ onClose, adding, setAdding }: { onClose(): voi
       )}
 
       <section id="g-cuentas" className="f-set-group f-set-cuentas" aria-labelledby="g-cuentas-h">
-        <h2 id="g-cuentas-h" className="f-set-group-h">
+        <h2 id="g-cuentas-h" className="sr-only">
           Tus cuentas · {ui.accounts.length}
         </h2>
         {ui.accounts.length === 0 && <p className="f-set-hint">Todavía no agregaste cuentas.</p>}

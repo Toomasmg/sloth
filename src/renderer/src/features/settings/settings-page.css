@@ -1228,3 +1228,10 @@ button.f-set-toggle:disabled {
 .f-set-accent.on {
   border-color: var(--text);
 }
+
+.f-set-cuenta-cat .ui-tag {
+  font-family: inherit;
+}
+.f-set-cuenta-quitar .f-set-cuenta-borrar {
+  color: var(--danger);
+}

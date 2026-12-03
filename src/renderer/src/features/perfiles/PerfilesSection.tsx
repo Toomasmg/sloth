@@ -50,7 +50,7 @@ function Actividad({ perfilId }: { perfilId: string }): React.JSX.Element {
       {grupos.flatMap((g) =>
         g.items.map((e, i) => (
           <li key={`${e.t}-${i}`}>
-            {g.dia.toLowerCase()} {new Date(e.t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })} · {textoActividad(e)}
+            {g.dia.toLowerCase()} {new Date(e.t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} · {textoActividad(e)}
           </li>
         ))
       )}

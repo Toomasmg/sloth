@@ -197,7 +197,7 @@ export function CuentaTarjeta(p: CuentaTarjetaProps): React.JSX.Element {
               </Button>
             </>
           ) : (
-            <Button key="quitar" ref={quitarRef} variant="danger" size="sm" onClick={p.onPreguntar}>
+            <Button key="quitar" ref={quitarRef} variant="ghost" className="f-set-cuenta-borrar" size="sm" onClick={p.onPreguntar}>
               Quitar cuenta
             </Button>
           )}
