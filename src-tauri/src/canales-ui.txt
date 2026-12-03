@@ -221,6 +221,7 @@ feat:updater:install
 feat:updater:later
 feat:updater:queue
 feat:updater:status
+feat:updater:whenIdle
 feat:worktrees:clean
 feat:worktrees:create
 feat:worktrees:openFolder

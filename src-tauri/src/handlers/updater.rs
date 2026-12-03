@@ -8,8 +8,8 @@ use crate::entorno::Entorno;
 use crate::router::Router;
 use serde_json::Value;
 use sloth_core::features::updater::{
-    amigable, canal_de_ajustes, cuerpo_del_release, instalar_al_cerrar, latest_json_beta, pospuesta_el, proximo_chequeo_ms, tags_de, Canal, Encontrada, Estado, Fase, Pospuesta,
-    BUSCA_PRIMERO, EN_DESARROLLO_CHEQUEO, EN_DESARROLLO_DESCARGA, PRIMER_CHEQUEO_MS, REINTENTO_MS, SIN_CONEXION, SIN_DESCARGAR,
+    amigable, canal_de_ajustes, cuerpo_del_release, instalar_al_cerrar, instalar_sola, latest_json_beta, pospuesta_el, proximo_chequeo_ms, tags_de, Canal, Encontrada, Estado, Fase, Momento, Pospuesta,
+    BUSCA_PRIMERO, EN_DESARROLLO_CHEQUEO, EN_DESARROLLO_DESCARGA, MIRAR_LIBRE_MS, PRIMER_CHEQUEO_MS, REINTENTO_MS, SIN_CONEXION, SIN_DESCARGAR,
 };
 use sloth_core::features::updater_notas::agrupar_notas;
 use std::fs;
@@ -48,6 +48,8 @@ pub struct Actualizador {
     instalar_al_salir: AtomicBool,
     /// Lo que decidió `al_salir` (antes de tocar las terminales) para que `al_salir_final` lo ejecute.
     instalar_al_final: AtomicBool,
+    /// «Cuando no la esté usando», aunque la actualización automática esté apagada.
+    cuando_libre: AtomicBool,
     /// Cierra la app por el camino de siempre (el instalador corre al salir).
     salir: Arc<dyn Fn() + Send + Sync>,
 }
@@ -55,7 +57,7 @@ pub struct Actualizador {
 impl Actualizador {
     pub fn nuevo(entorno: Arc<Entorno>, fuente: Arc<dyn Fuente>, habilitado: bool, salir: Arc<dyn Fn() + Send + Sync>) -> Arc<Actualizador> {
         let estado = Estado::nuevo(&entorno.plataforma.version(), habilitado, Canal::Estable);
-        Arc::new(Actualizador { entorno, fuente, habilitado, estado: Mutex::new(estado), descarga: AtomicU64::new(0), instalar_al_salir: AtomicBool::new(false), instalar_al_final: AtomicBool::new(false), salir })
+        Arc::new(Actualizador { entorno, fuente, habilitado, estado: Mutex::new(estado), descarga: AtomicU64::new(0), instalar_al_salir: AtomicBool::new(false), instalar_al_final: AtomicBool::new(false), cuando_libre: AtomicBool::new(false), salir })
     }
 
     fn con_estado<T>(&self, f: impl FnOnce(&mut Estado) -> T) -> T {
@@ -222,6 +224,52 @@ impl Actualizador {
         Ok(self.emitir())
     }
 
+    fn automatica(&self) -> bool {
+        comun::ajuste(&self.entorno, "autoUpdate").and_then(|v| v.as_bool()).unwrap_or(true)
+    }
+
+    pub fn instalar_cuando_este_libre(self: &Arc<Self>) -> Result<Value, String> {
+        if !matches!(self.con_estado(|s| s.state), Fase::Ready | Fase::Downloading) {
+            self.bajar()?;
+        }
+        self.cuando_libre.store(true, Ordering::SeqCst);
+        Ok(self.estado())
+    }
+
+    /// Con la actualización automática, lo que se encontró se baja sin preguntar.
+    fn bajar_sola(self: &Arc<Self>) {
+        if self.automatica() && self.con_estado(|s| s.state == Fase::Available && s.later != Some(true)) {
+            if let Err(e) = self.bajar() {
+                sloth_core::logger_global::aviso(NOMBRE, &format!("no se pudo bajar la actualización: {e}"));
+            }
+        }
+    }
+
+    /// Avisa a la UI que ya se puede instalar sin molestar. La orden la da ella, que sabe si hay algo escrito sin guardar.
+    pub fn mirar_si_esta_libre(&self, medir: impl FnOnce() -> Momento) -> bool {
+        let (fase, version) = self.con_estado(|s| (s.state, s.version.clone()));
+        let (Fase::Ready, Some(version)) = (fase, version) else { return false };
+        let permitida = self.automatica() || self.cuando_libre.load(Ordering::SeqCst);
+        let hoy = pospuesta_el(self.pospuesta().as_ref(), &version, &comun::fecha_local(comun::ahora_ms()));
+        let si = permitida && instalar_sola(permitida, hoy, medir());
+        if si {
+            self.entorno.emitir(NOMBRE, "libre", &[]);
+        }
+        si
+    }
+
+    pub fn programar_instalacion(self: &Arc<Self>, medir: impl Fn() -> Momento + Send + 'static) {
+        if !self.habilitado {
+            return;
+        }
+        let a = Arc::downgrade(self);
+        std::thread::spawn(move || loop {
+            std::thread::sleep(Duration::from_millis(MIRAR_LIBRE_MS));
+            let Some(act) = a.upgrade() else { return };
+            act.mirar_si_esta_libre(&medir);
+        });
+    }
+
     pub fn instalar(&self) -> Result<Value, String> {
         let (fase, version) = self.con_estado(|s| (s.state, s.version.clone()));
         if fase != Fase::Ready {
@@ -233,8 +281,8 @@ impl Actualizador {
         Ok(Value::Bool(true))
     }
 
-    /// El chequeo automático: la ventana oculta (bandeja), minimizada o la batería lo posponen 5 minutos.
-    pub fn programar(self: &Arc<Self>, puede_buscar: impl Fn() -> bool + Send + 'static) {
+    /// El chequeo automático: la batería lo pospone 5 minutos; sin actualización automática, también la ventana a la que nadie mira.
+    pub fn programar(self: &Arc<Self>, puede_buscar: impl Fn(bool) -> bool + Send + 'static) {
         if !self.habilitado {
             return;
         }
@@ -243,8 +291,9 @@ impl Actualizador {
             std::thread::sleep(Duration::from_millis(PRIMER_CHEQUEO_MS));
             loop {
                 let Some(act) = a.upgrade() else { return };
-                let espera = if puede_buscar() {
+                let espera = if puede_buscar(act.automatica()) {
                     act.buscar(false);
+                    act.bajar_sola();
                     let liviano = comun::ajuste(&act.entorno, "lightMode").and_then(|v| v.as_bool()).unwrap_or(false);
                     proximo_chequeo_ms(liviano)
                 } else {
@@ -308,6 +357,8 @@ pub fn registrar(router: &mut Router, actualizador: &Arc<Actualizador>) {
     router.registrar("feat:updater:later", move |_| Ok(a.posponer()));
     let a = actualizador.clone();
     router.registrar("feat:updater:queue", move |_| a.encolar());
+    let a = actualizador.clone();
+    router.registrar("feat:updater:whenIdle", move |_| a.instalar_cuando_este_libre());
     let a = actualizador.clone();
     router.registrar("feat:updater:install", move |_| a.instalar());
 }
@@ -397,6 +448,16 @@ fn instalada(app: &AppHandle) -> bool {
     crate::recursos::raiz_de_la_app(app).1
 }
 
+/// Ante la duda (todavía sin núcleo o sin daemon que conteste) se da por ocupada.
+fn momento(app: &AppHandle) -> Momento {
+    let Some(n) = app.try_state::<Arc<crate::nucleo::Nucleo>>() else {
+        return Momento { inactivo_ms: 0, agentes_ocupados: true, cierra_terminales: true };
+    };
+    let trabajando = n.agentes_json().as_object().is_some_and(|m| m.values().any(|a| matches!(a["state"].as_str(), Some("working" | "waiting"))));
+    let cierra = !n.ajuste_bool("keepTerminalsAlive") && n.info_daemon().ok().and_then(|i| i["sessions"].as_u64()) != Some(0);
+    Momento { inactivo_ms: crate::sistema::inactivo_ms(), agentes_ocupados: trabajando || !n.permisos_pendientes().is_empty(), cierra_terminales: cierra }
+}
+
 /// Arma el actualizador sobre `tauri_plugin_updater` y programa la búsqueda; sus canales los registra `canales.rs`.
 pub fn armar_en_tauri(entorno: Arc<Entorno>, app: AppHandle) -> Arc<Actualizador> {
     let fuente = Arc::new(FuenteTauri::nueva(app.clone(), API_GITHUB));
@@ -404,10 +465,12 @@ pub fn armar_en_tauri(entorno: Arc<Entorno>, app: AppHandle) -> Arc<Actualizador
     // Sale como el menú «Salir» de la bandeja; el instalador corre en `al_salir_final`.
     let a = Actualizador::nuevo(entorno, fuente, instalada(&app), Arc::new(move || super::tray::salir_de_la_app(&app_salir)));
     let app_v = app.clone();
-    a.programar(move || {
-        let ventana_a_la_vista = app_v.get_webview_window("main").is_some_and(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false));
-        ventana_a_la_vista && crate::sistema::con_corriente() != Some(false)
+    a.programar(move |automatica| {
+        let ventana_a_la_vista = || app_v.get_webview_window("main").is_some_and(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false));
+        (automatica || ventana_a_la_vista()) && crate::sistema::con_corriente() != Some(false)
     });
+    let app_m = app.clone();
+    a.programar_instalacion(move || momento(&app_m));
     a
 }
 
@@ -700,6 +763,35 @@ mod tests {
         assert!(p.t.eventos().iter().any(|(c, a)| c == "feat:updater:status" && a[0]["percent"] == json!(50) && a[0]["transferred"] == json!(50)));
         assert!(p.a.estado().get("percent").is_none());
         assert_eq!(p.a.bajar().unwrap()["state"], json!("ready"));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn se_baja_sola_y_avisa_solo_cuando_se_puede_instalar_sin_molestar() {
+        let libre = Momento { inactivo_ms: sloth_core::features::updater::INACTIVO_MS, agentes_ocupados: false, cierra_terminales: false };
+        let ocupada = Momento { agentes_ocupados: true, ..libre };
+        let avisos = |p: &Prueba| p.t.eventos().iter().filter(|(c, _)| c == "feat:updater:libre").count();
+
+        let p = armar("upd-sola", true, json!({}));
+        encontrar(&p, "0.9.0", "");
+        p.a.buscar(false);
+        p.a.bajar_sola();
+        hasta(&p, "ready").await;
+        assert!(!p.a.mirar_si_esta_libre(|| ocupada));
+        assert!(p.a.mirar_si_esta_libre(|| libre));
+        assert_eq!(avisos(&p), 1);
+        p.a.posponer();
+        assert!(!p.a.mirar_si_esta_libre(|| libre));
+
+        let p = armar("upd-a-mano", true, json!({ "autoUpdate": false }));
+        encontrar(&p, "0.9.0", "");
+        p.a.buscar(false);
+        p.a.bajar_sola();
+        assert_eq!(p.a.estado()["state"], json!("available"));
+        p.a.bajar().unwrap();
+        hasta(&p, "ready").await;
+        assert!(!p.a.mirar_si_esta_libre(|| libre));
+        p.a.instalar_cuando_este_libre().unwrap();
+        assert!(p.a.mirar_si_esta_libre(|| libre));
     }
 
     #[tokio::test(flavor = "multi_thread")]

@@ -10,6 +10,10 @@ pub const PRIMER_CHEQUEO_MS: u64 = 20_000;
 /// Con la ventana oculta o con batería, el chequeo automático se reintenta en 5 minutos.
 pub const REINTENTO_MS: u64 = 5 * 60 * 1000;
 
+/// Sin teclado ni mouse este rato, se considera que nadie está usando la PC.
+pub const INACTIVO_MS: u64 = 15 * 60 * 1000;
+/// Cada cuánto se mira si ya se puede instalar sola.
+pub const MIRAR_LIBRE_MS: u64 = 60_000;
 pub const SIN_DESCARGAR: &str = "Todavía no hay una actualización descargada.";
 pub const BUSCA_PRIMERO: &str = "Primero buscá una actualización.";
 pub const EN_DESARROLLO_CHEQUEO: &str = "En desarrollo no se buscan actualizaciones: solo en la app instalada.";
@@ -287,6 +291,22 @@ impl Estado {
     }
 }
 
+/// Cómo está la PC cuando hay una versión descargada esperando.
+#[derive(Debug, Clone, Copy)]
+pub struct Momento {
+    pub inactivo_ms: u64,
+    /// Algún agente trabajando o esperando una respuesta.
+    pub agentes_ocupados: bool,
+    /// «Dejar las terminales vivas» apagado y con terminales abiertas: reiniciar las cerraría.
+    pub cierra_terminales: bool,
+}
+
+/// Instalar sin que nadie lo pida en ese momento: solo con permiso (el ajuste o «Cuando no la esté usando»), sin «Más tarde»
+/// de hoy y sin cortar nada.
+pub fn instalar_sola(permitida: bool, pospuesta_hoy: bool, m: Momento) -> bool {
+    permitida && !pospuesta_hoy && m.inactivo_ms >= INACTIVO_MS && !m.agentes_ocupados && !m.cierra_terminales
+}
+
 /// Canal beta: el `latest.json` del release más nuevo, aunque sea prerelease (la API de GitHub los lista del más nuevo
 /// al más viejo). El estable usa el endpoint de tauri.conf.json, que es `releases/latest` y nunca da un prerelease.
 pub fn latest_json_beta(releases: &Value) -> Option<String> {
@@ -334,6 +354,17 @@ mod tests {
 
     fn estado() -> Estado {
         Estado::nuevo("0.8.0", true, Canal::Estable)
+    }
+
+    #[test]
+    fn se_instala_sola_solo_con_permiso_y_sin_cortar_nada() {
+        let libre = Momento { inactivo_ms: INACTIVO_MS, agentes_ocupados: false, cierra_terminales: false };
+        assert!(instalar_sola(true, false, libre));
+        assert!(!instalar_sola(false, false, libre));
+        assert!(!instalar_sola(true, true, libre));
+        for m in [Momento { inactivo_ms: INACTIVO_MS - 1, ..libre }, Momento { agentes_ocupados: true, ..libre }, Momento { cierra_terminales: true, ..libre }] {
+            assert!(!instalar_sola(true, false, m), "{m:?}");
+        }
     }
 
     #[test]

@@ -5,6 +5,7 @@ import { focusables, nextFocusIndex } from './focus-trap'
 import { Button } from './ui/Button'
 import { IconButton } from './ui/IconButton'
 import { useExit } from './ui/useExit'
+import { marcarSinGuardar } from './ui/sin-guardar'
 
 export interface ModalProps {
   title: ReactNode
@@ -53,6 +54,7 @@ export function Modal(p: ModalProps): React.JSX.Element {
   escRef.current = onEscape
   askingRef.current = asking
   dirtyRef.current = !!dirty
+  useEffect(() => (dirty ? marcarSinGuardar() : undefined), [dirty])
   closeRef.current = onClose
   const [closing, leave] = useExit(() => closeRef.current())
 

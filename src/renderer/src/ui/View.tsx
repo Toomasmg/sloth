@@ -6,6 +6,7 @@ import { conPanel, destOf, esPaginaPrincipal } from '../layout/nav-model'
 import { usePanelAlLado } from './panel-lado'
 import { isTopView, pushView, subscribeViews, viewDepth, type ViewEntry } from './view-stack'
 import { useExit } from './useExit'
+import { marcarSinGuardar } from './sin-guardar'
 import './View.css'
 
 export interface ViewProps {
@@ -41,6 +42,7 @@ export function View({ labelId, title, onClose, actions, backLabel = 'Espacios',
   closeRef.current = onClose
   const dirtyRef = useRef(false)
   dirtyRef.current = !!dirty
+  useEffect(() => (dirty ? marcarSinGuardar() : undefined), [dirty])
   const [asking, setAsking] = useState(false)
   const [closing, leave] = useExit(() => closeRef.current())
   const request = (): void => {

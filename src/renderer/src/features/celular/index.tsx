@@ -3,6 +3,7 @@ import { PhoneIcon } from '../../icons/SlothIcons'
 import { toast } from '../../ui'
 import { closeChat, useDrawer } from '../chat/store'
 import { useUi, type FeatureUi } from '../host'
+import { InvitacionApp } from './AppAndroid'
 import { onOpenCelular, openCelular, toggleCelular } from './bus'
 import { useVistaCelular } from './vista'
 import './celular.css'
@@ -39,11 +40,16 @@ function Global(): React.JSX.Element | null {
       }),
     [ui.on]
   )
-  return open ? (
-    <Suspense fallback={null}>
-      <CelularPanel onClose={() => setOpen(false)} />
-    </Suspense>
-  ) : null
+  return (
+    <>
+      <InvitacionApp />
+      {open && (
+        <Suspense fallback={null}>
+          <CelularPanel onClose={() => setOpen(false)} />
+        </Suspense>
+      )}
+    </>
+  )
 }
 
 /** Siempre en la barra de título, como en el diseño: abre el panel del celu. El punto verde marca que hay algún celu adentro (la cuenta va en el nombre accesible). */

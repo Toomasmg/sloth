@@ -8,6 +8,7 @@ import { onOpenAbout, onUpdateToast, openAbout, showUpdateToast } from './bus'
 import { setPhase, usePhase } from './phase'
 import { useUpdateDot, useUpdateStatus } from './useUpdateStatus'
 import './updater.css'
+import { haySinGuardar } from '../../ui/sin-guardar'
 
 // Diálogos (novedades, descarga, reinicio y «Acerca de») se cargan recién cuando hacen falta.
 const UpdateDialogs = lazy(() => import('./Dialogs').then((m) => ({ default: m.UpdateDialogs })))
@@ -104,9 +105,32 @@ function UpdateBanner(): React.JSX.Element | null {
   )
 }
 
+const avisadas = new Set<string>()
+
+/** El cartel sale solo una vez por versión, y la instalación sin nadie mirando espera a que no haya nada sin guardar. */
+function useActualizacionSola(phase: string | null): void {
+  const ui = useUi()
+  const st = useUpdateStatus()
+  const version = st && !st.later && ['available', 'downloading', 'ready'].includes(st.state) ? st.version : undefined
+  useEffect(() => {
+    if (!version || phase || avisadas.has(version)) return
+    avisadas.add(version)
+    setPhase('notes')
+  }, [version, phase])
+  useEffect(
+    () =>
+      ui.on('feat:updater:libre', () => {
+        if (!haySinGuardar()) void ui.invoke('feat:updater:install').catch(() => {})
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  )
+}
+
 function Global(): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const { phase } = usePhase()
+  useActualizacionSola(phase)
   useEffect(() => onOpenAbout(() => setOpen(true)), [])
   return (
     <>

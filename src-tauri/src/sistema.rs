@@ -21,6 +21,25 @@ pub fn con_corriente() -> Option<bool> {
     None
 }
 
+/// Cuánto hace que nadie toca el teclado ni el mouse.
+#[cfg(windows)]
+pub fn inactivo_ms() -> u64 {
+    use windows_sys::Win32::System::SystemInformation::GetTickCount;
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
+    let mut u = LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
+    // SAFETY: `u` es un LASTINPUTINFO válido con su tamaño puesto, como pide la API.
+    if unsafe { GetLastInputInfo(&mut u) } == 0 {
+        return 0;
+    }
+    // Los dos contadores dan la vuelta cada 49 días: la resta con vuelta sigue siendo correcta.
+    u64::from(unsafe { GetTickCount() }.wrapping_sub(u.dwTime))
+}
+
+#[cfg(not(windows))]
+pub fn inactivo_ms() -> u64 {
+    0
+}
+
 /// La RAM física en MB, como `os.totalmem()` de Node.
 #[cfg(windows)]
 pub fn ram_total_mb() -> u64 {
