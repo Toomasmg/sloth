@@ -620,6 +620,16 @@ export async function mentionCandidates(conv: ChatConvRef): Promise<ChatProfile[
   return list
 }
 
+/** Los miembros ya pedidos en esta sesión, solo de equipos en los que seguís. */
+export function cachedMembers(): ChatProfile[] {
+  return [...membersCache].filter(([id]) => teamOf(snap, id)).flatMap(([, v]) => v.list)
+}
+
+export async function openDmWith(userId: string): Promise<void> {
+  const thread = await call<ChatThread>('openDm', userId)
+  openChat({ kind: 'dm', id: thread.id })
+}
+
 export function searchMessages(conv: ChatConvRef, query: string): Promise<ChatMessage[]> {
   return call<ChatMessage[]>('search', conv, query)
 }

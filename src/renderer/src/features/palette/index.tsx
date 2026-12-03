@@ -19,7 +19,9 @@ import { isCapturingShortcut, matchShortcut } from '../../shortcuts'
 import { resolveAccountColor, useSettings } from '../settings/store'
 import { useUi, type Command, type FeatureUi, type UiCtx } from '../host'
 import { fuzzyFilter, splitHighlight, type FuzzyMatch } from './fuzzy'
-import { coreCommands, focusPaneTerminal } from './core-commands'
+import { coreCommands, focusPaneTerminal, peopleCommands } from './core-commands'
+import { knownPeople } from './personas'
+import { cachedMembers, useChatSnapshot } from '../chat/store'
 import './palette.css'
 import { Button } from '../../ui'
 
@@ -190,11 +192,11 @@ function spaceActions(ctx: UiCtx, ws: Workspace): Item[] {
   return items
 }
 
-function buildItems(ctx: UiCtx, colorOf: (accountId: string) => string): Item[] {
+function buildItems(ctx: UiCtx, colorOf: (accountId: string) => string, people: Command[]): Item[] {
   const out: Item[] = ctx.workspaces.map((ws) => spaceItem(ctx, ws, colorOf))
-  for (const c of allCommands(ctx)) {
+  for (const c of [...allCommands(ctx), ...people]) {
     if (c.id.startsWith('palette:go:')) continue
-    const section: Section = c.group === 'Espacios' ? 'espacios' : c.group === 'Equipo' ? 'equipo' : 'acciones'
+    const section: Section = c.group === 'Espacios' ? 'espacios' : c.group === 'Equipo' || c.group === 'Personas' ? 'equipo' : 'acciones'
     out.push({
       id: c.id,
       section,
@@ -250,6 +252,7 @@ function Highlight({ text, pos }: { text: string; pos?: number[] }): React.JSX.E
 export function PaletteBar(): React.JSX.Element {
   const ctx = useUi()
   const settings = useSettings()
+  const chat = useChatSnapshot()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('todo')
@@ -265,9 +268,9 @@ export function PaletteBar(): React.JSX.Element {
 
   // Los elementos se arman al abrir y cuando cambia el estado de la app (no en cada tecla).
   const items = useMemo(
-    () => (open ? buildItems(ctx, colorOf) : []),
+    () => (open ? buildItems(ctx, colorOf, peopleCommands(knownPeople(chat, cachedMembers()))) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [open, ctx.accounts, ctx.workspaces, ctx.statuses, ctx.agents, ctx.permissions, ctx.openPanes, ctx.focused, ctx.maximized, settings]
+    [open, ctx.accounts, ctx.workspaces, ctx.statuses, ctx.agents, ctx.permissions, ctx.openPanes, ctx.focused, ctx.maximized, settings, chat]
   )
 
   // Foco desde fuera (Ctrl+K, openPalette) y atajos globales.
