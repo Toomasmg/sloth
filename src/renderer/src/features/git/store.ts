@@ -18,7 +18,14 @@ function set(next: DrawerState): void {
   for (const l of listeners) l()
 }
 
+/** La página «Ramas» es la otra cara de la misma vista git: corre antes de abrir el cajón y puede impedirlo. */
+let guarda: () => boolean = () => true
+export function setGuardaCajon(g: () => boolean): void {
+  guarda = g
+}
+
 export function openDrawer(wsId: string, view: DrawerState['view'] = 'changes'): void {
+  if (!guarda()) return
   set({ wsId, view, nonce: state.nonce + 1 })
 }
 

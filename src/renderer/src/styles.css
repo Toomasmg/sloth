@@ -22,6 +22,10 @@ body,
   height: 100%;
   overflow: hidden;
 }
+/* Con «hidden», enfocar algo que no entra igual desplaza la app entera. */
+#root {
+  overflow: clip;
+}
 button,
 input,
 select,

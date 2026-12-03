@@ -44,3 +44,30 @@ export function estadoPr(p: PrRow): { texto: string; tono: 'ok' | 'info' | 'warn
   if (p.review === 'approved') return { texto: 'aprobado', tono: 'ok' }
   return { texto: 'abierto', tono: 'info' }
 }
+
+/** El PR de la rama del espacio, buscado solo en su repo. Ante la duda, ninguno. */
+export function prDelEspacio(snap: PrsSnapshot | null, ws: Omit<EspacioGit, 'id'> | undefined, rama: string): PrRow | null {
+  const repos = reposDelEspacio(snap, ws)
+  return repos ? prDeRama(repos, rama) : null
+}
+
+interface RepoConRutas {
+  id: string
+  mainPath: string
+  rows: readonly { path: string }[]
+}
+
+/** Id del repo al que pertenece una carpeta (la copia principal o una rama aparte). */
+export function idDeRepo(repos: readonly RepoConRutas[], path: string): string | undefined {
+  const buscada = normRuta(path)
+  return repos.find((r) => normRuta(r.mainPath) === buscada || r.rows.some((x) => normRuta(x.path) === buscada))?.id
+}
+
+/**
+ * Los repos que abarca «Limpiar»: el del filtro, o todos. Si se pidió un repo puntual y no aparece en el
+ * escaneo, ninguno: «todos» preseleccionaría carpetas ajenas.
+ */
+export function reposEnAlcance<T extends RepoConRutas>(repos: readonly T[], filtro: string, repoPath: string | null): T[] {
+  if (filtro !== 'todos') return repos.filter((r) => r.id === filtro)
+  return repoPath && !idDeRepo(repos, repoPath) ? [] : [...repos]
+}

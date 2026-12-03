@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { calcularCupo } from '../../shared/cupo'
-import { textoCupo, textoRenueva } from './cupo-texto'
+import { textoCupo, textoRenueva, textoSeRenueva } from './cupo-texto'
 
 const H = 60 * 60 * 1000
 const ahora = Date.UTC(2026, 10, 26, 21, 0)
@@ -37,4 +37,10 @@ test('textoRenueva: sin hora, el mismo día y el día siguiente', () => {
   assert.equal(textoRenueva(undefined, ahora, 'UTC'), 'Cupo de 5 h')
   assert.equal(textoRenueva(ahora + 2 * H, ahora, 'UTC'), 'Cupo de 5 h · renueva a las 23:00')
   assert.equal(textoRenueva(ahora + 4 * H, ahora, 'UTC'), 'Cupo de 5 h · renueva mañana')
+})
+
+test('textoSeRenueva: sin ventana, el mismo día y el día siguiente', () => {
+  assert.equal(textoSeRenueva(undefined, ahora, 'UTC'), 'Sin uso en las últimas 5 h')
+  assert.equal(textoSeRenueva(ahora + 2 * H, ahora, 'UTC'), 'Se renueva a las 23:00')
+  assert.equal(textoSeRenueva(ahora + 4 * H, ahora, 'UTC'), 'Se renueva mañana a las 01:00')
 })

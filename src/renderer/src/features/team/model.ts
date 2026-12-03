@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { raiseView } from '../../ui/view-stack'
 
 /** Lo que manda main (`feat:team:state` / `feat:team:changed`). Ver native/core/src/features/team.rs. */
 export type CiState = 'pass' | 'fail' | 'running' | 'none'
@@ -133,6 +134,7 @@ export const setTeamSnapshot = (s: TeamSnapshot): void => {
 export const setTeamOpen = (v: boolean): void => {
   open = v
   notify()
+  if (v) raiseView('f-team-title')
 }
 export const useTeamSnapshot = (): TeamSnapshot | null => useSyncExternalStore(subscribe, () => snap)
 export const useTeamOpen = (): boolean => useSyncExternalStore(subscribe, () => open)

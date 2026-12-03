@@ -237,9 +237,6 @@
 .f-set-group .f-set-card > .f-set-row + .f-set-row {
   box-shadow: inset 0 1px 0 var(--divider);
 }
-.f-set-card .f-set-acc + .f-set-acc {
-  box-shadow: inset 0 1px 0 var(--divider);
-}
 .f-set-group > .f-set-card {
   box-shadow: inset 0 0 0 1px var(--divider);
 }
@@ -337,7 +334,9 @@ button.f-set-toggle:disabled {
   font-size: var(--fs-12);
 }
 .f-set-plan {
-  flex: 0 0 120px;
+  display: block;
+  width: 140px;
+  max-width: 100%;
 }
 .f-set-cupo {
   max-width: 280px;
@@ -577,23 +576,191 @@ button.f-set-toggle:disabled {
 }
 
 /* ---------- Cuentas ---------- */
-.f-set-acc {
+.f-set-cuentas {
+  gap: var(--s-4);
+}
+.f-set-cuenta {
   display: flex;
   flex-direction: column;
+  border-radius: var(--r-lg);
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--divider);
+  overflow: hidden;
 }
-.f-set-acc > .f-set-row {
-  padding: 14px 16px;
+.f-set-cuenta-cab {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3) var(--s-4);
+  padding: 20px 22px;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--acc) 18%, transparent), transparent 70%);
 }
-.f-set-avatar {
-  width: 38px;
-  height: 38px;
+.f-set-cuenta-avatar {
+  width: 52px;
+  height: 52px;
   flex: none;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--acc) 18%, transparent);
-  color: var(--acc);
-  font-weight: 700;
   display: grid;
   place-items: center;
+  border-radius: var(--r-lg);
+  background: var(--acc);
+  color: var(--accent-fg);
+  font-size: var(--fs-18);
+  font-weight: 700;
+}
+.f-set-cuenta-quien {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.f-set-cuenta-nombre,
+.f-set-cuenta-datos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
+}
+.f-set-cuenta-nombre h3 {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-15);
+  font-weight: 700;
+}
+.f-set-cuenta-plan {
+  padding: 2px var(--s-2);
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--acc) 18%, transparent);
+  color: var(--text);
+  font-size: var(--fs-11);
+  font-weight: 600;
+}
+.f-set-cuenta-datos {
+  margin-top: var(--s-1);
+  column-gap: var(--s-3);
+  color: var(--text-3);
+  font-size: var(--fs-12);
+}
+.f-set-cuenta-email {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+}
+.f-set-cuenta-pct.cupo {
+  flex: none;
+  align-items: flex-end;
+  margin-left: auto;
+  font-size: var(--fs-12);
+}
+.f-set-cuenta-pct strong {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  color: var(--cupo-color);
+  font-family: var(--font-mono);
+  font-size: var(--fs-18);
+}
+.f-set-cuenta-cupo.cupo {
+  gap: var(--s-2);
+  padding: 0 22px 16px;
+  font-size: var(--fs-12);
+}
+.f-set-cuenta-barra {
+  height: 8px;
+  border-radius: var(--r-full);
+  background: var(--divider-strong);
+  overflow: hidden;
+}
+.f-set-cuenta-barra span {
+  display: block;
+  width: var(--cupo-pct);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--cupo-color);
+}
+.f-set-cuenta-pie-cupo {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--s-1) var(--s-3);
+  color: var(--text-3);
+}
+.f-set-cuenta-lecturas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: 0 22px 16px;
+}
+.f-set-cuenta-cab + .f-set-cuenta-lecturas {
+  padding-top: var(--s-1);
+}
+/* Mismo color que la barra de la cuenta en el panel: rojo solo cuando ya está al tope. */
+.f-set-cuenta .cupo.is-alto {
+  --cupo-color: var(--waiting);
+}
+.f-set-cuenta-lecturas .sl-usage {
+  max-width: 320px;
+}
+.f-set-cuenta-campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 20px 28px;
+  padding: 18px 22px 20px;
+  box-shadow: inset 0 1px 0 var(--divider);
+}
+.f-set-cuenta-campos > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.f-set-cuenta-campos > .f-set-cuenta-ancho {
+  grid-column: 1 / -1;
+}
+.f-set-cuenta-campos h4 {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-11);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.f-set-cuenta-campos p {
+  margin: 0;
+}
+.f-set-cuenta-campos .ui-seg {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.f-set-cuenta-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+.f-set-swatches.f-set-cuenta-colores {
+  padding: 0;
+}
+.f-set-cuenta-pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 14px 22px;
+  background: var(--surface);
+  box-shadow: inset 0 1px 0 var(--divider);
+}
+.f-set-cuenta-quitar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s-2);
+  margin-left: auto;
+  color: var(--text-2);
+  font-size: var(--fs-12);
+}
+.f-set-cuenta .f-set-acc-menu {
+  margin: var(--s-3) 22px;
 }
 .f-set-state {
   display: inline-flex;

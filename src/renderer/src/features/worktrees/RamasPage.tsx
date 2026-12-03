@@ -4,7 +4,9 @@ import { openDrawer } from '../git/store'
 import { BranchIcon, DoneIcon, PlusIcon, SearchIcon } from '../../icons/SlothIcons'
 import { Modal } from '../../Modal'
 import { EmptyState, Select } from '../../ui'
-import { closeRamas, setRamasCandidates, setRamasDialog, useRamas } from './store'
+import { topViewId } from '../../ui/view-stack'
+import { idDeRepo, reposEnAlcance } from './resumen-ramas'
+import { closeRamas, setQuitando, setRamasCandidates, setRamasDialog, useRamas } from './store'
 
 // ---------- Tipos (los mismos que devuelve main) ----------
 
@@ -153,8 +155,8 @@ const TONE: Record<Tone, { bg: string; fg: string }> = {
 
 // ---------- Panel ----------
 
-/** Pestaña «Ramas aparte»: escanea al mostrarse. `quitando` le avisa a la página que no se puede salir. */
-export function RamasPage({ quitando }: { quitando: { current: boolean } }): React.JSX.Element | null {
+/** Pestaña «Ramas aparte»: escanea al mostrarse. */
+export function RamasPage(): React.JSX.Element | null {
   const ui = useUi()
   const uiRef = useRef(ui)
   uiRef.current = ui
@@ -209,7 +211,7 @@ export function RamasPage({ quitando }: { quitando: { current: boolean } }): Rea
   useEffect(() => {
     if (!repos || repoAppliedFor.current === nonce) return
     repoAppliedFor.current = nonce
-    setRepoF(repoPath ? (repoIdOf(repos, repoPath) ?? 'todos') : 'todos')
+    setRepoF(repoPath ? (idDeRepo(repos, repoPath) ?? 'todos') : 'todos')
   }, [repos, nonce, repoPath])
 
   // Tamaños: main los cuenta en segundo plano y avisa fila por fila. Al cerrar la pantalla se cancelan.
@@ -249,10 +251,10 @@ export function RamasPage({ quitando }: { quitando: { current: boolean } }): Rea
 
   // Con una confirmación abierta, Esc la cierra; mientras se quita no hace nada. Si no, es de la página.
   useEffect(() => {
-    quitando.current = rmBusy
+    setQuitando(rmBusy)
     const onKey = (e: KeyboardEvent): void => {
       // Con un diálogo abierto, el Esc es del Modal.
-      if (e.key !== 'Escape' || dialog || (!rmBusy && !rmPath)) return
+      if (e.key !== 'Escape' || topViewId() !== 'f-wt-view-title' || dialog || (!rmBusy && !rmPath)) return
       e.preventDefault()
       e.stopPropagation()
       if (rmBusy) return
@@ -263,10 +265,10 @@ export function RamasPage({ quitando }: { quitando: { current: boolean } }): Rea
     }
     window.addEventListener('keydown', onKey, true)
     return () => {
-      quitando.current = false
+      setQuitando(false)
       window.removeEventListener('keydown', onKey, true)
     }
-  }, [dialog, rmPath, rmBusy, quitando])
+  }, [dialog, rmPath, rmBusy])
 
   const allRows = useMemo(() => repos?.flatMap((r) => r.rows) ?? [], [repos])
   const branchRows = useMemo(() => allRows.filter((r) => !r.isMain), [allRows])
@@ -337,12 +339,13 @@ export function RamasPage({ quitando }: { quitando: { current: boolean } }): Rea
 
   const openSpace = (r: RowView): void => {
     const sp = r.spaces[0]
-    if (!sp) return
+    if (!sp || rmBusy) return
     uiRef.current.openPane(sp.id)
     closeRamas()
   }
 
   const newSpaceHere = (r: RowView): void => {
+    if (rmBusy) return
     uiRef.current.openNewWorkspace('normal', { repoPath: r.path, name: lastSegment(r.branch) || undefined })
     closeRamas()
   }
@@ -358,7 +361,7 @@ export function RamasPage({ quitando }: { quitando: { current: boolean } }): Rea
 
   const viewChanges = (r: RowView): void => {
     const sp = r.spaces[0]
-    if (!sp) return
+    if (!sp || rmBusy) return
     uiRef.current.openPane(sp.id)
     openDrawer(sp.id)
     closeRamas()
@@ -366,7 +369,8 @@ export function RamasPage({ quitando }: { quitando: { current: boolean } }): Rea
 
   if (!open) return null
 
-  const candidates = branchRows.filter(cleanable)
+  // Desde la página de un repo, «Limpiar» no puede preseleccionar carpetas de otros.
+  const candidates = reposEnAlcance(repos ?? [], repoF, repoPath).flatMap((r) => r.rows.filter(cleanable))
 
   return (
     <>
@@ -637,13 +641,6 @@ export function RamasPage({ quitando }: { quitando: { current: boolean } }): Rea
 
 // ---------- Nueva rama aparte ----------
 
-/** Id del repo al que pertenece una carpeta (la copia principal o una rama aparte). */
-function repoIdOf(repos: RepoView[], path: string): string | undefined {
-  const normPath = (p: string): string => p.replace(/[\\/]+$/, '').toLowerCase()
-  const want = normPath(path)
-  return repos.find((r) => normPath(r.mainPath) === want || r.rows.some((x) => normPath(x.path) === want))?.id
-}
-
 /** Mismas reglas y textos que el diseño (Ramas.dc.html › branchErr). */
 function branchError(b: string, repo: RepoView | undefined, repos: RepoView[]): string {
   if (!b) return 'Poné un nombre para la rama.'
@@ -848,7 +845,7 @@ function LimpiarDialog({
           <span className="f-wt-pick-text">
             <span className="mono">{c.branch}</span>
             <span className="f-wt-reason" title={c.path}>
-              {reasonOf(c)} · {shortFolder(c.path)}
+              {c.repo} · {reasonOf(c)} · {shortFolder(c.path)}
             </span>
             {failed[c.path] && <span className="f-wt-err">{failed[c.path]}</span>}
           </span>

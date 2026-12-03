@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { PrRow, PrsSnapshot, RepoPrs } from '../../../../shared/prs'
 import type { LocalBranch } from '../git/util'
-import { estadoPr, reposDelEspacio, resumenRamas } from './resumen-ramas'
+import { estadoPr, prDelEspacio, reposDelEspacio, reposEnAlcance, resumenRamas } from './resumen-ramas'
 
 const rama = (name: string, x: Partial<LocalBranch> = {}): LocalBranch => ({ name, current: false, upstream: null, author: '', date: 0, ahead: 0, behind: 0, gone: false, subject: '', merged: false, ...x })
 const pr = (head: string, x: Partial<PrRow> = {}): PrRow => ({ head, crossRepo: false, checks: 'ok', review: 'none', isDraft: false, ...x }) as PrRow
@@ -45,4 +45,24 @@ test('el estado del PR prioriza el error', () => {
   assert.equal(estadoPr(pr('a', { checks: 'fail', isDraft: true })).texto, 'con error')
   assert.equal(estadoPr(pr('a', { review: 'approved' })).texto, 'aprobado')
   assert.equal(estadoPr(pr('a', { isDraft: true })).texto, 'borrador')
+})
+
+test('con dos repos que tienen la misma rama, el PR es el del repo del espacio', () => {
+  const ajeno = repo('C:/otro', [pr('PROJ-123', { number: 1 })])
+  const propio = repo('C:/r', [pr('PROJ-123', { number: 2 })])
+  assert.equal(prDelEspacio(snap([ajeno, propio]), ws, 'PROJ-123')?.number, 2)
+  assert.equal(prDelEspacio(snap([ajeno]), ws, 'PROJ-123'), null)
+  assert.equal(prDelEspacio(snap([ajeno, propio]), undefined, 'PROJ-123'), null)
+})
+
+test('limpiar desde un repo no alcanza a los demás, ni cuando el pedido no aparece', () => {
+  const escaneo = [
+    { id: 'uno', mainPath: 'C:/uno', rows: [{ path: 'C:/uno-wt' }] },
+    { id: 'dos', mainPath: 'C:/dos', rows: [] }
+  ]
+  const ids = (filtro: string, ruta: string | null): string[] => reposEnAlcance(escaneo, filtro, ruta).map((r) => r.id)
+  assert.deepEqual(ids('uno', 'C:/uno-wt'), ['uno'])
+  assert.deepEqual(ids('todos', 'c:/UNO-wt/'), ['uno', 'dos'])
+  assert.deepEqual(ids('todos', null), ['uno', 'dos'])
+  assert.deepEqual(ids('todos', 'C:/ajeno'), [])
 })

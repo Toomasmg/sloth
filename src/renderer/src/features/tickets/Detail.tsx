@@ -9,7 +9,7 @@ import { Av, ExternalGlyph, PrioGlyph, estadoKind, prioTone } from './parts'
 import { DIAS_PRONTO, fechaVence, venceEnDias } from './contadores'
 import { categoriaDe } from '../../../../shared/tickets'
 import type { PrsSnapshot } from '../../../../shared/prs'
-import { prDeRama } from '../git/pr-rama'
+import { prDelEspacio } from '../worktrees/resumen-ramas'
 import { textoDescripcion } from './descripcion'
 import { aplicaMinutos, motivoPasoHoras, PASOS_HORAS } from './tiempo'
 import { etiquetaActividad } from './actividad'
@@ -38,6 +38,14 @@ export interface DetailProps {
   onOpenSpace: (ws: Workspace) => void
   onWrite: (a: Accion, payload: Record<string, unknown>, opt: WriteOpt) => Promise<boolean>
   onReload: () => void
+  /** Lo escrito y sin enviar: lo guarda el tablero para que no se pierda al cambiar de ticket. */
+  borrador: BorradorDetalle
+  onBorrador: (cambio: (b: BorradorDetalle) => BorradorDetalle) => void
+}
+
+export interface BorradorDetalle {
+  comentario: string
+  horas: string
 }
 
 const fechaCorta = (f?: string): string => {
@@ -83,7 +91,25 @@ export function Detail(props: DetailProps): React.JSX.Element {
     invoke<PrsSnapshot>('feat:prs:list').then(setPrs, () => setPrs(null))
     return off
   }, [])
-  const pr = prs && !prs.problem ? prDeRama(prs.repos, ws?.branch ?? '') : null
+  // `ws.branch` es la rama con la que se creó el worktree: la de ahora se lee del repo.
+  const [leida, setLeida] = useState<{ wsId: string; rama: string } | null>(null)
+  const wsId = ws?.id
+  useEffect(() => {
+    if (!wsId) return
+    let vivo = true
+    uiRef.current.invoke<{ isRepo: boolean; branch?: string | null }>('feat:git:status', wsId).then(
+      (s) => {
+        if (vivo && s.isRepo) setLeida({ wsId, rama: s.branch ?? '' })
+      },
+      // Sin estado del repo queda la rama guardada.
+      () => undefined
+    )
+    return () => {
+      vivo = false
+    }
+  }, [wsId])
+  const rama = leida && leida.wsId === wsId ? leida.rama : (ws?.branch ?? '')
+  const pr = prDelEspacio(prs, ws, rama)
   const categoria = categoriaDe(t.estado, estados, conector.estados ?? [])
   const pronto = Boolean(t.vence) && categoria !== 'hecho' && venceEnDias(t.vence!, Date.now()) <= DIAS_PRONTO
   const wsAcc = ws ? ui.accounts.findIndex((a) => a.id === ws.accountId) : -1
@@ -92,8 +118,9 @@ export function Detail(props: DetailProps): React.JSX.Element {
   const done = crit.filter((c) => c.hecho).length
   const selectOpts: EstadoBase[] =
     estados.some((e) => e.clave === t.estado) || !t.estado ? estados : [...estados, { clave: t.estado, nombre: props.estadoName(t.estado) }]
-  const [draft, setDraft] = useState('')
-  const [horas, setHoras] = useState('')
+  const { comentario: draft, horas } = props.borrador
+  const setDraft = (comentario: string): void => props.onBorrador((b) => ({ ...b, comentario }))
+  const setHoras = (v: string): void => props.onBorrador((b) => ({ ...b, horas: v }))
   const [horasErr, setHorasErr] = useState<string | null>(null)
 
   /** Por qué este control no se puede usar (null = sí se puede). */
@@ -114,7 +141,8 @@ export function Detail(props: DetailProps): React.JSX.Element {
     const ok = await props.onWrite('comentar', { cuerpo }, {
       det: (d) => ({ ...d, comentarios: [...d.comentarios, { autor: me?.nombre ?? 'Vos', cuerpo, fecha: new Date().toISOString() }] })
     })
-    if (!ok) setDraft(cuerpo)
+    // Si mientras tanto se escribió otra cosa en este ticket, no se pisa.
+    if (!ok) props.onBorrador((b) => ({ ...b, comentario: b.comentario || cuerpo }))
   }
 
   const cargarHoras = async (h: number): Promise<boolean> =>
@@ -196,7 +224,7 @@ export function Detail(props: DetailProps): React.JSX.Element {
           </>
         )}
         <dt>Rama</dt>
-        <dd className="mono">{ws?.branch || '—'}</dd>
+        <dd className="mono">{rama || '—'}</dd>
         <dt>PR</dt>
         <dd className="mono" title={pr?.title}>
           {pr ? `#${pr.number}` : '—'}

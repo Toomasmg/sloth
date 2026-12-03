@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useUi } from '../host'
 import { View } from '../../ui/View'
+import { topViewId } from '../../ui/view-stack'
 import { cleanError } from '../../format'
 import { spaceStatus } from './estado-espacio'
 import { CloseIcon, SearchIcon, SettingsIcon, SlothMarkIcon, TicketIcon } from '../../icons/SlothIcons'
@@ -30,7 +31,7 @@ import {
 } from './model'
 import { PrioGlyph, TarjetaTicket, estadoKind, prioTone } from './parts'
 import { ListaVirtual, UMBRAL_VENTANA } from './ListaVirtual'
-import { Detail } from './Detail'
+import { Detail, type BorradorDetalle } from './Detail'
 import { hace } from './tiempo'
 import { FiltroBar, type CambioFiltro } from './FiltroBar'
 import { Grupos } from './Grupos'
@@ -41,6 +42,7 @@ import { grupoDe, gruposDe, GRUPO_TODOS, hayFaltante, ordenarPorGrupo } from './
 type Modo = 'todo' | 'faltante' | 'personas'
 type Vista = 'lista' | 'columnas'
 const PRIORIDADES = ['Alta', 'Media', 'Baja'] as const
+const SIN_BORRADOR: BorradorDetalle = { comentario: '', horas: '' }
 
 /** Lo que devuelve `feat:templates:list` (solo lo que usamos). */
 interface TemplateLite {
@@ -98,6 +100,7 @@ export function Board(): React.JSX.Element {
   const [soloAlta, setSoloAlta] = useState(false)
   const [vistaElegida, setVista] = useState<Vista | null>(null)
   const [selId, setSelId] = useState<string | null>(null)
+  const [borradores, setBorradores] = useState<Record<string, BorradorDetalle>>({})
   const [confirming, setConfirming] = useState(false)
   const [confirmModo, setConfirmModo] = useState<Modo>('todo')
   const [grupoSel, setGrupoSel] = useState(GRUPO_TODOS)
@@ -144,7 +147,8 @@ export function Board(): React.JSX.Element {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape') return
+      // Tapado por otra página, el Esc es de la que se ve.
+      if (e.key !== 'Escape' || topViewId() !== 'f-tickets-view-title') return
       e.preventDefault()
       if (confirming) setConfirming(false)
       else close()
@@ -879,13 +883,16 @@ export function Board(): React.JSX.Element {
             </section>
 
             {/* DETALLE */}
-            <section className="f-tickets-panel f-tickets-det" aria-labelledby="f-tickets-det-t">
+            {/* Al usar el detalle queda elegido: sin esto, un refresco que trae un ticket más nuevo lo cambia mientras se escribe. */}
+            <section className="f-tickets-panel f-tickets-det" aria-labelledby="f-tickets-det-t" onFocusCapture={() => current && setSelId(current.id)}>
               {!current || !snap ? (
                 snap ? <p className="f-tickets-muted">Elegí un ticket de la lista.</p> : <Skeleton rows={3} label="Cargando…" />
               ) : (
                 <Detail
                   key={current.id}
                   t={current}
+                  borrador={borradores[current.id] ?? SIN_BORRADOR}
+                  onBorrador={(cambio) => setBorradores((m) => ({ ...m, [current.id]: cambio(m[current.id] ?? SIN_BORRADOR) }))}
                   ws={wsOf(current)}
                   mine={isMineT(current)}
                   me={me}

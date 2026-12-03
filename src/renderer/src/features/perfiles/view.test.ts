@@ -22,10 +22,10 @@ test('iniciales', () => {
   assert.equal(iniciales(''), '?')
 })
 
-test('mostrarChip solo con 2 o más perfiles', () => {
+test('mostrarChip desde el primer perfil', () => {
   assert.equal(mostrarChip(null), false)
   assert.equal(mostrarChip(payload(0)), false)
-  assert.equal(mostrarChip(payload(1)), false)
+  assert.equal(mostrarChip(payload(1)), true)
   assert.equal(mostrarChip(payload(2)), true)
 })
 

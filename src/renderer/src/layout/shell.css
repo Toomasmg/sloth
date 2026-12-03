@@ -250,6 +250,13 @@
 .sl-rail svg {
   stroke-width: 1.5;
 }
+/* En la altura mínima los destinos no entran: scrollea el riel (los tooltips salen por portal). */
+@media (max-height: 600px) {
+  .sl-rail {
+    overflow: hidden auto;
+    scrollbar-width: none;
+  }
+}
 .sl-rail-grow {
   flex: 1;
 }
@@ -494,9 +501,6 @@ body.is-resizing-side .panes {
   border-radius: var(--r-lg);
   background: var(--card-hover);
   box-shadow: inset 0 0 0 1px var(--divider-strong);
-}
-.f-set-acc-menu .btn.danger {
-  align-self: flex-start;
 }
 
 /* ---------- Área de paneles ---------- */

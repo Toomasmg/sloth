@@ -11,11 +11,13 @@ type ActionItem = {
   shortcut?: string
   /** Aclaración corta a la derecha («la terminal sigue»). */
   hint?: string
+  /** Contenido libre al final de la fila (la marca del elegido). */
+  fin?: ReactNode
   danger?: boolean
   disabled?: boolean
   onSelect: () => void
 }
-export type MenuItem = { type: 'separator' } | ActionItem
+export type MenuItem = { type: 'separator' } | { type: 'header'; label: string } | ActionItem
 
 export interface MenuTriggerProps {
   ref: Ref<HTMLButtonElement>
@@ -61,7 +63,7 @@ function MenuPopup({
   const ignoreRef = useRef(ignore)
   ignoreRef.current = ignore
 
-  const actions = items.filter((it): it is ActionItem => it.type !== 'separator')
+  const actions = items.filter((it): it is ActionItem => it.type !== 'separator' && it.type !== 'header')
   const labels = actions.map((a) => a.label)
   const isDis = (i: number): boolean => !!actions[i].disabled
   const focusItem = (i: number): void => {
@@ -154,6 +156,13 @@ function MenuPopup({
     >
       {items.map((it, k) => {
         if (it.type === 'separator') return <div key={`s${k}`} role="separator" className="ui-menu-sep" />
+        // El nombre del menú ya lo da su aria-label: el encabezado es solo visual.
+        if (it.type === 'header')
+          return (
+            <div key={`h${k}`} className="ui-menu-header" aria-hidden="true">
+              {it.label}
+            </div>
+          )
         return (
           <button
             key={it.id}
@@ -175,6 +184,7 @@ function MenuPopup({
             <span className="ui-menu-label">{it.label}</span>
             {it.hint && <span className="ui-menu-hint">{it.hint}</span>}
             {it.shortcut && <kbd className="ui-menu-kbd">{it.shortcut}</kbd>}
+            {it.fin}
           </button>
         )
       })}

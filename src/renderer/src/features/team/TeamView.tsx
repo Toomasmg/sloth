@@ -3,6 +3,7 @@ import { ArrowSquareOut, CircleDashed, LinkSimple, Prohibit, Robot, XCircle } fr
 import { useUi } from '../host'
 import { PrChips } from '../PrChips'
 import { View } from '../../ui/View'
+import { topViewId } from '../../ui/view-stack'
 import { Button, EmptyState, ErrorState, Menu, Select, Skeleton } from '../../ui'
 import { ChatIcon, TeamIcon, RefreshIcon, SpinnerIcon, PullRequestIcon, PlayIcon, TicketIcon, WarningIcon, CloseIcon } from '../../icons/SlothIcons'
 import { cleanError, fmtTok } from '../../format'
@@ -82,7 +83,8 @@ export function TeamView(): React.JSX.Element {
   }, [snap])
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape') return
+      // Tapada por otra página, el Esc es de la que se ve.
+      if (e.key !== 'Escape' || topViewId() !== 'f-team-title') return
       e.preventDefault()
       if (confirmar) setConfirmar(false)
       else if (starting) setStarting(null)

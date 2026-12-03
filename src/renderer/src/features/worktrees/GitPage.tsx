@@ -5,6 +5,7 @@ import { EmptyState, Tabs, tabPanelProps } from '../../ui'
 import { Button } from '../../ui/Button'
 import { Skeleton } from '../../ui/Skeleton'
 import { View } from '../../ui/View'
+import { topViewId } from '../../ui/view-stack'
 import { useVisiblePolling } from '../../visibility'
 import { useUi } from '../host'
 import { openDrawer } from '../git/store'
@@ -16,8 +17,8 @@ import { PrTab } from '../git/PrTab'
 import { traerRama, useGit } from '../git/useGit'
 import { ArrowDownGlyph, CheckGlyph, SpinGlyph } from '../git/glyphs'
 import { errText, relTime } from '../git/util'
-import { espacioGit } from './espacio-git'
-import { closeRamas, openRamas, setPestana, useRamas, type PestanaGit } from './store'
+import { espacioFijado } from './espacio-git'
+import { closeRamas, estaQuitando, openRamas, setPestana, useRamas, type PestanaGit } from './store'
 
 const RamasAparte = lazy(() => import('./RamasPage').then((m) => ({ default: m.RamasPage })))
 
@@ -26,17 +27,20 @@ const IDS = 'f-gp'
 /** La página «Ramas» del riel: la vista git del repo de un espacio, con «Ramas aparte» como pestaña. */
 export function GitPage(): React.JSX.Element {
   const ui = useUi()
-  const { tab, repoPath, gitWsId } = useRamas()
-  const wsId = espacioGit(ui.focused, ui.openPanes, ui.workspaces, gitWsId, repoPath)
+  const { tab, repoPath, gitWsId, nonce } = useRamas()
+  const [fijado, setFijado] = useState<{ nonce: number; wsId: string | null }>({ nonce: -1, wsId: null })
+  const wsId = espacioFijado(fijado.wsId, fijado.nonce === nonce, ui.focused, ui.openPanes, ui.workspaces, gitWsId, repoPath)
+  if (fijado.nonce !== nonce || fijado.wsId !== wsId) setFijado({ nonce, wsId })
   const ws = ui.workspaces.find((w) => w.id === wsId)
   const cuenta = ws ? ui.accounts.find((a) => a.id === ws.accountId)?.label : undefined
   const [cabecera, setCabecera] = useState<HTMLDivElement | null>(null)
-  /** Quitando una rama aparte: no se sale hasta que termine. */
-  const quitando = useRef(false)
+  /** Se cierra porque se va a otro lado: reabrir el cajón dejaría el repo anterior sobre el destino. */
+  const navegando = useRef(false)
 
   const salir = (): void => {
+    if (estaQuitando()) return
     closeRamas()
-    if (gitWsId) openDrawer(gitWsId)
+    if (gitWsId && !navegando.current) openDrawer(gitWsId)
   }
 
   return (
@@ -49,7 +53,11 @@ export function GitPage(): React.JSX.Element {
         </>
       }
       actions={<div ref={setCabecera} className="f-gp-cabecera" />}
-      onClose={() => !quitando.current && salir()}
+      onClose={salir}
+      isBusy={estaQuitando}
+      onNavigate={() => {
+        navegando.current = true
+      }}
       backLabel={gitWsId ? 'Git' : undefined}
       className="f-wt-view"
     >
@@ -59,7 +67,7 @@ export function GitPage(): React.JSX.Element {
         {tab === 'aparte' && (
           <div {...tabPanelProps(IDS, 'aparte')} className="f-gp-panel">
             <Suspense fallback={<Skeleton rows={4} />}>
-              <RamasAparte quitando={quitando} />
+              <RamasAparte />
             </Suspense>
           </div>
         )}
@@ -81,7 +89,7 @@ function EspacioGit({ wsId, tab, cabecera }: { wsId: string | null; tab: Pestana
   useEffect(() => {
     if (!prOpen) return
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape') return
+      if (e.key !== 'Escape' || topViewId() !== 'f-wt-view-title') return
       e.preventDefault()
       e.stopPropagation()
       setPrOpen(false)
