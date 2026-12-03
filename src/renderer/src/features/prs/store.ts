@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { PrsSnapshot } from '../../../../shared/prs'
+import { raiseView } from '../../ui/view-stack'
 import { contarPendientesPrs, type PendientesPrs } from '../../layout/pendientes'
 
 interface PrsState {
@@ -19,6 +20,7 @@ function set(next: Partial<PrsState>): void {
 export function openPrs(): void {
   if (!state.open) returnFocus = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
   set({ open: true, nonce: state.nonce + 1 })
+  raiseView('f-prs-view-title')
 }
 
 export function closePrs(): void {

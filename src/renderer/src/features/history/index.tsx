@@ -2,11 +2,14 @@ import { useEffect, useRef, useSyncExternalStore, lazy, Suspense } from 'react'
 import { HistoryIcon } from '../../icons/SlothIcons'
 import { cleanError } from '../../format'
 import { comboLabel, isCapturingShortcut, matchShortcut } from '../../shortcuts'
+import { raiseView, topViewId } from '../../ui/view-stack'
 import { useUi, type FeatureUi } from '../host'
 import type { SessionRow } from './types'
 const HistoryPage = lazy(() => import('./HistoryPage').then((m) => ({ default: m.HistoryPage })))
 import './history.css'
 
+
+const VISTA = 'hist-view-title'
 
 // Abierta o cerrada, compartido entre el botón, el atajo y la paleta.
 let isOpen = false
@@ -26,12 +29,14 @@ export function openHistory(spaceKey?: string): void {
   initialSpace = spaceKey
   enlazada = undefined
   setOpen(true)
+  raiseView(VISTA)
 }
 function mostrarEnlazada(fila: SessionRow): void {
   initialSpace = undefined
   enlazada = fila
   enlaces++
   setOpen(true)
+  raiseView(VISTA)
 }
 /** -1 con la página cerrada. */
 const useVista = (): number =>
@@ -71,7 +76,8 @@ function Global(): React.JSX.Element | null {
       if (!isCapturingShortcut() && matchShortcut('history', e)) {
         e.preventDefault()
         e.stopPropagation()
-        if (isOpen) setOpen(false)
+        // Tapada por otra página, el atajo la trae en vez de cerrar algo que no se ve.
+        if (isOpen && topViewId() === VISTA) setOpen(false)
         else openHistory()
       }
     }

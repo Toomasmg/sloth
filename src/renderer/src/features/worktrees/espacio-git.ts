@@ -21,3 +21,14 @@ export function espacioGit(focused: string | null, openPanes: string[], workspac
   }
   return aLaVista[0]?.id ?? null
 }
+
+/**
+ * El espacio de la página se fija al pedirla: un salto de foco (la paleta, un panel que abre Rust) no puede
+ * cambiar de repo con un mensaje de commit o un borrador de PR a medio escribir. `previo` es el que se venía
+ * mostrando; `mismoPedido` = nadie volvió a abrir la página desde entonces.
+ */
+export function espacioFijado(previo: string | null, mismoPedido: boolean, focused: string | null, openPanes: string[], workspaces: EspacioGit[], gitWsId: string | null, repoPath: string | null): string | null {
+  if (mismoPedido && workspaces.some((w) => w.id === previo)) return previo
+  // Con un repo pedido, entre varios espacios de ese repo se sigue con el que ya se veía.
+  return espacioGit(repoPath && previo ? previo : focused, openPanes, workspaces, gitWsId, repoPath)
+}

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { closeAllViews, subscribeViews, topViewId } from '../ui/view-stack'
+import { closeAllViews, getViews, subscribeViews, topViewId } from '../ui/view-stack'
 import { setBoardOpen } from '../features/tickets/model'
 import { setTeamOpen } from '../features/team/model'
 import { openHistory } from '../features/history/index'
@@ -7,7 +7,7 @@ import { openPaginaGit } from '../features/worktrees/store'
 import { openPrs } from '../features/prs/store'
 import { openHelp } from '../features/help/bus'
 import { dropAlVolver, openSettings } from '../features/settings/bus'
-import { destOf, type NavDest } from './nav-model'
+import { destOf, esPaginaPrincipal, type NavDest } from './nav-model'
 
 /** Destino que se ve ahora (lo marca el riel). */
 export const useNavDest = (): NavDest => destOf(useSyncExternalStore(subscribeViews, topViewId))
@@ -18,7 +18,8 @@ export const useNavDest = (): NavDest => destOf(useSyncExternalStore(subscribeVi
  */
 export function goTo(dest: NavDest): void {
   if (destOf(topViewId()) === dest) return
-  if (!closeAllViews()) return
+  const montada = getViews().find((v) => esPaginaPrincipal(v.id) && destOf(v.id) === dest)
+  if (!closeAllViews(montada?.id)) return
   // Configuración abierta desde Tickets vuelve a Tickets al cerrarse; si se eligió otro destino, no.
   // Se descarta antes de que React procese el cierre (los efectos corren después de este handler).
   dropAlVolver()

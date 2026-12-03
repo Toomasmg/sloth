@@ -63,7 +63,8 @@ export function NavRail({ sideShown, sideDisabled, onToggleSide }: { sideShown: 
       if (isCapturingShortcut()) return
       const dest = navDestForKey(e)
       // Con un diálogo abierto no se navega por detrás.
-      if (!dest || document.querySelector('.modal-backdrop')) return
+      // Las páginas son `dialog`: las que son modales no cuentan, se sale de ellas navegando.
+      if (!dest || document.querySelector('.modal-backdrop, [aria-modal="true"]:not(.ui-view)')) return
       e.preventDefault()
       e.stopImmediatePropagation()
       goTo(dest)

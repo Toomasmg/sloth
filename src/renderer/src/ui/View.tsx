@@ -4,7 +4,7 @@ import { captureOpener } from '../return-focus'
 import { FOCUSABLE, nextFocusIndex } from '../focus-trap'
 import { conPanel, destOf, esPaginaPrincipal } from '../layout/nav-model'
 import { usePanelAlLado } from './panel-lado'
-import { isTopView, pushView, type ViewEntry } from './view-stack'
+import { isTopView, pushView, subscribeViews, viewDepth, type ViewEntry } from './view-stack'
 import { useExit } from './useExit'
 import './View.css'
 
@@ -20,6 +20,10 @@ export interface ViewProps {
   backLabel?: string
   /** Con cambios sin guardar, volver pregunta antes de descartar. */
   dirty?: boolean
+  /** Mientras devuelva true no se navega a otro lado. */
+  isBusy?: () => boolean
+  /** Corre antes de `onClose` cuando el cierre es porque se navega a otro lado. */
+  onNavigate?: () => void
   /** El cuerpo no scrollea ni se apila: el contenido arma su propio layout (p. ej. Ajustes). */
   flush?: boolean
   className?: string
@@ -32,7 +36,7 @@ export interface ViewProps {
  * al lado no es modal y las páginas principales no llevan volver; si no, Tab queda adentro.
  * Las terminales siguen vivas detrás.
  */
-export function View({ labelId, title, onClose, actions, backLabel = 'Espacios', dirty, flush, className, children }: ViewProps): React.JSX.Element {
+export function View({ labelId, title, onClose, actions, backLabel = 'Espacios', dirty, isBusy, onNavigate, flush, className, children }: ViewProps): React.JSX.Element {
   const closeRef = useRef(onClose)
   closeRef.current = onClose
   const dirtyRef = useRef(false)
@@ -45,6 +49,10 @@ export function View({ labelId, title, onClose, actions, backLabel = 'Espacios',
   }
   const requestRef = useRef(request)
   requestRef.current = request
+  const navRef = useRef({ isBusy, onNavigate })
+  navRef.current = { isBusy, onNavigate }
+  const closingRef = useRef(closing)
+  closingRef.current = closing
   const rootRef = useRef<HTMLDivElement>(null)
   // En la limpieza al desmontar React ya soltó rootRef: se guarda el nodo para saber cuál era la capa propia.
   const lastRoot = useRef<HTMLDivElement | null>(null)
@@ -64,9 +72,34 @@ export function View({ labelId, title, onClose, actions, backLabel = 'Espacios',
 
   const entryRef = useRef<ViewEntry | null>(null)
   useEffect(() => {
-    const entry: ViewEntry = { id: labelId, request: () => requestRef.current(), isDirty: () => dirtyRef.current }
+    const entry: ViewEntry = {
+      id: labelId,
+      request: () => requestRef.current(),
+      isDirty: () => dirtyRef.current,
+      isBusy: () => !!navRef.current.isBusy?.(),
+      onNavigate: () => navRef.current.onNavigate?.(),
+      // Diferido: quien la pidió (un menú, la paleta) todavía está devolviendo el foco.
+      onRaise: () =>
+        requestAnimationFrame(() => {
+          if (!rootRef.current?.contains(document.activeElement)) (backRef.current ?? rootRef.current)?.focus()
+        })
+    }
     entryRef.current = entry
-    return pushView(entry)
+    // Se pintan según la pila y no según el DOM, y las tapadas quedan inertes. Imperativo: al cerrarse la de
+    // arriba, la de abajo tiene que poder recibir el foco en esa misma limpieza.
+    const apilar = (): void => {
+      const el = rootRef.current
+      if (!el) return
+      const encima = viewDepth(entry)
+      el.style.zIndex = encima ? `calc(var(--z-panel) - ${encima})` : ''
+      el.inert = encima > 0 || closingRef.current
+    }
+    const soltar = subscribeViews(apilar)
+    const sacar = pushView(entry)
+    return () => {
+      soltar()
+      sacar()
+    }
   }, [labelId])
 
   // Se toma en el render: en los efectos el contenido (Ajustes, Historial) ya movió el foco adentro.

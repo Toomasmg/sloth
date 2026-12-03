@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { esMio, type Detalle, type TicketsSnapshot as Snapshot, type Ticket } from '../../../../shared/tickets'
+import { raiseView } from '../../ui/view-stack'
 
 export type { Accion, ActividadEvento, Categoria, ConectorInfo, Detalle, Estado, EstadoBase, Ticket, TicketsSnapshot as Snapshot } from '../../../../shared/tickets'
 
@@ -69,6 +70,7 @@ export const setSnapshot = (s: Snapshot): void => {
 export const setBoardOpen = (v: boolean): void => {
   open = v
   notify()
+  if (v) raiseView('f-tickets-view-title')
 }
 /** Equipo manda a elegir personas: el tablero se abre con la barra de filtros desplegada. */
 let pideFiltro = false

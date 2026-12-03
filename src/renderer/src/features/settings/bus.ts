@@ -1,4 +1,5 @@
 /** Para abrir la Configuración desde la paleta, el engranaje u otra función (fuera del árbol de React). */
+import { raiseView } from '../../ui/view-stack'
 
 /** Secciones de la pantalla (ids estables). */
 export type SectionId = 'general' | 'cuentas' | 'perfiles' | 'apariencia' | 'terminal' | 'rendimiento' | 'atajos' | 'notif' | 'plantillas' | 'tickets' | 'equipo' | 'updates' | 'backup' | 'about'
@@ -17,6 +18,7 @@ let alVolver: (() => void) | null = null
 export const openSettings = (tab?: SettingsTab, alVolver_?: () => void): void => {
   alVolver = alVolver_ ?? null
   listeners.forEach((l) => l(tab))
+  raiseView('f-set-view-title')
 }
 
 export const takeAlVolver = (): (() => void) | null => {

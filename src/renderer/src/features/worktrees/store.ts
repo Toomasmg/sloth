@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
-import { closeDrawer } from '../git/store'
+import { raiseView } from '../../ui/view-stack'
+import { closeDrawer, setGuardaCajon } from '../git/store'
 
 /** Estado compartido entre la sección del sidebar, la paleta y la página «Ramas». */
 export type RamasDialog = null | 'nueva' | 'limpiar'
@@ -21,6 +22,15 @@ interface RamasState {
   gitWsId: string | null
 }
 
+const VISTA = 'f-wt-view-title'
+
+/** Se está quitando una rama aparte: la página no se cierra ni cambia de pestaña, o se perdería el resultado. */
+let quitando = false
+export const estaQuitando = (): boolean => quitando
+export function setQuitando(v: boolean): void {
+  quitando = v
+}
+
 /** Lo que tenía el foco al abrir: vuelve a tenerlo al cerrar. */
 let returnFocus: HTMLElement | null = null
 let state: RamasState = { open: false, tab: 'ramas', dialog: null, nonce: 0, candidates: null, repoPath: null, gitWsId: null }
@@ -32,10 +42,12 @@ function set(next: Partial<RamasState>): void {
 }
 
 function abrir(next: Pick<RamasState, 'tab' | 'dialog' | 'repoPath' | 'gitWsId'>): void {
+  if (quitando) return raiseView(VISTA)
   if (!state.open) returnFocus = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
   // La página y el cajón son la misma vista git: quedan uno por vez.
   closeDrawer()
   set({ open: true, nonce: state.nonce + 1, ...next })
+  raiseView(VISTA)
 }
 
 /** Abre la página en «Ramas aparte». `repoPath` (carpeta de un espacio) deja filtrado el repo de ese espacio. */
@@ -49,10 +61,12 @@ export function openPaginaGit(): void {
 }
 
 export function setPestana(tab: PestanaGit): void {
+  if (quitando) return
   set({ tab, dialog: null })
 }
 
 export function closeRamas(): void {
+  if (quitando) return
   set({ open: false, dialog: null, gitWsId: null })
   const back = returnFocus
   returnFocus = null
@@ -60,6 +74,16 @@ export function closeRamas(): void {
     if (back?.isConnected) back.focus()
   })
 }
+
+setGuardaCajon(() => {
+  if (quitando) return false
+  if (state.open) {
+    // El foco se lo queda el cajón: no vuelve a quien abrió la página.
+    returnFocus = null
+    closeRamas()
+  }
+  return true
+})
 
 export function setRamasDialog(dialog: RamasDialog): void {
   set({ dialog })

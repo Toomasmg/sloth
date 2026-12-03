@@ -4,6 +4,7 @@ import type { FeatureUi } from '../host'
 import { useUi } from '../host'
 import { bindingOf, matchShortcut, isCapturingShortcut } from '../../shortcuts'
 import { UpdateDot } from '../updater'
+import { raiseView, topViewId } from '../../ui/view-stack'
 import { onOpenSettings, openSettings, takeAlVolver, type SettingsTab } from './bus'
 import { getSettings } from './store'
 const SettingsModal = lazy(() => import('./SettingsModal').then((m) => ({ default: m.SettingsModal })))
@@ -64,7 +65,9 @@ function Global(): React.JSX.Element {
       if (isCapturingShortcut() || !matchShortcut('settings', e)) return
       e.preventDefault()
       e.stopPropagation()
-      setTab((t) => (t ? null : 'apariencia'))
+      const tapada = topViewId() !== 'f-set-view-title'
+      setTab((t) => (t && !tapada ? null : (t ?? 'apariencia')))
+      raiseView('f-set-view-title')
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)

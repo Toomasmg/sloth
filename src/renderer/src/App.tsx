@@ -353,7 +353,8 @@ export function App(): React.JSX.Element {
     const enfocar = (): void => {
       if (topViewId() !== null) return
       soltar()
-      setTimeout(() => document.querySelector<HTMLElement>('.pane.focused .xterm-helper-textarea')?.focus(), 0)
+      // Un cuadro después: Ramas y PRs devuelven el foco a quien las abrió en el suyo, y gana la terminal.
+      requestAnimationFrame(() => document.querySelector<HTMLElement>('.pane.focused .xterm-helper-textarea')?.focus())
     }
     const soltar = subscribeViews(enfocar)
     enfocar()
