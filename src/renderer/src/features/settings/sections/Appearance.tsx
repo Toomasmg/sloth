@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { useSettings } from '../store'
 import {
   ACCENTS,
@@ -46,6 +47,29 @@ const CORNERS_LABEL: Record<UiCorners, string> = { cuadradas: 'Cuadradas', suave
 const FACE_LABEL: Record<UiFace, string> = { inter: 'Inter', sistema: 'Del sistema', mono: 'JetBrains Mono' }
 const CHIPS_LABEL: Record<UiChips, string> = { texto: 'Con texto', numeros: 'Solo números' }
 
+/** Usa las mismas variables que la app, así cada ajuste se ve acá sin repetir sus valores. */
+function VistaPrevia({ compacta }: { compacta: boolean }): React.JSX.Element {
+  return (
+    <div className={`f-set-previa ${compacta ? 'compacta' : ''}`} role="img" aria-label="Vista previa de la interfaz">
+      <div className="f-set-previa-linea">
+        <span className="f-set-previa-boton">Botón de ejemplo</span>
+        <span>Así se ve el texto con este tamaño.</span>
+        <span className="f-set-previa-tag">Etiqueta</span>
+      </div>
+      <div className="f-set-previa-lista">
+        <div>
+          <span>Mi proyecto</span>
+          <span className="trabajando">Trabajando</span>
+        </div>
+        <div>
+          <span>Sloth</span>
+          <span className="espera">Te necesita</span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function AppearanceSection(): React.JSX.Element {
   const p = useSettings()
   const s = p.settings
@@ -53,6 +77,7 @@ export function AppearanceSection(): React.JSX.Element {
   const ui = s.ui
   return (
     <>
+      <VistaPrevia compacta={s.density === 'compacta'} />
       <section className="f-set-group" aria-labelledby="a-te">
         <h2 id="a-te" className="f-set-group-h">
           Tema
@@ -79,18 +104,14 @@ export function AppearanceSection(): React.JSX.Element {
       </section>
 
       <Group id="g-ac" title="Color">
-        <div className="f-set-accents" role="radiogroup" aria-label="Color de acento">
-          {ACCENTS.map((a) => {
-            const on = s.accent === a
-            return (
-              <button key={a} type="button" role="radio" aria-checked={on} className={`f-set-accent ${on ? 'on' : ''}`} onClick={() => save({ accent: a })}>
-                <span className="f-set-accent-dot" style={{ background: on ? 'var(--accent)' : ACCENT_HEX[a].css, boxShadow: on ? '0 0 0 2px var(--raised), 0 0 0 4px var(--accent)' : undefined }} aria-hidden="true" />
-                {ACCENT_HEX[a].name}
-              </button>
-            )
-          })}
-        </div>
-        <SectionHint>Color de acento: se usa en botones, foco y selección.</SectionHint>
+        <Row title="Color de acento" hint="Se usa en botones, foco y selección.">
+          <div className="f-set-accents" role="radiogroup" aria-label="Color de acento">
+            {ACCENTS.map((a) => {
+              const on = s.accent === a
+              return <button key={a} type="button" role="radio" aria-checked={on} aria-label={ACCENT_HEX[a].name} title={ACCENT_HEX[a].name} className={`f-set-accent ${on ? 'on' : ''}`} style={{ '--sw': ACCENT_HEX[a].css } as CSSProperties} onClick={() => save({ accent: a })} />
+            })}
+          </div>
+        </Row>
         <Row title="Intensidad del acento" hint="Qué tan fuerte se ven los fondos con color.">
           <Segmented<UiIntensity> aria-label="Intensidad del acento" value={ui.intensity} options={UI_INTENSITIES.map((v) => ({ value: v, label: INTENSITY_LABEL[v] }))} onChange={(intensity) => save({ ui: { intensity } })} />
         </Row>
