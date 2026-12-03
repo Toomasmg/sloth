@@ -18,6 +18,9 @@ struct Falso {
     viva: AtomicBool,
     escrito: Mutex<Vec<String>>,
     enfocada: AtomicBool,
+    /// El tamaño de la PC; `None` = 120x30.
+    pc: Mutex<Option<(u32, u32)>>,
+    tamanos: Mutex<Vec<(u32, u32)>>,
 }
 
 impl ContextoCelular for Falso {
@@ -71,7 +74,10 @@ impl ContextoCelular for Falso {
         self.escrito.lock().unwrap().push(t.into());
     }
     fn tam_pty(&self, _: &str) -> Option<(u32, u32)> {
-        Some((120, 30))
+        self.pc.lock().unwrap().or(Some((120, 30)))
+    }
+    fn redimensionar_pty(&self, _: &str, cols: u32, rows: u32) {
+        self.tamanos.lock().unwrap().push((cols, rows));
     }
     fn interfaces_de_red(&self) -> Vec<(String, Vec<InterfazRed>)> {
         self.redes.lock().unwrap().clone()
@@ -317,6 +323,133 @@ fn la_terminal_desde_el_celu_muestra_la_foto_escribe_una_vez_y_espera_salida() {
 
     c2.terminal(&json!(false)).unwrap();
     assert_eq!(p2.terminal(&mirar(2), &nunca, None).unwrap_err().error, TERMINAL_APAGADA);
+}
+
+const ANGOSTO: Tam = Tam::Dim { cols: 60, rows: 50 };
+
+fn con_terminal(nombre: &str) -> (Celular, Arc<Falso>) {
+    let (c, ctx, _) = armar(nombre, sin_red());
+    c.terminal(&json!(true)).unwrap();
+    ctx.viva.store(true, Ordering::SeqCst);
+    (c, ctx)
+}
+
+fn ancho(sesion: &str, n: u32, tam: Tam) -> PedidoTerminal {
+    PedidoTerminal { tam: Some(tam), solo_escribir: true, sesion: Some(sesion.into()), n: Some(n), ..PedidoTerminal::mirar("w1", -1) }
+}
+
+fn pedir(c: &Celular, p: &PedidoTerminal, quien: Option<&Quien>) -> RespuestaTerminal {
+    c.proveedor().terminal(p, &|| false, quien).unwrap()
+}
+
+fn mirada(c: &Celular, sesion: &str) -> RespuestaTerminal {
+    pedir(c, &PedidoTerminal { sesion: Some(sesion.into()), ..PedidoTerminal::mirar("w1", -1) }, None)
+}
+
+fn tamanos(ctx: &Falso) -> Vec<(u32, u32)> {
+    std::mem::take(&mut *ctx.tamanos.lock().unwrap())
+}
+
+fn con_celu(c: &Celular) -> Quien {
+    let ahora = ahora_ms();
+    c.i.e().cfg.celus.push(CeluGuardado { id: "c1".into(), nombre: "Celu".into(), clave: clave_de(3), nivel: NivelCelu::Controlar, creado: ahora, ultimo: ahora });
+    Quien { celu: Some("c1".into()), ..Quien::nuevo("192.168.1.9", "x") }
+}
+
+#[test]
+fn el_celu_achica_solo_las_columnas_y_con_pc_las_devuelve() {
+    let (c, ctx) = con_terminal("ancho");
+    let r = pedir(&c, &ancho("sesion-a", 1, ANGOSTO), None);
+    assert_eq!((r.cols, r.rows, r.ajustado, r.pc_mando), (60, 30, true, false));
+    assert_eq!(tamanos(&ctx), [(60, 30)], "las filas son las de la PC");
+    assert_eq!(mirada(&c, "sesion-a").cols, 60);
+    pedir(&c, &ancho("sesion-a", 2, ANGOSTO), None);
+    assert_eq!(tamanos(&ctx), [], "el mismo ancho no vuelve a redimensionar");
+    assert_eq!(pedir(&c, &ancho("sesion-a", 3, Tam::Dim { cols: 400, rows: 30 }), None).cols, 120);
+    assert_eq!(tamanos(&ctx), [(120, 30)], "nunca más columnas que la PC");
+    pedir(&c, &ancho("sesion-a", 4, ANGOSTO), None);
+    let r = pedir(&c, &ancho("sesion-a", 5, Tam::Pc), None);
+    assert_eq!((r.cols, r.rows, r.ajustado, r.pc_mando), (120, 30, false, false));
+    assert_eq!(tamanos(&ctx), [(60, 30), (120, 30)]);
+    pedir(&c, &ancho("sesion-a", 4, ANGOSTO), None);
+    assert_eq!(tamanos(&ctx), [], "un pedido atrasado no vuelve a achicar");
+    let escribir = PedidoTerminal { tam: None, escribir: Some("ls\r".into()), ..ancho("sesion-a", 1, Tam::Pc) };
+    pedir(&c, &escribir, None);
+    assert_eq!(*ctx.escrito.lock().unwrap(), ["ls\r"], "el ancho no gasta los números de lo tipeado");
+}
+
+#[test]
+fn sin_permiso_de_terminal_no_se_achica() {
+    let (c, ctx) = con_terminal("ancho-sin-permiso");
+    let quien = con_celu(&c);
+    c.nivel(&json!({ "id": "c1", "nivel": "ver" })).unwrap();
+    assert_eq!(c.proveedor().terminal(&ancho("sesion-a", 1, ANGOSTO), &|| false, Some(&quien)).unwrap_err().status, 403);
+    c.terminal(&json!(false)).unwrap();
+    assert_eq!(c.proveedor().terminal(&ancho("sesion-a", 2, ANGOSTO), &|| false, None).unwrap_err().status, 403);
+    assert_eq!(tamanos(&ctx), []);
+}
+
+#[test]
+fn el_ancho_de_la_pc_vuelve_solo_por_cada_camino() {
+    type Camino = fn(&Celular);
+    let caminos: [(&str, Camino); 7] = [
+        ("vence el visor", |c| c.i.vencer(ahora_ms() + VISOR_VENCE_MS + 1)),
+        ("la página que lo pidió se fue y otro sigue mirando", |c| {
+            let despues = ahora_ms() + VISOR_VENCE_MS + 1;
+            bloquear(&c.i.visores).get_mut("w1").unwrap().usado_en = despues;
+            c.i.vencer(despues);
+        }),
+        ("se apaga la terminal", |c| drop(c.terminal(&json!(false)).unwrap())),
+        ("se apaga el celular", |c| drop(c.encender(&json!(false)).unwrap())),
+        ("se cierra Sloth", Celular::detener),
+        ("sacan el celu", |c| drop(c.sacar(&json!("c1")).unwrap())),
+        ("le sacan el permiso", |c| drop(c.nivel(&json!({ "id": "c1", "nivel": "aprobar" })).unwrap())),
+    ];
+    for (nombre, camino) in caminos {
+        let (c, ctx) = con_terminal("ancho-vuelve");
+        let quien = con_celu(&c);
+        pedir(&c, &ancho("sesion-a", 1, ANGOSTO), Some(&quien));
+        c.i.vencer(ahora_ms());
+        c.nivel(&json!({ "id": "c1", "nivel": "controlar" })).unwrap();
+        assert_eq!(tamanos(&ctx), [(60, 30)], "{nombre}: mientras se usa queda angosta");
+        camino(&c);
+        assert_eq!(tamanos(&ctx), [(120, 30)], "{nombre}");
+        assert!(bloquear(&c.i.ajustes).vacio(), "{nombre}");
+    }
+    let (c, ctx) = con_terminal("ancho-regenerar");
+    pedir(&c, &ancho("sesion-a", 1, ANGOSTO), None);
+    c.regenerar();
+    assert_eq!(tamanos(&ctx), [(60, 30), (120, 30)], "se regenera la clave");
+    pedir(&c, &ancho("sesion-a", 2, ANGOSTO), None);
+    c.al_cierre("w1");
+    c.detener();
+    assert_eq!(tamanos(&ctx), [(60, 30)], "una terminal que se cerró no se redimensiona");
+}
+
+#[test]
+fn si_la_pc_redimensiona_manda_ella() {
+    let (c, ctx) = con_terminal("ancho-manda-pc");
+    pedir(&c, &ancho("sesion-a", 1, ANGOSTO), None);
+    c.al_redimensionar_la_pc("w1", || *ctx.pc.lock().unwrap() = Some((100, 30)));
+    let r = mirada(&c, "sesion-a");
+    assert_eq!((r.cols, r.ajustado, r.pc_mando), (100, false, true));
+    assert!(!mirada(&c, "sesion-b").pc_mando, "se le avisa a la página que lo tenía");
+    assert!(pedir(&c, &ancho("sesion-a", 2, ANGOSTO), None).pc_mando);
+    assert_eq!(tamanos(&ctx), [(60, 30)], "sin pelear: ni se pisa ni se vuelve a achicar");
+    assert!(!pedir(&c, &ancho("sesion-a", 3, Tam::Pc), None).pc_mando);
+    assert_eq!(tamanos(&ctx), []);
+    assert!(pedir(&c, &ancho("sesion-a", 4, ANGOSTO), None).ajustado, "soltado, se puede volver a pedir");
+
+    // La PC puede repetir el mismo tamaño (vuelve a montar la terminal): la PTY ya no está angosta.
+    c.al_redimensionar_la_pc("w1", || {});
+    assert!(mirada(&c, "sesion-a").pc_mando);
+    pedir(&c, &ancho("sesion-a", 5, Tam::Pc), None);
+    tamanos(&ctx);
+
+    pedir(&c, &ancho("sesion-a", 6, ANGOSTO), None);
+    *ctx.pc.lock().unwrap() = Some((90, 30));
+    c.detener();
+    assert_eq!(tamanos(&ctx), [(60, 30)], "si cambió el tamaño de la PC, no se repone el viejo");
 }
 
 #[test]

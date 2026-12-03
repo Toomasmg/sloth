@@ -56,6 +56,8 @@ pub trait ContextoCelular: Send + Sync {
     /// Escribe en la terminal de un espacio. Lo que llega del celu ya pasó por `sin_automaticas` y por la validación del pedido.
     fn escribir_pty(&self, id: &str, texto: &str);
     fn tam_pty(&self, id: &str) -> Option<(u32, u32)>;
+    /// Cambia el tamaño de la PTY sin tocar el que recuerda la PC (`tam_pty`).
+    fn redimensionar_pty(&self, id: &str, cols: u32, rows: u32);
 
     fn interfaces_de_red(&self) -> Vec<(String, Vec<InterfazRed>)>;
     /// Los PNG de la página: sin archivo, el de 192 px.

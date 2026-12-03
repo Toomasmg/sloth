@@ -5,6 +5,7 @@
 use super::acceso::{para_vista, permisos_de, sin_vencidos, usar, CeluGuardado, Entradas, ResultadoPedir, MAX_CELUS};
 use super::actividad::{Actividad, Quien};
 use super::ahora_ms;
+use super::ajuste::{Ajustes, Dueno};
 use super::config::{ArchivoCelular, Config, Sorteado};
 use super::contexto::ContextoCelular;
 use super::core::{
@@ -17,7 +18,7 @@ use super::remoto::{CambioRemoto, FuenteRemota, OpcionesRemota};
 use super::remoto_core::{enlace_celu, Emparejamiento, CELU_WEB_URL};
 use super::sello::{codificar, Repetidos};
 use super::servidor::{Decision, ErrorTerminal, FuenteWifi, OpcionesWifi, ProveedorDeEstado};
-use super::terminal_core::{debe_esperar, nuevo_visor, poner_foto, salida_desde, sin_automaticas, sin_salida, sumar_salida, tamano_actual, vencidos, PedidoTerminal, RespuestaTerminal, Salida, Visor, MAX_DATOS_PESO, VISOR_VENCE_MS};
+use super::terminal_core::{debe_esperar, nuevo_visor, poner_foto, salida_desde, sin_automaticas, sin_salida, sumar_salida, vencidos, PedidoTerminal, RespuestaTerminal, Salida, Tam, Visor, MAX_DATOS_PESO, VISOR_VENCE_MS};
 use super::tipos::{CelularVista, EstadoRemoto, NivelCelu, NtfyVista, RemotoVista, TailscaleVista, TipoEventoCelu};
 use crate::avisos::Avisos;
 use crate::daemon_protocolo::{HookEventPayload, PtyChunk};
@@ -126,6 +127,8 @@ struct Interno {
     actividad: Mutex<Actividad>,
     entradas: Mutex<Entradas>,
     visores: Mutex<HashMap<String, Visor>>,
+    /// La PTY se cambia con este cerrojo tomado: así un redimensionado de la PC y un pedido del celu no se cruzan.
+    ajustes: Mutex<Ajustes>,
     esperas: Esperas,
     escrituras: Escrituras,
     repetidos: Arc<Repetidos>,
@@ -182,6 +185,7 @@ impl Celular {
             actividad: Mutex::default(),
             entradas: Mutex::default(),
             visores: Mutex::default(),
+            ajustes: Mutex::default(),
             esperas: Esperas::default(),
             escrituras: Escrituras::default(),
             repetidos: Arc::default(),
@@ -206,8 +210,9 @@ impl Celular {
 
     /// Al salir: cierra los servidores, el canal remoto y el reloj.
     pub fn detener(&self) {
-        self.i.soltar_visores(None);
+        // Antes de devolver los anchos: un pedido que siga en vuelo ya no puede achicar nada sin reloj que lo devuelva.
         bloquear(&self.i.plazos).parar = true;
+        self.i.soltar_visores(None);
         self.i.despertar.notify_all();
         self.i.detener_servidores();
         self.i.detener_remota();
@@ -228,6 +233,9 @@ impl Celular {
             let mut e = self.i.e();
             e.cfg.encendido = on;
             e.ip_cambio = false;
+        }
+        if !on {
+            self.i.soltar_visores(None);
         }
         self.i.guardar();
         Ok(self.i.aplicar_y_apagar_si_no_abre())
@@ -256,7 +264,6 @@ impl Celular {
     }
 
     pub fn regenerar(&self) -> CelularVista {
-        self.i.soltar_visores(None);
         bloquear(&self.i.actividad).olvidar_celus();
         bloquear(&self.i.entradas).olvidar();
         {
@@ -265,6 +272,7 @@ impl Celular {
             e.cfg.clave = nuevo_token();
             e.cfg.celus.clear();
         }
+        self.i.soltar_visores(None);
         self.i.guardar();
         self.i.ctx.log("clave regenerada: los celus anteriores quedan afuera");
         self.i.avisar_y_ver()
@@ -297,6 +305,9 @@ impl Celular {
             let c = e.cfg.celus.iter_mut().find(|c| c.id == id).ok_or("Ese celu ya no tiene acceso.")?;
             c.nivel = nivel;
         }
+        if nivel != NivelCelu::Controlar {
+            self.i.devolver_ancho_de(id);
+        }
         self.i.guardar();
         Ok(self.i.avisar_y_ver())
     }
@@ -311,6 +322,7 @@ impl Celular {
                 return Err("Ese celu ya no tiene acceso.".into());
             }
         }
+        self.i.devolver_ancho_de(id);
         self.i.guardar();
         self.i.ctx.log("celu sacado desde la PC");
         Ok(self.i.avisar_y_ver())
@@ -455,7 +467,21 @@ impl Celular {
     }
 
     pub fn al_cierre(&self, id: &str) {
+        bloquear(&self.i.ajustes).olvidar(id);
         self.i.esperas.avisar(id);
+    }
+
+    /// La PC cambia el tamaño de una terminal: manda ella. `aplicar` corre con el cerrojo de los anchos prestados, para
+    /// que un pedido del celu no se cuele entre el cambio y el olvido.
+    pub fn al_redimensionar_la_pc(&self, id: &str, aplicar: impl FnOnce()) {
+        let habia = {
+            let mut ajustes = bloquear(&self.i.ajustes);
+            aplicar();
+            ajustes.pc_mando(id)
+        };
+        if habia {
+            self.i.esperas.avisar(id);
+        }
     }
 
     /// «Terminó» y «te necesita» por ntfy (el pedido de permiso tiene su propio aviso).
@@ -615,8 +641,54 @@ impl Interno {
         self.plazo(|p| p.revisar_ip = encendido.then(|| ahora_ms() + cada));
     }
 
+    /// Le devuelve a la PC el ancho de esas terminales (de todas con `None`).
+    fn devolver_ancho(&self, ids: Option<Vec<String>>) {
+        let mut ajustes = bloquear(&self.ajustes);
+        for id in ids.unwrap_or_else(|| ajustes.ids()) {
+            if let Some((cols, rows)) = ajustes.soltar(&id, self.ctx.tam_pty(&id)) {
+                self.ctx.redimensionar_pty(&id, cols, rows);
+                self.esperas.avisar(&id);
+            }
+        }
+    }
+
+    fn devolver_ancho_de(&self, celu: &str) {
+        let suyas = bloquear(&self.ajustes).de_celu(celu);
+        self.devolver_ancho(Some(suyas));
+    }
+
+    fn prestar_ancho(&self, p: &PedidoTerminal, cols: u32, quien: Option<&Quien>) {
+        let mut ajustes = bloquear(&self.ajustes);
+        // Se vuelve a mirar con el cerrojo tomado: si en el medio le sacaron la terminal o Sloth se está cerrando, no se achica.
+        let puede = self.permisos(quien).1;
+        let cerrando = bloquear(&self.plazos).parar;
+        if !puede || cerrando {
+            return;
+        }
+        let Some(pc) = self.ctx.tam_pty(&p.id) else { return };
+        let dueno = Dueno { sesion: p.sesion.clone(), celu: quien.and_then(|q| q.celu.clone()) };
+        if let Some((cols, rows)) = ajustes.pedir(&p.id, dueno, cols, pc, ahora_ms()) {
+            self.ctx.redimensionar_pty(&p.id, cols, rows);
+        }
+        drop(ajustes);
+        self.programar_vencer();
+    }
+
+    fn vencer(&self, ahora: i64) {
+        let fuera = vencidos(&bloquear(&self.visores), ahora, VISOR_VENCE_MS);
+        self.soltar_visores(Some(fuera));
+        // La página que pidió el ancho puede haberse ido con otro celu todavía mirando la misma terminal.
+        let sin_dueno = bloquear(&self.ajustes).vencidos(ahora, VISOR_VENCE_MS);
+        self.devolver_ancho(Some(sin_dueno));
+        let quedan = !bloquear(&self.visores).is_empty();
+        if quedan || !bloquear(&self.ajustes).vacio() {
+            self.programar_vencer();
+        }
+    }
+
     fn soltar_visores(&self, ids: Option<Vec<String>>) {
         let todas = ids.is_none();
+        self.devolver_ancho(ids.clone());
         let mut visores = bloquear(&self.visores);
         for id in ids.unwrap_or_else(|| visores.keys().cloned().collect()) {
             visores.remove(&id);
@@ -627,7 +699,7 @@ impl Interno {
         if todas {
             self.esperas.soltar_todas();
         }
-        if vacio {
+        if vacio && bloquear(&self.ajustes).vacio() {
             self.plazo(|p| p.vencer = None);
         }
     }
@@ -677,11 +749,7 @@ impl Interno {
                 i.programar_entradas();
             }
             if vencer {
-                let fuera = vencidos(&bloquear(&i.visores), ahora_ms(), VISOR_VENCE_MS);
-                i.soltar_visores(Some(fuera));
-                if !bloquear(&i.visores).is_empty() {
-                    i.programar_vencer();
-                }
+                i.vencer(ahora_ms());
             }
             if revisar {
                 i.revisar_ip();
@@ -1036,9 +1104,10 @@ impl Interno {
         (200, json!({ "codigo": codigo, "estado": "esperando" }))
     }
 
-    fn respuesta(&self, id: &str, con_visor: bool, viva: bool, salida: Salida) -> RespuestaTerminal {
-        let (cols, rows) = tamano_actual(self.ctx.tam_pty(id));
-        RespuestaTerminal::de(salida, viva && con_visor, cols, rows)
+    fn respuesta(&self, p: &PedidoTerminal, con_visor: bool, viva: bool, salida: Salida) -> RespuestaTerminal {
+        let mut ajustes = bloquear(&self.ajustes);
+        let tamano = ajustes.tamano(&p.id, p.sesion.as_deref(), self.ctx.tam_pty(&p.id));
+        RespuestaTerminal::de(salida, viva && con_visor, tamano)
     }
 
     fn usado(&self, id: &str) -> bool {
@@ -1079,13 +1148,24 @@ impl Interno {
             }
         }
         let hay = self.usado(&p.id);
+        bloquear(&self.ajustes).usar(&p.id, p.sesion.as_deref(), ahora_ms());
         // Un reintento (la respuesta se perdió) trae el mismo número: lo que ya se escribió no se escribe dos veces.
-        let repetida = match (&p.sesion, p.n) {
-            (Some(s), Some(n)) if p.escribir.is_some() || p.tam.is_some() => !self.escrituras.nueva(&p.id, s, n as i64, ahora_ms()),
-            _ => false,
+        let nueva = |clave: &str| match (&p.sesion, p.n) {
+            (Some(s), Some(n)) => self.escrituras.nueva(clave, s, n as i64, ahora_ms()),
+            _ => true,
         };
-        if hay && viva && !repetida {
-            // Lo que el xterm del celu contesta solo (posición, foco, mouse) no es entrada del usuario; `tam` de una página vieja se ignora.
+        if let Some(tam) = &p.tam {
+            // El ancho lleva su propia numeración: un pedido atrasado no pisa uno posterior ni hace descartar lo tipeado.
+            if nueva(&format!("{}~ancho", p.id)) {
+                match tam {
+                    Tam::Pc => self.devolver_ancho(Some(vec![p.id.clone()])),
+                    Tam::Dim { cols, .. } if hay && viva => self.prestar_ancho(p, *cols, quien),
+                    Tam::Dim { .. } => {}
+                }
+            }
+        }
+        if p.escribir.is_some() && nueva(&p.id) && hay && viva {
+            // Lo que el xterm del celu contesta solo (posición, foco, mouse) no es entrada del usuario.
             let texto = p.escribir.as_deref().map(sin_automaticas).unwrap_or_default();
             if !texto.is_empty() {
                 self.ctx.escribir_pty(&p.id, &texto);
@@ -1093,14 +1173,14 @@ impl Interno {
             }
         }
         if p.solo_escribir {
-            return Ok(self.respuesta(&p.id, hay, viva, sin_salida(p)));
+            return Ok(self.respuesta(p, hay, viva, sin_salida(p)));
         }
         let salida = match bloquear(&self.visores).get(&p.id) {
             Some(v) => salida_desde(v, p.desde, MAX_DATOS_PESO),
             None => Salida { reinicio: p.desde != -1, datos: String::new(), hasta: 0, mas: false },
         };
         if !(hay && debe_esperar(p, salida.reinicio, &salida.datos, viva)) {
-            return Ok(self.respuesta(&p.id, hay, viva, salida));
+            return Ok(self.respuesta(p, hay, viva, salida));
         }
         let motivo = match self.esperas.abrir(&p.id, p.espera.unwrap_or(0) as f64, p.sesion.as_deref().unwrap_or(""), cancelada()) {
             Inicio::SinCupo => return error(429, "La PC tiene demasiadas terminales abiertas desde el celu."),
@@ -1117,10 +1197,10 @@ impl Interno {
         let sigue = self.ctx.terminal_viva(&p.id);
         let actual = self.usado(&p.id);
         if !actual || matches!(motivo, MotivoEspera::Soltada | MotivoEspera::Cancelada) {
-            return Ok(self.respuesta(&p.id, actual, sigue, sin_salida(p)));
+            return Ok(self.respuesta(p, actual, sigue, sin_salida(p)));
         }
         let salida = bloquear(&self.visores).get(&p.id).map(|v| salida_desde(v, p.desde, MAX_DATOS_PESO)).unwrap_or_else(|| sin_salida(p));
-        Ok(self.respuesta(&p.id, true, sigue, salida))
+        Ok(self.respuesta(p, true, sigue, salida))
     }
 }
 

@@ -645,7 +645,7 @@ mod tests {
     }
 
     fn sin_salida() -> RespuestaTerminal {
-        RespuestaTerminal { reinicio: false, datos: String::new(), hasta: 0, mas: false, viva: true, cols: 80, rows: 24, ajustado: false }
+        RespuestaTerminal { reinicio: false, datos: String::new(), hasta: 0, mas: false, viva: true, cols: 80, rows: 24, ajustado: false, pc_mando: false }
     }
 
     fn apagada() -> ErrorTerminal {

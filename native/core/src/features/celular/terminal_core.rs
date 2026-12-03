@@ -1,6 +1,7 @@
 //! La terminal vista desde el celu: el visor que guarda la salida, cuánto entra en cada respuesta, la validación del
 //! pedido que manda el celu y el filtro de lo que el xterm del celu contesta solo. Equivale a `celular-terminal-core.ts`.
 //! Los largos son los de JavaScript (unidades UTF-16) y los pesos son bytes del JSON ya escapado, como los deja `JSON.stringify`.
+use super::ajuste::Tamano;
 use super::largo_utf16;
 use crate::daemon_protocolo::PtyChunk;
 use regex::Regex;
@@ -21,8 +22,9 @@ pub struct Visor {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Tam {
-    /// Lo mandaban las páginas viejas para achicar la terminal: se valida y no hace nada, el celu nunca cambia el tamaño de la PC.
+    /// Devuelve a la terminal el ancho de la PC.
     Pc,
+    /// El ancho que entra en el celu. Las filas se validan pero no se usan: quedan las de la PC.
     Dim { cols: u32, rows: u32 },
 }
 
@@ -68,13 +70,16 @@ pub struct RespuestaTerminal {
     pub viva: bool,
     pub cols: u32,
     pub rows: u32,
-    /// Siempre false: lo lee la página vieja que quedó en caché.
+    /// Las columnas están achicadas a pedido de un celu.
     pub ajustado: bool,
+    /// La PC redimensionó mientras esta página tenía el ancho prestado: manda la PC.
+    #[serde(rename = "pcMando", skip_serializing_if = "std::ops::Not::not")]
+    pub pc_mando: bool,
 }
 
 impl RespuestaTerminal {
-    pub fn de(salida: Salida, viva: bool, cols: u32, rows: u32) -> Self {
-        RespuestaTerminal { reinicio: salida.reinicio, datos: salida.datos, hasta: salida.hasta, mas: salida.mas, viva, cols, rows, ajustado: false }
+    pub fn de(salida: Salida, viva: bool, t: Tamano) -> Self {
+        RespuestaTerminal { reinicio: salida.reinicio, datos: salida.datos, hasta: salida.hasta, mas: salida.mas, viva, cols: t.cols, rows: t.rows, ajustado: t.ajustado, pc_mando: t.pc_mando }
     }
 }
 
@@ -249,7 +254,7 @@ pub fn vencidos(visores: &HashMap<String, Visor>, ahora: i64, vence_ms: i64) -> 
     visores.iter().filter(|(_, v)| ahora - v.usado_en > vence_ms).map(|(id, _)| id.clone()).collect()
 }
 
-/// El tamaño de la terminal: el de la PC, que el celu nunca cambia.
+/// El tamaño de la terminal en la PC.
 pub fn tamano_actual(pc: Option<(u32, u32)>) -> (u32, u32) {
     pc.unwrap_or((80, 24))
 }
@@ -625,7 +630,7 @@ mod tests {
     /// Lo que el celu recibe de verdad: la respuesta sellada con el mismo JSON que arma la feature.
     fn sellada(s: &Salida) -> usize {
         let claves = derivar_claves(&clave_de(7)).unwrap();
-        let r = RespuestaTerminal::de(s.clone(), true, 80, 24);
+        let r = RespuestaTerminal::de(s.clone(), true, Tamano { cols: 80, rows: 24, ajustado: false, pc_mando: false });
         sellar_respuesta(&claves, &[1u8; 16], &serde_json::to_string(&r).unwrap(), &[1u8; 16]).unwrap().len()
     }
 
