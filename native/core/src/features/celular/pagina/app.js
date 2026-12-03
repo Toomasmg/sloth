@@ -303,28 +303,59 @@
     elegirCuenta(ids[(i + (dx < 0 ? 1 : -1) + ids.length) % ids.length]);
   }, { passive: true });
 
-  // Seguir deslizando estando arriba de todo recarga la pantalla. Solo si la PC contesta: recargar sin ella deja la
-  // página de error del teléfono, de la que no se vuelve.
-  var TIRON = 130, tiron = null, actualizando = false;
+  // Seguir deslizando estando arriba de todo vuelve a traer todo, sin recargar la página: recargarla parpadea y, si la PC
+  // no contesta, deja la pantalla de error del teléfono.
+  // La carga dura un mínimo aunque la PC conteste al instante: si no, el efecto es un parpadeo.
+  var TIRON = 130, CARGA_MIN_MS = 900, ENTRADA_MS = 800, tiron = null, actualizando = false;
   function avisoTiron(texto, bajada) {
     var t = $('tirar');
     t.hidden = !texto;
     $('tirar-texto').textContent = texto;
     t.style.translate = '-50% ' + (bajada || 0) + 'px';
   }
+  function correrApp(px) {
+    $('app').style.translate = px ? '0 ' + px + 'px' : '';
+  }
   function recargar() {
+    var app = $('app'), desde = Date.now();
     actualizando = true;
+    clearTimeout(timer);
+    app.classList.remove('tirando');
+    app.classList.add('recargando');
+    app.setAttribute('aria-busy', 'true');
     $('tirar').classList.add('girando');
-    avisoTiron('Actualizando…', 56);
-    var fallo = function () {
-      $('tirar').classList.remove('girando');
-      avisoTiron('Sin conexión con la PC', 56);
-      setTimeout(function () { actualizando = false; avisoTiron(''); }, 2500);
+    correrApp(44);
+    avisoTiron('Actualizando…', 52);
+    var terminar = function (nuevo) {
+      setTimeout(function () {
+        $('tirar').classList.remove('girando');
+        app.classList.remove('recargando');
+        app.removeAttribute('aria-busy');
+        correrApp(0);
+        if (!nuevo) {
+          avisoTiron('Sin conexión con la PC', 52);
+          setTimeout(function () { actualizando = false; avisoTiron(''); }, 2500);
+          consultar();
+          return;
+        }
+        avisoTiron('');
+        ultimo = nuevo.estado || ultimo;
+        if (nuevo.estado) {
+          desfase = ultimo.ahora - Date.now();
+          ultimoOk = Date.now();
+          firmaPedidos = '';
+          cuentasClave = '';
+          app.classList.add('entrando');
+          pintar();
+        }
+        setTimeout(function () { app.classList.remove('entrando'); actualizando = false; consultar(); }, ENTRADA_MS);
+      }, Math.max(0, CARGA_MIN_MS - (Date.now() - desde)));
     };
     pedirApi('/api/estado').then(function (r) {
-      if (r.ok || r.status === 401) window.location.reload();
-      else fallo();
-    }, fallo);
+      // Sin acceso o con la hora corrida no hay datos nuevos: la consulta de siempre muestra el motivo.
+      if (!r.ok) return terminar(r.status === 401 || r.status === 409 ? {} : null);
+      return r.json().then(function (e) { terminar({ estado: e }); });
+    }).catch(function () { terminar(null); });
   }
   raiz.addEventListener('touchstart', function (ev) {
     var arriba = document.scrollingElement.scrollTop <= 0;
@@ -334,15 +365,21 @@
     if (!tiron) return;
     var dx = ev.touches[0].clientX - tiron.x, dy = ev.touches[0].clientY - tiron.y;
     tiron.d = dy > 1.5 * Math.abs(dx) && document.scrollingElement.scrollTop <= 0 ? dy : 0;
-    if (tiron.d < 20) avisoTiron('');
-    else avisoTiron(tiron.d >= TIRON ? 'Soltá para actualizar' : 'Seguí para actualizar', Math.min(72, tiron.d / 2));
+    var visible = tiron.d >= 20;
+    $('app').classList.toggle('tirando', visible);
+    // La pantalla acompaña al dedo cada vez menos, como una goma.
+    correrApp(visible ? Math.round(70 * (1 - Math.exp(-tiron.d / 160))) : 0);
+    if (!visible) avisoTiron('');
+    else avisoTiron(tiron.d >= TIRON ? 'Soltá para actualizar' : 'Seguí para actualizar', Math.min(52, tiron.d / 2.5));
   }, { passive: true });
   var finTiron = function (soltado) {
     var d = tiron ? tiron.d : 0;
     tiron = null;
     if (actualizando) return;
-    if (soltado && d >= TIRON) recargar();
-    else avisoTiron('');
+    $('app').classList.remove('tirando');
+    if (soltado && d >= TIRON) return recargar();
+    correrApp(0);
+    avisoTiron('');
   };
   raiz.addEventListener('touchend', function () { finTiron(true); }, { passive: true });
   raiz.addEventListener('touchcancel', function () { finTiron(false); }, { passive: true });
