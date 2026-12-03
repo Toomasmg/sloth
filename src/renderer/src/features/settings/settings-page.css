@@ -41,8 +41,12 @@
 }
 
 .f-set-col {
-  margin: var(--s-3) var(--view-pad-x) var(--s-5) var(--s-3);
-  padding: 26px 28px;
+  /* Con tope y centrada: en una ventana ancha el control quedaba lejos de su nombre. */
+  width: calc(100% - 2 * var(--s-6));
+  max-width: 940px;
+  box-sizing: border-box;
+  margin: var(--s-4) auto var(--s-6);
+  padding: 28px 40px 32px;
   display: flex;
   flex-direction: column;
   gap: var(--s-4);
@@ -51,63 +55,7 @@
   box-shadow: inset 0 0 0 1px var(--divider);
 }
 
-.f-set-search {
-  width: 220px;
-  max-width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 32px;
-  padding: 0 10px;
-  border-radius: var(--r-md);
-  background: var(--input-bg);
-  color: var(--text-3);
-  box-shadow: inset 0 0 0 1px var(--divider);
-}
-.f-set-search input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  box-shadow: none;
-}
-.f-set-search input:hover,
-.f-set-search input:focus {
-  box-shadow: none;
-}
 
-.f-set-results {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.f-set-results-h {
-  padding: 4px 8px;
-  font-size: var(--fs-11);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-3);
-}
-.f-set-result {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
-  padding: 7px 8px;
-  border: 0;
-  border-radius: var(--r-md);
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.f-set-result:hover {
-  background: var(--hover);
-}
 
 .f-set-list {
   list-style: none;
@@ -151,15 +99,6 @@
 }
 .f-set-item.on::before {
   background: var(--text);
-}
-.f-set-version {
-  margin-left: var(--s-3);
-  padding: 2px var(--s-2);
-  border-radius: var(--r-sm);
-  background: var(--hv-7);
-  color: var(--text-2);
-  font-size: var(--fs-11);
-  font-weight: 500;
 }
 .f-set-item-name {
   flex: 1;
@@ -248,8 +187,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 14px;
-  padding: 14px 0;
+  gap: var(--s-3) var(--s-5);
+  padding: 13px 0;
   border: 0;
   background: transparent;
   color: var(--text);
@@ -275,10 +214,11 @@ button.f-set-toggle:disabled {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--s-1);
 }
 .f-set-row-title {
   color: var(--text);
+  font-weight: 600;
 }
 .f-set-row-title.grow,
 .grow {
@@ -586,6 +526,18 @@ button.f-set-toggle:disabled {
   background: var(--raised);
   box-shadow: inset 0 0 0 1px var(--divider);
   overflow: hidden;
+  /* En la tarjeta y no en la cabecera: así el color se apaga solo, sin cortar en una línea. Varias paradas porque con dos se nota el borde. */
+  background-image:
+    radial-gradient(
+      70% 240px at 0% 0%,
+      color-mix(in oklab, var(--acc) 26%, transparent) 0%,
+      color-mix(in oklab, var(--acc) 17%, transparent) 25%,
+      color-mix(in oklab, var(--acc) 9%, transparent) 50%,
+      color-mix(in oklab, var(--acc) 3%, transparent) 75%,
+      transparent 100%
+    ),
+    radial-gradient(45% 150px at 100% 0%, color-mix(in oklab, var(--acc) 7%, transparent), transparent 100%);
+  background-repeat: no-repeat;
 }
 .f-set-cuenta-cab {
   display: flex;
@@ -593,7 +545,6 @@ button.f-set-toggle:disabled {
   align-items: center;
   gap: var(--s-3) var(--s-4);
   padding: 20px 22px;
-  background: linear-gradient(100deg, color-mix(in srgb, var(--acc) 18%, transparent), transparent 70%);
 }
 .f-set-cuenta-avatar {
   width: 52px;
@@ -841,42 +792,41 @@ button.f-set-toggle:disabled {
 
 /* ---------- Apariencia ---------- */
 .f-set-themes {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
 }
 .f-set-theme {
-  padding: 10px;
+  width: 128px;
+  padding: var(--s-2);
   border: 0;
   border-radius: var(--r-lg);
   background: var(--raised);
   color: var(--text);
   font: inherit;
-  text-align: left;
+  text-align: center;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--s-2);
   cursor: pointer;
-  box-shadow: inset 0 0 0 1px var(--divider);
+  box-shadow: inset 0 0 0 1px var(--divider-strong);
 }
 .f-set-theme.on {
   box-shadow: inset 0 0 0 2px var(--accent);
 }
 .f-set-pv {
-  height: 74px;
+  height: 64px;
   border-radius: var(--r-md);
   display: flex;
   overflow: hidden;
-  box-shadow: inset 0 0 0 1px var(--divider);
-}
-.f-set-pv-side {
-  width: 30%;
+  border: 1px solid var(--divider-strong);
 }
 .f-set-pv-main {
   flex: 1;
-  padding: 10px;
+  padding: 0 var(--s-3);
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 6px;
 }
 .f-set-pv-main i {
@@ -885,7 +835,7 @@ button.f-set-toggle:disabled {
   display: block;
 }
 .f-set-theme-name {
-  font-weight: 600;
+  font-size: var(--fs-12);
 }
 
 /* ---------- Terminal ---------- */
@@ -1109,23 +1059,6 @@ button.f-set-toggle:disabled {
   color: var(--warn-fg);
 }
 
-.f-set-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 4px 8px;
-}
-.f-set-empty-main {
-  padding: 24px 0;
-}
-.f-set-empty-main h1 {
-  margin: 0;
-  font-size: var(--fs-15);
-}
-.f-set-empty-main h1:focus {
-  outline: none;
-}
 
 @container ui-view (max-width: 720px) {
   .f-set-cuenta-campos {
@@ -1225,4 +1158,33 @@ button.f-set-toggle:disabled {
 }
 .f-set-bloque {
   display: block;
+}
+
+.f-set-version {
+  margin-top: auto;
+  align-self: flex-start;
+  padding: var(--s-1) var(--s-3);
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--text-3);
+  font: inherit;
+  font-size: var(--fs-12);
+  cursor: pointer;
+}
+.f-set-version:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.f-set-medida {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s-2);
+}
+.f-set-medida .f-set-libre {
+  width: 84px;
+  height: var(--h-sm, 28px);
 }

@@ -29,7 +29,10 @@ test.describe('rendimiento', () => {
     await page.getByRole('navigation', { name: 'Navegación' }).getByRole('button', { name: 'Configuración' }).click()
     await page.getByRole('button', { name: /^Rendimiento/ }).first().click()
     const nucleos = page.getByRole('radiogroup', { name: 'Núcleos', exact: true })
-    await nucleos.getByRole('radio', { name: '2', exact: true }).click()
+    await nucleos.getByRole('radio', { name: 'Personalizado' }).click()
+    const libre = page.getByRole('spinbutton', { name: 'Núcleos: valor personalizado' })
+    await libre.fill('2')
+    await libre.press('Enter')
     await expect(page.getByText(/2 de \d+ núcleos · \d+ proceso/)).toBeVisible({ timeout: 30_000 })
     await page.keyboard.press('Escape')
     // Con la Configuración todavía cerrándose, el clic en la terminal no le llega.

@@ -9,7 +9,19 @@ export type ThemeChoice = 'oscuro' | 'noche' | 'claro' | 'sistema'
 export type Density = 'compacta' | 'cómoda'
 export type TermFont = 'JetBrains Mono' | 'Cascadia Code' | 'Consolas'
 export type CursorShape = 'barra' | 'bloque' | 'subrayado'
-export type AccentChoice = 'cielo' | 'hoja' | 'lila' | 'ambar' | 'hielo'
+export type AccentChoice =
+  | 'cielo'
+  | 'indigo'
+  | 'lila'
+  | 'fucsia'
+  | 'rosa'
+  | 'coral'
+  | 'naranja'
+  | 'ambar'
+  | 'lima'
+  | 'hoja'
+  | 'turquesa'
+  | 'hielo'
 export type ShellChoice = 'PowerShell 7' | 'Windows PowerShell' | 'Git Bash' | 'Símbolo del sistema'
 export type EditorChoice = 'VS Code' | 'Cursor' | 'Windsurf' | 'Bloc de notas'
 export type SoundName = 'Gota' | 'Campana suave' | 'Clic'
@@ -178,7 +190,7 @@ export const MAX_FUENTE_PROPIA = 64
 export const DENSITIES: readonly Density[] = ['compacta', 'cómoda']
 export const TERM_FONTS: readonly TermFont[] = ['JetBrains Mono', 'Cascadia Code', 'Consolas']
 export const CURSORS: readonly CursorShape[] = ['barra', 'bloque', 'subrayado']
-export const ACCENTS: readonly AccentChoice[] = ['cielo', 'hoja', 'lila', 'ambar', 'hielo']
+export const ACCENTS: readonly AccentChoice[] = ['cielo', 'indigo', 'lila', 'fucsia', 'rosa', 'coral', 'naranja', 'ambar', 'lima', 'hoja', 'turquesa', 'hielo']
 export const SHELLS: readonly ShellChoice[] = ['PowerShell 7', 'Windows PowerShell', 'Git Bash', 'Símbolo del sistema']
 export const EDITORS: readonly EditorChoice[] = ['VS Code', 'Cursor', 'Windsurf', 'Bloc de notas']
 export const SOUND_NAMES: readonly SoundName[] = ['Gota', 'Campana suave', 'Clic']

@@ -8,7 +8,7 @@ use super::ahora_ms;
 use super::config::{ArchivoCelular, Config, Sorteado};
 use super::contexto::ContextoCelular;
 use super::core::{
-    armar_estado, clave_valida_json, cuerpo_ntfy, debe_avisar, elegir_ip, enlace_aviso, https_tailscale, ip_tailscale, leer_limites, pedido_para_celu, puerto_valido, resumen_permiso, servidor_ntfy, tema_valido, texto_aviso, texto_aviso_privado,
+    armar_estado, clave_valida_json, cuerpo_ntfy, debe_avisar, elegir_ip, enlace_aviso, https_tailscale, ip_tailscale, leer_limites, pedido_para_celu, puerto_valido, puertos_a_probar, resumen_permiso, servidor_ntfy, tema_valido, texto_aviso, texto_aviso_privado,
     token_ntfy_tras, token_ntfy_valido, CuentaEntrada, DePermisos, Entrada, OrigenesAviso, TextoAviso, TipoAviso, LIMITES_ARCHIVO, TEMA_MIN, VENTANA_AVISOS_MS,
 };
 use super::escrituras::Escrituras;
@@ -767,18 +767,30 @@ impl Interno {
             self.e().error = Some("No encontré la red de casa. Conectá la PC al Wi-Fi (o por cable al mismo router que el celu).".into());
             return;
         };
-        match self.abrir_fuente(&ip, puerto, false) {
+        use std::io::ErrorKind;
+        let mut abierto = (puerto, self.abrir_fuente(&ip, puerto, false));
+        for otro in puertos_a_probar(puerto).into_iter().skip(1) {
+            if !matches!(&abierto.1, Err(e) if matches!(e.kind(), ErrorKind::AddrInUse | ErrorKind::PermissionDenied)) {
+                break;
+            }
+            abierto = (otro, self.abrir_fuente(&ip, otro, false));
+        }
+        match abierto.1 {
             Ok(f) => {
                 {
                     let mut e = self.e();
                     e.fuente = Some(f);
                     e.ip_servida = Some(ip);
+                    e.cfg.puerto = abierto.0;
+                }
+                if abierto.0 != puerto {
+                    self.ctx.log(&format!("el puerto {puerto} estaba ocupado: se usa el {}", abierto.0));
+                    self.guardar();
                 }
                 self.iniciar_tailscale();
             }
             Err(err) => {
                 let mut e = self.e();
-                use std::io::ErrorKind;
                 e.error_de_puerto = matches!(err.kind(), ErrorKind::AddrInUse | ErrorKind::PermissionDenied);
                 e.error = Some(match err.kind() {
                     ErrorKind::AddrInUse => format!("El puerto {puerto} ya lo usa otro programa. Elegí otro."),

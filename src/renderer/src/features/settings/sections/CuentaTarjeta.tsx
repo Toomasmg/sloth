@@ -213,8 +213,17 @@ export function CuentaTarjeta(p: CuentaTarjetaProps): React.JSX.Element {
             <input type="checkbox" role="switch" checked={!motivoSetup && a.shareSetup !== false} disabled={!!motivoSetup} onChange={p.onSetup} />
             <span className="switch-track" aria-hidden="true" />
           </label>
-          {motivoSetup && <span className="f-set-hint">{motivoSetup}</span>}
-          {conUso && <TopeField key={p.tope ?? ''} label={a.label} value={p.tope} porDefecto={topeDePlan(p.plan)} onCommit={p.onTope} />}
+          <span className="f-set-hint">
+            {motivoSetup ?? 'Prendido, esta cuenta usa tus skills, agents, hooks, plugins, ajustes y MCP de ~/.claude. Apagado, tiene su propia configuración.'}
+          </span>
+          {conUso && (
+            <>
+              <TopeField key={p.tope ?? ''} label={a.label} value={p.tope} porDefecto={topeDePlan(p.plan)} onCommit={p.onTope} />
+              <span className="f-set-hint">
+                Es el tope con el que se calcula el «Cupo de 5 h». Cambialo solo si el porcentaje no coincide con lo que te corta Claude; no cambia cuánto podés usar.
+              </span>
+            </>
+          )}
           {conLimites && (
             <>
               <label className="switch" role="menuitem" title="Sloth abre Codex un momento para preguntarle cuánto usaste. Solo lo hace si esa cuenta no tiene una terminal abierta.">

@@ -19,18 +19,18 @@ import {
   type UiFace,
   type UiIntensity
 } from '../../../../../shared/settings-model'
-import { Group, Row, Slider, ToggleRow, useSave, SectionHint } from '../ui'
+import { Group, Row, Slider, ToggleRow, useSave } from '../ui'
 import { Segmented } from '../../../ui'
 
 const TAMANOS = Array.from({ length: UI_FONT.max - UI_FONT.min + 1 }, (_, i) => UI_FONT.min + i)
 
 /* ---------- Apariencia ---------- */
 
-const TH: { id: ThemeChoice; name: string; bg: string; side: string; line: string }[] = [
-  { id: 'oscuro', name: 'Oscuro', bg: '#0c0e13', side: '#111319', line: '#2a2f3b' },
-  { id: 'noche', name: 'Más oscuro', bg: '#050608', side: '#0a0b0e', line: '#1f232c' },
-  { id: 'claro', name: 'Claro', bg: '#f6f6f4', side: '#ededea', line: '#e2e2dd' },
-  { id: 'sistema', name: 'Según Windows', bg: 'linear-gradient(135deg, #0c0e13 50%, #f6f6f4 50%)', side: '#1a1d26', line: '#3a4152' }
+const TH: { id: ThemeChoice; name: string; bg: string; line: string }[] = [
+  { id: 'oscuro', name: 'Oscuro', bg: '#0c0e13', line: '#2a2f3b' },
+  { id: 'noche', name: 'Más oscuro', bg: '#050608', line: '#1f232c' },
+  { id: 'claro', name: 'Claro', bg: '#f6f6f4', line: '#e2e2dd' },
+  { id: 'sistema', name: 'Según Windows', bg: 'linear-gradient(135deg, #0c0e13 50%, #f6f6f4 50%)', line: '#3a4152' }
 ]
 
 const ACCENT_HEX: Record<AccentChoice, { name: string; css: string }> = {
@@ -38,7 +38,14 @@ const ACCENT_HEX: Record<AccentChoice, { name: string; css: string }> = {
   hoja: { name: 'Hoja', css: 'var(--tpl-hoja)' },
   lila: { name: 'Lila', css: 'var(--tpl-lila)' },
   ambar: { name: 'Ámbar', css: 'var(--tpl-ambar)' },
-  hielo: { name: 'Hielo (marca)', css: '#9FEAF9' }
+  hielo: { name: 'Hielo (marca)', css: '#9FEAF9' },
+  indigo: { name: 'Índigo', css: '#a5b4fc' },
+  fucsia: { name: 'Fucsia', css: '#e59cf5' },
+  rosa: { name: 'Rosa', css: '#f59ac6' },
+  coral: { name: 'Coral', css: '#ff9191' },
+  naranja: { name: 'Naranja', css: '#ffa46b' },
+  lima: { name: 'Lima', css: '#c9e265' },
+  turquesa: { name: 'Turquesa', css: '#4fd8d0' }
 }
 
 const INTENSITY_LABEL: Record<UiIntensity, string> = { suave: 'Suave', normal: 'Normal', fuerte: 'Fuerte' }
@@ -82,25 +89,25 @@ export function AppearanceSection(): React.JSX.Element {
         <h2 id="a-te" className="f-set-group-h">
           Tema
         </h2>
-        <div className="f-set-themes" role="radiogroup" aria-labelledby="a-te">
-          {TH.map((t) => {
-            const on = s.theme === t.id
-            return (
-              <button key={t.id} type="button" role="radio" aria-checked={on} className={`f-set-theme ${on ? 'on' : ''}`} onClick={() => save({ theme: t.id })}>
-                <span className="f-set-pv" style={{ background: t.bg }}>
-                  <span className="f-set-pv-side" style={{ background: t.side }} />
-                  <span className="f-set-pv-main">
-                    <i style={{ background: 'var(--accent)', width: '60%' }} />
-                    <i style={{ background: t.line, width: '80%' }} />
-                    <i style={{ background: t.line, width: '50%' }} />
+        <Row title="Tema" hint={`Oscuro es el principal. «Según Windows» sigue al sistema (ahora: ${p.dark ? 'oscuro' : 'claro'}).`}>
+          <div className="f-set-themes" role="radiogroup" aria-labelledby="a-te">
+            {TH.map((t) => {
+              const on = s.theme === t.id
+              return (
+                <button key={t.id} type="button" role="radio" aria-checked={on} className={`f-set-theme ${on ? 'on' : ''}`} onClick={() => save({ theme: t.id })}>
+                  <span className="f-set-pv" style={{ background: t.bg }}>
+                    <span className="f-set-pv-main">
+                      <i style={{ background: 'var(--accent)', width: '60%' }} />
+                      <i style={{ background: t.line, width: '80%' }} />
+                      <i style={{ background: t.line, width: '50%' }} />
+                    </span>
                   </span>
-                </span>
-                <span className="f-set-theme-name">{t.name}</span>
-              </button>
-            )
-          })}
-        </div>
-        <SectionHint>Oscuro es el principal. «Según Windows» sigue al sistema (ahora: {p.dark ? 'oscuro' : 'claro'}).</SectionHint>
+                  <span className="f-set-theme-name">{t.name}</span>
+                </button>
+              )
+            })}
+          </div>
+        </Row>
       </section>
 
       <Group id="g-ac" title="Color">

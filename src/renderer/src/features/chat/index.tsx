@@ -4,7 +4,7 @@ import { useUi } from '../host'
 import { ChatDrawer } from './ChatDrawer'
 import { JoinInvite } from './teams'
 import { McpAsk } from './McpAsk'
-import { openChat, openJoinInvite, useChatAttach, useChatSnapshot, useDrawer, useJoinInviteOpen } from './store'
+import { closeChat, openChat, openJoinInvite, useChatAttach, useChatSnapshot, useDrawer, useJoinInviteOpen } from './store'
 import './chat.css'
 
 /** Botón «Chat» de la barra de título, con el total de no leídos. */
@@ -13,11 +13,12 @@ function ChatChip(): React.JSX.Element {
   useChatAttach(ui)
   const snap = useChatSnapshot()
   const n = snap?.unreadTotal ?? 0
+  const abierto = useDrawer().open
   return (
     <button
       type="button"
       className="tb-chip f-chat-chip"
-      onClick={() => openChat()}
+      onClick={() => (abierto ? closeChat() : openChat())}
       aria-haspopup="dialog"
       aria-label={n > 0 ? `Chat, ${n} sin leer` : 'Chat'}
       title="Chat del equipo"

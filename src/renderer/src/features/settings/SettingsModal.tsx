@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AddAccountIcon, SearchIcon } from '../../icons/SlothIcons'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { AddAccountIcon } from '../../icons/SlothIcons'
 import { useUi } from '../host'
 import { Button } from '../../ui'
 import { View } from '../../ui/View'
-import type { SectionId, SettingsTab } from './bus'
-import { NAV, navOf, normalizeTab, searchSettings } from './search'
+import { onOpenSettings, type SectionId, type SettingsTab } from './bus'
+import { NAV, navOf, normalizeTab } from './search'
 import { updateSettings, type SettingsPatch } from './store'
 import { SaveContext, errText, type SaveFn } from './ui'
 import { AboutSection, AccountsSection, AppearanceSection, BackupSection, GeneralSection, NotificationsSection, ShortcutsSection, TeamSection, TemplatesSection, TerminalSection, TicketsSection, UpdatesSection, RendimientoSection } from './sections'
@@ -16,19 +16,28 @@ interface Toast {
 }
 
 /**
- * Configuración: Vista con barra lateral de secciones y buscador. Cada cambio se guarda solo y
+ * Configuración: Vista con barra lateral de secciones; se busca desde la barra superior. Cada cambio se guarda solo y
  * muestra «Guardado». Esc, el foco y Tab los maneja la Vista.
  */
 export function SettingsModal({ initialTab, onClose }: { initialTab: SettingsTab; onClose(): void }): React.JSX.Element {
   const ui = useUi()
   const [sec, setSec] = useState<SectionId>(() => normalizeTab(initialTab))
-  const [q, setQ] = useState('')
   const [adding, setAdding] = useState(false)
   const [toast, setToast] = useState<Toast | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const dialogRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => setSec(normalizeTab(initialTab)), [initialTab])
+  // Ya abierta, pedir de nuevo la misma sección no cambia `initialTab`: se escucha el pedido.
+  useEffect(
+    () =>
+      onOpenSettings((t) => {
+        if (!t) return
+        setSec(normalizeTab(t))
+        setAdding(false)
+      }),
+    []
+  )
   useEffect(() => () => clearTimeout(timer.current), [])
 
   const [version, setVersion] = useState('')
@@ -51,96 +60,50 @@ export function SettingsModal({ initialTab, onClose }: { initialTab: SettingsTab
     [flash]
   )
 
-  // Foco al entrar: el título de la sección (sin recuadro de foco, y no el buscador ni «Volver»).
+  // Foco al entrar: el título de la sección (sin recuadro de foco, y no «Volver»).
   useEffect(() => {
     dialogRef.current?.querySelector<HTMLElement>('#f-set-title')?.focus()
   }, [])
 
-  const results = useMemo(() => searchSettings(q), [q])
-  const searching = q.trim().length > 0
-  const sinResultados = searching && results.length === 0
   const pendingLogins = ui.accounts.filter((a) => !ui.statuses[a.id]?.loggedIn).length
   const meta = navOf(sec)
 
   const pick = (id: SectionId): void => {
     setSec(id)
-    setQ('')
     setAdding(false)
   }
 
   return (
     <View
       labelId="f-set-view-title"
-      title={
-        <>
-          Ajustes
-          {version && (
-            <span className="f-set-version" aria-hidden="true">
-              Sloth {version}
-            </span>
-          )}
-        </>
-      }
+      title="Ajustes"
       onClose={onClose}
-      actions={
-        <label className="f-set-search">
-          <SearchIcon size={14} />
-          <input type="search" value={q} placeholder="Buscar un ajuste" aria-label="Buscar un ajuste" onChange={(e) => setQ(e.target.value)} />
-        </label>
-      }
       flush
       className="f-set-view"
     >
       <div className="f-set-page" ref={dialogRef}>
         <nav className="f-set-nav" aria-label="Secciones de configuración">
-          {searching ? (
-            <div className="f-set-results">
-              <div className="f-set-results-h" role="status">
-                {results.length ? `${results.length} ajustes encontrados` : 'Ningún ajuste coincide'}
-              </div>
-              {!results.length && (
-                <div className="f-set-empty">
-                  <p className="f-set-hint">Probá con otra palabra, por ejemplo «tema», «fuente» o «atajos».</p>
-                  <Button look="classic" size="sm" onClick={() => setQ('')}>
-                    Limpiar búsqueda
-                  </Button>
-                </div>
-              )}
-              {results.map((r) => (
-                <button key={`${r.section}-${r.title}`} type="button" className="f-set-result" onClick={() => pick(r.section)}>
-                  <span>{r.title}</span>
-                  <span className="f-set-hint">{navOf(r.section).name}</span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <ul className="f-set-list">
-              {NAV.map((s) => {
-                const on = s.id === sec
-                return (
-                  <li key={s.id}>
-                    <button type="button" className={`f-set-item ${on ? 'on' : ''}`} aria-current={on ? 'page' : undefined} onClick={() => pick(s.id)}>
-                      <span className="f-set-item-name">{s.name}</span>
-                      {s.id === 'cuentas' && pendingLogins > 0 && <span className="f-set-badge">{pendingLogins}</span>}
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
+          <ul className="f-set-list">
+            {NAV.map((s) => {
+              const on = s.id === sec
+              return (
+                <li key={s.id}>
+                  <button type="button" className={`f-set-item ${on ? 'on' : ''}`} aria-current={on ? 'page' : undefined} onClick={() => pick(s.id)}>
+                    <span className="f-set-item-name">{s.name}</span>
+                    {s.id === 'cuentas' && pendingLogins > 0 && <span className="f-set-badge">{pendingLogins}</span>}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          {version && (
+            <button type="button" className="f-set-version" onClick={() => pick('about')} aria-label={`Sloth ${version}: ver Acerca de`}>
+              Sloth {version}
+            </button>
           )}
         </nav>
 
         <div className="f-set-main">
-          {sinResultados ? (
-            <div className="f-set-col">
-              <div className="f-set-empty f-set-empty-main">
-                <h1 id="f-set-title" tabIndex={-1}>
-                  Sin resultados
-                </h1>
-                <p className="f-set-hint">Ningún ajuste coincide con «{q.trim()}».</p>
-              </div>
-            </div>
-          ) : (
           <div className="f-set-col">
             <header className="f-set-head">
               <div className="f-set-head-text">
@@ -178,7 +141,6 @@ export function SettingsModal({ initialTab, onClose }: { initialTab: SettingsTab
               </div>
             </SaveContext.Provider>
           </div>
-          )}
         </div>
 
         {toast && (

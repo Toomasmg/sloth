@@ -3,17 +3,17 @@ import assert from 'node:assert/strict'
 import { optionsFor } from './options-model'
 
 test('owner y admin administran el equipo', () => {
-  for (const role of ['owner', 'admin']) {
-    assert.deepEqual(optionsFor({ kind: 'team', role, extras: true }), { invite: true, retention: 'edit', clear: true, leave: true, editPhoto: true })
+  for (const role of ['owner', 'admin'] as const) {
+    assert.deepEqual(optionsFor({ kind: 'team', role, extras: true }), { manage: true, retention: 'edit', clear: true })
   }
 })
 
-test('member solo ve la retención y puede salir', () => {
-  assert.deepEqual(optionsFor({ kind: 'team', role: 'member', extras: true }), { invite: false, retention: 'view', clear: false, leave: true, editPhoto: false })
+test('member solo ve la retención', () => {
+  assert.deepEqual(optionsFor({ kind: 'team', role: 'member', extras: true }), { manage: false, retention: 'view', clear: false })
 })
 
-test('DM: sin invitar, retención ni salir; vaciar con extras', () => {
-  assert.deepEqual(optionsFor({ kind: 'dm', extras: true }), { invite: false, retention: 'none', clear: true, leave: false, editPhoto: false })
+test('DM: sin administrar ni retención; vaciar con extras', () => {
+  assert.deepEqual(optionsFor({ kind: 'dm', extras: true }), { manage: false, retention: 'none', clear: true })
 })
 
 test('sin extras del servidor se oculta retención y vaciar', () => {

@@ -16,7 +16,7 @@ import { api } from './api'
 import { UiContext, type NewWorkspacePreset, type PaneGuard, type UiCtx } from './features/host'
 import { FEATURE_UIS } from './features/registry'
 import { resolveAccountColor, useSettings } from './features/settings/store'
-import { openChat, useChatAttach, useChatSnapshot, useDrawer } from './features/chat/store'
+import { closeChat, openChat, useChatAttach, useChatSnapshot, useDrawer } from './features/chat/store'
 import { chatButtonLabel } from './features/chat/alerts'
 import { Badge, Button, EmptyState as EmptyStateBase } from './ui'
 import { dropAlVolver, openSettings } from './features/settings/bus'
@@ -93,6 +93,7 @@ import { IconButton, Tag, ToastHost, Tooltip, toast } from './ui'
 import './layout/layout.css'
 import './layout/shell.css'
 import { WorkspaceIconPicker } from './WorkspaceIconPicker'
+import { Viborita } from './Viborita'
 import { useFolderDrop } from './useFolderDrop'
 import './workspace.css'
 import { cleanError } from './format'
@@ -1058,7 +1059,7 @@ export function App(): React.JSX.Element {
             </div>
             <TitlebarOnly name="celular" />
             <Tooltip text="Chat del equipo" shortcut={comboLabel('chat')}>
-              <button type="button" className="sl-chat" onClick={() => openChat()} aria-expanded={chatOpen} aria-label={chatButtonLabel(chatUnread)}>
+              <button type="button" className="sl-chat" onClick={() => (chatOpen ? closeChat() : openChat())} aria-expanded={chatOpen} aria-label={chatButtonLabel(chatUnread)}>
                 <ChatIcon size={18} aria-hidden="true" />
                 {chatUnread > 0 && (
                   <span className="sl-chat-badge" aria-hidden="true">
@@ -1337,6 +1338,7 @@ export function App(): React.JSX.Element {
                     ) : (
                       <TerminalView id={paneId} label={isLoginPane(paneId) ? 'Terminal de cuenta' : (wsById.get(paneId)?.name ?? 'Panel')} generation={generations[paneId] ?? 0} onError={onTermError} />
                     )}
+                    {focused === paneId && !hidden && <Viborita />}
                   </section>
                 )
               })}

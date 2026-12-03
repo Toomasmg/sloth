@@ -748,14 +748,64 @@ textarea:disabled {
 }
 /* Con foco el borde toma el color del estado: ámbar si te necesita, azul si trabaja, acento en el resto. */
 .pane.focused {
-  --pane-edge: color-mix(in srgb, var(--accent) 45%, transparent);
+  --pane-luz: var(--accent);
+  --pane-edge: color-mix(in oklab, var(--pane-luz) 14%, transparent);
+  overflow-clip-margin: 1px;
+  box-shadow: 0 0 12px color-mix(in oklab, var(--pane-luz) 10%, transparent);
 }
 .pane.focused.pane-working {
-  --pane-edge: color-mix(in srgb, var(--working) 40%, transparent);
+  --pane-luz: var(--working);
 }
 .pane.focused.pane-waiting,
 .pane.focused.pane-perm {
-  --pane-edge: color-mix(in srgb, var(--waiting) 50%, transparent);
+  --pane-luz: var(--waiting);
+}
+/* Encima del borde de 1 px: engrosar el borde real redimensionaría la terminal con cada foco. */
+.pane-viborita {
+  position: absolute;
+  inset: -1px;
+  /* Por encima de la cabecera y de las capas de la terminal, que si no le tapan el trazo y las esquinas. */
+  z-index: var(--z-sticky);
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  filter: drop-shadow(0 0 3px var(--pane-luz)) drop-shadow(0 0 7px var(--pane-luz));
+  /* Capa propia: el brillo que se redibuja en cada cuadro no repinta la terminal de abajo. */
+  will-change: transform;
+  pointer-events: none;
+}
+.pane-viborita rect {
+  x: 0.4px;
+  y: 0.4px;
+  width: calc(100% - 0.8px);
+  height: calc(100% - 0.8px);
+  rx: 12px; /* lint-css-ok: sigue el radio del panel, medido al centro del trazo */
+  fill: none;
+  stroke-width: 0.8px;
+  stroke-dasharray: calc(var(--largo) * 1px) calc((100 - var(--largo)) * 1px);
+  animation: pane-viborita 7s linear infinite;
+}
+@keyframes pane-viborita {
+  from {
+    stroke-dashoffset: calc(var(--largo) * 1px);
+  }
+  to {
+    stroke-dashoffset: calc((var(--largo) - 100) * 1px);
+  }
+}
+/* Sigue girando aunque Windows tenga apagados los «Efectos de animación» (es un adorno pedido, lento y chico);
+   la frenan «Reducir animaciones» y el modo liviano de Sloth, y ahí queda el borde entero en color. */
+@media (prefers-reduced-motion: reduce) {
+  .pane-viborita rect {
+    animation: pane-viborita 7s linear infinite !important;
+  }
+}
+html[data-reduce-motion='true'] .pane.focused,
+html[data-lite='true'] .pane.focused {
+  --pane-edge: var(--pane-luz);
+}
+html[data-reduce-motion='true'] .pane-viborita,
+html[data-lite='true'] .pane-viborita {
+  display: none;
 }
 .pane-head {
   display: flex;
@@ -798,26 +848,9 @@ textarea:disabled {
   padding: 20px var(--s-4) 0 24px;
   overflow: clip;
 }
-/* Barra de desplazamiento de xterm: una línea fina al borde en vez del bloque gris de 14 px
-   (que además quedaba debajo del micrófono). Más marcada solo al pasarle el mouse.
-   La prioridad forzada es porque xterm le pone style en línea a la barra y al tirador. */
-.terminal-host .xterm .xterm-scrollable-element > .scrollbar.vertical {
-  width: 10px !important;
-}
-.terminal-host .xterm .xterm-scrollable-element > .scrollbar.vertical > .slider {
-  left: auto !important;
-  right: 2px;
-  width: 4px !important;
-  border-radius: var(--r-full);
-  background: color-mix(in srgb, var(--text) 18%, transparent);
-}
-.terminal-host .xterm .xterm-scrollable-element > .scrollbar.vertical:hover > .slider,
-.terminal-host .xterm .xterm-scrollable-element > .scrollbar.vertical > .slider.active {
-  width: 6px !important;
-  background: color-mix(in srgb, var(--text) 35%, transparent);
-}
-/* Claude Code, vim o nano desplazan por su cuenta: la barra de xterm no se movería (TerminalView). */
-.terminal-host.sin-barra .xterm .xterm-scrollable-element > .scrollbar {
+/* Sin barra de desplazamiento: el historial se mueve con el touchpad o la rueda.
+   La prioridad forzada es porque xterm le pone style en línea. */
+.terminal-host .xterm .xterm-scrollable-element > .scrollbar {
   display: none !important;
 }
 /* Arrastrando archivos sobre la terminal: se van a pegar sus rutas ahí. */
@@ -1140,7 +1173,8 @@ textarea:disabled {
 
 /* Sin animaciones infinitas con la ventana oculta. */
 .doc-hidden .spin,
-.doc-hidden .ring {
+.doc-hidden .ring,
+.doc-hidden .pane-viborita rect {
   animation-play-state: paused;
 }
 

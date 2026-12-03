@@ -159,7 +159,9 @@ test.describe('uso real', () => {
       ['Asistente de bienvenida', 'primeros-pasos']
     ]) {
       await riel(page, 'ayuda').click()
-      await page.getByRole('dialog', { name: 'Ayuda y atajos' }).getByRole('button', { name: label, exact: true }).first().click()
+      const ayuda = page.getByRole('dialog', { name: 'Ayuda y atajos' })
+      if (name === 'reportar') await ayuda.getByRole('button', { name: 'Más ayuda', exact: true }).click()
+      await ayuda.getByRole('button', { name: label, exact: true }).first().click()
       if (name === 'primeros-pasos') {
         await expect(page.getByRole('heading', { name: 'Empecemos' })).toBeVisible()
         await expect(page.getByText(/Revisando lo que ya/)).toBeHidden()

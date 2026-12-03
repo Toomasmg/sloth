@@ -8,7 +8,9 @@ import { View } from '../../ui/View'
 import { Button } from '../../ui'
 import { useUi } from '../host'
 import { runFeatureCommand } from '../palette'
-import { openHelp } from './bus'
+import { CHANGELOG } from '../../../../shared/changelog'
+import { Invitacion } from './Invite'
+import { ListaNovedades } from './WhatsNew'
 import { marks, matchesAll, wordsOf } from './text'
 import './ayuda.css'
 
@@ -143,21 +145,28 @@ const COPILOT_PASOS: string[] = [
 ]
 
 const SECTIONS = [
-  { id: 'ay-primeros', label: 'Primeros pasos' },
-  { id: 'ay-atajos', label: 'Atajos de teclado' },
-  { id: 'ay-faq', label: 'Preguntas frecuentes' },
-  { id: 'ay-codex', label: 'Cuentas de Codex' },
-  { id: 'ay-mas', label: 'Más ayuda' }
+  { id: 'ay-primeros', label: 'Primeros pasos', sub: 'Lo básico para arrancar con Sloth.' },
+  { id: 'ay-atajos', label: 'Atajos de teclado', sub: 'Qué hace cada tecla.' },
+  { id: 'ay-faq', label: 'Preguntas frecuentes', sub: 'Las dudas más comunes.' },
+  { id: 'ay-novedades', label: 'Novedades', sub: 'Qué cambió en las últimas versiones.' },
+  { id: 'ay-invitar', label: 'Invitar a un compañero', sub: 'Un mensaje listo para mandarle a quien quieras sumar.' },
+  { id: 'ay-codex', label: 'Cuentas de Codex', sub: 'Cómo sumar una cuenta de Codex.' },
+  { id: 'ay-copilot', label: 'Cuentas de Copilot', sub: 'Cómo sumar una cuenta de GitHub Copilot.' },
+  { id: 'ay-mas', label: 'Más ayuda', sub: 'Si algo no funciona.' }
 ] as const
+
+export type SeccionAyuda = (typeof SECTIONS)[number]['id']
 
 /** Combinaciones de un atajo como texto: «Ctrl+K», o varias separadas por « o ». */
 const comboText = (s: Shortcut): string => shortcutKeys(s).map((c) => c.join('+')).join(' o ')
 
-export function AyudaPage({ onClose }: { onClose: () => void }): React.JSX.Element {
+export function AyudaPage({ inicial = 'ay-primeros', onClose }: { inicial?: SeccionAyuda; onClose: () => void }): React.JSX.Element {
   const ui = useUi()
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<Record<string, boolean>>({})
-  const [active, setActive] = useState<string>(SECTIONS[0].id)
+  const [active, setActive] = useState<SeccionAyuda>(inicial)
+  const mainRef = useRef<HTMLDivElement>(null)
+  useEffect(() => setActive(inicial), [inicial])
   const [note, setNote] = useState('')
   const noteTimer = useRef<number | undefined>(undefined)
   const words = useMemo(() => wordsOf(q), [q])
@@ -189,10 +198,14 @@ export function AyudaPage({ onClose }: { onClose: () => void }): React.JSX.Eleme
       ? `Ningún resultado para «${q.trim()}»`
       : `${total} ${total === 1 ? 'resultado' : 'resultados'} para «${q.trim()}»`
 
-  const go = (id: string): void => {
+  const go = (id: SeccionAyuda): void => {
     setActive(id)
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    setQ('')
+    mainRef.current?.scrollTo({ top: 0 })
   }
+  // Al buscar se ven juntas todas las secciones con resultados; sin búsqueda, una por vez.
+  const ver = (id: SeccionAyuda): boolean => hasQ || active === id
+  const meta = SECTIONS.find((x) => x.id === active) ?? SECTIONS[0]
 
   const copy = (text: string): void => {
     window.sloth
@@ -217,122 +230,99 @@ export function AyudaPage({ onClose }: { onClose: () => void }): React.JSX.Eleme
       labelId="ay-view-title"
       title="Ayuda y atajos"
       onClose={onClose}
-      actions={
-        <>
-          <Button size="sm" variant="ghost" onClick={() => { onClose(); runFeatureCommand('onboarding:open', ui) }}>
-            Asistente de bienvenida
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => openHelp('whatsnew')}>
-            Novedades
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => openHelp('invite')}>
-            Invitar a un compañero
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => {
-              onClose()
-              openReport()
-            }}
-          >
-            Reportar un problema
-          </Button>
-        </>
-      }
+      flush
     >
-      <div className="ay-wrap">
-        <header className="ay-head ui-intro">
-          <h1 id="ay-title">Ayuda y atajos</h1>
-          <p>Cómo se usa Sloth, qué hace cada tecla y las dudas más comunes.</p>
-        </header>
+      <div className="ay-page">
+        <nav className="ay-nav" aria-label="Índice de la ayuda">
+          {SECTIONS.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              className="ay-nav-item"
+              aria-current={!hasQ && active === s.id ? 'page' : undefined}
+              onClick={() => go(s.id)}
+            >
+              {s.label}
+            </button>
+          ))}
+        </nav>
 
-        <div className="ay-search-box">
-          <label className="ay-search">
-            <SearchIcon size={16} />
-            <input
-              type="search"
-              autoComplete="off"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Buscar: atajo, cuenta, permiso, actualizar…"
-              aria-label="Buscar en la ayuda"
-            />
-            {hasQ && (
-              <button type="button" className="ay-btn ay-btn-secondary ay-btn-sm" onClick={() => setQ('')}>
-                Limpiar
-              </button>
+        <div className="ay-main" ref={mainRef}>
+          <div className="ay-wrap">
+            <header className="ay-head ui-intro">
+              <h1 id="ay-title">{hasQ ? 'Resultados' : meta.label}</h1>
+              <p>{hasQ ? 'En toda la ayuda.' : meta.sub}</p>
+            </header>
+
+            <div className="ay-search-box">
+              <label className="ay-search">
+                <SearchIcon size={16} />
+                <input
+                  type="search"
+                  autoComplete="off"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder="Buscar: atajo, cuenta, permiso, actualizar…"
+                  aria-label="Buscar en la ayuda"
+                />
+                {hasQ && (
+                  <button type="button" className="ay-btn ay-btn-secondary ay-btn-sm" onClick={() => setQ('')}>
+                    Limpiar
+                  </button>
+                )}
+              </label>
+              <p role="status" className="ay-count">
+                {countLabel}
+              </p>
+            </div>
+
+            {noResults && (
+              <div className="ay-empty">
+                <span className="ay-empty-title">Nada coincide con «{q.trim()}»</span>
+                <span className="ay-empty-text">Probá con otra palabra, por ejemplo «permiso», «cuenta» o «Ctrl+K». Si el tema no aparece acá, contanos.</span>
+                <div className="ay-empty-actions">
+                  <button type="button" className="ay-btn ay-btn-secondary" onClick={() => setQ('')}>
+                    Limpiar búsqueda
+                  </button>
+                  <button
+                    type="button"
+                    className="ay-btn ay-btn-primary"
+                    onClick={() => {
+                      onClose()
+                      openReport()
+                    }}
+                  >
+                    Reportar un problema
+                  </button>
+                </div>
+              </div>
             )}
-          </label>
-          <p role="status" className="ay-count">
-            {countLabel}
-          </p>
-        </div>
 
-        {noResults && (
-          <div className="ay-empty">
-            <span className="ay-empty-title">Nada coincide con «{q.trim()}»</span>
-            <span className="ay-empty-text">Probá con otra palabra, por ejemplo «permiso», «cuenta» o «Ctrl+K». Si el tema no aparece acá, contanos.</span>
-            <div className="ay-empty-actions">
-              <button type="button" className="ay-btn ay-btn-secondary" onClick={() => setQ('')}>
-                Limpiar búsqueda
-              </button>
-              <button
-                type="button"
-                className="ay-btn ay-btn-primary"
-                onClick={() => {
-                  onClose()
-                  openReport()
-                }}
-              >
-                Reportar un problema
-              </button>
-            </div>
-          </div>
-        )}
-
-        <div className="ay-layout">
-          <nav className="ay-nav" aria-label="Índice de la ayuda">
-            {SECTIONS.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                className="ay-nav-item"
-                aria-current={active === s.id ? 'location' : undefined}
-                onClick={() => go(s.id)}
-              >
-                {s.label}
-              </button>
-            ))}
-            <div className="ay-side-help">
-              <b>¿Necesitás más ayuda?</b>
-              <p>Si algo no funciona, contanos qué pasó.</p>
-              <button
-                type="button"
-                className="ay-btn ay-btn-primary"
-                onClick={() => {
-                  onClose()
-                  openReport()
-                }}
-              >
-                Avisar de un problema
-              </button>
-            </div>
-          </nav>
-
-          <div className="ay-main">
-            {cards.length > 0 && (
+            {cards.length > 0 && ver('ay-primeros') && (
               <section id="ay-primeros" className="ay-sec" aria-labelledby="ay-h-primeros">
-                <h2 id="ay-h-primeros">Primeros pasos</h2>
-                <button
-                  type="button"
-                  className="ay-btn ay-btn-secondary"
-                  onClick={() => {
-                    onClose()
-                    requestRecorrido()
-                  }}
-                >
-                  Ver el recorrido de bienvenida
-                </button>
+                <h2 id="ay-h-primeros" className={hasQ ? undefined : 'sr-only'}>Primeros pasos</h2>
+                <div className="ay-more-actions">
+                  <button
+                    type="button"
+                    className="ay-btn ay-btn-secondary"
+                    onClick={() => {
+                      onClose()
+                      requestRecorrido()
+                    }}
+                  >
+                    Ver el recorrido de bienvenida
+                  </button>
+                  <button
+                    type="button"
+                    className="ay-btn ay-btn-secondary"
+                    onClick={() => {
+                      onClose()
+                      runFeatureCommand('onboarding:open', ui)
+                    }}
+                  >
+                    Asistente de bienvenida
+                  </button>
+                </div>
                 <div className="ay-cards">
                   {cards.map((c) => {
                     const on = !!open[c.id]
@@ -380,10 +370,10 @@ export function AyudaPage({ onClose }: { onClose: () => void }): React.JSX.Eleme
               </section>
             )}
 
-            {groups.length > 0 && (
+            {groups.length > 0 && ver('ay-atajos') && (
               <section id="ay-atajos" className="ay-sec" aria-labelledby="ay-h-atajos">
                 <div className="ay-sec-head">
-                  <h2 id="ay-h-atajos">Atajos de teclado</h2>
+                  <h2 id="ay-h-atajos" className={hasQ ? undefined : 'sr-only'}>Atajos de teclado</h2>
                   <button
                     type="button"
                     className="ay-btn ay-btn-secondary"
@@ -427,9 +417,9 @@ export function AyudaPage({ onClose }: { onClose: () => void }): React.JSX.Eleme
               </section>
             )}
 
-            {faqs.length > 0 && (
+            {faqs.length > 0 && ver('ay-faq') && (
               <section id="ay-faq" className="ay-sec" aria-labelledby="ay-h-faq">
-                <h2 id="ay-h-faq">Preguntas frecuentes</h2>
+                <h2 id="ay-h-faq" className={hasQ ? undefined : 'sr-only'}>Preguntas frecuentes</h2>
                 <div className="ay-card-box">
                   {faqs.map((f) => {
                     const on = !!open[f.id]
@@ -465,9 +455,9 @@ export function AyudaPage({ onClose }: { onClose: () => void }): React.JSX.Eleme
               </section>
             )}
 
-            {codexVisible && (
+            {codexVisible && ver('ay-codex') && (
               <section id="ay-codex" className="ay-sec" aria-labelledby="ay-h-codex">
-                <h2 id="ay-h-codex">Cuentas de Codex</h2>
+                <h2 id="ay-h-codex" className={hasQ ? undefined : 'sr-only'}>Cuentas de Codex</h2>
                 <div className="ay-card-box">
                   <ol className="ay-steps">
                     {CODEX_PASOS.map((t) => (
@@ -478,9 +468,9 @@ export function AyudaPage({ onClose }: { onClose: () => void }): React.JSX.Eleme
               </section>
             )}
 
-            {copilotVisible && (
+            {copilotVisible && ver('ay-copilot') && (
               <section id="ay-copilot" className="ay-sec" aria-labelledby="ay-h-copilot">
-                <h2 id="ay-h-copilot">Cuentas de Copilot</h2>
+                <h2 id="ay-h-copilot" className={hasQ ? undefined : 'sr-only'}>Cuentas de Copilot</h2>
                 <div className="ay-card-box">
                   <ol className="ay-steps">
                     {COPILOT_PASOS.map((t) => (
@@ -491,30 +481,44 @@ export function AyudaPage({ onClose }: { onClose: () => void }): React.JSX.Eleme
               </section>
             )}
 
-            <section id="ay-mas" className="ay-sec" aria-labelledby="ay-h-mas">
-              <h2 id="ay-h-mas">¿Necesitás más ayuda?</h2>
-              <div className="ay-more">
-                <div className="ay-more-text">
-                  <span className="ay-more-title">Si algo no funciona, contanos qué pasó</span>
-                  <span className="ay-more-hint">Se abre GitHub con el reporte listo para enviar, y podés adjuntar la información del sistema.</span>
+            {!hasQ && active === 'ay-novedades' && (
+              <section id="ay-novedades" className="ay-sec" aria-label="Novedades">
+                <ListaNovedades entries={CHANGELOG.slice(0, 5)} />
+              </section>
+            )}
+
+            {!hasQ && active === 'ay-invitar' && (
+              <section id="ay-invitar" className="ay-sec" aria-label="Invitar a un compañero">
+                <Invitacion />
+              </section>
+            )}
+
+            {ver('ay-mas') && (
+              <section id="ay-mas" className="ay-sec" aria-labelledby="ay-h-mas">
+                <h2 id="ay-h-mas" className={hasQ ? undefined : 'sr-only'}>¿Necesitás más ayuda?</h2>
+                <div className="ay-more">
+                  <div className="ay-more-text">
+                    <span className="ay-more-title">Si algo no funciona, contanos qué pasó</span>
+                    <span className="ay-more-hint">Se abre GitHub con el reporte listo para enviar, y podés adjuntar la información del sistema.</span>
+                  </div>
+                  <div className="ay-more-actions">
+                    <button
+                      type="button"
+                      className="ay-btn ay-btn-primary"
+                      onClick={() => {
+                        onClose()
+                        openReport()
+                      }}
+                    >
+                      Reportar un problema
+                    </button>
+                    <a className="ay-btn ay-btn-secondary" href="https://github.com/Toomasmg/sloth" target="_blank" rel="noopener noreferrer">
+                      Repositorio en GitHub
+                    </a>
+                  </div>
                 </div>
-                <div className="ay-more-actions">
-                  <button
-                    type="button"
-                    className="ay-btn ay-btn-primary"
-                    onClick={() => {
-                      onClose()
-                      openReport()
-                    }}
-                  >
-                    Reportar un problema
-                  </button>
-                  <a className="ay-btn ay-btn-secondary" href="https://github.com/Toomasmg/sloth" target="_blank" rel="noopener noreferrer">
-                    Repositorio en GitHub
-                  </a>
-                </div>
-              </div>
-            </section>
+              </section>
+            )}
           </div>
         </div>
       </div>

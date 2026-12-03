@@ -25,6 +25,8 @@ import { cachedMembers, getChatSnapshot, loadAllMembers, useChatSnapshot } from 
 import { abrirEnlace } from '../history/abrirEnlace'
 import { leer as leerEnlace, type Enlace } from '../history/enlace'
 import './palette.css'
+import { openSettings } from '../settings/bus'
+import { ajustes, navOf } from '../settings/search'
 import { Button } from '../../ui'
 
 // La lista la fija registry.ts al armar FEATURE_UIS, para no importarlo en círculo.
@@ -196,6 +198,20 @@ function spaceActions(ctx: UiCtx, ws: Workspace): Item[] {
     items.push({ ...base, id: `x-${a.id}`, title: a.label, subtitle: a.hint, shortcut: a.shortcut, icon: a.icon ?? <SpaceIcon size={15} />, danger: a.danger, run: a.run })
   }
   return items
+}
+
+/** Cada ajuste suelto. Solo aparece al escribir: en la lista vacía taparían los espacios y las acciones. */
+function itemsDeAjustes(): Item[] {
+  return ajustes().map((a) => ({
+    id: `ajuste:${a.section}:${a.title}`,
+    section: 'acciones',
+    group: 'Ajustes',
+    title: a.title,
+    subtitle: `Ajustes · ${navOf(a.section).name}`,
+    keywords: 'ajuste configuración',
+    icon: <SettingsIcon size={15} />,
+    run: () => openSettings(a.section)
+  }))
 }
 
 function buildItems(ctx: UiCtx, colorOf: (accountId: string) => string, people: Command[]): Item[] {
@@ -372,10 +388,11 @@ export function PaletteBar(): React.JSX.Element {
     }
   }
   const nq = q.trim()
-  const pool = scoped ? spaceActions(ctx, scoped) : items.filter((it) => kind === 'todo' || it.section === kind)
+  const deAjustes = useMemo(itemsDeAjustes, [])
+  const pool = scoped ? spaceActions(ctx, scoped) : [...items, ...(nq ? deAjustes : [])].filter((it) => kind === 'todo' || it.section === kind)
   const enlace = open && !scoped ? leerEnlace(query) : null
   const found = !open ? [] : enlace ? [{ item: itemEnlace(ctx, enlace), match: { score: 0, title: [], subtitle: [] } }] : fuzzyFilter(pool, nq)
-  const byId = new Map(items.map((it) => [it.id, it]))
+  const byId = new Map([...deAjustes, ...items].map((it) => [it.id, it]))
   // Recientes solo en la vista general, sin texto.
   const showRecent = !scoped && !nq && kind === 'todo'
   // Sin historial todavía, «Recientes» muestra los primeros ítems (espacios y acciones) en vez de no mostrarse.
