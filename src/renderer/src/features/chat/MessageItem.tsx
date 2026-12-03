@@ -61,7 +61,7 @@ export const MessageItem = memo(function MessageItem({ msg, mine, me, head, extr
   const menuId = useId()
   const deleted = msg.deletedAt !== undefined
   const sent = msg.status === 'sent'
-  const name = msg.author.login === 'ex-miembro' ? 'Ex miembro' : msg.author.login
+  const name = msg.author.login === 'ex-miembro' ? 'Ex miembro' : msg.author.name || msg.author.login
   const menuOpen = open && !deleted
   const canAct = extras && sent && !deleted && !!me
   const quote = deleted ? undefined : msg.replyTo

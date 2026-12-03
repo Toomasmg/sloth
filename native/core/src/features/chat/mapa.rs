@@ -402,6 +402,7 @@ pub fn equipo_de_fila(row: &Value, info: &InfoEquipo) -> Option<ChatTeam> {
         member_count: info.member_count,
         unread: info.unread,
         last_message_at: info.last_message_at,
+        last_message: None,
         retention_hours: row.get("retention_hours").and_then(retencion_de),
     };
     if let Some(code) = info.invite_code.as_ref().filter(|c| !c.is_empty()) {
@@ -452,7 +453,7 @@ pub struct InfoHilo {
 
 pub fn hilo_de_fila(row: &Value, other: ChatProfile, info: &InfoHilo) -> Option<ChatThread> {
     let id = texto(row.get("id"));
-    (!id.is_empty()).then(|| ChatThread { id: id.into(), other, unread: info.unread, last_message_at: info.last_message_at, other_read_at: info.other_read_at })
+    (!id.is_empty()).then(|| ChatThread { id: id.into(), other, unread: info.unread, last_message_at: info.last_message_at, last_message: None, other_read_at: info.other_read_at })
 }
 
 pub fn invitacion_de_fila(row: &Value, team_name: &str, invited_by: Option<ChatProfile>) -> Option<ChatInvite> {

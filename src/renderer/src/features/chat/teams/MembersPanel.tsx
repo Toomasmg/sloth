@@ -106,10 +106,10 @@ export function MembersPanel({
                 <Avatar profile={m.profile} />
                 <div className="f-chat-team-item-main">
                   <strong>
-                    {m.profile.login}
+                    {m.profile.name || m.profile.login}
                     {isMe && <span className="f-chat-team-you"> (vos)</span>}
                   </strong>
-                  {m.profile.name && <span className="field-help">{m.profile.name}</span>}
+                  {m.profile.name && <span className="field-help">@{m.profile.login}</span>}
                 </div>
                 <span className={`f-chat-team-role r-${m.role}`}>
                   {m.role === 'owner' ? <Crown size={12} aria-hidden="true" /> : m.role === 'admin' ? <ShieldCheck size={12} aria-hidden="true" /> : null}

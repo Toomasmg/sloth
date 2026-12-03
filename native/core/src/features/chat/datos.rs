@@ -12,7 +12,7 @@ use super::fotos_red::{bajar_foto, borrar_foto, subir_foto};
 use super::mapa::*;
 use super::postgrest::{comprobar, falta_esquema, Consulta, ErrorPg, ResPg, Supabase};
 use super::realtime::{Canal, EstadoCanal, EventoRealtime};
-use super::texto::{contiene_texto, escapar_like, menciona_a, parsear_retencion, puede_gestionar};
+use super::texto::{contiene_texto, escapar_like, menciona_a, parsear_retencion, puede_gestionar, resumir_ultima_linea, vencido};
 use super::tipos::*;
 use super::topicos::*;
 use super::{cortar_utf16, Res};
@@ -128,6 +128,15 @@ struct Listas {
     invites: Vec<ChatInvite>,
 }
 
+/// Lo último que pasó por acá en una conversación: la vista previa de la lista sale de esto, sin consultas aparte.
+#[derive(PartialEq)]
+struct Ultimo {
+    id: String,
+    /// Fecha de lo más nuevo que tiene en cuenta (también un aviso): si el servidor conoce algo posterior, está atrasado.
+    hasta: i64,
+    linea: ChatLastMessage,
+}
+
 struct CachePerfiles {
     mapa: HashMap<String, ChatProfile>,
     orden: VecDeque<String>,
@@ -181,6 +190,7 @@ struct Estado {
     via_col: bool,
     limites_codigo: bool,
     dm_vaciar_para_mi: bool,
+    ultimos: HashMap<String, Ultimo>,
     escribiendo: Limitador,
     lectura: LimitadorConCola,
     canales: Option<Arc<dyn Canales>>,
@@ -212,11 +222,74 @@ impl Estado {
             via_col: false,
             limites_codigo: false,
             dm_vaciar_para_mi: false,
+            ultimos: HashMap::new(),
             escribiendo: Limitador::default(),
             lectura: LimitadorConCola::nuevo(READ_MIN_MS),
             canales: None,
             parar_purga: None,
         }
+    }
+
+    /// Toma un mensaje confirmado para la vista previa. Devuelve si cambió algo de lo que ve la UI.
+    fn anotar(&mut self, m: &ChatMessage) -> bool {
+        if m.status != EstadoMensaje::Sent {
+            return false;
+        }
+        let listas = &mut self.listas;
+        let fechas = match m.conv.kind {
+            TipoConv::Team => listas.teams.iter_mut().find(|t| t.id == m.conv.id).map(|t| &mut t.last_message_at),
+            TipoConv::Dm => listas.threads.iter_mut().find(|t| t.id == m.conv.id).map(|t| &mut t.last_message_at),
+        };
+        let mut cambio = false;
+        if let Some(f) = fechas.filter(|f| f.is_none_or(|v| v < m.created_at)) {
+            *f = Some(m.created_at);
+            cambio = true;
+        }
+        let clave = conv_key(&m.conv);
+        match &m.notice {
+            Some(ChatNotice::Clear) => {
+                if self.ultimos.get(&clave).is_some_and(|u| u.hasta <= m.created_at) {
+                    self.ultimos.remove(&clave);
+                    cambio = true;
+                }
+            }
+            Some(_) => {
+                if let Some(u) = self.ultimos.get_mut(&clave) {
+                    u.hasta = u.hasta.max(m.created_at);
+                }
+            }
+            None => {
+                let previo = self.ultimos.get(&clave);
+                if previo.is_some_and(|u| u.id != m.id && m.created_at < u.linea.at) {
+                    return cambio;
+                }
+                let hasta = previo.map_or(m.created_at, |u| u.hasta.max(m.created_at));
+                let nuevo = Ultimo { id: m.id.clone(), hasta, linea: resumir_ultima_linea(&m.author, &m.body, m.deleted_at.is_some(), m.created_at) };
+                if previo != Some(&nuevo) {
+                    self.ultimos.insert(clave, nuevo);
+                    cambio = true;
+                }
+            }
+        }
+        cambio
+    }
+
+    fn ultima_linea(&self, conv: &ChatConvRef, en_el_servidor: Option<i64>, retencion: Option<u32>, ahora: i64) -> Option<ChatLastMessage> {
+        let u = self.ultimos.get(&conv_key(conv))?;
+        let atrasado = en_el_servidor.is_some_and(|s| u.hasta < s);
+        (!atrasado && !vencido(u.linea.at, retencion, ahora)).then(|| u.linea.clone())
+    }
+
+    /// Con las listas nuevas: se va lo de conversaciones que ya no están y lo que el servidor dejó de tener (vaciado, purga).
+    fn podar_ultimos(&mut self) {
+        let fechas: HashMap<String, Option<i64>> = self
+            .listas
+            .teams
+            .iter()
+            .map(|t| (conv_key(&ChatConvRef::equipo(&t.id)), t.last_message_at))
+            .chain(self.listas.threads.iter().map(|t| (conv_key(&ChatConvRef::directo(&t.id)), t.last_message_at)))
+            .collect();
+        self.ultimos.retain(|k, u| fechas.get(k).copied().flatten().is_some_and(|f| u.hasta <= f));
     }
 
     /// Lo que vuelve a cero al parar: todo menos la generación, que solo sube.
@@ -452,7 +525,11 @@ impl ChatDatos {
         if conv.kind == TipoConv::Dm && para_mi.as_bool() != Some(dm_para_mi) {
             return Err("Cambió lo que hace el servidor al vaciar: cerrá este aviso y volvé a intentarlo.".into());
         }
-        comprobar(&c.rpc("chat_clear", &arg_de(&conv)), "No se pudo vaciar la conversación.")
+        comprobar(&c.rpc("chat_clear", &arg_de(&conv)), "No se pudo vaciar la conversación.")?;
+        if bloquear(&self.i.estado).ultimos.remove(&conv_key(&conv)).is_some() {
+            self.i.entorno.al_cambiar();
+        }
+        Ok(())
     }
 
     pub fn poner_retencion(&self, equipo: &Value, horas: &Value) -> Res<ChatTeam> {
@@ -637,7 +714,8 @@ impl ChatDatos {
         comprobar(&r, "No se pudo abrir el mensaje directo.")?;
         let id = r.data.as_str().filter(|x| !x.is_empty()).ok_or("No se pudo abrir el mensaje directo.")?.to_string();
         self.i.refrescar_listas(true);
-        bloquear(&self.i.estado).listas.threads.iter().find(|t| t.id == id).cloned().ok_or_else(|| "No se pudo abrir el mensaje directo.".to_string())
+        let hilo = bloquear(&self.i.estado).listas.threads.iter().find(|t| t.id == id).cloned().ok_or_else(|| "No se pudo abrir el mensaje directo.".to_string())?;
+        Ok(self.i.con_linea_de_hilo(hilo))
     }
 
     #[cfg(test)]
@@ -700,6 +778,31 @@ impl Inner {
                 self.guardar_perfil(p);
             }
         }
+    }
+
+    // ---------- vista previa ----------
+
+    /// `g` es la generación de cuando se pidió: lo que vuelve después de cerrar sesión no entra en la sesión siguiente.
+    fn anotar(&self, g: u64, mensajes: &[ChatMessage]) {
+        let cambio = {
+            let mut e = bloquear(&self.estado);
+            e.gen == g && mensajes.iter().fold(false, |c, m| e.anotar(m) || c)
+        };
+        if cambio {
+            self.entorno.al_cambiar();
+        }
+    }
+
+    fn con_linea_de_equipo(&self, mut t: ChatTeam) -> ChatTeam {
+        let ahora = self.entorno.ahora_ms();
+        t.last_message = bloquear(&self.estado).ultima_linea(&ChatConvRef::equipo(&t.id), t.last_message_at, t.retention_hours, ahora);
+        t
+    }
+
+    fn con_linea_de_hilo(&self, mut t: ChatThread) -> ChatThread {
+        let ahora = self.entorno.ahora_ms();
+        t.last_message = bloquear(&self.estado).ultima_linea(&ChatConvRef::directo(&t.id), t.last_message_at, None, ahora);
+        t
     }
 
     // ---------- detección de migraciones ----------
@@ -1009,6 +1112,7 @@ impl Inner {
                 return;
             }
             e.listas = listas;
+            e.podar_ultimos();
             e.listas_cargadas = true;
             e.ruta_foto = rutas;
             e.foto_fallida.clear();
@@ -1022,7 +1126,7 @@ impl Inner {
 
     fn equipo_ahora(self: &Arc<Self>, id: &str) -> Res<ChatTeam> {
         let t = bloquear(&self.estado).listas.teams.iter().find(|t| t.id == id).cloned().ok_or("No se pudo leer el equipo.")?;
-        Ok(self.con_foto(t))
+        Ok(self.con_foto(self.con_linea_de_equipo(t)))
     }
 
     fn parte(self: &Arc<Self>) -> Value {
@@ -1030,7 +1134,8 @@ impl Inner {
             let e = bloquear(&self.estado);
             (e.listas.teams.clone(), e.listas.threads.clone(), e.listas.invites.clone(), e.conexion, e.extras, e.dm_vaciar_para_mi, e.listas_cargadas)
         };
-        let teams: Vec<ChatTeam> = teams.into_iter().map(|t| self.con_foto(t)).collect();
+        let teams: Vec<ChatTeam> = teams.into_iter().map(|t| self.con_foto(self.con_linea_de_equipo(t))).collect();
+        let threads: Vec<ChatThread> = threads.into_iter().map(|t| self.con_linea_de_hilo(t)).collect();
         let total: u32 = teams.iter().map(|t| t.unread).sum::<u32>() + threads.iter().map(|t| t.unread).sum::<u32>();
         json!({"connection": conexion.como_str(), "teams": teams, "threads": threads, "invites": invites, "unreadTotal": total, "extras": extras, "dmClearForMe": dm, "listsLoaded": cargadas})
     }
@@ -1250,6 +1355,10 @@ impl Inner {
                         e.topicos_fallidos.clear();
                     }
                     e.suscripto_una_vez = true;
+                    if r {
+                        // Mientras no había canal pudo editarse o borrarse lo que se muestra.
+                        e.ultimos.clear();
+                    }
                     r
                 };
                 // Reconexión: las listas y los no leídos no vienen por realtime, se piden una vez.
@@ -1345,6 +1454,7 @@ impl Inner {
         }
         // Propio o ajeno: la UI reemplaza su «enviando…» por clientId, así que no se duplica.
         self.entorno.emitir("message", json!(msg));
+        self.anotar(g, std::slice::from_ref(&msg));
         if let Some(n) = &msg.notice {
             if matches!(n, ChatNotice::Retention { .. }) {
                 self.refrescar_listas(true);
@@ -1392,6 +1502,7 @@ impl Inner {
         let msg = self.enriquecer(&c, std::slice::from_ref(&fila), vec![base.clone()], false).into_iter().next().unwrap_or(base);
         if self.vigente(g) {
             self.entorno.emitir("message", json!(msg));
+            self.anotar(g, std::slice::from_ref(&msg));
         }
     }
 
@@ -1466,6 +1577,7 @@ impl Inner {
 
     fn leer_mensajes(&self, conv: &ChatConvRef, antes: Option<&str>, limite: u32) -> Res<Vec<ChatMessage>> {
         let c = self.cliente()?;
+        let g = bloquear(&self.estado).gen;
         let mut q = Consulta::select("messages", &self.columnas()).eq(col_de(conv), &conv.id);
         if let Some(b) = antes {
             let r = c.ejecutar(&Consulta::select("messages", "created_at").eq("id", b).limite(1));
@@ -1479,12 +1591,20 @@ impl Inner {
         self.cargar_perfiles(&c, filas.iter().map(|f| s(f.get("author_id")).to_string()).collect());
         let ordenadas = mas_viejo_primero(&filas);
         let msgs: Vec<ChatMessage> = ordenadas.iter().filter_map(|f| mensaje_de_fila(f, self.perfil(s(f.get("author_id"))), EstadoMensaje::Sent)).collect();
-        Ok(self.enriquecer(&c, &ordenadas, msgs, true))
+        let msgs = self.enriquecer(&c, &ordenadas, msgs, true);
+        if antes.is_none() {
+            if msgs.is_empty() {
+                bloquear(&self.estado).ultimos.remove(&conv_key(conv));
+            }
+            self.anotar(g, &msgs);
+        }
+        Ok(msgs)
     }
 
     fn enviar_mensaje(&self, conv: &ChatConvRef, texto: &str, client_id: &str, responde_a: Option<&str>, via_claude: bool) -> Res<ChatMessage> {
         let c = self.cliente()?;
         let me = self.yo()?;
+        let g = bloquear(&self.estado).gen;
         let col = col_de(conv);
         let (extras, via_col) = {
             let e = bloquear(&self.estado);
@@ -1512,6 +1632,7 @@ impl Inner {
         let Some(e) = r.error.clone() else {
             let fila = r.primera().and_then(fila_de).ok_or("No se pudo enviar el mensaje.")?;
             let msg = mensaje_de_fila(&fila, me, EstadoMensaje::Sent).ok_or("No se pudo enviar el mensaje.")?;
+            self.anotar(g, std::slice::from_ref(&msg));
             return Ok(self.enriquecer(&c, &[fila], vec![msg.clone()], false).into_iter().next().unwrap_or(msg));
         };
         if e.codigo() == "23505" {
@@ -1541,6 +1662,7 @@ impl Inner {
         let me = self.yo()?;
         let conv = parsear_conv(conv)?;
         let id = parsear_uuid(id, "Mensaje inválido.")?;
+        let g = bloquear(&self.estado).gen;
         let r = c.ejecutar(&Consulta::update("messages", cambios).eq("id", &id).eq("author_id", &me.id).eq(col_de(&conv), &conv.id).columnas(&self.columnas()));
         if r.error.as_ref().map(ErrorPg::codigo) == Some("42501") {
             return Err(denegado.to_string());
@@ -1548,6 +1670,7 @@ impl Inner {
         comprobar(&r, denegado)?;
         let fila = r.primera().and_then(fila_de).ok_or(denegado)?;
         let msg = mensaje_de_fila(&fila, me, EstadoMensaje::Sent).ok_or(denegado)?;
+        self.anotar(g, std::slice::from_ref(&msg));
         Ok(self.enriquecer(&c, &[fila], vec![msg.clone()], true).into_iter().next().unwrap_or(msg))
     }
 
@@ -2223,6 +2346,69 @@ mod tests {
 
     fn insertar_ajeno(m: &Mundo, id: &str, cuerpo: &str) {
         m.datos.interno().procesar(1, EventoRealtime::Cambio { canal: INBOX.into(), tipo: "INSERT".into(), fila: fila_msg(id, OTRO, cuerpo, "2024-01-01T00:00:05+00:00") });
+    }
+
+    fn evento(tipo: &str, fila: Value) -> EventoRealtime {
+        EventoRealtime::Cambio { canal: INBOX.into(), tipo: tipo.into(), fila }
+    }
+
+    fn vista_previa(m: &Mundo) -> Value {
+        m.datos.parte()["teams"][0]["lastMessage"].clone()
+    }
+
+    #[test]
+    fn la_vista_previa_sale_de_lo_ultimo_que_paso_y_sigue_sus_ediciones() {
+        let m = mundo(|_| ok_vacio());
+        en_marcha(&m);
+        listas(&m, vec![equipo(EQ, ChatRole::Member)], vec![]);
+        assert_eq!(vista_previa(&m), Value::Null);
+        insertar_ajeno(&m, M1, "hola\nche");
+        assert_eq!(vista_previa(&m), json!({"author": "Ana", "text": "hola che", "at": 1_704_067_205_000i64}));
+        assert_eq!(m.datos.parte()["teams"][0]["lastMessageAt"], 1_704_067_205_000i64);
+        m.datos.interno().procesar(1, evento("UPDATE", fila_msg(M2, OTRO, "uno viejo", "2024-01-01T00:00:01+00:00")));
+        assert_eq!(vista_previa(&m)["text"], "hola che");
+        let mut borrada = fila_msg(M1, OTRO, "", "2024-01-01T00:00:05+00:00");
+        borrada["deleted_at"] = json!("2024-01-01T00:01:00+00:00");
+        m.datos.interno().procesar(1, evento("UPDATE", borrada));
+        assert_eq!(vista_previa(&m)["text"], "Mensaje borrado");
+    }
+
+    #[test]
+    fn la_vista_previa_no_muestra_lo_atrasado_lo_vencido_ni_lo_que_el_servidor_ya_no_tiene() {
+        let m = mundo(|_| ok_vacio());
+        en_marcha(&m);
+        listas(&m, vec![equipo(EQ, ChatRole::Member)], vec![]);
+        insertar_ajeno(&m, M1, "hola");
+        let poner = |at: Option<i64>, horas: Option<u32>| {
+            let mut e = bloquear(&m.datos.interno().estado);
+            e.listas.teams[0].last_message_at = at;
+            e.listas.teams[0].retention_hours = horas;
+        };
+        poner(Some(1_704_067_999_000), None);
+        assert_eq!(vista_previa(&m), Value::Null);
+        poner(Some(1_704_067_205_000), Some(24));
+        m.entorno.reloj.store(1_704_067_205_000 + 25 * 3_600_000, Ordering::SeqCst);
+        assert_eq!(vista_previa(&m), Value::Null);
+        poner(None, None);
+        bloquear(&m.datos.interno().estado).podar_ultimos();
+        assert!(bloquear(&m.datos.interno().estado).ultimos.is_empty());
+    }
+
+    #[test]
+    fn un_aviso_de_vaciado_saca_la_vista_previa_y_otra_generacion_no_la_pone() {
+        let m = mundo(|_| ok_vacio());
+        en_marcha(&m);
+        listas(&m, vec![], vec![hilo(DM)]);
+        let fila = fila_msg(M1, OTRO, "hola", "2024-01-01T00:00:05+00:00");
+        let msg = mensaje_de_fila(fila.as_object().unwrap(), ChatProfile::simple(OTRO, "ana"), EstadoMensaje::Sent).unwrap();
+        let msg = ChatMessage { conv: ChatConvRef::directo(DM), ..msg };
+        m.datos.interno().anotar(7, std::slice::from_ref(&msg));
+        assert_eq!(m.datos.parte()["threads"][0]["lastMessage"], Value::Null);
+        m.datos.interno().anotar(1, std::slice::from_ref(&msg));
+        assert_eq!(m.datos.parte()["threads"][0]["lastMessage"]["author"], "ana");
+        let vaciado = ChatMessage { id: M2.into(), created_at: msg.created_at + 1, notice: Some(ChatNotice::Clear), ..msg };
+        m.datos.interno().anotar(1, &[vaciado]);
+        assert_eq!(m.datos.parte()["threads"][0]["lastMessage"], Value::Null);
     }
 
     #[test]

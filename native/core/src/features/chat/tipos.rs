@@ -87,6 +87,14 @@ pub enum ChatRole {
     Member,
 }
 
+/// La vista previa de una conversación en la lista.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ChatLastMessage {
+    pub author: String,
+    pub text: String,
+    pub at: i64,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChatTeam {
@@ -107,6 +115,8 @@ pub struct ChatTeam {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_message_at: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_message: Option<ChatLastMessage>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub retention_hours: Option<u32>,
 }
 
@@ -118,6 +128,8 @@ pub struct ChatThread {
     pub unread: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_message_at: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_message: Option<ChatLastMessage>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub other_read_at: Option<i64>,
 }

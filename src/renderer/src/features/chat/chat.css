@@ -243,6 +243,11 @@
   flex-direction: column;
   gap: 1px;
 }
+.f-chat-row-last {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .f-chat-row-main strong {
   font-weight: 500;
   white-space: nowrap;

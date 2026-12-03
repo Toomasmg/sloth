@@ -100,6 +100,14 @@ export interface ChatProfile {
 
 export type ChatRole = 'owner' | 'admin' | 'member'
 
+/** Vista previa de la conversación: main la arma con lo último que pasó por la app, así que puede faltar. */
+export interface ChatLastMessage {
+  author: string
+  /** En una línea y recortado. */
+  text: string
+  at: number
+}
+
 export interface ChatTeam {
   id: string
   name: string
@@ -115,6 +123,7 @@ export interface ChatTeam {
   memberCount: number
   unread: number
   lastMessageAt?: number
+  lastMessage?: ChatLastMessage
   /** Borrado automático de los mensajes, en horas. Sin definir = apagado. */
   retentionHours?: ChatRetentionHours
 }
@@ -124,6 +133,7 @@ export interface ChatThread {
   other: ChatProfile
   unread: number
   lastMessageAt?: number
+  lastMessage?: ChatLastMessage
   /** Hasta cuándo leyó el otro (ms epoch), para «Visto». */
   otherReadAt?: number
 }

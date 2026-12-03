@@ -1,6 +1,6 @@
 import { GithubLogo, Key, SignIn, SignOut } from '@phosphor-icons/react'
 import { RefreshIcon, CheckCircleIcon, SpinnerIcon, PlusIcon, TicketIcon, WarningIcon } from '../../icons/SlothIcons'
-import type { ChatConnection, ChatSnapshot, ChatTeam } from '../../../../shared/chat'
+import type { ChatConnection, ChatLastMessage, ChatSnapshot, ChatTeam } from '../../../../shared/chat'
 import type { UiCtx } from '../host'
 import { openSettings } from '../settings/bus'
 import { Button, Skeleton } from '../../ui'
@@ -186,7 +186,11 @@ function ListBody({ snap, activeKey, ui }: { snap: ChatSnapshot; activeKey: stri
                   <Av src={t.photo} initial={t.name} size={36} />
                   <span className="f-chat-row-main">
                     <strong>{t.name}</strong>
-                    <span className="hint">{t.memberCount === 1 ? '1 miembro' : `${t.memberCount} miembros`}</span>
+                    {t.lastMessage ? (
+                      <LastLine m={t.lastMessage} />
+                    ) : (
+                      <span className="hint">{t.memberCount === 1 ? '1 miembro' : `${t.memberCount} miembros`}</span>
+                    )}
                   </span>
                   <RowMeta at={t.lastMessageAt} unread={t.unread} />
                 </button>
@@ -218,6 +222,7 @@ function ListBody({ snap, activeKey, ui }: { snap: ChatSnapshot; activeKey: stri
                   </span>
                   <span className="f-chat-row-main">
                     <strong>@{th.other.login}</strong>
+                    {th.lastMessage && <LastLine m={th.lastMessage} />}
                   </span>
                   <RowMeta at={th.lastMessageAt} unread={th.unread} />
                 </button>
@@ -227,6 +232,14 @@ function ListBody({ snap, activeKey, ui }: { snap: ChatSnapshot; activeKey: stri
         )}
       </section>
     </>
+  )
+}
+
+function LastLine({ m }: { m: ChatLastMessage }): React.JSX.Element {
+  return (
+    <span className="hint f-chat-row-last">
+      {m.author}: {m.text}
+    </span>
   )
 }
 
