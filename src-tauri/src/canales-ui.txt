@@ -45,6 +45,7 @@ feat:chat:mcpSetEnabled
 feat:chat:members
 feat:chat:messages
 feat:chat:openDm
+feat:chat:openDmByLogin
 feat:chat:previewInvite
 feat:chat:react
 feat:chat:regenerateCode

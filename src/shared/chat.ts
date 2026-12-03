@@ -38,6 +38,7 @@
  *   leaveTeam(teamId: string)               → void
  *   removeMember(teamId: string, userId: string) → ChatRemoveResult (también cambia el código de invitación)
  *   openDm(userId: string)                  → ChatThread           (solo con gente con la que compartís un equipo)
+ *   openDmByLogin(login: string)            → ChatThread           (usuario de GitHub, sin @; falla si no tiene un perfil que veas)
  *   inviteText(teamId: string, code?: string) → string              (invitación completa: servidor + clave publicable + código)
  *   previewInvite(text: string)             → ChatInvitePreview   (valida y dice qué va a pasar; no cambia nada)
  *   joinInvite(text: string, confirmed?: 'confirmNew'|'confirmReplace') → ChatInviteJoin

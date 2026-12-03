@@ -723,6 +723,20 @@ impl ChatDatos {
         Ok(self.i.con_linea_de_hilo(hilo))
     }
 
+    pub fn abrir_directo_por_login(&self, login: &Value) -> Res<ChatThread> {
+        let c = self.i.cliente()?;
+        let login = parsear_login(login)?;
+        let r = c.ejecutar(&Consulta::select("profiles", "id, login, name, avatar_url").eq("login_lower", &login).limite(2));
+        comprobar(&r, "No se pudo buscar a esa persona.")?;
+        let mut filas = r.filas().iter();
+        match (filas.next(), filas.next()) {
+            (Some(f), None) => self.abrir_directo(&json!(s(f.get("id")))),
+            // La RLS esconde a quien no comparte nada con vos: para la app es lo mismo que no estar.
+            (None, _) => Err("Esa persona todavía no usa el chat de Sloth.".into()),
+            _ => Err("Hay más de un perfil con ese usuario: escribile desde los miembros del equipo.".into()),
+        }
+    }
+
     #[cfg(test)]
     fn interno(&self) -> &Arc<Inner> {
         &self.i
@@ -1862,7 +1876,7 @@ mod tests {
     /// Router de Supabase de mentira: cada pedido se contesta según método y ruta; lo no previsto da 404.
     fn mundo(router: impl Fn(&Pedido) -> Result<Respuesta, ErrorRed> + Send + Sync + 'static) -> Mundo {
         let http = HttpFalso::nuevo(move |p| {
-            if p.url.contains("/rest/v1/profiles") {
+            if p.url.contains("/rest/v1/profiles") && !p.url.contains("login_lower=") {
                 return json_resp(200, perfil_json());
             }
             router(p)
@@ -2257,6 +2271,35 @@ mod tests {
         assert_eq!(dup.datos.invitar_por_login(&json!(EQ), &json!("ana")), Err("Ya invitaste a esa persona.".to_string()));
         let no = mundo(|_| json_resp(403, json!({"code": "42501", "message": "x"})));
         assert_eq!(no.datos.invitar_por_login(&json!(EQ), &json!("ana")), Err("Solo owner o admin pueden invitar.".to_string()));
+    }
+
+    #[test]
+    fn escribirle_por_usuario_de_github_abre_el_directo_solo_si_el_perfil_existe() {
+        let m = mundo(|p| {
+            if p.url.contains("login_lower=eq.ana") {
+                json_resp(200, json!([{"id": OTRO, "login": "Ana"}]))
+            } else if p.url.contains("login_lower=eq.yo") {
+                json_resp(200, json!([{"id": ME, "login": "yo"}]))
+            } else if p.url.contains("login_lower=eq.dos") {
+                json_resp(200, json!([{"id": OTRO}, {"id": ME}]))
+            } else if p.url.contains("/rpc/open_dm") {
+                json_resp(200, json!(DM))
+            } else if p.url.contains("/rpc/unread_counts") {
+                json_resp(200, json!([]))
+            } else if p.url.contains("/rest/v1/dm_threads") {
+                json_resp(200, json!([{"id": DM, "user_a": ME, "user_b": OTRO}]))
+            } else {
+                ok_vacio()
+            }
+        });
+        en_marcha(&m);
+        assert_eq!(m.datos.abrir_directo_por_login(&json!("@ana")).unwrap_err(), "Usuario de GitHub no válido. Solo letras, números y guiones, sin @.");
+        assert!(m.http.urls().is_empty());
+        assert_eq!(m.datos.abrir_directo_por_login(&json!("nadie")).unwrap_err(), "Esa persona todavía no usa el chat de Sloth.");
+        assert_eq!(m.datos.abrir_directo_por_login(&json!("yo")).unwrap_err(), "Elegí a otra persona.");
+        assert!(m.datos.abrir_directo_por_login(&json!("dos")).unwrap_err().starts_with("Hay más de un perfil"));
+        assert!(!pidio(&m, "/rpc/open_dm"));
+        assert_eq!(m.datos.abrir_directo_por_login(&json!(" Ana ")).unwrap().id, DM);
     }
 
     #[test]
