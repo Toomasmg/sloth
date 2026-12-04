@@ -1171,8 +1171,8 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn con_el_daemon_real_el_celu_arranca_el_espacio_apagado_y_saca_el_que_no_pudo_arrancar() {
-        use crate::nucleo::celular::abrir_sesion;
+    fn con_el_daemon_real_el_celu_arranca_con_el_tamano_de_la_pc_y_saca_el_que_no_pudo_arrancar() {
+        use crate::nucleo::celular::{abrir_sesion, arrancar};
         let Some(exe) = crate::tests_comunes::exe_del_daemon() else {
             eprintln!("SIN DAEMON: compilá native/daemon en el mismo CARGO_TARGET_DIR para correr esta prueba");
             return;
@@ -1187,9 +1187,11 @@ mod tests {
         invocar(&a, "feat:settings:set", vec![json!({ "terminal": { "shell": "Símbolo del sistema" } })]).unwrap();
         assert!(abrir_sesion(&a.nucleo, "rara", "w1").is_err());
         assert_eq!(a.nucleo.store().workspaces().len(), 1, "el recién creado se saca y el elegido queda");
-        assert_eq!(abrir_sesion(&a.nucleo, "a1", "w1").unwrap(), ("w1".to_string(), "Uno".to_string()));
+        // Sin pasar por `abrir_sesion`: un espacio sin agente se duplica, y el nuevo lanzaría uno de verdad.
+        a.nucleo.tam_pc.lock().unwrap().insert("w1".into(), (140, 45));
+        arrancar(&a.nucleo, "w1").unwrap();
         assert!(a.nucleo.backend().unwrap().esta_corriendo("w1"));
-        assert_eq!(a.nucleo.store().workspaces().len(), 1);
+        assert_eq!(a.nucleo.tam_pc.lock().unwrap().get("w1"), Some(&(140, 45)));
         invocar(&a, "daemon:shutdown", vec![]).unwrap();
         drop(a);
         let _ = std::fs::remove_dir_all(&carpeta);

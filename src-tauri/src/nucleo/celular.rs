@@ -237,9 +237,10 @@ pub(crate) fn abrir_sesion(n: &Nucleo, cuenta: &str, espacio: &str) -> Result<(S
     }
 }
 
-/// Sin pantalla que la mida todavía: la PC la redimensiona cuando abra el panel.
-fn arrancar(n: &Nucleo, id: &str) -> Result<(), String> {
-    arrancar_terminal(n, &json!(id), &json!(80), &json!(24)).map(drop)
+/// Un panel ya abierto en la PC no vuelve a mandar su tamaño: la terminal nace con el último que anotó.
+pub(crate) fn arrancar(n: &Nucleo, id: &str) -> Result<(), String> {
+    let (cols, rows) = n.tam_pc.lock().unwrap_or_else(|x| x.into_inner()).get(id).copied().unwrap_or((80, 24));
+    arrancar_terminal(n, &json!(id), &json!(cols), &json!(rows)).map(drop)
 }
 
 /// Arma la función (lee `celular.json`) y en otro hilo abre lo que quedó prendido.
