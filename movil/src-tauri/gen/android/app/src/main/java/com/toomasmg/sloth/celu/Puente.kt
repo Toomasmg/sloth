@@ -9,7 +9,8 @@ import androidx.core.app.ActivityCompat
 
 /**
  * Lo único que la página puede pedirle a Android: que avise con la app cerrada y que le mande a la PC un audio o una
- * foto. La dirección no la elige la página, sale de la que está abierta; así solo puede anotarse y mandarse a sí misma.
+ * foto. Para los avisos la dirección sale de la página abierta, así solo puede anotarse a sí misma. Los adjuntos van
+ * solamente a la PC vinculada por la app, y solo si la página abierta es esa.
  */
 class Puente(private val actividad: MainActivity, private val web: WebView) {
   @JavascriptInterface
@@ -40,28 +41,35 @@ class Puente(private val actividad: MainActivity, private val web: WebView) {
   @JavascriptInterface
   fun apagar() = VigiaService.apagar(actividad)
 
+  /** La clave de este celu, para los adjuntos. Solo la anota la página de la PC vinculada. */
   @JavascriptInterface
-  fun grabar(clave: String, id: String) = conDestino(clave, id) { actividad.adjuntos.grabar(it) }
+  fun anotar(clave: String) = actividad.runOnUiThread { vinculadaAbierta()?.let { actividad.adjuntos.llave.anotar(it, clave) } }
 
   @JavascriptInterface
-  fun soltar() = actividad.runOnUiThread { actividad.adjuntos.soltar() }
+  fun grabar(id: String) = conDestino(id, Adjuntos.AUDIO) { actividad.adjuntos.grabar(it) }
 
   @JavascriptInterface
   fun cancelar() = actividad.runOnUiThread { actividad.adjuntos.cancelar() }
 
   @JavascriptInterface
-  fun foto(clave: String, id: String, origen: String) {
+  fun foto(id: String, origen: String) {
     if (origen != "camara" && origen != "galeria") return
-    conDestino(clave, id) { actividad.adjuntos.foto(it, origen == "camara") }
+    conDestino(id, Adjuntos.FOTO) { actividad.adjuntos.foto(it, origen == "camara") }
   }
 
-  private fun conDestino(clave: String, id: String, seguir: (Adjuntos.Destino) -> Unit) {
-    val sello = Sello.de(clave) ?: return
+  private fun vinculadaAbierta(): String? {
+    val url = Uri.parse(web.url ?: return null)
+    return Vinculo.leer(actividad)?.takeIf { it == "${url.scheme}://${url.encodedAuthority}" }
+  }
+
+  private fun conDestino(id: String, tipo: String, seguir: (Adjuntos.Destino) -> Unit) {
     if (!ID.matches(id)) return
     actividad.runOnUiThread {
-      val url = Uri.parse(web.url ?: return@runOnUiThread)
-      if (!Pc.aceptable(url.scheme, url.host)) return@runOnUiThread
-      seguir(Adjuntos.Destino(web, Pc("${url.scheme}://${url.encodedAuthority}", sello), id))
+      val base = vinculadaAbierta()
+        ?: return@runOnUiThread actividad.adjuntos.rechazar(web, id, tipo, "Esta página no es la de la PC vinculada: volvé a escanear el QR.")
+      val sello = actividad.adjuntos.llave.para(base)
+        ?: return@runOnUiThread actividad.adjuntos.rechazar(web, id, tipo, "Falta la clave de este celu: recargá la página.")
+      seguir(Adjuntos.Destino(web, Pc(base, sello), id))
     }
   }
 

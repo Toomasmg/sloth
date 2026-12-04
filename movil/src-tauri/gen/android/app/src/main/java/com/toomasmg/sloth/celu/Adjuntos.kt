@@ -18,11 +18,14 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.result.contract.ActivityResultContracts.TakePicture
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import kotlin.concurrent.thread
 
@@ -37,12 +40,18 @@ class Adjuntos(private val actividad: MainActivity) {
 
   private class Grabacion(val destino: Destino) {
     @Volatile var seguir = true
-    @Volatile var descartada = false
+    var descartada = false
   }
 
+  val llave = Llave()
+
+  /** Desde que se acepta un pedido hasta que la PC contesta o se abandona: de a un adjunto. */
+  private var ocupado = false
   private var grabacion: Grabacion? = null
+  private var dialogo: AlertDialog? = null
   private var esperaMicrofono: Destino? = null
   private var esperaFoto: Destino? = null
+  private var archivoFoto: File? = null
 
   private val permisoMicrofono = actividad.registerForActivityResult(RequestPermission()) { dado ->
     val d = esperaMicrofono ?: return@registerForActivityResult
@@ -59,58 +68,114 @@ class Adjuntos(private val actividad: MainActivity) {
 
   private val camara = actividad.registerForActivityResult(TakePicture()) { sacada ->
     val d = esperaFoto
+    val archivo = archivoFoto
     esperaFoto = null
-    val archivo = archivoDeCamara()
-    if (d != null && sacada) mandarFoto(d, { archivo.inputStream() }, archivo) else archivo.delete()
+    archivoFoto = null
+    if (d != null && archivo != null && sacada) {
+      mandarFoto(d, { archivo.inputStream() }, archivo)
+    } else {
+      archivo?.delete()
+      if (d != null) ocupado = false
+    }
   }
 
   private val galeria = actividad.registerForActivityResult(PickVisualMedia()) { elegida ->
-    val d = esperaFoto
+    val d = esperaFoto ?: return@registerForActivityResult
     esperaFoto = null
-    if (d != null && elegida != null) mandarFoto(d, { actividad.contentResolver.openInputStream(elegida)!! }, null)
+    if (elegida == null) ocupado = false else mandarFoto(d, { actividad.contentResolver.openInputStream(elegida)!! }, null)
   }
 
+  /**
+   * La página solo puede proponer grabar: el micrófono se abre cuando la persona toca «Grabar» en este cartel de la app,
+   * y mientras graba lo que se ve y lo que corta también son de la app.
+   */
   fun grabar(d: Destino) {
-    if (grabacion != null) return
+    if (!tomar(d, AUDIO)) return
+    mostrar("¿Grabar un audio?", "Lo va a recibir tu PC (${d.pc.equipo}).", "Grabar", { pedirMicrofono(d) }, "Cancelar", { ocupado = false })
+  }
+
+  private fun pedirMicrofono(d: Destino) {
     if (permitido(Manifest.permission.RECORD_AUDIO)) return empezar(d)
     esperaMicrofono = d
     permisoMicrofono.launch(Manifest.permission.RECORD_AUDIO)
   }
 
-  /** Termina de grabar y manda. */
-  fun soltar() {
-    grabacion?.seguir = false
+  private fun soltar() {
+    val g = grabacion ?: return
     grabacion = null
+    g.seguir = false
+    avisar(g.destino, "mandando", AUDIO)
   }
 
+  /** Abandona lo que se esté por grabar o grabando; lo que ya se está mandando sigue. */
   fun cancelar() {
+    if (grabacion == null && esperaMicrofono == null && dialogo == null) return
+    cerrarDialogo()
     esperaMicrofono = null
-    grabacion?.descartada = true
-    soltar()
+    grabacion?.let {
+      it.descartada = true
+      it.seguir = false
+    }
+    grabacion = null
+    ocupado = false
   }
 
   /** La app dejó de verse: no se sigue escuchando de fondo. */
   fun cortar() {
-    val d = grabacion?.destino ?: return
+    val d = grabacion?.destino
+    if (d == null && dialogo == null) return
     cancelar()
-    fallar(d, AUDIO, "Se cortó la grabación porque saliste de la app.")
+    if (d != null) fallar(d, AUDIO, "Se cortó la grabación porque saliste de la app.")
   }
 
   fun foto(d: Destino, deCamara: Boolean) {
+    if (!tomar(d, FOTO)) return
     esperaFoto = d
     if (!deCamara) lanzar(d) { galeria.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
     else if (permitido(Manifest.permission.CAMERA)) abrirCamara(d)
     else permisoCamara.launch(Manifest.permission.CAMERA)
   }
 
+  fun rechazar(web: WebView, id: String, tipo: String, error: String) = entregar(web, id, "error", tipo, "error" to error)
+
+  private fun tomar(d: Destino, tipo: String): Boolean {
+    if (ocupado) {
+      avisar(d, "ocupado", tipo, "error" to "Esperá a que termine el envío anterior.")
+      return false
+    }
+    ocupado = true
+    return true
+  }
+
+  private fun mostrar(titulo: String, mensaje: String, si: String, alSi: () -> Unit, no: String, alNo: () -> Unit) {
+    dialogo = MaterialAlertDialogBuilder(actividad)
+      .setTitle(titulo)
+      .setMessage(mensaje)
+      .setCancelable(false)
+      .setPositiveButton(si) { _, _ ->
+        dialogo = null
+        alSi()
+      }
+      .setNegativeButton(no) { _, _ ->
+        dialogo = null
+        alNo()
+      }
+      .show()
+  }
+
+  private fun cerrarDialogo() {
+    dialogo?.dismiss()
+    dialogo = null
+  }
+
   private fun permitido(permiso: String) = ContextCompat.checkSelfPermission(actividad, permiso) == PackageManager.PERMISSION_GRANTED
 
-  private fun archivoDeCamara() = File(actividad.cacheDir, "foto-para-la-pc.jpg")
-
-  private fun abrirCamara(d: Destino) {
-    val archivo = archivoDeCamara()
-    archivo.delete()
-    lanzar(d) { camara.launch(FileProvider.getUriForFile(actividad, "${actividad.packageName}.fileprovider", archivo)) }
+  private fun abrirCamara(d: Destino) = lanzar(d) {
+    // De a un adjunto: lo que quede con este nombre es de una vez que la app murió con la cámara abierta.
+    actividad.cacheDir.listFiles { f -> f.name.startsWith(PREFIJO_FOTO) }?.forEach { it.delete() }
+    val archivo = File.createTempFile(PREFIJO_FOTO, ".jpg", actividad.cacheDir)
+    archivoFoto = archivo
+    camara.launch(FileProvider.getUriForFile(actividad, "${actividad.packageName}.fileprovider", archivo))
   }
 
   private fun lanzar(d: Destino, abrir: () -> Unit) {
@@ -119,6 +184,10 @@ class Adjuntos(private val actividad: MainActivity) {
     } catch (e: ActivityNotFoundException) {
       esperaFoto = null
       fallar(d, FOTO, "Este teléfono no tiene una app para eso.")
+    } catch (e: IOException) {
+      Log.w(ETIQUETA, "no se pudo preparar la cámara", e)
+      esperaFoto = null
+      fallar(d, FOTO, "No pude preparar la cámara.")
     }
   }
 
@@ -138,7 +207,7 @@ class Adjuntos(private val actividad: MainActivity) {
     }
     val g = Grabacion(d)
     grabacion = g
-    avisar(d, "grabando", AUDIO)
+    mostrar("Grabando…", "Va a tu PC (${d.pc.equipo}). A los 2 minutos se manda sola.", "Terminar y mandar", { soltar() }, "Descartar", { cancelar() })
     thread {
       val pcm = ByteArrayOutputStream()
       val tramo = ByteArray(3200)
@@ -151,12 +220,21 @@ class Adjuntos(private val actividad: MainActivity) {
       } finally {
         micro.release()
       }
-      actividad.runOnUiThread { if (grabacion === g) grabacion = null }
-      if (!g.descartada) mandar(d, AUDIO, Wav.armar(pcm.toByteArray()))
+      val wav = Wav.armar(pcm.toByteArray())
+      actividad.runOnUiThread {
+        // Sigue siendo la actual: paró sola, sin que nadie toque el cartel.
+        if (grabacion === g) {
+          cerrarDialogo()
+          soltar()
+        }
+        if (!g.descartada) thread { mandar(d, AUDIO, wav) }
+      }
     }
   }
 
   private fun mandarFoto(d: Destino, abrir: () -> InputStream, borrar: File?) {
+    // Preparar la foto tarda unos segundos: la página tiene que mostrarlo desde ya.
+    avisar(d, "mandando", FOTO)
     thread {
       val jpeg = try {
         achicar(abrir)
@@ -201,7 +279,6 @@ class Adjuntos(private val actividad: MainActivity) {
   }
 
   private fun mandar(d: Destino, tipo: String, bytes: ByteArray) {
-    avisar(d, "mandando", tipo)
     val r = try {
       d.pc.subir(d.id, tipo, bytes)
     } catch (e: Exception) {
@@ -210,7 +287,8 @@ class Adjuntos(private val actividad: MainActivity) {
     }
     val campo = if (tipo == AUDIO) "texto" else "ruta"
     val valor = if (r?.codigo == 200) r.cuerpo?.optString(campo) else null
-    if (valor.isNullOrEmpty()) fallar(d, tipo, motivo(r)) else avisar(d, "listo", tipo, campo to valor)
+    if (r?.codigo == 401) actividad.runOnUiThread { llave.olvidar() }
+    if (valor.isNullOrEmpty()) fallar(d, tipo, motivo(r)) else terminar(d, "listo", tipo, campo to valor)
   }
 
   private fun motivo(r: Pc.Respuesta?): String {
@@ -228,24 +306,34 @@ class Adjuntos(private val actividad: MainActivity) {
     }
   }
 
-  private fun fallar(d: Destino, tipo: String, error: String) = avisar(d, "error", tipo, "error" to error)
+  private fun fallar(d: Destino, tipo: String, error: String) = terminar(d, "error", tipo, "error" to error)
+
+  private fun terminar(d: Destino, estado: String, tipo: String, dato: Pair<String, String>) {
+    actividad.runOnUiThread { ocupado = false }
+    avisar(d, estado, tipo, dato)
+  }
 
   /** Solo si el WebView sigue en la PC que lo pidió: el texto y la ruta no le tocan a otra página. */
   private fun avisar(d: Destino, estado: String, tipo: String, dato: Pair<String, String>? = null) {
-    val json = JSONObject().put("id", d.id).put("estado", estado).put("tipo", tipo)
-    dato?.let { json.put(it.first, it.second) }
     actividad.runOnUiThread {
       val url = Uri.parse(d.web.url ?: return@runOnUiThread)
       if ("${url.scheme}://${url.encodedAuthority}" != d.pc.base) return@runOnUiThread
-      d.web.evaluateJavascript("window.slothAdjunto && window.slothAdjunto($json)", null)
+      entregar(d.web, d.id, estado, tipo, dato)
     }
   }
 
-  private companion object {
-    const val ETIQUETA = "Adjuntos"
+  private fun entregar(web: WebView, id: String, estado: String, tipo: String, dato: Pair<String, String>?) {
+    val json = JSONObject().put("id", id).put("estado", estado).put("tipo", tipo)
+    dato?.let { json.put(it.first, it.second) }
+    web.evaluateJavascript("window.slothAdjunto && window.slothAdjunto($json)", null)
+  }
+
+  companion object {
     const val AUDIO = "audio"
     const val FOTO = "foto"
-    const val LADO = 2048
-    const val MAX_FOTO = 4 * 1024 * 1024
+    private const val ETIQUETA = "Adjuntos"
+    private const val PREFIJO_FOTO = "foto-para-la-pc"
+    private const val LADO = 2048
+    private const val MAX_FOTO = 4 * 1024 * 1024
   }
 }

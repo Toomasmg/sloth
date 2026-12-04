@@ -1287,13 +1287,12 @@
   }
 
   function soltarAdjuntos() {
-    $('term-grabando').hidden = true;
     mandandoAdjunto('');
     elegirFoto(false);
   }
 
   function puedeAdjuntar() {
-    return !!termId && !termCerrada && !termParada && $('term-mandando').hidden && $('term-grabando').hidden;
+    return !!termId && !termCerrada && !termParada && $('term-mandando').hidden;
   }
 
   function notaTerm(texto) {
@@ -1309,11 +1308,12 @@
     campo.value = junto;
   }
 
-  // Lo llama la app de Android con cómo va el audio o la foto.
+  // Lo llama la app de Android con cómo va el audio o la foto. La grabación la muestra y la corta la app.
   window.slothAdjunto = function (a) {
     if (!a || !termId || a.id !== termId) return;
+    // Rechazó un segundo pedido: el anterior sigue en curso.
+    if (a.estado === 'ocupado') return notaTerm(a.error);
     var audio = a.tipo === 'audio';
-    if (audio) $('term-grabando').hidden = a.estado !== 'grabando';
     mandandoAdjunto(a.estado === 'mandando' ? (audio ? 'Pasando el audio a texto…' : 'Mandando la foto…') : '');
     if (a.estado === 'error') notaTerm(a.error);
     else if (a.estado === 'listo') sumarAlCuadro(audio ? a.texto : 'Mirá esta imagen: "' + a.ruta + '" ');
@@ -1688,24 +1688,19 @@
   $('term-audio').addEventListener('click', function () {
     if (!puedeAdjuntar()) return;
     elegirFoto(false);
-    avisos.grabar(token, termId);
-  });
-  $('term-soltar').addEventListener('click', function () {
-    $('term-grabando').hidden = true;
-    avisos.soltar();
-  });
-  $('term-tirar').addEventListener('click', function () {
-    $('term-grabando').hidden = true;
-    avisos.cancelar();
+    avisos.anotar(token);
+    avisos.grabar(termId);
   });
   $('term-foto').addEventListener('click', function () { if (puedeAdjuntar()) elegirFoto($('term-foto-de').hidden); });
   [].forEach.call($('term-foto-de').querySelectorAll('button'), function (b) {
     b.addEventListener('click', function () {
       elegirFoto(false);
-      if (puedeAdjuntar()) avisos.foto(token, termId, b.getAttribute('data-origen'));
+      if (!puedeAdjuntar()) return;
+      avisos.anotar(token);
+      avisos.foto(termId, b.getAttribute('data-origen'));
     });
   });
-  ['term-audio', 'term-foto', 'term-soltar', 'term-tirar'].forEach(function (id) {
+  ['term-audio', 'term-foto'].forEach(function (id) {
     $(id).addEventListener('mousedown', function (ev) { ev.preventDefault(); });
   });
   $('term-escribir').addEventListener('submit', function (ev) { ev.preventDefault(); mandarTexto(); });
