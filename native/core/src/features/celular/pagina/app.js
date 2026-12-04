@@ -232,6 +232,8 @@
     $('aj-prueba').hidden = !avisos || !avisos.activo() || !avisos.probar;
     $('aj-bloqueo').hidden = !bloqueoApp || !bloqueoApp.puedeBloquear();
     $('aj-bloqueo').setAttribute('aria-checked', String(!!bloqueoApp && bloqueoApp.bloqueo()));
+    $('aj-solo').hidden = !actualizaApp;
+    $('aj-solo').setAttribute('aria-checked', String(!!actualizaApp && actualizaApp.actualizaSolo()));
     $('aj-animar').setAttribute('aria-checked', String(animar));
     var elegida = { 'aj-texto': textoGrande ? 'grande' : 'normal', 'aj-letra': leer(claveZoom) || '' };
     Object.keys(elegida).forEach(function (id) {
@@ -254,6 +256,10 @@
     bloqueoApp.bloquear(!bloqueoApp.bloqueo());
     setTimeout(aplicarPrefs, 400);
   });
+  var actualizaApp = window.SlothAvisos && typeof window.SlothAvisos.actualizaSolo === 'function' ? window.SlothAvisos : null;
+  $('aj-solo').addEventListener('click', function () { actualizaApp.actualizarSolo(!actualizaApp.actualizaSolo()); });
+  // La app confirma el cambio con un cartel suyo y avisa cuando quedó.
+  window.slothActualiza = aplicarPrefs;
   window.addEventListener('focus', aplicarPrefs);
   $('aj-probar').addEventListener('click', function () { avisos.probar(); });
   $('aj-cartel').addEventListener('click', function () { avisos.ajustes(); });

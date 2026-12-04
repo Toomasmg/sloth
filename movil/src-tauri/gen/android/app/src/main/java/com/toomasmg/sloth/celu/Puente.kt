@@ -5,15 +5,20 @@ import android.net.Uri
 import android.os.Build
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import androidx.appcompat.app.AlertDialog
 import androidx.core.app.ActivityCompat
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /**
  * Lo único que la página puede pedirle a Android: que avise con la app cerrada, que le mande a la PC un audio o una
- * foto y que pida huella para abrir. Para los avisos la dirección sale de la página abierta, así solo puede anotarse a
- * sí misma. Los adjuntos van solamente a la PC vinculada por la app, y solo si la página abierta es esa. El bloqueo es de
- * la app entera y no mira la página: cada cambio lo confirma la persona autenticándose.
+ * foto, que pida huella para abrir y que cambie si la app se actualiza sola. Para los avisos la dirección sale de la
+ * página abierta, así solo puede anotarse a sí misma. Los adjuntos van solamente a la PC vinculada por la app, y solo si
+ * la página abierta es esa. El bloqueo y la actualización son de la app entera y no miran la página: cada cambio lo
+ * confirma la persona. Ninguna página elige qué se baja ni qué se instala, y «Actualizar» es de la pantalla propia.
  */
 class Puente(private val actividad: MainActivity, private val web: WebView) {
+  private var consulta: AlertDialog? = null
+
   @JavascriptInterface
   fun activo(): Boolean = Pc.leer(actividad) != null
 
@@ -67,6 +72,32 @@ class Puente(private val actividad: MainActivity, private val web: WebView) {
   @JavascriptInterface
   fun bloquear(si: Boolean) = actividad.runOnUiThread { actividad.bloqueo.cambiar(si) }
 
+  @JavascriptInterface
+  fun actualizacion(): String = Actualizador.estado(actividad)
+
+  @JavascriptInterface
+  fun actualizaSolo(): Boolean = Actualizador.solo(actividad)
+
+  @JavascriptInterface
+  fun actualizar() = actividad.runOnUiThread { if (web.url?.startsWith(PROPIA) == true) Actualizador.pedir(actividad) }
+
+  @JavascriptInterface
+  fun desistir() = Actualizador.desistir()
+
+  @JavascriptInterface
+  fun actualizarSolo(si: Boolean) = actividad.runOnUiThread {
+    if (si == Actualizador.solo(actividad) || consulta?.isShowing == true) return@runOnUiThread
+    consulta = MaterialAlertDialogBuilder(actividad)
+      .setTitle(if (si) "¿Actualizar Sloth solo?" else "¿Dejar de actualizar solo?")
+      .setMessage(if (si) "Las versiones nuevas se bajan y se instalan cuando no estás usando la app." else "Sloth te va a avisar de las versiones nuevas y las instalás vos.")
+      .setPositiveButton(if (si) "Prender" else "Apagar") { _, _ ->
+        Actualizador.fijarSolo(actividad, si)
+        web.evaluateJavascript("window.slothActualiza && window.slothActualiza()", null)
+      }
+      .setNegativeButton("Cancelar", null)
+      .show()
+  }
+
   private fun vinculadaAbierta(): String? {
     val url = Uri.parse(web.url ?: return null)
     return Vinculo.leer(actividad)?.takeIf { it == "${url.scheme}://${url.encodedAuthority}" }
@@ -84,6 +115,7 @@ class Puente(private val actividad: MainActivity, private val web: WebView) {
   }
 
   private companion object {
+    const val PROPIA = "http://tauri.localhost/"
     val ID = Regex("[A-Za-z0-9_-]{1,80}")
   }
 }

@@ -47,11 +47,20 @@ class Adjuntos(private val actividad: MainActivity) {
 
   /** Desde que se acepta un pedido hasta que la PC contesta o se abandona: de a un adjunto. */
   private var ocupado = false
+    set(valor) {
+      field = valor
+      enUso = valor
+    }
   private var grabacion: Grabacion? = null
   private var dialogo: AlertDialog? = null
   private var esperaMicrofono: Destino? = null
   private var esperaFoto: Destino? = null
   private var archivoFoto: File? = null
+
+  // Si Android rearmó la actividad, lo que haya quedado a medias de la anterior ya no tiene adónde volver.
+  init {
+    enUso = false
+  }
 
   private val permisoMicrofono = actividad.registerForActivityResult(RequestPermission()) { dado ->
     val d = esperaMicrofono ?: return@registerForActivityResult
@@ -329,6 +338,9 @@ class Adjuntos(private val actividad: MainActivity) {
   }
 
   companion object {
+    /** Hay algo grabándose, eligiéndose o subiendo: instalar una versión en ese momento lo cortaría. */
+    @Volatile var enUso = false
+      private set
     const val AUDIO = "audio"
     const val FOTO = "foto"
     private const val ETIQUETA = "Adjuntos"

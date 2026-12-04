@@ -78,7 +78,7 @@ input { width: 100%; padding: 0 0.875rem; border: 1px solid var(--borde-control)
 @media (prefers-reduced-motion: reduce) { button { transition: none; } }
 @media (orientation: landscape) and (max-height: 32rem) {
   main { max-width: 48rem; display: grid; grid-template-columns: 1fr 1fr; align-content: center; column-gap: 1.5rem; }
-  header { grid-row: span 3; align-self: center; }
+  header { grid-row: span 4; align-self: center; }
   header img { width: 9rem; }
   .acciones { margin-top: 0; }
 }
@@ -90,6 +90,16 @@ input { width: 100%; padding: 0 0.875rem; border: 1px solid var(--borde-control)
 /* Las líneas de circuito de la rama del logo llegan desde los bordes y lo encienden. */
 .version p { margin-top: 0.5rem; color: var(--texto-2); }
 .version p b { color: var(--texto); }
+#version-estado:empty { display: none; }
+.interruptor { justify-content: space-between; gap: 0.875rem; padding: 0.875rem 1rem; background: var(--panel); border-color: var(--borde); text-align: left; }
+.interruptor span { display: grid; gap: 0.125rem; }
+.interruptor b { font-weight: 600; }
+.interruptor small { color: var(--texto-2); font-size: 0.8125rem; font-weight: 400; }
+.interruptor i { flex: none; width: 2.75rem; height: 1.625rem; padding: 0.1875rem; border-radius: 1rem; background: var(--borde-control); }
+.interruptor i::before { content: ''; display: block; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--texto); transition: translate 160ms ease; }
+.interruptor[aria-checked="true"] i { background: var(--accent); }
+.interruptor[aria-checked="true"] i::before { translate: 1.125rem; }
+@media (prefers-reduced-motion: reduce) { .interruptor i::before { transition: none; } }
 .version div { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem; margin-top: 0.875rem; }
 
 .escena { position: relative; width: min(24rem, 100vw); aspect-ratio: 9 / 5; display: grid; place-items: center; }

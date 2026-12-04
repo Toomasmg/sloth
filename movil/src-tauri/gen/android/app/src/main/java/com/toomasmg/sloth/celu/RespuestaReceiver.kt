@@ -5,11 +5,14 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Los botones «Aprobar» y «Rechazar» de la notificación. */
 class RespuestaReceiver : BroadcastReceiver() {
   companion object {
     const val DESBLOQUEADO = "desbloqueado"
+    /** Respuestas viajando a la PC: instalar una versión en ese momento las cortaría sin avisar. */
+    val enVuelo = AtomicInteger()
   }
 
   override fun onReceive(context: Context, intent: Intent) {
@@ -22,6 +25,7 @@ class RespuestaReceiver : BroadcastReceiver() {
     }
     val pc = Pc.leer(context) ?: return
     val pendiente = goAsync()
+    enVuelo.incrementAndGet()
     Thread {
       val listo = try {
         pc.pedir("/api/permiso", JSONObject().put("id", id).put("decision", decision)).codigo == 200
@@ -30,6 +34,7 @@ class RespuestaReceiver : BroadcastReceiver() {
         false
       }
       Avisos.resultado(context, id, if (!listo) "No pude responder: abrí Sloth" else if (decision == "allow") "Aprobado" else "Rechazado")
+      enVuelo.decrementAndGet()
       pendiente.finish()
     }.start()
   }

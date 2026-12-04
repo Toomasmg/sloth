@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -36,6 +38,11 @@
             </intent-filter>
         </activity>
 
+        <activity-alias
+            android:name=".PorAviso"
+            android:targetActivity=".MainActivity"
+            android:exported="false" />
+
         <service
             android:name=".VigiaService"
             android:exported="false"
@@ -52,6 +59,7 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <receiver android:name=".RespuestaReceiver" android:exported="false" />
+        <receiver android:name=".InstalacionReceiver" android:exported="false" />
         <receiver android:name=".Arranque" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

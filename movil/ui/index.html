@@ -34,10 +34,11 @@
 
     <section id="version" class="tarjeta version" aria-labelledby="version-t" hidden>
       <h2 id="version-t">Hay una versión nueva</h2>
-      <p>Sloth <b id="version-n"></b>. Descargala, abrí el archivo y aceptá instalar.</p>
+      <p>Sloth <b id="version-n"></b>. Se baja y se instala encima de la que tenés.</p>
+      <p id="version-estado" role="status"></p>
       <div>
         <button type="button" id="version-no">Ahora no</button>
-        <button type="button" id="version-si" class="principal">Descargar</button>
+        <button type="button" id="version-si" class="principal">Actualizar</button>
       </div>
     </section>
 
@@ -69,6 +70,10 @@
       </ol>
       <p>La PC tiene que estar prendida y con Sloth abierto. Al vincular otro enlace se apagan los avisos: si los usabas, volvé a prender «Avisarme con la app cerrada».</p>
     </details>
+
+    <button type="button" id="solo" class="tarjeta interruptor" role="switch" aria-checked="true" hidden>
+      <span><b>Actualizar Sloth solo</b><small>Instala las versiones nuevas cuando no estás usando la app.</small></span><i aria-hidden="true"></i>
+    </button>
 
     <div class="acciones">
       <p id="error" role="alert"></p>

@@ -1,5 +1,6 @@
 package com.toomasmg.sloth.celu
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.view.View
@@ -34,6 +35,21 @@ class MainActivity : TauriActivity() {
     }
     // Si el teléfono mató el servicio sin reponerlo, abrir la app alcanza para que vuelva.
     VigiaService.revivir(this)
+    Actualizador.alAbrir(this)
+    if (savedInstanceState == null) atender(intent)
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    atender(intent)
+  }
+
+  /** El «Actualizar» de la notificación entra por un alias sin exportar: otra app no lo puede mandar. */
+  private fun atender(intent: Intent) {
+    if (intent.component?.className != Actualizador.POR_AVISO) return
+    // Reabrir desde recientes repite el intent con el que nació la tarea: eso no es un toque.
+    if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) Actualizador.pedir(this)
+    setIntent(Intent(this, MainActivity::class.java))
   }
 
   // Tauri pone el WebView como contenido, y eso saca lo que hubiera: la tapa del bloqueo se vuelve a poner encima.
@@ -55,6 +71,7 @@ class MainActivity : TauriActivity() {
   override fun onStop() {
     adjuntos.cortar()
     bloqueo.alSalir()
+    Actualizador.alOcultarse(this)
     super.onStop()
   }
 

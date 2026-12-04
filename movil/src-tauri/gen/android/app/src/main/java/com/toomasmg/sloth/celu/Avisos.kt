@@ -21,6 +21,8 @@ object Avisos {
   const val FIJA = 1
   private const val PERMISO = 2
   private const val SESION = 3
+  private const val VERSION = 4
+  private const val CANAL_VERSION = "version"
   private const val CANAL_FIJO = "vigia"
   // Android no deja cambiar un canal ya creado: si cambia cómo avisa, va con otro nombre y se borra el anterior.
   private const val CANAL = "avisos-cartel"
@@ -31,6 +33,7 @@ object Avisos {
     if (Build.VERSION.SDK_INT < 26) return
     val m = c.getSystemService(NotificationManager::class.java)
     m.createNotificationChannel(NotificationChannel(CANAL_FIJO, "Escuchando a tu PC", NotificationManager.IMPORTANCE_LOW))
+    m.createNotificationChannel(NotificationChannel(CANAL_VERSION, "Versiones nuevas de Sloth", NotificationManager.IMPORTANCE_DEFAULT))
     m.deleteNotificationChannel(CANAL_VIEJO)
     m.createNotificationChannel(NotificationChannel(CANAL, "Cuando un agente te necesita", NotificationManager.IMPORTANCE_HIGH).apply {
       enableVibration(true)
@@ -101,6 +104,25 @@ object Avisos {
     NotificationManagerCompat.from(c).notify(s.id, SESION, mensaje(c, s.nombre, listOf(titulo.replaceFirstChar { it.uppercase() }, s.detalle).filter { it.isNotEmpty() }.joinToString("\n")).build())
 
   fun suelto(c: Context, titulo: String) = NotificationManagerCompat.from(c).notify("suelto", SESION, mensaje(c, "Sloth", titulo).build())
+
+  private fun version(c: Context, titulo: String, texto: String, tocar: PendingIntent) {
+    canales(c)
+    val n = base(c, CANAL_VERSION).setContentTitle(titulo).setContentText(texto).setContentIntent(tocar).addAction(0, "Actualizar", tocar).setAutoCancel(true)
+    NotificationManagerCompat.from(c).notify(VERSION, n.build())
+  }
+
+  fun hayVersion(c: Context, nueva: String) {
+    val abrir = Intent().setClassName(c, Actualizador.POR_AVISO)
+    version(c, "Hay una versión nueva", "Sloth $nueva para el celu.", PendingIntent.getActivity(c, 0, abrir, PendingIntent.FLAG_IMMUTABLE))
+  }
+
+  /** `confirmar` es el cartel de instalación que armó Android. */
+  fun confirmarVersion(c: Context, nueva: String, confirmar: Intent) {
+    val abrir = PendingIntent.getActivity(c, 0, confirmar, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    version(c, "Falta un toque para actualizar", "Aceptá la instalación de Sloth $nueva.", abrir)
+  }
+
+  fun retirarVersion(c: Context) = NotificationManagerCompat.from(c).cancel(VERSION)
 
   /** El ajuste de «mostrar como emergente» es del teléfono: acá solo se abre su pantalla. */
   fun ajustes(c: Context) {
