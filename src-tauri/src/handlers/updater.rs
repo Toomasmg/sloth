@@ -464,6 +464,10 @@ pub fn armar_en_tauri(entorno: Arc<Entorno>, app: AppHandle) -> Arc<Actualizador
     let app_salir = app.clone();
     // Sale como el menú «Salir» de la bandeja; el instalador corre en `al_salir_final`.
     let a = Actualizador::nuevo(entorno, fuente, instalada(&app), Arc::new(move || super::tray::salir_de_la_app(&app_salir)));
+    // Las pruebas e2e corren sobre el build instalable: ahí no se sale a buscar versiones ni se reinicia nada.
+    if std::env::var_os("SLOTH_E2E").is_some() {
+        return a;
+    }
     let app_v = app.clone();
     a.programar(move |automatica| {
         let ventana_a_la_vista = || app_v.get_webview_window("main").is_some_and(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false));

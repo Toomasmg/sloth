@@ -9,7 +9,21 @@ import { QrCaja } from './Qr'
 const APK = 'https://github.com/Toomasmg/sloth/releases/download/celu-v0.2.0/Sloth-celu-0.2.0.apk'
 const VISTA = 'sloth-app-android-invitada'
 
-export function QrApp(): React.JSX.Element {
+/** En el panel el QR sale a pedido: con el de vincular a la vista, dos códigos juntos se prestan a escanear el que no es. */
+export function BajarApp(): React.JSX.Element {
+  const [ver, setVer] = useState(false)
+  return ver ? (
+    <QrApp />
+  ) : (
+    <div className="f-cel-acciones f-cel-izq">
+      <Button size="sm" variant="secondary" onClick={() => setVer(true)}>
+        Mostrar el QR de descarga
+      </Button>
+    </div>
+  )
+}
+
+function QrApp(): React.JSX.Element {
   const copiar = (): void =>
     void navigator.clipboard.writeText(APK).then(
       () => toast({ tone: 'success', message: 'Enlace copiado.' }),
@@ -22,7 +36,7 @@ export function QrApp(): React.JSX.Element {
   )
 }
 
-/** La invitación sale una sola vez, solo en la app instalada y sin tapar otra ventana. */
+/** Una sola vez, cuando Sloth confirma que está al día (o sea, solo en la app instalada) y sin tapar otra ventana. */
 export function InvitacionApp(): React.JSX.Element | null {
   const ui = useUi()
   const [abierta, setAbierta] = useState(false)
@@ -33,13 +47,15 @@ export function InvitacionApp(): React.JSX.Element | null {
       if (document.querySelector('.modal-backdrop')) timer = window.setTimeout(probar, 5000)
       else setAbierta(true)
     }
-    ui.invoke<{ enabled: boolean }>('feat:updater:status').then(
-      (s) => {
-        if (s.enabled) timer = window.setTimeout(probar, 5000)
-      },
-      () => {}
-    )
-    return () => window.clearTimeout(timer)
+    const alDia = (s: { upToDate?: boolean }): void => {
+      if (s.upToDate && timer === undefined) timer = window.setTimeout(probar, 3000)
+    }
+    const off = ui.on('feat:updater:status', alDia)
+    ui.invoke<{ upToDate?: boolean }>('feat:updater:status').then(alDia, () => {})
+    return () => {
+      off()
+      window.clearTimeout(timer)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   if (!abierta) return null
