@@ -9,6 +9,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.11.0',
+    date: '2026-12-04',
+    title: 'Más cosas desde el celu',
+    items: [
+      'Desde la app de Android podés mandar audios, que la PC pasa a texto para que lo revises antes de enviar, y fotos para que Claude las lea.',
+      'Podés abrir una sesión nueva desde el celu eligiendo cuenta y espacio, y pedir huella o PIN para entrar a la app.',
+      'Widget para la pantalla de inicio y guía para usar Sloth fuera de casa con Tailscale.',
+      'La app de Android se actualiza sola. Se apaga con «Actualizar Sloth solo» en sus ajustes.'
+    ]
+  },
+  {
     version: '0.10.1',
     date: '2026-12-03',
     title: 'Se actualiza solo y llega la app de Android',
