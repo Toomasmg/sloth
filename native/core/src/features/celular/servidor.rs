@@ -144,8 +144,10 @@ struct CupoSubida(Arc<AtomicUsize>);
 
 impl CupoSubida {
     fn tomar(en_curso: &Arc<AtomicUsize>) -> Option<Self> {
-        en_curso.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| (n < MAX_SUBIDAS_A_LA_VEZ).then_some(n + 1)).ok()?;
-        Some(CupoSubida(en_curso.clone()))
+        let antes = en_curso.fetch_add(1, Ordering::SeqCst);
+        // Sin lugar, soltarlo acá mismo devuelve la cuenta a como estaba.
+        let cupo = CupoSubida(en_curso.clone());
+        (antes < MAX_SUBIDAS_A_LA_VEZ).then_some(cupo)
     }
 }
 
