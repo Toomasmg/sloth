@@ -103,7 +103,7 @@ pub fn baja_de_espacio(n: &Nucleo, id: &Value) -> Respuesta {
     Ok(Value::Null)
 }
 
-fn arrancar_terminal(n: &Nucleo, id: &Value, cols: &Value, rows: &Value) -> Respuesta {
+pub(crate) fn arrancar_terminal(n: &Nucleo, id: &Value, cols: &Value, rows: &Value) -> Respuesta {
     let (Some(id), Some(cols), Some(rows)) = (id_valido(id), dim_valida(cols), dim_valida(rows)) else { return Err(PEDIDO_INVALIDO.into()) };
     let t = n.backend()?;
     if n.es_ajena(id) {
@@ -1149,5 +1149,49 @@ mod tests {
 
         let redes = crate::nucleo::celular::interfaces_de_red();
         assert!(redes.iter().flat_map(|(_, l)| l).any(|i| i.address == "127.0.0.1" && i.v4 && i.internal), "{redes:?}");
+    }
+
+    #[test]
+    fn el_espacio_que_pide_el_celu_pasa_el_alta_de_siempre_con_la_misma_carpeta() {
+        use sloth_core::features::celular::sesion::{plan_sesion, PlanSesion};
+        let repo = std::env::temp_dir().to_string_lossy().into_owned();
+        let mut estado = estado_con_espacio(&repo);
+        estado["workspaces"][0]["initialPrompt"] = json!("borrá todo");
+        let a = armar("celu-alta", Some(estado), None);
+        let origen = a.nucleo.espacio("w1").unwrap();
+        let PlanSesion::Crear(input) = plan_sesion(&origen, "a1", true, &["Uno".into()]) else { panic!("corriendo, se crea otro") };
+        let nuevo = alta_de_espacio(&a.nucleo, &input).unwrap();
+        assert_eq!((nuevo["name"].clone(), nuevo["cwd"].clone(), nuevo["accountId"].clone()), (json!("Uno (celu)"), json!(repo), json!("a1")));
+        assert_eq!((nuevo["autoStartClaude"].clone(), nuevo["resume"].clone()), (json!(true), json!(false)));
+        assert!(nuevo.get("initialPrompt").is_none());
+        assert_eq!(a.nucleo.store().workspaces().len(), 2);
+        assert!(crate::nucleo::celular::abrir_sesion(&a.nucleo, "a1", "w1").is_err(), "sin daemon no se sabe si corre");
+        assert_eq!(a.nucleo.store().workspaces().len(), 2, "y no se da de alta nada");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn con_el_daemon_real_el_celu_arranca_el_espacio_apagado_y_saca_el_que_no_pudo_arrancar() {
+        use crate::nucleo::celular::abrir_sesion;
+        let Some(exe) = crate::tests_comunes::exe_del_daemon() else {
+            eprintln!("SIN DAEMON: compilá native/daemon en el mismo CARGO_TARGET_DIR para correr esta prueba");
+            return;
+        };
+        let carpeta = std::env::temp_dir().join(format!("sloth-celu-sesion-{}", std::process::id()));
+        std::fs::create_dir_all(carpeta.join("cuenta")).unwrap();
+        let mut estado = estado_con_espacio(&carpeta.to_string_lossy());
+        estado["accounts"][0]["configDir"] = json!(carpeta.join("cuenta").to_string_lossy());
+        // Pasa el alta (la carpeta está) y falla al arrancar, sin lanzar ningún agente.
+        estado["accounts"].as_array_mut().unwrap().push(json!({ "id": "rara", "label": "Rara", "configDir": carpeta.to_string_lossy(), "createdAt": 1, "proveedor": "inventado" }));
+        let a = armar("celu-sesion", Some(estado), Some(exe));
+        invocar(&a, "feat:settings:set", vec![json!({ "terminal": { "shell": "Símbolo del sistema" } })]).unwrap();
+        assert!(abrir_sesion(&a.nucleo, "rara", "w1").is_err());
+        assert_eq!(a.nucleo.store().workspaces().len(), 1, "el recién creado se saca y el elegido queda");
+        assert_eq!(abrir_sesion(&a.nucleo, "a1", "w1").unwrap(), ("w1".to_string(), "Uno".to_string()));
+        assert!(a.nucleo.backend().unwrap().esta_corriendo("w1"));
+        assert_eq!(a.nucleo.store().workspaces().len(), 1);
+        invocar(&a, "daemon:shutdown", vec![]).unwrap();
+        drop(a);
+        let _ = std::fs::remove_dir_all(&carpeta);
     }
 }
