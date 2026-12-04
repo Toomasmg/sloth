@@ -292,7 +292,7 @@ mod tests {
     }
 
     fn estado() -> EstadoCelular {
-        EstadoCelular { ahora: 1, aprobar: false, terminal: false, terminal_en_wifi: None, adjuntos: None, cuentas: vec![], sesiones: vec![], pedidos: vec![] }
+        EstadoCelular { ahora: 1, aprobar: false, terminal: false, terminal_en_wifi: None, adjuntos: None, abre: None, cuentas: vec![], sesiones: vec![], pedidos: vec![] }
     }
 
     #[test]

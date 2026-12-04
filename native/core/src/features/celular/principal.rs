@@ -137,6 +137,8 @@ struct Interno {
     repetidos: Arc<Repetidos>,
     /// Un audio del celu a la vez: whisper ocupa la PC.
     transcribiendo: AtomicBool,
+    /// Una apertura a la vez: dos juntas podrían elegir el mismo nombre o arrancar dos veces el mismo espacio.
+    abriendo: AtomicBool,
     enviados: Mutex<HashMap<String, i64>>,
     /// Abrir y cerrar los servidores no se pisa entre dos pedidos de la UI.
     aplicando: Mutex<()>,
@@ -195,6 +197,7 @@ impl Celular {
             escrituras: Escrituras::default(),
             repetidos: Arc::default(),
             transcribiendo: AtomicBool::new(false),
+            abriendo: AtomicBool::new(false),
             enviados: Mutex::default(),
             aplicando: Mutex::new(()),
             plazos: Mutex::default(),
@@ -1186,6 +1189,24 @@ impl Interno {
         }
     }
 
+    /// Arrancar un proceso pide lo mismo que escribir en una terminal y, además, la clave de un celu.
+    fn abrir_sesion(&self, cuenta: &str, espacio: &str, quien: Option<&Quien>) -> Result<Value, ErrorTerminal> {
+        if !quien.is_some_and(|q| q.celu.is_some()) {
+            return error(403, "Solo un celu con acceso puede abrir sesiones.");
+        }
+        self.acceso_a_terminal(espacio, quien)?;
+        if !self.ctx.cuentas().iter().any(|c| c.id == cuenta) {
+            return error(404, "Esa cuenta ya no está en la PC.");
+        }
+        let Some(_turno) = Turno::tomar(&self.abriendo) else { return error(429, "La PC está abriendo otra sesión.") };
+        let (id, nombre) = self.ctx.abrir_sesion(cuenta, espacio).or_else(|e| {
+            self.ctx.log(&format!("no se pudo abrir una sesión desde el celu: {e}"));
+            error(409, "La PC no pudo abrir la sesión. Fijate en la PC.")
+        })?;
+        self.anotar_celu(quien, TipoEventoCelu::Sesion, &id);
+        Ok(json!({ "id": id, "nombre": nombre }))
+    }
+
     fn terminal(&self, p: &PedidoTerminal, cancelada: &dyn Fn() -> bool, quien: Option<&Quien>) -> Result<RespuestaTerminal, ErrorTerminal> {
         self.acceso_a_terminal(&p.id, quien)?;
         if p.desde == -1 && !p.solo_escribir {
@@ -1325,7 +1346,9 @@ impl ProveedorDeEstado for Proveedor {
             pedidos: i.ctx.pedidos_pendientes(),
         };
         let mut estado = armar_estado(&entrada, &DePermisos);
-        estado.adjuntos = (terminal && quien.is_some_and(|q| q.celu.is_some())).then_some(true);
+        let celu_con_terminal = (terminal && quien.is_some_and(|q| q.celu.is_some())).then_some(true);
+        estado.adjuntos = celu_con_terminal;
+        estado.abre = celu_con_terminal;
         estado
     }
 
@@ -1407,6 +1430,11 @@ impl ProveedorDeEstado for Proveedor {
     fn subir(&self, s: &Subida, quien: Option<&Quien>) -> Result<Value, ErrorTerminal> {
         let i = self.0.upgrade().ok_or_else(|| ErrorTerminal { status: 403, error: TERMINAL_APAGADA.into() })?;
         i.subir(s, quien)
+    }
+
+    fn abrir_sesion(&self, cuenta: &str, espacio: &str, quien: Option<&Quien>) -> Result<Value, ErrorTerminal> {
+        let i = self.0.upgrade().ok_or_else(|| ErrorTerminal { status: 403, error: TERMINAL_APAGADA.into() })?;
+        i.abrir_sesion(cuenta, espacio, quien)
     }
 }
 

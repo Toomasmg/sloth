@@ -358,7 +358,7 @@ mod tests {
         fn estado(&self, quien: Option<&Quien>) -> EstadoCelular {
             assert!(quien.is_none());
             *self.lecturas.lock().unwrap() += 1;
-            EstadoCelular { ahora: ahora_ms(), aprobar: true, terminal: true, terminal_en_wifi: None, adjuntos: None, cuentas: vec![], sesiones: vec![], pedidos: vec![] }
+            EstadoCelular { ahora: ahora_ms(), aprobar: true, terminal: true, terminal_en_wifi: None, adjuntos: None, abre: None, cuentas: vec![], sesiones: vec![], pedidos: vec![] }
         }
         fn decidir(&self, id: &str, decision: Decision, _: Option<&Quien>) -> Result<(), String> {
             if id == "vencido" {

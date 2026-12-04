@@ -11,6 +11,7 @@ use super::conexiones::Conexiones;
 use super::limite::Limite;
 use super::pagina::{manifiesto, PAGINA_CSS, PAGINA_HTML, PAGINA_JS};
 use super::sello::{abrir_binario, abrir_pedido, derivar_claves, fecha_valida, sellar_respuesta_nueva, Claves, Repetidos, RUTA_PERMISO};
+use super::sesion::leer_pedido_sesion;
 use super::terminal_core::{leer_pedido_terminal, PedidoTerminal, RespuestaTerminal};
 use super::tipos::EstadoCelular;
 use super::{ahora_ms, cortar_utf16};
@@ -75,6 +76,10 @@ pub trait ProveedorDeEstado: Send + Sync {
     fn subir(&self, _s: &Subida, _quien: Option<&Quien>) -> Result<Value, ErrorTerminal> {
         Err(ErrorTerminal { status: 403, error: "Esta PC no recibe adjuntos.".into() })
     }
+    /// Una sesión con una cuenta y un espacio que ya están en la PC: `{ id, nombre }` de la que quedó abierta.
+    fn abrir_sesion(&self, _cuenta: &str, _espacio: &str, _quien: Option<&Quien>) -> Result<Value, ErrorTerminal> {
+        Err(ErrorTerminal { status: 403, error: "Esta PC no abre sesiones desde el celu.".into() })
+    }
 }
 
 const MAX_CUERPO: usize = 8192;
@@ -91,6 +96,8 @@ const MAX_SUBIDAS_A_LA_VEZ: usize = 2;
 /// Sellado con la clave del celu, dice cuánto va a subir: sin él no se toma lugar ni se guarda un byte.
 const CABECERA_PERMISO: &str = "x-sloth-permiso";
 const MAX_SUBIDAS_POR_MINUTO: usize = 10;
+/// Cada una arranca un proceso en la PC.
+const MAX_SESIONES_POR_MINUTO: usize = 3;
 
 /// Los íconos que pide el manifiesto: el de 192 y, para instalarla como app (por HTTPS), los de 512.
 const ICONOS: [(&str, &str); 3] = [("/icono.png", "icono-192.png"), ("/icono-512.png", "icono-512.png"), ("/icono-maskable.png", "icono-maskable-512.png")];
@@ -204,6 +211,7 @@ struct Compartido {
     repetidos: Arc<Repetidos>,
     limite: Limite,
     limite_subidas: Limite,
+    limite_sesiones: Limite,
     subidas_en_curso: SubidasEnCurso,
     plazo_subida: Duration,
     conexiones: Conexiones,
@@ -335,7 +343,7 @@ fn atender(c: &Compartido, p: &Pedido, ip_remota: &str, cancelada: &dyn Fn() -> 
     let es_get = p.metodo == "GET" || p.metodo == "HEAD";
     let ruta = p.ruta.as_str();
 
-    if matches!(ruta, "/api/estado" | "/api/permiso" | "/api/terminal" | "/api/emparejar" | "/api/subir") {
+    if matches!(ruta, "/api/estado" | "/api/permiso" | "/api/terminal" | "/api/emparejar" | "/api/subir" | "/api/sesion") {
         // 401 a los GET para que una página vieja ya abierta (con x-sloth-token) pida volver a escanear en vez de quedar en «sin conexión».
         if es_get {
             return Some(vacia(401));
@@ -396,6 +404,18 @@ fn atender(c: &Compartido, p: &Pedido, ip_remota: &str, cancelada: &dyn Fn() -> 
 
         if ruta == "/api/estado" {
             return sellar(200, serde_json::to_value(c.proveedor.estado(Some(&quien))).expect("el estado se serializa"));
+        }
+        if ruta == "/api/sesion" {
+            // Sin clave de celu no hay a quién medirle el permiso ni el cupo.
+            let Some(id_celu) = celu.as_deref() else { return Some(vacia(401)) };
+            let Some((cuenta, espacio)) = leer_pedido_sesion(cuerpo) else { return sellar(400, json!({ "error": "Pedido inválido." })) };
+            if !c.limite_sesiones.permitir(id_celu, ahora_ms()) {
+                return Some(vacia(429));
+            }
+            return match c.proveedor.abrir_sesion(cuenta, espacio, Some(&quien)) {
+                Ok(data) => sellar(200, data),
+                Err(e) => sellar(e.status, json!({ "error": e.error })),
+            };
         }
         if ruta == "/api/terminal" {
             // Después del MAC y del anti-replay: quien no tiene la clave no le gasta el cupo al celu de verdad.
@@ -686,6 +706,7 @@ impl FuenteWifi {
             repetidos: o.repetidos.unwrap_or_default(),
             limite: o.limite.unwrap_or_default(),
             limite_subidas: Limite::nuevo(MAX_SUBIDAS_POR_MINUTO, 60_000, 256),
+            limite_sesiones: Limite::nuevo(MAX_SESIONES_POR_MINUTO, 60_000, 256),
             subidas_en_curso: Arc::default(),
             plazo_subida: Duration::from_millis(o.plazo_subida_ms.unwrap_or(SUBIDA_MS)),
             conexiones: o.max_conexiones_por_ip.map_or_else(Conexiones::default, Conexiones::nuevas),
@@ -800,7 +821,7 @@ mod tests {
     type FnSubir = Box<dyn Fn(&Subida) -> Result<Value, ErrorTerminal> + Send + Sync>;
 
     fn estado() -> EstadoCelular {
-        EstadoCelular { ahora: 1, aprobar: false, terminal: false, terminal_en_wifi: None, adjuntos: None, cuentas: vec![], sesiones: vec![], pedidos: vec![] }
+        EstadoCelular { ahora: 1, aprobar: false, terminal: false, terminal_en_wifi: None, adjuntos: None, abre: None, cuentas: vec![], sesiones: vec![], pedidos: vec![] }
     }
 
     fn sin_salida() -> RespuestaTerminal {
@@ -874,6 +895,10 @@ mod tests {
         fn subir(&self, s: &Subida, quien: Option<&Quien>) -> Result<Value, ErrorTerminal> {
             self.vistos.lock().unwrap().push(format!("subir {} {:?} {} {:?}", s.id, s.tipo, s.bytes.len(), quien.and_then(|q| q.celu.clone())));
             (self.subir)(s)
+        }
+        fn abrir_sesion(&self, cuenta: &str, espacio: &str, quien: Option<&Quien>) -> Result<Value, ErrorTerminal> {
+            self.vistos.lock().unwrap().push(format!("sesion {cuenta} {espacio} {:?}", quien.and_then(|q| q.celu.clone())));
+            Ok(json!({ "id": espacio, "nombre": "web" }))
         }
     }
 
@@ -1484,6 +1509,49 @@ mod tests {
             assert_eq!((r.status, r.texto().as_str()), (429, ""));
             assert_eq!(llegaron.load(Ordering::SeqCst), 200);
             assert_eq!(c.sellado("/api/estado", json!({}), None).status, 200, "el límite es solo de la terminal");
+        });
+    }
+
+    #[test]
+    fn una_sesion_nueva_pide_la_clave_de_un_celu_dos_ids_y_tiene_un_cupo_por_minuto() {
+        let (a, b) = (clave_de(10), clave_de(11));
+        let mut f = Falso::nuevo();
+        f.admite_entrar = true;
+        *f.celus.lock().unwrap() = vec![("a".into(), a.clone()), ("b".into(), b.clone())];
+        con_servidor(f, |p, prov| {
+            let pedir_con = |con: Option<&str>, cuerpo: Value| post_sellado(p, "/api/sesion", cuerpo, Opciones { con: con.map(String::from), ..Default::default() });
+            let bien = json!({ "cuenta": "a1", "espacio": "w1" });
+            assert_eq!(pedir_con(None, bien.clone()).status, 401, "con la clave del QR no");
+            assert_eq!(pedir(p, "GET", "/api/sesion", &[], b"").status, 401);
+            for malo in [json!({ "cuenta": "a1", "espacio": "w1", "ruta": "C:/" }), json!({ "cuenta": "a1", "espacio": "../w1" })] {
+                assert_eq!(pedir_con(Some(&a), malo).status, 400);
+            }
+            assert!(prov.vistos.lock().unwrap().is_empty());
+            let r = pedir_con(Some(&a), bien.clone());
+            assert_eq!((r.status, r.cuerpo), (200, Some(json!({ "id": "w1", "nombre": "web" }))));
+            for _ in 1..MAX_SESIONES_POR_MINUTO {
+                assert_eq!(pedir_con(Some(&a), bien.clone()).status, 200);
+            }
+            assert_eq!(pedir_con(Some(&a), bien.clone()).status, 429);
+            assert_eq!(pedir_con(Some(&b), bien.clone()).status, 200, "el cupo es de cada celu");
+            assert_eq!(prov.vistos.lock().unwrap().len(), MAX_SESIONES_POR_MINUTO + 1);
+        });
+    }
+
+    #[test]
+    fn el_mismo_pedido_de_sesion_no_abre_dos_veces() {
+        let a = clave_de(10);
+        let f = Falso::nuevo();
+        *f.celus.lock().unwrap() = vec![("a".into(), a.clone())];
+        con_servidor(f, |p, prov| {
+            let claves = derivar_claves(&a).unwrap();
+            let iv = iv_aleatorio();
+            let sobre = sobre_de(&claves, "/api/sesion", ahora_ms(), &json!({ "cuenta": "a1", "espacio": "w1" }), &iv);
+            assert_eq!(pedir(p, "POST", "/api/sesion", &[], sobre.as_bytes()).status, 200);
+            let r = pedir(p, "POST", "/api/sesion", &[], sobre.as_bytes());
+            assert_eq!(r.status, 409);
+            assert_eq!(abrir_respuesta(&claves, &iv, &r.texto()).as_deref(), Some(r#"{"error":"repetido"}"#));
+            assert_eq!(prov.vistos.lock().unwrap().len(), 1);
         });
     }
 

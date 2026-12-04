@@ -29,6 +29,12 @@ struct Falso {
     al_transcribir: Mutex<Option<Box<dyn FnOnce() + Send>>>,
     dictado_ocupado: AtomicBool,
     adjuntos: Mutex<Option<PathBuf>>,
+    /// Las aperturas que llegaron a la app, `(cuenta, espacio)`.
+    abiertas: Mutex<Vec<(String, String)>>,
+    /// Corre una vez, mientras se abre una sesión.
+    al_abrir: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    /// Con esto, abrir falla con este texto.
+    falla_al_abrir: Mutex<Option<String>>,
 }
 
 impl ContextoCelular for Falso {
@@ -117,6 +123,17 @@ impl ContextoCelular for Falso {
     }
     fn carpeta_adjuntos(&self) -> Option<PathBuf> {
         self.adjuntos.lock().unwrap().clone()
+    }
+    fn abrir_sesion(&self, cuenta: &str, espacio: &str) -> Result<(String, String), String> {
+        self.abiertas.lock().unwrap().push((cuenta.into(), espacio.into()));
+        let durante = self.al_abrir.lock().unwrap().take();
+        if let Some(f) = durante {
+            f();
+        }
+        match self.falla_al_abrir.lock().unwrap().clone() {
+            Some(e) => Err(e),
+            None => Ok((espacio.into(), "web".into())),
+        }
     }
 }
 
@@ -588,4 +605,72 @@ fn un_audio_vuelve_como_texto_limpio_de_a_uno_y_revisando_el_permiso_al_terminar
         c3.upgrade().unwrap().sacar(&json!("c1")).unwrap();
     }));
     assert_eq!(dictar(&c).unwrap_err().0, 403, "sacaron al celu mientras se transcribía");
+}
+
+fn abrir(c: &Celular, cuenta: &str, espacio: &str, quien: Option<&Quien>) -> Result<Value, (u16, String)> {
+    c.proveedor().abrir_sesion(cuenta, espacio, quien).map_err(|e| (e.status, e.error))
+}
+
+#[test]
+fn abrir_una_sesion_pide_un_celu_de_nivel_controlar_y_la_terminal_prendida() {
+    let (c, ctx) = con_terminal("sesion-permiso");
+    let quien = con_celu(&c);
+    let sin_celu = Quien::nuevo("192.168.1.9", "x");
+    for q in [None, Some(&sin_celu)] {
+        assert_eq!(abrir(&c, "a1", "w1", q).unwrap_err().0, 403);
+    }
+    c.nivel(&json!({ "id": "c1", "nivel": "aprobar" })).unwrap();
+    assert_eq!(abrir(&c, "a1", "w1", Some(&quien)).unwrap_err(), (403, SIN_PERMISO_DE_TERMINAL.to_string()));
+    c.nivel(&json!({ "id": "c1", "nivel": "controlar" })).unwrap();
+    c.terminal(&json!(false)).unwrap();
+    assert_eq!(abrir(&c, "a1", "w1", Some(&quien)).unwrap_err(), (403, TERMINAL_APAGADA.to_string()));
+    assert!(ctx.abiertas.lock().unwrap().is_empty(), "sin permiso la app ni se entera");
+}
+
+#[test]
+fn abrir_una_sesion_pide_una_cuenta_y_un_espacio_que_esten_en_la_pc() {
+    let (c, ctx) = con_terminal("sesion-ids");
+    let quien = con_celu(&c);
+    assert_eq!(abrir(&c, "otra", "w1", Some(&quien)).unwrap_err(), (404, "Esa cuenta ya no está en la PC.".to_string()));
+    assert_eq!(abrir(&c, "a1", "nada", Some(&quien)).unwrap_err().0, 404);
+    assert!(ctx.abiertas.lock().unwrap().is_empty());
+    assert_eq!(abrir(&c, "cx", "w1", Some(&quien)).unwrap(), json!({ "id": "w1", "nombre": "web" }));
+    assert_eq!(*ctx.abiertas.lock().unwrap(), [("cx".to_string(), "w1".to_string())]);
+    let ultimo = &c.vista().actividad[0];
+    assert_eq!((ultimo.tipo, ultimo.espacio.as_deref()), (TipoEventoCelu::Sesion, Some("web")));
+}
+
+#[test]
+fn las_sesiones_se_abren_de_a_una_y_el_error_de_la_pc_no_viaja_al_celu() {
+    let (c, ctx) = con_terminal("sesion-turno");
+    let quien = con_celu(&c);
+    let c = Arc::new(c);
+    let otra: Arc<Mutex<Option<u16>>> = Arc::default();
+    let (c2, otra2, q2) = (Arc::downgrade(&c), otra.clone(), quien.clone());
+    *ctx.al_abrir.lock().unwrap() = Some(Box::new(move || {
+        *otra2.lock().unwrap() = abrir(&c2.upgrade().unwrap(), "a1", "w1", Some(&q2)).err().map(|e| e.0);
+    }));
+    abrir(&c, "a1", "w1", Some(&quien)).unwrap();
+    assert_eq!(*otra.lock().unwrap(), Some(429));
+    *ctx.falla_al_abrir.lock().unwrap() = Some("No existe la carpeta C:\\secreto".into());
+    let antes = c.vista().actividad.len();
+    assert_eq!(abrir(&c, "a1", "w1", Some(&quien)).unwrap_err(), (409, "La PC no pudo abrir la sesión. Fijate en la PC.".to_string()));
+    assert!(ctx.logs.lock().unwrap().iter().any(|l| l.contains("C:\\secreto")), "el motivo queda en la PC");
+    assert_eq!(c.vista().actividad.len(), antes, "lo que no se abrió no se anota");
+    *ctx.falla_al_abrir.lock().unwrap() = None;
+    abrir(&c, "a1", "w1", Some(&quien)).expect("el turno se libera aunque falle");
+}
+
+#[test]
+fn el_estado_anuncia_las_sesiones_nuevas_solo_a_un_celu_que_puede_abrir_la_terminal() {
+    let (c, _ctx) = con_terminal("sesion-anuncia");
+    let quien = con_celu(&c);
+    let p = c.proveedor();
+    assert_eq!(p.estado(Some(&quien)).abre, Some(true));
+    assert_eq!(p.estado(None).abre, None, "por «desde cualquier red» no se abre nada");
+    c.nivel(&json!({ "id": "c1", "nivel": "aprobar" })).unwrap();
+    assert_eq!(p.estado(Some(&quien)).abre, None);
+    c.nivel(&json!({ "id": "c1", "nivel": "controlar" })).unwrap();
+    c.terminal(&json!(false)).unwrap();
+    assert_eq!(p.estado(Some(&quien)).abre, None);
 }
