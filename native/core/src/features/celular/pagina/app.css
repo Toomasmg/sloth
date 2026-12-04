@@ -206,10 +206,16 @@ html { overscroll-behavior-y: contain; }
 .aj-fuera ol { margin: 0; padding-left: 18px; display: grid; gap: 8px; }
 .aj-fuera b { color: var(--fuerte); font-weight: 600; }
 .aj-acciones { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
-.aj-acciones button, .sin-salir { min-height: 48px; border-radius: 14px; border: 1px solid rgba(255,255,255,.14); background: #1c202a; color: var(--fuerte); font-weight: 600; }
+.aj-acciones button, .sin-salir, .nueva-abrir, .nueva-form button { min-height: 48px; border-radius: 14px; border: 1px solid rgba(255,255,255,.14); background: #1c202a; color: var(--fuerte); font-weight: 600; }
 .aj-acciones .aj-salir { border-color: rgba(255,138,138,.45); background: transparent; color: #ff8a8a; }
 .aj-acciones .aj-salir.seguro { background: #ff8a8a; color: #1a0d0d; }
 .sin-salir { align-self: center; margin-top: 16px; padding: 0 20px; }
+.nueva-form { display: flex; flex-direction: column; gap: 6px; }
+.nueva-form label { margin-top: 6px; font-size: 14px; font-weight: 600; color: var(--fuerte); }
+.nueva-form select { width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid rgba(255,255,255,.14); border-radius: 12px; background: #161922; color: var(--fuerte); font: inherit; font-size: 16px; }
+.nueva-form .nueva-error { margin: 4px 4px 0; font-size: 13px; color: var(--rojo); }
+.nueva-form button { margin-top: 10px; }
+.nueva-form button:disabled { opacity: .5; }
 
 .aj-prefs { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
 .aj-switch, .aj-grupo { width: 100%; padding: 12px 14px; border: 1px solid var(--borde); border-radius: 16px; background: #161922; color: var(--texto); text-align: left; }
@@ -268,6 +274,7 @@ html.quieto *, html.quieto *::before, html.quieto *::after, html.quieto ::backdr
   .aviso-pantalla::before { display: none; }
   .hoy { padding: 6px 10px; }
   .titulo-lista { display: none; }
+  .nueva-abrir { flex: none; min-height: 36px; }
   .lista { gap: 2px; }
   .lista li { flex: none; background: none; border: 0; padding: 0; min-height: 26px; gap: 8px; }
   .lista li.del-pedido { display: none; }
