@@ -83,7 +83,6 @@ class Adjuntos(private val actividad: MainActivity) {
     grabacion = null
   }
 
-  /** Tira lo que se estaba grabando. */
   fun cancelar() {
     esperaMicrofono = null
     grabacion?.descartada = true
