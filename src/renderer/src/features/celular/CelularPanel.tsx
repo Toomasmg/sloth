@@ -8,6 +8,7 @@ import { nivelDe, pasosPara, type NivelPermiso } from './nivel'
 import { FilaSwitch, QrCaja } from './Qr'
 import { RemotoSeccion } from './RemotoSeccion'
 import { FueraDeCasa, TailscaleInstalar } from './TailscaleSeccion'
+import { BajarApp } from './AppAndroid'
 
 const canal = (op: string): string => `feat:celular:${op}`
 const hora = (ms: number): string => new Date(ms).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })
@@ -362,6 +363,11 @@ export function CelularPanel({ onClose }: { onClose: () => void }): React.JSX.El
                 <TailscaleInstalar v={v} hacer={hacer} copiar={copiar} />
 
                 <RemotoSeccion v={v} hacer={hacer} copiar={copiar} ocupado={ocupado} />
+
+                <div className="f-cel-sub">
+                  <h4 className="f-cel-h">La app para Android</h4>
+                  <BajarApp />
+                </div>
 
                 <div className="f-cel-sub">
                   <h4 className="f-cel-h">Avisos</h4>

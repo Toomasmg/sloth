@@ -102,6 +102,7 @@ export function UpdatesSection({ onClose }: { onClose(): void }): React.JSX.Elem
             Ver novedades
           </Button>
         </Row>
+        <ToggleRow title="Actualizar Sloth solo" hint="Baja las versiones nuevas y las instala tras 15 minutos sin usar la PC, si no hay agentes trabajando." checked={p.settings.autoUpdate} onChange={(autoUpdate) => save({ autoUpdate })} />
         <ToggleRow title="Instalar las actualizaciones al cerrar Sloth" checked={p.settings.installOnQuit} onChange={(installOnQuit) => save({ installOnQuit })} />
       </Group>
     </>

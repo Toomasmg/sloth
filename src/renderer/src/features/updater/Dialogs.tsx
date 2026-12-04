@@ -91,6 +91,12 @@ export function UpdateDialogs(): React.JSX.Element | null {
       setPhase(null)
       showUpdateToast(`La ${v} se instala cuando cierres Sloth`)
     })
+  const postpone = (): void => void call('feat:updater:later', () => setPhase(null))
+  const whenIdle = (): void =>
+    void call('feat:updater:whenIdle', () => {
+      setPhase(null)
+      showUpdateToast(`La ${v} se instala cuando no estés usando la PC`)
+    })
   const restartNow = async (): Promise<void> => {
     setRestarting(true)
     setErr(null)
@@ -157,12 +163,16 @@ export function UpdateDialogs(): React.JSX.Element | null {
           })}
         </div>
         <footer className="f-updater-actions">
-          <Button look="classic" variant="ghost" onClick={close}>
+          {/* El cartel sale solo: el foco queda en lo inofensivo, por si alguien venía apretando Enter en la terminal. */}
+          <Button look="classic" variant="ghost" onClick={postpone} autoFocus>
             Más tarde
           </Button>
           <span className="f-updater-grow" />
-          <Button look="classic" variant="primary" onClick={startDownload} autoFocus>
-            Descargar
+          <Button look="classic" onClick={whenIdle}>
+            Cuando no la esté usando
+          </Button>
+          <Button look="classic" variant="primary" onClick={st.state === 'ready' ? () => void restartNow() : startDownload}>
+            Actualizar ahora
           </Button>
         </footer>
       </>

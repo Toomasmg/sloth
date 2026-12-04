@@ -160,6 +160,8 @@ export interface SlothSettings {
   updateChannel: UpdateChannel
   /** «Instalar al cerrar Sloth»: al salir instala una versión ya descargada (nunca baja ni instala a ciegas). */
   installOnQuit: boolean
+  /** Bajar las versiones nuevas e instalarlas cuando nadie está usando la PC. */
+  autoUpdate: boolean
   /**
    * Modo liviano para PCs con pocos recursos: menos efectos (sin animaciones, sombras ni fotos) y menos
    * trabajo en segundo plano (consultas al doble de intervalo, historial de 7 días, scrollback mínimo).
@@ -285,6 +287,7 @@ export const DEFAULT_SETTINGS: SlothSettings = {
   },
   updateChannel: 'estable',
   installOnQuit: false,
+  autoUpdate: true,
   lightMode: false,
   shortcuts: {},
   rendimiento: { enchufada: { ramMB: 0, nucleos: 0 }, bateria: { ramMB: 0, nucleos: 0 }, bateriaDistinta: false }
@@ -435,7 +438,7 @@ export function applyPatch(current: SlothSettings, patch: unknown, opts: PatchOp
     patch,
     [
       'theme', 'density', 'uiFontSize', 'accent', 'terminal', 'accountColors', 'accountPlans', 'accountCategorias', 'accountCupos', 'relevoCupo', 'openAtLogin', 'confirmClosePanes',
-      'reopenSpaces', 'keepTerminalsAlive', 'confirmQuit', 'sleepAfterMin', 'editor', 'projectsDir', 'sounds', 'soundName', 'noMolestar', 'noMolestarNoche', 'notify', 'ui', 'updateChannel', 'installOnQuit', 'lightMode', 'shortcuts', 'rendimiento'
+      'reopenSpaces', 'keepTerminalsAlive', 'confirmQuit', 'sleepAfterMin', 'editor', 'projectsDir', 'sounds', 'soundName', 'noMolestar', 'noMolestarNoche', 'notify', 'ui', 'updateChannel', 'installOnQuit', 'autoUpdate', 'lightMode', 'shortcuts', 'rendimiento'
     ],
     ''
   )
@@ -462,6 +465,7 @@ export function applyPatch(current: SlothSettings, patch: unknown, opts: PatchOp
   if ('noMolestar' in patch) next.noMolestar = bool(patch.noMolestar, '«No molestar»')
   if ('noMolestarNoche' in patch) next.noMolestarNoche = bool(patch.noMolestarNoche, '«No molestar de noche»')
   if ('updateChannel' in patch) next.updateChannel = oneOf(patch.updateChannel, UPDATE_CHANNELS, 'El canal de actualizaciones')
+  if ('autoUpdate' in patch) next.autoUpdate = bool(patch.autoUpdate, '«Actualizar Sloth solo»')
   if ('installOnQuit' in patch) next.installOnQuit = bool(patch.installOnQuit, '«Instalar al cerrar Sloth»')
   if ('lightMode' in patch) next.lightMode = bool(patch.lightMode, '«Modo liviano»')
   if ('terminal' in patch) {
@@ -606,7 +610,7 @@ export function normalize(raw: unknown): SlothSettings {
   }
   const scalars = [
     'theme', 'density', 'uiFontSize', 'accent', 'relevoCupo', 'openAtLogin', 'confirmClosePanes', 'reopenSpaces', 'keepTerminalsAlive',
-    'confirmQuit', 'sleepAfterMin', 'editor', 'projectsDir', 'sounds', 'soundName', 'noMolestar', 'noMolestarNoche', 'updateChannel', 'installOnQuit', 'lightMode'
+    'confirmQuit', 'sleepAfterMin', 'editor', 'projectsDir', 'sounds', 'soundName', 'noMolestar', 'noMolestarNoche', 'updateChannel', 'installOnQuit', 'autoUpdate', 'lightMode'
   ] as const
   for (const k of scalars) if (k in src) tryPatch({ [k]: src[k] })
   if (isObj(src.terminal)) for (const [k, v] of Object.entries(src.terminal)) tryPatch({ terminal: { [k]: v } })
@@ -677,6 +681,7 @@ export function resetSection(current: SlothSettings, section: unknown): SlothSet
     case 'updates':
       next.updateChannel = d.updateChannel
       next.installOnQuit = d.installOnQuit
+      next.autoUpdate = d.autoUpdate
       break
     case 'rendimiento':
       next.rendimiento = cloneSettings(d).rendimiento
