@@ -339,6 +339,12 @@ html.quieto *, html.quieto *::before, html.quieto *::after, html.quieto ::backdr
 .term-escribir input { min-height: 48px; padding: 0 18px; border-radius: 24px; background: #151925; }
 .term-escribir input:focus { outline: none; border-color: #8ab4ff; box-shadow: 0 0 0 3px rgba(138,180,255,.18); }
 .term-hist { width: 44px; border-radius: 50%; background: rgba(255,255,255,.06); border-color: transparent; }
+.term-adj { flex: none; width: 40px; height: 48px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 20px; background: rgba(255,255,255,.06); color: var(--texto); touch-action: manipulation; }
+.term-adj[aria-expanded="true"] { background: rgba(138,180,255,.28); }
+.term-adjunto { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 10px 0; font-size: 13px; color: var(--texto); }
+.term-adjunto button { flex: 1; min-height: 44px; padding: 0 12px; border: 1px solid rgba(255,255,255,.1); border-radius: 12px; background: #171b27; color: var(--fuerte); font-weight: 600; touch-action: manipulation; }
+.term-adjunto .term-soltar { border-color: #ff8f8f; background: #2c1a1f; }
+.term-adjunto .term-tirar { flex: none; }
 .term-mandar { width: 48px; min-height: 48px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: linear-gradient(135deg, #a9c8ff, #8ab4ff); box-shadow: 0 6px 18px rgba(138,180,255,.35); }
 .term-teclas { gap: 6px; padding: 10px 10px 8px; border-top: 0; }
 .term-teclas button { border-radius: 12px; border-color: transparent; background: #171b27; font-size: 12.5px; box-shadow: inset 0 -2px 0 rgba(0,0,0,.35); }

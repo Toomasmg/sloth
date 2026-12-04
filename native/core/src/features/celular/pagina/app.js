@@ -794,6 +794,7 @@
 
   function pintar() {
     pintarConexion();
+    pintarAdjuntos();
     if (!ultimo) return;
     pintarCuentas(ultimo);
     pintarLimites(ultimo);
@@ -1267,6 +1268,57 @@
     $('term-texto').value = termHistI < 0 ? '' : termHist[termHistI];
   }
 
+  // Solo una app de Android que sepa grabar, y con la PC diciendo que este celu puede.
+  function pintarAdjuntos() {
+    var hay = !!(avisos && typeof avisos.grabar === 'function' && ultimo && ultimo.adjuntos);
+    $('term-audio').hidden = !hay;
+    $('term-foto').hidden = !hay;
+    if (!hay) elegirFoto(false);
+  }
+
+  function elegirFoto(si) {
+    $('term-foto-de').hidden = !si;
+    $('term-foto').setAttribute('aria-expanded', String(si));
+  }
+
+  function mandandoAdjunto(texto) {
+    $('term-mandando').hidden = !texto;
+    $('term-mandando').textContent = texto || '';
+  }
+
+  function soltarAdjuntos() {
+    $('term-grabando').hidden = true;
+    mandandoAdjunto('');
+    elegirFoto(false);
+  }
+
+  function puedeAdjuntar() {
+    return !!termId && !termCerrada && !termParada && $('term-mandando').hidden && $('term-grabando').hidden;
+  }
+
+  function notaTerm(texto) {
+    termNota = texto;
+    avisoTerm(texto);
+  }
+
+  // Lo que vuelve de la PC se suma al cuadro y no se manda: primero lo revisa la persona.
+  function sumarAlCuadro(texto) {
+    var campo = $('term-texto');
+    var junto = campo.value && !/\s$/.test(campo.value) ? campo.value + ' ' + texto : campo.value + texto;
+    if (junto.length > campo.maxLength) return notaTerm('No entra en el cuadro: mandá lo que tenés escrito y probá de nuevo.');
+    campo.value = junto;
+  }
+
+  // Lo llama la app de Android con cómo va el audio o la foto.
+  window.slothAdjunto = function (a) {
+    if (!a || !termId || a.id !== termId) return;
+    var audio = a.tipo === 'audio';
+    if (audio) $('term-grabando').hidden = a.estado !== 'grabando';
+    mandandoAdjunto(a.estado === 'mandando' ? (audio ? 'Pasando el audio a texto…' : 'Mandando la foto…') : '');
+    if (a.estado === 'error') notaTerm(a.error);
+    else if (a.estado === 'listo') sumarAlCuadro(audio ? a.texto : 'Mirá esta imagen: "' + a.ruta + '" ');
+  };
+
   // Lo que llegue de un pedido de mirar anterior a esto ya no vale: se compara termGen.
   function soltarMirar() {
     termGen++;
@@ -1511,6 +1563,8 @@
     termCols = 0;
     termCedido = false;
     pintarAjuste();
+    soltarAdjuntos();
+    pintarAdjuntos();
     $('term-texto').value = '';
     $('term-nombre').textContent = nombre;
     $('term-sub').textContent = cuenta || '';
@@ -1558,6 +1612,8 @@
   function cerrarTerminal(desdeHistoria) {
     if (!termId) return;
     soltarAjuste();
+    if (avisos && avisos.cancelar) avisos.cancelar();
+    soltarAdjuntos();
     termId = null;
     termCola = [];
     soltarMirar();
@@ -1628,7 +1684,30 @@
       });
     });
   }
-  botonesTecla.push($('term-texto'), $('term-mandar'), $('term-a-texto'));
+  botonesTecla.push($('term-texto'), $('term-mandar'), $('term-a-texto'), $('term-audio'), $('term-foto'));
+  $('term-audio').addEventListener('click', function () {
+    if (!puedeAdjuntar()) return;
+    elegirFoto(false);
+    avisos.grabar(token, termId);
+  });
+  $('term-soltar').addEventListener('click', function () {
+    $('term-grabando').hidden = true;
+    avisos.soltar();
+  });
+  $('term-tirar').addEventListener('click', function () {
+    $('term-grabando').hidden = true;
+    avisos.cancelar();
+  });
+  $('term-foto').addEventListener('click', function () { if (puedeAdjuntar()) elegirFoto($('term-foto-de').hidden); });
+  [].forEach.call($('term-foto-de').querySelectorAll('button'), function (b) {
+    b.addEventListener('click', function () {
+      elegirFoto(false);
+      if (puedeAdjuntar()) avisos.foto(token, termId, b.getAttribute('data-origen'));
+    });
+  });
+  ['term-audio', 'term-foto', 'term-soltar', 'term-tirar'].forEach(function (id) {
+    $(id).addEventListener('mousedown', function (ev) { ev.preventDefault(); });
+  });
   $('term-escribir').addEventListener('submit', function (ev) { ev.preventDefault(); mandarTexto(); });
   // Mandar y el historial no se llevan el foco: el teclado del celu queda abierto para seguir escribiendo.
   $('term-mandar').addEventListener('mousedown', function (ev) { ev.preventDefault(); });
