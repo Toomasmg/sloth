@@ -12,13 +12,17 @@ import androidx.core.view.WindowInsetsCompat
 class MainActivity : TauriActivity() {
   lateinit var adjuntos: Adjuntos
     private set
+  lateinit var bloqueo: Bloqueo
+    private set
 
   override fun onCreate(savedInstanceState: Bundle?) {
     // Antes de `super`: ahí ya puede nacer el WebView con su puente.
     adjuntos = Adjuntos(this)
+    bloqueo = Bloqueo(this)
     val barras = SystemBarStyle.dark(Color.TRANSPARENT)
     enableEdgeToEdge(statusBarStyle = barras, navigationBarStyle = barras)
     super.onCreate(savedInstanceState)
+    bloqueo.alCrear()
     // El margen se pone acá y no en CSS: el WebView no siempre informa safe-area ni se achica con el teclado,
     // y la página que sirve la PC es la que tiene el campo para escribirle a la terminal.
     val contenido = findViewById<View>(android.R.id.content)
@@ -32,8 +36,25 @@ class MainActivity : TauriActivity() {
     VigiaService.revivir(this)
   }
 
+  // Tauri pone el WebView como contenido, y eso saca lo que hubiera: la tapa del bloqueo se vuelve a poner encima.
+  override fun setContentView(view: View?) {
+    super.setContentView(view)
+    view?.let { bloqueo.alPonerContenido(it) }
+  }
+
+  override fun onStart() {
+    super.onStart()
+    bloqueo.alMostrarse()
+  }
+
+  override fun onResume() {
+    super.onResume()
+    bloqueo.alVolver()
+  }
+
   override fun onStop() {
     adjuntos.cortar()
+    bloqueo.alSalir()
     super.onStop()
   }
 

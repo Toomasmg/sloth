@@ -8,9 +8,10 @@ import android.webkit.WebView
 import androidx.core.app.ActivityCompat
 
 /**
- * Lo único que la página puede pedirle a Android: que avise con la app cerrada y que le mande a la PC un audio o una
- * foto. Para los avisos la dirección sale de la página abierta, así solo puede anotarse a sí misma. Los adjuntos van
- * solamente a la PC vinculada por la app, y solo si la página abierta es esa.
+ * Lo único que la página puede pedirle a Android: que avise con la app cerrada, que le mande a la PC un audio o una
+ * foto y que pida huella para abrir. Para los avisos la dirección sale de la página abierta, así solo puede anotarse a
+ * sí misma. Los adjuntos van solamente a la PC vinculada por la app, y solo si la página abierta es esa. El bloqueo es de
+ * la app entera y no mira la página: cada cambio lo confirma la persona autenticándose.
  */
 class Puente(private val actividad: MainActivity, private val web: WebView) {
   @JavascriptInterface
@@ -56,6 +57,15 @@ class Puente(private val actividad: MainActivity, private val web: WebView) {
     if (origen != "camara" && origen != "galeria") return
     conDestino(id, Adjuntos.FOTO) { actividad.adjuntos.foto(it, origen == "camara") }
   }
+
+  @JavascriptInterface
+  fun bloqueo(): Boolean = Bloqueo.activo(actividad)
+
+  @JavascriptInterface
+  fun puedeBloquear(): Boolean = Bloqueo.puede(actividad)
+
+  @JavascriptInterface
+  fun bloquear(si: Boolean) = actividad.runOnUiThread { actividad.bloqueo.cambiar(si) }
 
   private fun vinculadaAbierta(): String? {
     val url = Uri.parse(web.url ?: return null)
