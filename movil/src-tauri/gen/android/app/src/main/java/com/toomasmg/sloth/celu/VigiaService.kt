@@ -52,6 +52,7 @@ class VigiaService : Service() {
     }
     while (hilo === Thread.currentThread()) {
       var espera = CADA_MS
+      Actualizador.ciclo(this)
       try {
         val r = pc.pedir("/api/estado", JSONObject())
         // Un pedido viejo, de antes de apagar o de volver a vincular, no avisa ni borra nada.
