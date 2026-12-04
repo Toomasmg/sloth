@@ -47,6 +47,7 @@ async function pintar() {
   $('manual').hidden = Boolean(direccion)
   $('escanear').classList.toggle('principal', !direccion)
   $('escanear').querySelector('span').textContent = direccion ? 'Escanear otro QR' : 'Escanear el QR'
+  pintarSolo()
   return direccion
 }
 
@@ -62,16 +63,30 @@ function mostrarInicio() {
   setTimeout(() => { $('portada').hidden = true }, 450)
 }
 
-const RELEASES = 'https://api.github.com/repos/Toomasmg/sloth/releases?per_page=100'
+// Buscar, bajar e instalar es cosa de la app de Android: acá solo se muestra cómo va.
+const actualizacion = () => window.SlothAvisos?.actualizacion ? JSON.parse(window.SlothAvisos.actualizacion()) : null
 
-// Sin internet o con GitHub lento la app entra igual: avisar de una versión no puede frenar a nadie.
-async function buscarNueva() {
-  try {
-    const r = await fetch(RELEASES, { signal: AbortSignal.timeout(PORTADA_MS) })
-    return r.ok ? await invoke('hay_nueva', { releases: await r.text() }) : null
-  } catch {
-    return null
-  }
+function pintarSolo() {
+  const estado = actualizacion()
+  $('solo').hidden = !estado
+  if (estado) $('solo').setAttribute('aria-checked', String(estado.solo))
+}
+window.slothActualiza = pintarSolo
+
+const FASES = {
+  bajando: 'Bajando…',
+  instalando: 'Instalando: si Sloth se cierra, volvé a abrirlo.',
+  confirmar: 'Aceptá la instalación en el cartel de Android.',
+}
+let avance = null
+function seguir() {
+  clearInterval(avance)
+  avance = setInterval(() => {
+    const { fase, detalle } = actualizacion()
+    $('version-estado').textContent = fase === 'error' ? detalle : FASES[fase] ?? ''
+    $('version-si').disabled = fase === 'bajando' || fase === 'instalando'
+    if (!fase || fase === 'error') clearInterval(avance)
+  }, 500)
 }
 
 async function entrar() {
@@ -89,8 +104,13 @@ function ofrecer(nueva, direccion) {
   mostrarInicio()
   $('version').hidden = false
   $('version-n').textContent = nueva.version
-  $('version-si').onclick = () => invoke('descargar', { url: nueva.url }).catch((e) => decir(String(e)))
+  $('version-si').onclick = () => {
+    $('version-si').disabled = true
+    window.SlothAvisos.actualizar()
+    seguir()
+  }
   $('version-no').onclick = () => {
+    clearInterval(avance)
     $('version').hidden = true
     if (direccion) entrar()
   }
@@ -106,9 +126,11 @@ async function arrancar() {
     $('inicio').hidden = false
     return
   }
-  const [nueva] = await Promise.all([buscarNueva(), new Promise((listo) => setTimeout(listo, PORTADA_MS))])
+  await new Promise((listo) => setTimeout(listo, PORTADA_MS))
   if (cancelado) return
-  if (nueva) return ofrecer(nueva, direccion)
+  // La búsqueda la arrancó la app al abrirse: si GitHub tarda más que la portada, se entra igual.
+  const nueva = actualizacion()
+  if (nueva?.pide) return ofrecer(nueva, direccion)
   if (!direccion) return mostrarInicio()
   await entrar()
 }
@@ -121,6 +143,7 @@ for (const fin of ['pointerup', 'pointercancel']) $('portada').addEventListener(
 window.addEventListener('pageshow', (e) => { if (e.persisted) arrancar().catch((err) => decir(String(err))) })
 $('error').addEventListener('click', () => decir(''))
 $('abrir').addEventListener('click', abrir)
+$('solo').addEventListener('click', () => window.SlothAvisos.actualizarSolo($('solo').getAttribute('aria-checked') !== 'true'))
 $('escanear').addEventListener('click', () => intentar($('escanear'), 'Abriendo la cámara…', escanear))
 $('pegar').addEventListener('submit', (e) => {
   e.preventDefault()
