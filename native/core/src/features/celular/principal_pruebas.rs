@@ -666,8 +666,11 @@ fn el_estado_anuncia_las_sesiones_nuevas_solo_a_un_celu_que_puede_abrir_la_termi
     let (c, _ctx) = con_terminal("sesion-anuncia");
     let quien = con_celu(&c);
     let p = c.proveedor();
-    assert_eq!(p.estado(Some(&quien)).abre, Some(true));
+    let estado = p.estado(Some(&quien));
+    assert_eq!(estado.abre, Some(true));
+    assert_eq!(estado.carpetas.expect("van las carpetas").len(), _ctx.espacios().len(), "tengan o no un agente andando");
     assert_eq!(p.estado(None).abre, None, "por «desde cualquier red» no se abre nada");
+    assert_eq!(p.estado(None).carpetas, None);
     c.nivel(&json!({ "id": "c1", "nivel": "aprobar" })).unwrap();
     assert_eq!(p.estado(Some(&quien)).abre, None);
     c.nivel(&json!({ "id": "c1", "nivel": "controlar" })).unwrap();

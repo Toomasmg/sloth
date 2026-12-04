@@ -10,15 +10,16 @@ use super::ajuste::{Ajustes, Dueno};
 use super::config::{ArchivoCelular, Config, Sorteado};
 use super::contexto::{ContextoCelular, DICTADO_OCUPADO};
 use super::core::{
-    armar_estado, clave_valida_json, cuerpo_ntfy, debe_avisar, elegir_ip, enlace_aviso, https_tailscale, ip_tailscale, leer_limites, pedido_para_celu, puerto_valido, puertos_a_probar, resumen_permiso, servidor_ntfy, tema_valido, texto_aviso, texto_aviso_privado,
+    armar_estado, carpetas_para_celu, clave_valida_json, cuerpo_ntfy, debe_avisar, elegir_ip, enlace_aviso, https_tailscale, ip_tailscale, leer_limites, pedido_para_celu, puerto_valido, puertos_a_probar, resumen_permiso, servidor_ntfy, tema_valido, texto_aviso, texto_aviso_privado,
     token_ntfy_tras, token_ntfy_valido, CuentaEntrada, DePermisos, Entrada, OrigenesAviso, TextoAviso, TipoAviso, LIMITES_ARCHIVO, TEMA_MIN, VENTANA_AVISOS_MS,
 };
 use super::escrituras::Escrituras;
 use super::espera::{Esperas, Inicio, MotivoEspera};
+use super::limite::Limite;
 use super::remoto::{CambioRemoto, FuenteRemota, OpcionesRemota};
 use super::remoto_core::{enlace_celu, Emparejamiento, CELU_WEB_URL};
 use super::sello::{codificar, iv_aleatorio, Repetidos};
-use super::servidor::{Decision, ErrorTerminal, FuenteWifi, OpcionesWifi, ProveedorDeEstado};
+use super::servidor::{cupo_de_sesiones, Decision, ErrorTerminal, FuenteWifi, OpcionesWifi, ProveedorDeEstado};
 use super::terminal_core::{debe_esperar, nuevo_visor, poner_foto, salida_desde, sin_automaticas, sin_salida, sumar_salida, vencidos, PedidoTerminal, RespuestaTerminal, Salida, Tam, Visor, MAX_DATOS_PESO, VISOR_VENCE_MS};
 use super::tipos::{CelularVista, EstadoRemoto, NivelCelu, NtfyVista, RemotoVista, TailscaleVista, TipoEventoCelu};
 use crate::avisos::Avisos;
@@ -135,6 +136,7 @@ struct Interno {
     esperas: Esperas,
     escrituras: Escrituras,
     repetidos: Arc<Repetidos>,
+    limite_sesiones: Arc<Limite>,
     /// Un audio del celu a la vez: whisper ocupa la PC.
     transcribiendo: AtomicBool,
     /// Una apertura a la vez: dos juntas podrían elegir el mismo nombre o arrancar dos veces el mismo espacio.
@@ -196,6 +198,7 @@ impl Celular {
             esperas: Esperas::default(),
             escrituras: Escrituras::default(),
             repetidos: Arc::default(),
+            limite_sesiones: Arc::new(cupo_de_sesiones()),
             transcribiendo: AtomicBool::new(false),
             abriendo: AtomicBool::new(false),
             enviados: Mutex::default(),
@@ -788,6 +791,7 @@ impl Interno {
         let log = self.ctx.clone();
         let mut o = OpcionesWifi::nuevas(host, puerto, self.proveedor());
         o.repetidos = Some(self.repetidos.clone());
+        o.limite_sesiones = Some(self.limite_sesiones.clone());
         o.log = Some(Arc::new(move |m: &str| log.log(m)));
         // Por 127.0.0.1 entran todos los celus que usan la dirección https: más conexiones, y en el panel se ven como «Tailscale (HTTPS)».
         if local {
@@ -1349,6 +1353,7 @@ impl ProveedorDeEstado for Proveedor {
         let celu_con_terminal = (terminal && quien.is_some_and(|q| q.celu.is_some())).then_some(true);
         estado.adjuntos = celu_con_terminal;
         estado.abre = celu_con_terminal;
+        estado.carpetas = celu_con_terminal.map(|_| carpetas_para_celu(&entrada.espacios));
         estado
     }
 

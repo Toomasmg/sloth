@@ -95,6 +95,14 @@ pub struct SesionCelular {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct CarpetaCelular {
+    pub id: String,
+    pub nombre: String,
+    #[serde(rename = "cuentaId")]
+    pub cuenta_id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PedidoCelular {
     pub id: String,
     #[serde(rename = "sesionId")]
@@ -131,6 +139,9 @@ pub struct EstadoCelular {
     /// Este celu puede abrir sesiones nuevas: lo mismo que pide `adjuntos`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub abre: Option<bool>,
+    /// Con `abre`: los espacios cuya carpeta se puede elegir, tengan o no un agente andando. Sin rutas.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub carpetas: Option<Vec<CarpetaCelular>>,
 }
 
 /// Ver: solo mira. Aprobar: también responde permisos. Controlar: también abre las terminales.
@@ -320,7 +331,7 @@ mod tests {
             terminal: true,
             terminal_en_wifi: None,
             adjuntos: None,
-            abre: None,
+            abre: None, carpetas: None,
             cuentas: vec![CuentaCelular {
                 id: "a".into(),
                 nombre: "Fusion".into(),
@@ -340,7 +351,7 @@ mod tests {
 
     #[test]
     fn terminal_en_wifi_va_al_final_y_solo_si_esta() {
-        let mut e = EstadoCelular { ahora: 1, aprobar: false, terminal: false, terminal_en_wifi: Some(true), adjuntos: None, abre: None, cuentas: vec![], sesiones: vec![], pedidos: vec![] };
+        let mut e = EstadoCelular { ahora: 1, aprobar: false, terminal: false, terminal_en_wifi: Some(true), adjuntos: None, abre: None, carpetas: None, cuentas: vec![], sesiones: vec![], pedidos: vec![] };
         assert!(serde_json::to_string(&e).unwrap().ends_with(r#""pedidos":[],"terminalEnWifi":true}"#));
         e.terminal_en_wifi = None;
         assert!(!serde_json::to_string(&e).unwrap().contains("terminalEnWifi"));

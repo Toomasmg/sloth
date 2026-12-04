@@ -818,7 +818,7 @@
   var nueva = $('nueva'), abriendo = false;
   var cerrarNueva = armarHoja(nueva, $('nueva-asa'), $('nueva-cerrar'));
   function pintarNueva(e) {
-    var puede = !!e.abre && !window.slothFetch && e.cuentas.length > 0 && e.sesiones.length > 0;
+    var puede = !!e.abre && !window.slothFetch && e.cuentas.length > 0 && !!e.carpetas && e.carpetas.length > 0;
     $('nueva-abrir').hidden = !puede;
     if (!puede) cerrarNueva();
   }
@@ -833,7 +833,7 @@
   // La carpeta propuesta es de una sesión de la cuenta elegida, si tiene alguna.
   function proponerBase() {
     var cuenta = $('nueva-cuenta').value;
-    var suyas = ultimo.sesiones.filter(function (s) { return s.cuentaId === cuenta; }).map(function (s) { return s.id; });
+    var suyas = (ultimo.carpetas || []).filter(function (s) { return s.cuentaId === cuenta; }).map(function (s) { return s.id; });
     var base = $('nueva-base');
     if (!suyas.length || suyas.indexOf(base.value) >= 0) return;
     base.value = [].map.call(base.options, function (o) { return o.value; }).filter(function (id) { return suyas.indexOf(id) >= 0; })[0];
@@ -858,7 +858,7 @@
   }
   $('nueva-abrir').addEventListener('click', function () {
     llenar($('nueva-cuenta'), ultimo.cuentas);
-    llenar($('nueva-base'), ultimo.sesiones.slice().sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); }));
+    llenar($('nueva-base'), (ultimo.carpetas || []).slice().sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); }));
     if (nombreCuenta(ultimo, cuentaElegida)) $('nueva-cuenta').value = cuentaElegida;
     proponerBase();
     errorNueva('');
@@ -1802,6 +1802,8 @@
   $('term-texto').addEventListener('blur', function () { if ($('term').classList) $('term').classList.remove('escribiendo'); });
 
   document.addEventListener('visibilitychange', function () {
+    // La lista desplegada de un select es una ventana aparte del WebView y podría quedar encima del bloqueo de la app.
+    if (document.hidden && document.activeElement && document.activeElement.tagName === 'SELECT') document.activeElement.blur();
     if (document.hidden) { clearTimeout(timer); soltarAjuste(); soltarMirar(); clearTimeout(termEscTimer); termEscTimer = null; }
     else { consultar(); reanudarTerm(); }
   });

@@ -181,6 +181,10 @@ impl Pedido {
     }
 }
 
+pub fn cupo_de_sesiones() -> Limite {
+    Limite::nuevo(MAX_SESIONES_POR_MINUTO, 60_000, 256)
+}
+
 pub struct OpcionesWifi {
     pub host: String,
     pub puerto: u16,
@@ -191,6 +195,8 @@ pub struct OpcionesWifi {
     pub ocioso_ms: Option<u64>,
     /// Compartido entre los servidores de la misma PC (Wi-Fi, Tailscale, 127.0.0.1): un sobre visto en uno no vale en otro.
     pub repetidos: Option<Arc<Repetidos>>,
+    /// Compartido igual: el cupo de sesiones nuevas es por celu, entre por donde entre.
+    pub limite_sesiones: Option<Arc<Limite>>,
     /// Cómo se muestra en la PC quien llega por este servidor, en vez de su IP (por `tailscale serve` todos llegan desde 127.0.0.1).
     pub etiqueta: Option<String>,
     pub log: Option<Arc<dyn Fn(&str) + Send + Sync>>,
@@ -202,7 +208,7 @@ pub struct OpcionesWifi {
 
 impl OpcionesWifi {
     pub fn nuevas(host: &str, puerto: u16, proveedor: Arc<dyn ProveedorDeEstado>) -> Self {
-        OpcionesWifi { host: host.into(), puerto, proveedor, max_conexiones_por_ip: None, ocioso_ms: None, repetidos: None, etiqueta: None, log: None, limite: None, plazo_subida_ms: None }
+        OpcionesWifi { host: host.into(), puerto, proveedor, max_conexiones_por_ip: None, ocioso_ms: None, repetidos: None, limite_sesiones: None, etiqueta: None, log: None, limite: None, plazo_subida_ms: None }
     }
 }
 
@@ -211,7 +217,7 @@ struct Compartido {
     repetidos: Arc<Repetidos>,
     limite: Limite,
     limite_subidas: Limite,
-    limite_sesiones: Limite,
+    limite_sesiones: Arc<Limite>,
     subidas_en_curso: SubidasEnCurso,
     plazo_subida: Duration,
     conexiones: Conexiones,
@@ -706,7 +712,7 @@ impl FuenteWifi {
             repetidos: o.repetidos.unwrap_or_default(),
             limite: o.limite.unwrap_or_default(),
             limite_subidas: Limite::nuevo(MAX_SUBIDAS_POR_MINUTO, 60_000, 256),
-            limite_sesiones: Limite::nuevo(MAX_SESIONES_POR_MINUTO, 60_000, 256),
+            limite_sesiones: o.limite_sesiones.unwrap_or_else(|| Arc::new(cupo_de_sesiones())),
             subidas_en_curso: Arc::default(),
             plazo_subida: Duration::from_millis(o.plazo_subida_ms.unwrap_or(SUBIDA_MS)),
             conexiones: o.max_conexiones_por_ip.map_or_else(Conexiones::default, Conexiones::nuevas),
@@ -821,7 +827,7 @@ mod tests {
     type FnSubir = Box<dyn Fn(&Subida) -> Result<Value, ErrorTerminal> + Send + Sync>;
 
     fn estado() -> EstadoCelular {
-        EstadoCelular { ahora: 1, aprobar: false, terminal: false, terminal_en_wifi: None, adjuntos: None, abre: None, cuentas: vec![], sesiones: vec![], pedidos: vec![] }
+        EstadoCelular { ahora: 1, aprobar: false, terminal: false, terminal_en_wifi: None, adjuntos: None, abre: None, carpetas: None, cuentas: vec![], sesiones: vec![], pedidos: vec![] }
     }
 
     fn sin_salida() -> RespuestaTerminal {

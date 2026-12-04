@@ -74,6 +74,8 @@ export interface EstadoCelular {
   adjuntos?: boolean
   /** Este celu puede abrir sesiones nuevas: lo mismo que pide `adjuntos`. */
   abre?: boolean
+  /** Con `abre`: los espacios cuya carpeta se puede elegir, tengan o no un agente andando. */
+  carpetas?: Pick<SesionCelular, 'id' | 'nombre' | 'cuentaId'>[]
   cuentas: CuentaCelular[]
   sesiones: SesionCelular[]
   pedidos: PedidoCelular[]
