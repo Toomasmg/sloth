@@ -26,6 +26,7 @@ class VigiaService : Service() {
     Avisos.canales(this)
     val tipo = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
     ServiceCompat.startForeground(this, Avisos.FIJA, Avisos.fija(this, "Conectando con tu PC…"), tipo)
+    corriendo = true
     if (intent?.action == PARAR) Pc.borrar(this)
     val pc = Pc.leer(this)
     if (pc == null) {
@@ -53,6 +54,8 @@ class VigiaService : Service() {
       var espera = CADA_MS
       try {
         val r = pc.pedir("/api/estado", JSONObject())
+        // Un pedido viejo, de antes de apagar o de volver a vincular, no avisa ni borra nada.
+        if (hilo !== Thread.currentThread()) return
         if (r.codigo == 401) {
           Avisos.suelto(this, "Este celu ya no tiene acceso a tu PC")
           Pc.borrar(this)
@@ -62,7 +65,7 @@ class VigiaService : Service() {
         }
         val estado = r.cuerpo
         if (estado == null) {
-          val falla = if (r.codigo == 409) "La hora del celu y la de la PC no coinciden" else "Tu PC no contesta bien"
+          val falla = if (r.codigo == 409) "La hora del celu y la PC no coinciden" else "Tu PC no contesta bien"
           contar(falla)
           mostrar(null, falla)
           espera = SIN_PC_MS
@@ -95,7 +98,7 @@ class VigiaService : Service() {
   @Synchronized
   private fun soltar() {
     hilo = null
-    ResumenWidget.guardar(this, null, "Avisos apagados: abrí Sloth para prenderlos")
+    ResumenWidget.guardar(this, null, Vigencia.APAGADOS)
   }
 
   private fun parar() {
@@ -105,6 +108,7 @@ class VigiaService : Service() {
   }
 
   override fun onDestroy() {
+    corriendo = false
     // Si `parar()` ya corrió no hay hilo, y no se pisa el motivo que haya quedado en el widget.
     hilo?.let {
       it.interrupt()
@@ -119,12 +123,20 @@ class VigiaService : Service() {
     const val PARAR = "com.toomasmg.sloth.celu.PARAR"
     private const val CADA_MS = 6000L
     private const val SIN_PC_MS = 30000L
+    @Volatile private var corriendo = false
 
     fun arrancar(c: Context) = ContextCompat.startForegroundService(c, Intent(c, VigiaService::class.java))
+
+    /** Vuelve a escuchar si había avisos prendidos. Reiniciar uno que ya corre repetiría los permisos pendientes. */
+    fun revivir(c: Context) {
+      if (!corriendo && Pc.leer(c) != null) arrancar(c)
+    }
 
     fun apagar(c: Context) {
       Pc.borrar(c)
       c.stopService(Intent(c, VigiaService::class.java))
+      // Con el servicio caído no corre `onDestroy`, y el widget se quedaría con los números de antes.
+      ResumenWidget.guardar(c, null, Vigencia.APAGADOS)
     }
   }
 }
