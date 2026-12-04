@@ -9,6 +9,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.10.1',
+    date: '2026-12-03',
+    title: 'Se actualiza solo y llega la app de Android',
+    items: [
+      'Sloth baja las versiones nuevas, te avisa con un cartel y, si no estás usando la PC ni hay agentes trabajando, se actualiza solo. Se apaga con «Actualizar Sloth solo» en Ajustes.',
+      'Ya hay app para Android, con avisos aunque esté cerrada: escaneá el QR del panel «Celular» para descargarla.',
+      'En la terminal del celu, «Ajustar» acomoda el texto al ancho del teléfono mientras la mirás.'
+    ]
+  },
+  {
     version: '0.10.0',
     date: '2026-12-03',
     title: 'Sloth con diseño nuevo',
