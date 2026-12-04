@@ -198,7 +198,7 @@ pub fn salida_desde(v: &Visor, desde: i64, max: usize) -> Salida {
     Salida { reinicio, datos, hasta: lista[n - 1].seq, mas: n < lista.len() }
 }
 
-fn id_valido(id: &str, min: usize, max: usize) -> bool {
+pub(super) fn id_valido(id: &str, min: usize, max: usize) -> bool {
     (min..=max).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
