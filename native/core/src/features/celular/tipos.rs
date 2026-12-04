@@ -95,6 +95,14 @@ pub struct SesionCelular {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct CarpetaCelular {
+    pub id: String,
+    pub nombre: String,
+    #[serde(rename = "cuentaId")]
+    pub cuenta_id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PedidoCelular {
     pub id: String,
     #[serde(rename = "sesionId")]
@@ -128,6 +136,12 @@ pub struct EstadoCelular {
     /// Este celu puede mandar audios y fotos: terminal permitida y clave propia.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub adjuntos: Option<bool>,
+    /// Este celu puede abrir sesiones nuevas: lo mismo que pide `adjuntos`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub abre: Option<bool>,
+    /// Con `abre`: los espacios cuya carpeta se puede elegir, tengan o no un agente andando. Sin rutas.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub carpetas: Option<Vec<CarpetaCelular>>,
 }
 
 /// Ver: solo mira. Aprobar: también responde permisos. Controlar: también abre las terminales.
@@ -189,6 +203,7 @@ pub enum TipoEventoCelu {
     Escribio,
     Entro,
     Adjunto,
+    Sesion,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -291,6 +306,7 @@ pub fn texto_evento(e: &EventoCelu) -> String {
         TipoEventoCelu::Rechazo => format!("Rechazó un permiso en {donde}"),
         TipoEventoCelu::Abrio => format!("Abrió la terminal de {donde}"),
         TipoEventoCelu::Adjunto => format!("Mandó un adjunto a {donde}"),
+        TipoEventoCelu::Sesion => format!("Abrió una sesión nueva: {donde}"),
         TipoEventoCelu::Escribio => match e.veces {
             Some(v) if v > 1 => format!("Escribió en la terminal de {donde} ({v} veces)"),
             _ => format!("Escribió en la terminal de {donde}"),
@@ -315,6 +331,7 @@ mod tests {
             terminal: true,
             terminal_en_wifi: None,
             adjuntos: None,
+            abre: None, carpetas: None,
             cuentas: vec![CuentaCelular {
                 id: "a".into(),
                 nombre: "Fusion".into(),
@@ -334,7 +351,7 @@ mod tests {
 
     #[test]
     fn terminal_en_wifi_va_al_final_y_solo_si_esta() {
-        let mut e = EstadoCelular { ahora: 1, aprobar: false, terminal: false, terminal_en_wifi: Some(true), adjuntos: None, cuentas: vec![], sesiones: vec![], pedidos: vec![] };
+        let mut e = EstadoCelular { ahora: 1, aprobar: false, terminal: false, terminal_en_wifi: Some(true), adjuntos: None, abre: None, carpetas: None, cuentas: vec![], sesiones: vec![], pedidos: vec![] };
         assert!(serde_json::to_string(&e).unwrap().ends_with(r#""pedidos":[],"terminalEnWifi":true}"#));
         e.terminal_en_wifi = None;
         assert!(!serde_json::to_string(&e).unwrap().contains("terminalEnWifi"));
@@ -365,6 +382,7 @@ mod tests {
         assert_eq!(texto_evento(&evento(TipoEventoCelu::Rechazo, None, None)), "Rechazó un permiso en un espacio");
         assert_eq!(texto_evento(&evento(TipoEventoCelu::Abrio, Some("web"), None)), "Abrió la terminal de web");
         assert_eq!(texto_evento(&evento(TipoEventoCelu::Adjunto, Some("web"), None)), "Mandó un adjunto a web");
+        assert_eq!(texto_evento(&evento(TipoEventoCelu::Sesion, Some("web (celu)"), None)), "Abrió una sesión nueva: web (celu)");
         assert_eq!(texto_evento(&evento(TipoEventoCelu::Escribio, Some("web"), Some(12))), "Escribió en la terminal de web (12 veces)");
         assert_eq!(texto_evento(&evento(TipoEventoCelu::Escribio, Some("web"), Some(1))), "Escribió en la terminal de web");
     }

@@ -19,6 +19,7 @@ pub mod remoto;
 pub mod remoto_core;
 pub mod sello;
 pub mod servidor;
+pub mod sesion;
 pub mod terminal_core;
 pub mod tipos;
 

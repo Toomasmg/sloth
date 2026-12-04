@@ -71,6 +71,11 @@ pub trait ContextoCelular: Send + Sync {
     fn carpeta_adjuntos(&self) -> Option<PathBuf> {
         None
     }
+    /// Arranca el espacio `espacio` con la cuenta `cuenta`, o crea otro en su misma carpeta: `(id, nombre)` del que quedó
+    /// abierto. El error es para el registro de la PC (puede traer rutas), no para el celu.
+    fn abrir_sesion(&self, _cuenta: &str, _espacio: &str) -> Result<(String, String), String> {
+        Err("Esta PC no abre sesiones desde el celu.".into())
+    }
 
     fn interfaces_de_red(&self) -> Vec<(String, Vec<InterfazRed>)>;
     /// Los PNG de la página: sin archivo, el de 192 px.

@@ -72,6 +72,10 @@ export interface EstadoCelular {
   terminalEnWifi?: boolean
   /** Este celu puede mandar audios y fotos: terminal permitida y clave propia. */
   adjuntos?: boolean
+  /** Este celu puede abrir sesiones nuevas: lo mismo que pide `adjuntos`. */
+  abre?: boolean
+  /** Con `abre`: los espacios cuya carpeta se puede elegir, tengan o no un agente andando. */
+  carpetas?: Pick<SesionCelular, 'id' | 'nombre' | 'cuentaId'>[]
   cuentas: CuentaCelular[]
   sesiones: SesionCelular[]
   pedidos: PedidoCelular[]
@@ -149,7 +153,7 @@ export interface CeluConectado {
   ultimo: number
 }
 
-export type TipoEventoCelu = 'conecto' | 'aprobo' | 'rechazo' | 'abrio' | 'escribio' | 'entro' | 'adjunto'
+export type TipoEventoCelu = 'conecto' | 'aprobo' | 'rechazo' | 'abrio' | 'escribio' | 'entro' | 'adjunto' | 'sesion'
 
 export interface EventoCelu {
   at: number
@@ -185,5 +189,6 @@ export function textoEvento(e: EventoCelu): string {
   if (e.tipo === 'rechazo') return `Rechazó un permiso en ${donde}`
   if (e.tipo === 'abrio') return `Abrió la terminal de ${donde}`
   if (e.tipo === 'adjunto') return `Mandó un adjunto a ${donde}`
+  if (e.tipo === 'sesion') return `Abrió una sesión nueva: ${donde}`
   return `Escribió en la terminal de ${donde}${e.veces && e.veces > 1 ? ` (${e.veces} veces)` : ''}`
 }

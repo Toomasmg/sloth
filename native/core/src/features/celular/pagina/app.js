@@ -230,6 +230,8 @@
     $('aj-vibrar').setAttribute('aria-checked', String(vibrar));
     $('aj-avisos').setAttribute('aria-checked', String(!!avisos && avisos.activo()));
     $('aj-prueba').hidden = !avisos || !avisos.activo() || !avisos.probar;
+    $('aj-bloqueo').hidden = !bloqueoApp || !bloqueoApp.puedeBloquear();
+    $('aj-bloqueo').setAttribute('aria-checked', String(!!bloqueoApp && bloqueoApp.bloqueo()));
     $('aj-animar').setAttribute('aria-checked', String(animar));
     var elegida = { 'aj-texto': textoGrande ? 'grande' : 'normal', 'aj-letra': leer(claveZoom) || '' };
     Object.keys(elegida).forEach(function (id) {
@@ -246,6 +248,13 @@
     // Android contesta por su cuenta: se vuelve a preguntar cómo quedó.
     setTimeout(aplicarPrefs, 400);
   });
+  // El bloqueo es de la app entera, así que vale también por «Desde cualquier red». Android confirma cada cambio.
+  var bloqueoApp = window.SlothAvisos && typeof window.SlothAvisos.bloqueo === 'function' ? window.SlothAvisos : null;
+  $('aj-bloqueo').addEventListener('click', function () {
+    bloqueoApp.bloquear(!bloqueoApp.bloqueo());
+    setTimeout(aplicarPrefs, 400);
+  });
+  window.addEventListener('focus', aplicarPrefs);
   $('aj-probar').addEventListener('click', function () { avisos.probar(); });
   $('aj-cartel').addEventListener('click', function () { avisos.ajustes(); });
   $('aj-vibrar').hidden = !navigator.vibrate;
@@ -801,13 +810,88 @@
     pintarPedidos(ultimo);
     pintarEsperan(ultimo);
     pintarLista(ultimo);
+    pintarNueva(ultimo);
     recortarLista();
   }
+
+  // Sesión nueva: a la PC solo viajan los ids de la cuenta y de la sesión cuya carpeta se usa.
+  var nueva = $('nueva'), abriendo = false;
+  var cerrarNueva = armarHoja(nueva, $('nueva-asa'), $('nueva-cerrar'));
+  function pintarNueva(e) {
+    var puede = !!e.abre && !window.slothFetch && e.cuentas.length > 0 && !!e.carpetas && e.carpetas.length > 0;
+    $('nueva-abrir').hidden = !puede;
+    if (!puede) cerrarNueva();
+  }
+  function llenar(select, lista) {
+    select.textContent = '';
+    lista.forEach(function (x) {
+      var o = el('option', '', x.nombre);
+      o.value = x.id;
+      select.appendChild(o);
+    });
+  }
+  // La carpeta propuesta es de una sesión de la cuenta elegida, si tiene alguna.
+  function proponerBase() {
+    var cuenta = $('nueva-cuenta').value;
+    var suyas = (ultimo.carpetas || []).filter(function (s) { return s.cuentaId === cuenta; }).map(function (s) { return s.id; });
+    var base = $('nueva-base');
+    if (!suyas.length || suyas.indexOf(base.value) >= 0) return;
+    base.value = [].map.call(base.options, function (o) { return o.value; }).filter(function (id) { return suyas.indexOf(id) >= 0; })[0];
+  }
+  function errorNueva(texto) {
+    $('nueva-error').textContent = texto;
+    $('nueva-error').hidden = !texto;
+  }
+  function ocupadaNueva(si) {
+    abriendo = si;
+    $('nueva-ok').disabled = si;
+    $('nueva-ok').textContent = si ? 'Abriendo…' : 'Abrir';
+  }
+  function rechazoDeSesion(r) {
+    var generico = 'La PC no pudo abrir la sesión. Fijate en la PC.';
+    if (r.status === 429) return errorNueva('Esperá un momento y probá de nuevo.');
+    if (!r.json) return errorNueva(generico);
+    return r.json().then(function (j) {
+      var motivo = j && j.error;
+      errorNueva(motivo === 'reloj' ? HORA_CORRIDA : motivo === 'repetido' ? 'La PC ya había recibido el pedido: fijate en la lista.' : motivo || generico);
+    });
+  }
+  $('nueva-abrir').addEventListener('click', function () {
+    llenar($('nueva-cuenta'), ultimo.cuentas);
+    llenar($('nueva-base'), (ultimo.carpetas || []).slice().sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); }));
+    if (nombreCuenta(ultimo, cuentaElegida)) $('nueva-cuenta').value = cuentaElegida;
+    proponerBase();
+    errorNueva('');
+    nueva.showModal();
+  });
+  $('nueva-cuenta').addEventListener('change', proponerBase);
+  // Sin reintento solo: si la respuesta se pierde, la sesión puede haber quedado abierta.
+  $('nueva-form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    if (abriendo) return;
+    var cuenta = $('nueva-cuenta').value, nombreDeCuenta = nombreCuenta(ultimo, cuenta);
+    ocupadaNueva(true);
+    errorNueva('');
+    pedirApi('/api/sesion', { cuenta: cuenta, espacio: $('nueva-base').value })
+      .then(function (r) {
+        if (r.status === 401) return cerrarNueva();
+        if (!r.ok) return rechazoDeSesion(r);
+        return r.json().then(function (j) {
+          // Si cerraron la hoja mientras tanto, no se les cambia la pantalla.
+          if (!nueva.open) return;
+          cerrarNueva();
+          abrirTerminal(j.id, j.nombre, nombreDeCuenta);
+        });
+      })
+      .then(null, function () { errorNueva('No pude hablar con la PC. Fijate en la lista antes de probar de nuevo.'); })
+      .then(function () { ocupadaNueva(false); consultar(); });
+  });
 
   var perdioEscrito = false;
   function sinToken(titulo, texto) {
     cerrarHoja();
     cerrarAjustes();
+    cerrarNueva();
     $('app').hidden = true;
     $('sin-token').hidden = false;
     if (titulo) $('sin-token-titulo').textContent = titulo;
@@ -1718,6 +1802,8 @@
   $('term-texto').addEventListener('blur', function () { if ($('term').classList) $('term').classList.remove('escribiendo'); });
 
   document.addEventListener('visibilitychange', function () {
+    // La lista desplegada de un select es una ventana aparte del WebView y podría quedar encima del bloqueo de la app.
+    if (document.hidden && document.activeElement && document.activeElement.tagName === 'SELECT') document.activeElement.blur();
     if (document.hidden) { clearTimeout(timer); soltarAjuste(); soltarMirar(); clearTimeout(termEscTimer); termEscTimer = null; }
     else { consultar(); reanudarTerm(); }
   });

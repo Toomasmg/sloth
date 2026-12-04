@@ -2,13 +2,15 @@
 //! entera está en `sloth_core::features::celular::principal`. Acá va lo que toca la app y el SO: el contexto sobre el
 //! núcleo, las interfaces de red de Windows, los íconos y xterm.js de la página del celu.
 use super::Nucleo;
-use serde_json::Value;
+use crate::handlers_estado::{alta_de_espacio, arrancar_terminal, baja_de_espacio};
+use serde_json::{json, Value};
 use sloth_core::codex_limites::{limites_de_cuenta, LecturaLimitesCodex};
 use sloth_core::daemon_protocolo::SpawnSpec;
 use sloth_core::features::celular::contexto::{ContextoCelular, CuentaInfo, FotoTerminal};
 use sloth_core::features::celular::core::{AgenteEstado, EspacioEntrada, InterfazRed, LimitesLeidos, PedidoPendiente};
 use sloth_core::features::celular::principal::{Celular, Opciones};
 use sloth_core::features::celular::servidor::Decision;
+use sloth_core::features::celular::sesion::{plan_sesion, PlanSesion};
 use sloth_core::features::celular::tipos::CelularVista;
 use sloth_core::features::chat::principal::SesionChat;
 use sloth_core::features::permissions::Eleccion;
@@ -169,6 +171,14 @@ impl ContextoCelular for Contexto {
         Some(self.n()?.arranque.perfil.join("features").join("celu-adjuntos"))
     }
 
+    fn abrir_sesion(&self, cuenta: &str, espacio: &str) -> Result<(String, String), String> {
+        let n = self.n().ok_or("Sloth se está cerrando.")?;
+        let abierta = abrir_sesion(&n, cuenta, espacio);
+        // Recargar y no «open-pane»: la PC se entera sin que le cambien lo que está mirando.
+        n.ui("ui:command", &[json!({ "type": "reload" })]);
+        abierta
+    }
+
     fn interfaces_de_red(&self) -> Vec<(String, Vec<InterfazRed>)> {
         interfaces_de_red()
     }
@@ -198,6 +208,39 @@ impl ContextoCelular for Contexto {
     fn sesion_chat(&self) -> Option<SesionChat> {
         (self.sesion)()
     }
+}
+
+pub(crate) fn abrir_sesion(n: &Nucleo, cuenta: &str, espacio: &str) -> Result<(String, String), String> {
+    let origen = n.espacio(espacio).ok_or("Ese espacio ya no existe.")?;
+    // Antes de mirar si es ajena: recién con el daemon conectado se sabe.
+    let terminales = n.backend()?;
+    if n.es_ajena(espacio) {
+        return Err("Esa terminal es de otro perfil.".into());
+    }
+    let nombres: Vec<String> = n.store().workspaces().iter().map(|w| texto(w, "name")).collect();
+    match plan_sesion(&origen, cuenta, terminales.esta_corriendo(espacio), &nombres) {
+        PlanSesion::Arrancar => {
+            arrancar(n, espacio)?;
+            Ok((espacio.to_string(), texto(&origen, "name")))
+        }
+        PlanSesion::Crear(input) => {
+            let nuevo = alta_de_espacio(n, &input)?;
+            let id = texto(&nuevo, "id");
+            if let Err(e) = arrancar(n, &id) {
+                if let Err(x) = baja_de_espacio(n, &json!(id)) {
+                    sloth_core::logger_global::aviso(NOMBRE, &format!("no se pudo sacar el espacio que no arrancó: {x}"));
+                }
+                return Err(e);
+            }
+            Ok((id, texto(&nuevo, "name")))
+        }
+    }
+}
+
+/// Un panel ya abierto en la PC no vuelve a mandar su tamaño: la terminal nace con el último que anotó.
+pub(crate) fn arrancar(n: &Nucleo, id: &str) -> Result<(), String> {
+    let (cols, rows) = n.tam_pc.lock().unwrap_or_else(|x| x.into_inner()).get(id).copied().unwrap_or((80, 24));
+    arrancar_terminal(n, &json!(id), &json!(cols), &json!(rows)).map(drop)
 }
 
 /// Arma la función (lee `celular.json`) y en otro hilo abre lo que quedó prendido.

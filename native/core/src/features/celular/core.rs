@@ -3,7 +3,7 @@
 //! `ClasificadorPermisos`: la de verdad es `features::permissions` (`DePermisos`) y los tests usan una mínima.
 use super::tipos::PUERTO_POR_DEFECTO;
 use super::sello::derivar_claves;
-use super::tipos::{CuentaCelular, EstadoCelular, EstadoSesion, PedidoCelular, SesionCelular, UsoDelDia, VentanaLimite};
+use super::tipos::{CarpetaCelular, CuentaCelular, EstadoCelular, EstadoSesion, PedidoCelular, SesionCelular, UsoDelDia, VentanaLimite};
 use super::{cortar_utf16, largo_utf16};
 use crate::usage::UsoCuenta;
 use crate::features::permissions::{destructivo_de, etiqueta_de, tipo_de, titulo_de, Tipo};
@@ -444,6 +444,10 @@ pub struct Entrada {
     pub pedidos: Vec<PedidoPendiente>,
 }
 
+pub fn carpetas_para_celu(espacios: &[EspacioEntrada]) -> Vec<CarpetaCelular> {
+    espacios.iter().map(|w| CarpetaCelular { id: w.id.clone(), nombre: corto(&w.name, 60), cuenta_id: w.account_id.clone() }).collect()
+}
+
 /// Arma el JSON de /api/estado. Solo lo que el celu muestra: nada de carpetas ni rutas.
 pub fn armar_estado(e: &Entrada, p: &dyn ClasificadorPermisos) -> EstadoCelular {
     let cuentas = e
@@ -477,7 +481,7 @@ pub fn armar_estado(e: &Entrada, p: &dyn ClasificadorPermisos) -> EstadoCelular 
             PedidoCelular { id: pe.id.clone(), sesion_id: pe.ws.clone(), sesion: corto(nombres[pe.ws.as_str()], 60), texto: v.texto, titulo: v.titulo, destructivo: v.destructivo, cortado: v.cortado, desde: pe.at, vence: pe.expires_at }
         })
         .collect();
-    EstadoCelular { ahora: e.ahora, aprobar: e.aprobar, terminal: e.terminal, terminal_en_wifi: None, adjuntos: None, cuentas, sesiones, pedidos }
+    EstadoCelular { ahora: e.ahora, aprobar: e.aprobar, terminal: e.terminal, terminal_en_wifi: None, adjuntos: None, abre: None, carpetas: None, cuentas, sesiones, pedidos }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -843,6 +847,7 @@ mod tests {
         ent.agentes.insert("w3".into(), AgenteEstado { state: "idle".into(), detail: None, at: 300 });
         let e = armar_estado(&ent, &FalsoPermisos);
         assert_eq!(e.sesiones.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["w2", "w3", "w1"]);
+        assert_eq!(carpetas_para_celu(&ent.espacios).len(), 4, "las carpetas van aunque no haya agente");
     }
 
     #[test]
