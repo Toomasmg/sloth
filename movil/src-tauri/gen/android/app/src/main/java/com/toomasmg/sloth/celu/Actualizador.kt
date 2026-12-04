@@ -168,13 +168,12 @@ object Actualizador {
 
   private fun revisar(c: Context, datos: SharedPreferences, ahora: Long) {
     datos.edit().putLong("revisada", ahora).apply()
-    val lista = try {
-      Actualizacion.releases(::conectar)
+    val nueva = try {
+      Actualizacion.buscar(instalada(c), ::conectar)
     } catch (e: IOException) {
       Log.w(ETIQUETA, "no pude buscar versiones: ${e.javaClass.simpleName}")
       return
     }
-    val nueva = Actualizacion.elegir(instalada(c), lista)
     datos.edit().putString("version", nueva?.version).putString("url", nueva?.url).apply()
   }
 

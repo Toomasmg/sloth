@@ -45,6 +45,23 @@ class ActualizacionTest {
   }
 
   @Test
+  fun paginaHastaDarConUnaReleaseDeLaApp() {
+    val dePc = List(100) { release("v1.0.$it", "https://github.com/Toomasmg/sloth/releases/download/v1.0.$it/Sloth.exe") }.joinToString(",", "[", "]")
+    fun buscar(vararg paginas: String): Pair<Actualizacion.Nueva?, Int> {
+      var pedidas = 0
+      val nueva = Actualizacion.buscar("0.2.0") { url ->
+        assertTrue(url.query, url.query.endsWith("&page=${pedidas + 1}"))
+        Falsa(url, 200, emptyMap(), paginas.getOrElse(pedidas++) { dePc }.toByteArray())
+      }
+      return nueva to pedidas
+    }
+    assertEquals(Actualizacion.Nueva("0.3.0", descarga("0.3.0")) to 2, buscar(dePc, "[${deLaApp("0.3.0")}]"))
+    assertEquals(null to 1, buscar("[${deLaApp("0.2.0")}]"))
+    assertEquals(null to 2, buscar(dePc, "[]"))
+    assertEquals(null to 10, buscar())
+  }
+
+  @Test
   fun soloSeBajaDeLasReleasesDeLaAppPorHttps() {
     assertTrue(Actualizacion.esDescarga(descarga("0.3.0")))
     val malas = listOf(

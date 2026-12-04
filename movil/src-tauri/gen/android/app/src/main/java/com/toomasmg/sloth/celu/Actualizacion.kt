@@ -17,11 +17,13 @@ import java.net.URL
  * Sin Android, para poder probarlo en la PC.
  */
 object Actualizacion {
-  const val RELEASES = "https://api.github.com/repos/Toomasmg/sloth/releases?per_page=100"
+  const val RELEASES = "https://api.github.com/repos/Toomasmg/sloth/releases?per_page=100&page="
   const val REVISAR_MS = 6 * 60 * 60_000L
   const val REINTENTAR_MS = 24 * 60 * 60_000L
   const val MAX_APK = 128L * 1024 * 1024
   private const val MAX_RELEASES = 4L * 1024 * 1024
+  private const val POR_PAGINA = 100
+  private const val MAX_PAGINAS = 10
   private const val MAX_SALTOS = 5
   // Sin plazo total, una descarga que llega de a gotas ocuparía el hilo para siempre.
   private const val PLAZO_MS = 10 * 60_000L
@@ -63,20 +65,35 @@ object Actualizacion {
 
   fun esSalto(url: String): Boolean = esDescarga(url) || https(url)?.host?.let { it in ALMACENES } == true
 
-  /** La versión más alta publicada para la app que sea más nueva que la instalada. */
-  fun elegir(instalada: String, releases: String): Nueva? = try {
-    val lista = JSONArray(releases)
-    (0 until lista.length()).mapNotNull { i ->
-      val r = lista.optJSONObject(i) ?: return@mapNotNull null
-      val etiqueta = r.optString("tag_name")
-      if (r.optBoolean("draft") || r.optBoolean("prerelease") || !etiqueta.startsWith(ETIQUETA)) return@mapNotNull null
-      val version = etiqueta.removePrefix(ETIQUETA)
-      val archivos = r.optJSONArray("assets") ?: return@mapNotNull null
-      val url = (0 until archivos.length()).mapNotNull { archivos.optJSONObject(it)?.optString("browser_download_url") }.firstOrNull(::esDescarga)
-      url?.takeIf { masNueva(version, instalada) }?.let { Nueva(version, it) }
-    }.maxByOrNull { numero(it.version) ?: 0 }
+  private fun lista(releases: String): JSONArray? = try {
+    JSONArray(releases)
   } catch (e: JSONException) {
     null
+  }
+
+  private fun deLaApp(lista: JSONArray): List<Nueva> = (0 until lista.length()).mapNotNull { i ->
+    val r = lista.optJSONObject(i) ?: return@mapNotNull null
+    val etiqueta = r.optString("tag_name")
+    if (r.optBoolean("draft") || r.optBoolean("prerelease") || !etiqueta.startsWith(ETIQUETA)) return@mapNotNull null
+    val archivos = r.optJSONArray("assets") ?: return@mapNotNull null
+    val url = (0 until archivos.length()).mapNotNull { archivos.optJSONObject(it)?.optString("browser_download_url") }.firstOrNull(::esDescarga)
+    url?.let { Nueva(etiqueta.removePrefix(ETIQUETA), it) }
+  }
+
+  private fun mayor(instalada: String, publicadas: List<Nueva>): Nueva? =
+    publicadas.filter { masNueva(it.version, instalada) }.maxByOrNull { numero(it.version) ?: 0 }
+
+  /** La versión más alta publicada para la app que sea más nueva que la instalada. */
+  fun elegir(instalada: String, releases: String): Nueva? = lista(releases)?.let { mayor(instalada, deLaApp(it)) }
+
+  /** El repo comparte las releases con la PC, que salen mucho más seguido: se pagina hasta dar con alguna de la app. */
+  fun buscar(instalada: String, abrir: (URL) -> HttpURLConnection): Nueva? {
+    for (n in 1..MAX_PAGINAS) {
+      val pagina = lista(releases(n, abrir)) ?: return null
+      val publicadas = deLaApp(pagina)
+      if (publicadas.isNotEmpty() || pagina.length() < POR_PAGINA) return mayor(instalada, publicadas)
+    }
+    return null
   }
 
   fun tocaRevisar(ahora: Long, revisada: Long): Boolean = ahora - revisada !in 0 until REVISAR_MS
@@ -103,8 +120,8 @@ object Actualizacion {
     else -> null
   }
 
-  fun releases(abrir: (URL) -> HttpURLConnection): String {
-    val c = preparar(abrir(URL(RELEASES)))
+  private fun releases(pagina: Int, abrir: (URL) -> HttpURLConnection): String {
+    val c = preparar(abrir(URL("$RELEASES$pagina")))
     try {
       c.setRequestProperty("accept", "application/vnd.github+json")
       if (c.responseCode != 200) throw IOException("GitHub contestó ${c.responseCode}")
