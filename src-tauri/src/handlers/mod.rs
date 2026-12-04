@@ -56,10 +56,12 @@ pub fn nombres_en_rust() -> impl Iterator<Item = &'static str> {
     FUNCIONES_EN_RUST.iter().chain(FUNCIONES_DEL_NUCLEO).copied()
 }
 
-/// Las funciones registradas que se enteran de lo que pasa en el núcleo, y el chat, cuya sesión usa «celular».
+/// Las funciones registradas que se enteran de lo que pasa en el núcleo, y las que usa «celular»: la sesión del chat y
+/// el dictado.
 pub struct Registradas {
     pub hooks: Vec<Arc<dyn AlHook>>,
     pub chat: Arc<chat::Chat>,
+    pub dictado: Arc<dictado::Dictado>,
 }
 
 pub fn registrar_todo(router: &mut Router, entorno: &Arc<Entorno>) -> Registradas {
@@ -69,7 +71,7 @@ pub fn registrar_todo(router: &mut Router, entorno: &Arc<Entorno>) -> Registrada
     history::registrar(router, entorno.clone());
     templates::registrar(router, entorno.clone());
     worktrees::registrar(router, entorno.clone());
-    dictado::registrar(router, entorno.clone());
+    let dictado = dictado::registrar(router, entorno.clone());
     export_import::registrar(router, entorno.clone());
     onboarding::registrar(router, entorno.clone());
     avisos::registrar(router, entorno.clone());
@@ -78,7 +80,7 @@ pub fn registrar_todo(router: &mut Router, entorno: &Arc<Entorno>) -> Registrada
     team::registrar(router, entorno.clone(), t.clone());
     let chat = chat::registrar(router, entorno.clone());
     let hooks = vec![git::registrar(router, entorno.clone()), prs::registrar(router, entorno.clone()), chat.clone() as Arc<dyn AlHook>, t as Arc<dyn AlHook>];
-    Registradas { hooks, chat }
+    Registradas { hooks, chat, dictado }
 }
 
 /// Los hooks de Claude que el núcleo (dueño de la conexión con el daemon) les pasa a las funciones de Rust.

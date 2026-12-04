@@ -248,6 +248,16 @@ impl Dictado {
         json!({ "ok": true, "texto": texto })
     }
 
+    /// El audio que manda el celu: misma instancia que el dictado de la PC, así comparten el turno y las bajadas.
+    pub fn transcribir_wav(self: &Arc<Self>, wav: &[u8]) -> Result<String, String> {
+        if !wav_valido(wav) {
+            return Err("Audio inválido.".into());
+        }
+        let _turno = self.turno.lock().unwrap_or_else(|e| e.into_inner());
+        let r = self.transcribir(wav, "");
+        r["texto"].as_str().map(String::from).ok_or_else(|| r["error"]["mensaje"].as_str().unwrap_or("No se pudo dictar.").into())
+    }
+
     fn pedido_transcribir(self: &Arc<Self>, raw: &Value) -> Result<Value, String> {
         // Llega el WAV solo o { wav, previo }: lo ya dictado, para que la parte siga la oración.
         let (wav, previo) = match raw.get("wav") {
@@ -271,8 +281,10 @@ pub fn armar(entorno: Arc<Entorno>, ejecutor: Arc<dyn Ejecutor>, deps: FabricaDe
     Arc::new(Dictado { entorno, ejecutor, deps, bajadas: Mutex::default(), turno: Mutex::new(()) })
 }
 
-pub fn registrar(router: &mut Router, entorno: Arc<Entorno>) {
-    registrar_con(router, armar(entorno, Arc::new(Real), Arc::new(|| Box::new(DepsReales) as Box<dyn ModeloDeps>)));
+pub fn registrar(router: &mut Router, entorno: Arc<Entorno>) -> Arc<Dictado> {
+    let d = armar(entorno, Arc::new(Real), Arc::new(|| Box::new(DepsReales) as Box<dyn ModeloDeps>));
+    registrar_con(router, d.clone());
+    d
 }
 
 fn registrar_con(router: &mut Router, d: Arc<Dictado>) {
@@ -393,6 +405,21 @@ mod tests {
         assert_eq!(*plazo, Duration::from_millis(timeout_ms(wav().len() as u64) as u64));
         let wav_tmp = &args[args.iter().position(|a| a == "-f").unwrap() + 1];
         assert!(!Path::new(wav_tmp).exists(), "el WAV temporal se borra");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn el_audio_del_celu_devuelve_el_texto_o_el_mensaje_del_error() {
+        let p = armar_prueba("dict-celu", true, Salida::ok(" hola che
+"));
+        p.con_modelo_chico();
+        let whisper = p.whisper.clone();
+        let d = armar(p.t.entorno.clone(), whisper, Arc::new(|| panic!("el modelo ya está")));
+        assert_eq!(d.transcribir_wav(&wav()), Ok("hola che".into()));
+        assert_eq!(d.transcribir_wav(b"no es un wav"), Err("Audio inválido.".into()));
+        let sin = armar_prueba("dict-celu-sin", false, Salida::ok(""));
+        let d = armar(sin.t.entorno.clone(), sin.whisper.clone(), Arc::new(|| panic!("sin motor no se baja nada")));
+        assert_eq!(d.transcribir_wav(&wav()), Err(error_dictado(TipoErrorDictado::SinMotor, None).mensaje));
     }
 
     #[tokio::test]

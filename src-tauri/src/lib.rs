@@ -104,11 +104,11 @@ fn arrancar(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         webview: tauri::webview_version().unwrap_or_default(),
         imagen: Arc::new(move || plataforma::imagen_del_portapapeles(&app_imagen)),
     };
-    let handlers::Registradas { hooks, chat } = canales::registrar(&mut router, &entorno, &nucleo, piezas);
+    let handlers::Registradas { hooks, chat, dictado } = canales::registrar(&mut router, &entorno, &nucleo, piezas);
     nucleo.sumar_al_hook(hooks);
     nucleo.avisar_perfil_listo();
     nucleo.fijar_entorno(entorno.clone());
-    nucleo.arrancar_celular(Arc::new(move || chat.sesion_chat()));
+    nucleo.arrancar_celular(Arc::new(move || chat.sesion_chat()), Arc::new(move |wav| dictado.transcribir_wav(wav)));
     nucleo.arrancar_dormir();
     app.manage(router);
     // Los handlers piden por el router lo que atiende otro (p. ej. `workspaces:add`, que es del núcleo).
