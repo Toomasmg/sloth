@@ -27,6 +27,7 @@ struct Falso {
     dictado: Mutex<Option<String>>,
     /// Corre una vez, mientras se transcribe.
     al_transcribir: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    dictado_ocupado: AtomicBool,
     adjuntos: Mutex<Option<PathBuf>>,
 }
 
@@ -108,6 +109,9 @@ impl ContextoCelular for Falso {
         let durante = self.al_transcribir.lock().unwrap().take();
         if let Some(f) = durante {
             f();
+        }
+        if self.dictado_ocupado.load(Ordering::SeqCst) {
+            return Err(crate::features::celular::contexto::DICTADO_OCUPADO.into());
         }
         self.dictado.lock().unwrap().clone().ok_or_else(|| "No se pudo dictar.".into())
     }
@@ -563,6 +567,9 @@ fn un_audio_vuelve_como_texto_limpio_de_a_uno_y_revisando_el_permiso_al_terminar
     assert_eq!(dictar(&c).unwrap_err(), (409, "No se pudo dictar.".to_string()));
     *ctx.dictado.lock().unwrap() = Some(" \u{1b} \r\n".into());
     assert_eq!(dictar(&c).unwrap_err(), (409, "No se escuchó nada.".to_string()));
+    ctx.dictado_ocupado.store(true, Ordering::SeqCst);
+    assert_eq!(dictar(&c).unwrap_err().0, 429);
+    ctx.dictado_ocupado.store(false, Ordering::SeqCst);
 
     *ctx.dictado.lock().unwrap() = Some("corré los tests\r\n".into());
     let c = Arc::new(c);

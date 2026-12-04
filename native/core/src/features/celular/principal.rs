@@ -8,7 +8,7 @@ use super::adjuntos::{audio_valido, foto_valida, guardar_foto, limpiar_dictado, 
 use super::ahora_ms;
 use super::ajuste::{Ajustes, Dueno};
 use super::config::{ArchivoCelular, Config, Sorteado};
-use super::contexto::ContextoCelular;
+use super::contexto::{ContextoCelular, DICTADO_OCUPADO};
 use super::core::{
     armar_estado, clave_valida_json, cuerpo_ntfy, debe_avisar, elegir_ip, enlace_aviso, https_tailscale, ip_tailscale, leer_limites, pedido_para_celu, puerto_valido, puertos_a_probar, resumen_permiso, servidor_ntfy, tema_valido, texto_aviso, texto_aviso_privado,
     token_ntfy_tras, token_ntfy_valido, CuentaEntrada, DePermisos, Entrada, OrigenesAviso, TextoAviso, TipoAviso, LIMITES_ARCHIVO, TEMA_MIN, VENTANA_AVISOS_MS,
@@ -1161,7 +1161,7 @@ impl Interno {
             return error(400, "Ese audio no sirve.");
         }
         let Some(_turno) = Turno::tomar(&self.transcribiendo) else { return error(429, "La PC está transcribiendo otro audio.") };
-        let texto = self.ctx.transcribir(s.bytes).map_err(|e| ErrorTerminal { status: 409, error: e })?;
+        let texto = self.ctx.transcribir(s.bytes).map_err(|e| ErrorTerminal { status: if e == DICTADO_OCUPADO { 429 } else { 409 }, error: e })?;
         // Transcribir tarda: mientras tanto pudieron sacar el celu, apagar la terminal o cerrarse la sesión.
         self.puede_adjuntar(&s.id, quien)?;
         let texto = limpiar_dictado(&texto);

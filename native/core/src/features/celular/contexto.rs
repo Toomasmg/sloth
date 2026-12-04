@@ -11,6 +11,9 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+/// Con este error de `transcribir`, el celu recibe un 429: no es el audio, hay que probar en un rato.
+pub const DICTADO_OCUPADO: &str = "La PC está dictando: probá en un momento.";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CuentaInfo {
     pub id: String,
