@@ -26,12 +26,17 @@ async function intentar(boton, mientras, tarea) {
   }
 }
 
+async function vincular(texto) {
+  if (await invoke('es_otra', { texto })) window.SlothAvisos?.apagar()
+  await invoke('vincular', { texto })
+}
+
 async function escanear() {
   let permiso = await invoke('plugin:barcode-scanner|check_permissions')
   if (permiso.camera !== 'granted') permiso = await invoke('plugin:barcode-scanner|request_permissions')
   if (permiso.camera !== 'granted') throw new Error('Sin permiso de cámara. Podés pegar el enlace a mano.')
   const leido = await invoke('plugin:barcode-scanner|scan', { formats: ['QR_CODE'], windowed: false })
-  await invoke('vincular', { texto: leido.content })
+  await vincular(leido.content)
 }
 
 async function pintar() {
@@ -119,7 +124,7 @@ $('abrir').addEventListener('click', abrir)
 $('escanear').addEventListener('click', () => intentar($('escanear'), 'Abriendo la cámara…', escanear))
 $('pegar').addEventListener('submit', (e) => {
   e.preventDefault()
-  intentar(e.submitter, 'Conectando…', () => invoke('vincular', { texto: $('enlace').value }))
+  intentar(e.submitter, 'Conectando…', () => vincular($('enlace').value))
 })
 $('olvidar').addEventListener('click', async () => {
   const boton = $('olvidar')
