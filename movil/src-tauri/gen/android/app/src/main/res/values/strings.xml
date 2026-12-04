@@ -1,4 +1,8 @@
 <resources>
     <string name="app_name">"Sloth"</string>
     <string name="main_activity_title">"Sloth"</string>
+    <string name="widget_desc">"Cuántos agentes te necesitan, trabajan o terminaron. Usa los avisos: en tu Wi-Fi o con Tailscale."</string>
+    <string name="widget_te_necesitan">"Te necesitan"</string>
+    <string name="widget_trabajan">"Trabajan"</string>
+    <string name="widget_terminaron">"Terminaron"</string>
 </resources>

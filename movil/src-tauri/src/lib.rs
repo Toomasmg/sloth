@@ -19,6 +19,13 @@ fn pc(app: AppHandle) -> Result<Option<String>, String> {
     Ok(guardado::leer(&carpeta(&app)?).and_then(|g| enlace::validar(&g).ok()).map(|u| enlace::etiqueta(&u)))
 }
 
+/// La app apaga los avisos antes de cambiar de PC: el servicio seguiría consultando con la dirección y la clave de antes.
+#[tauri::command]
+fn es_otra(app: AppHandle, texto: String) -> Result<bool, String> {
+    let url = enlace::validar(&texto)?;
+    Ok(guardado::leer(&carpeta(&app)?).as_deref() != Some(url.as_str()))
+}
+
 #[tauri::command]
 async fn vincular(app: AppHandle, ventana: WebviewWindow, texto: String) -> Result<(), String> {
     let url = enlace::validar(&texto)?;
@@ -95,7 +102,7 @@ pub fn run() {
     let app = tauri::Builder::default().plugin(salida()).plugin(tauri_plugin_opener::init());
     #[cfg(mobile)]
     let app = app.plugin(tauri_plugin_barcode_scanner::init());
-    app.invoke_handler(tauri::generate_handler![pc, vincular, abrir, olvidar, salir, hay_nueva, descargar])
+    app.invoke_handler(tauri::generate_handler![pc, es_otra, vincular, abrir, olvidar, salir, hay_nueva, descargar])
         .run(tauri::generate_context!())
         .expect("no pude arrancar la app");
 }

@@ -65,6 +65,10 @@ button:disabled { opacity: 0.55; }
 summary { min-height: 2.75rem; display: flex; align-items: center; justify-content: center; list-style: none; color: var(--accent); font-weight: 500; }
 summary::-webkit-details-marker { display: none; }
 #pegar { display: grid; gap: 0.5rem; }
+#fuera { padding-block: 0.25rem; }
+#fuera[open] { padding-bottom: 1rem; }
+#fuera ol { margin-top: 0.25rem; }
+#fuera p { margin-top: 0.875rem; font-size: 0.8125rem; color: var(--texto-2); }
 label { font-size: 0.8125rem; color: var(--texto-2); }
 input { width: 100%; padding: 0 0.875rem; border: 1px solid var(--borde-control); background: var(--panel); color: var(--texto); font-size: 1rem; }
 :focus-visible { outline: 2px solid #d0d3d8; outline-offset: 2px; }
@@ -74,7 +78,7 @@ input { width: 100%; padding: 0 0.875rem; border: 1px solid var(--borde-control)
 @media (prefers-reduced-motion: reduce) { button { transition: none; } }
 @media (orientation: landscape) and (max-height: 32rem) {
   main { max-width: 48rem; display: grid; grid-template-columns: 1fr 1fr; align-content: center; column-gap: 1.5rem; }
-  header { grid-row: span 2; align-self: center; }
+  header { grid-row: span 3; align-self: center; }
   header img { width: 9rem; }
   .acciones { margin-top: 0; }
 }

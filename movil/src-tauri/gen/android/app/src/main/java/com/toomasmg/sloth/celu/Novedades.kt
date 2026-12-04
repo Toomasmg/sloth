@@ -13,7 +13,16 @@ object Novedades {
   data class Memoria(val permisos: Set<String>, val estados: Map<String, String>?)
   data class Cambios(val nuevos: List<Permiso>, val retirados: Set<String>, val esperan: List<Sesion>, val terminaron: List<Sesion>, val memoria: Memoria)
 
+  data class Resumen(val teNecesitan: Int, val trabajan: Int, val terminaron: Int)
+
   val VACIA = Memoria(emptySet(), null)
+
+  fun resumen(estado: JSONObject): Resumen {
+    val sesiones = objetos(estado.optJSONArray("sesiones"))
+    fun en(e: String) = sesiones.filter { it.optString("estado") == e }.map { it.getString("id") }.toSet()
+    val teNecesitan = en("waiting") + objetos(estado.optJSONArray("pedidos")).map { it.optString("sesionId") }
+    return Resumen(teNecesitan.size, (en("working") - teNecesitan).size, (en("done") - teNecesitan).size)
+  }
 
   fun comparar(antes: Memoria, estado: JSONObject): Cambios {
     val puede = estado.optBoolean("aprobar")

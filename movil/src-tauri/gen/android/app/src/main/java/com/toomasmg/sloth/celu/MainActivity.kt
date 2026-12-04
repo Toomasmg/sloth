@@ -23,6 +23,8 @@ class MainActivity : TauriActivity() {
       vista.setPadding(libre.left, libre.top, libre.right, libre.bottom)
       WindowInsetsCompat.CONSUMED
     }
+    // Si el teléfono mató el servicio sin reponerlo, abrir la app alcanza para que vuelva.
+    VigiaService.revivir(this)
   }
 
   // La página que sirve la PC reconoce la app por esta marca y le ofrece volver a escanear.
