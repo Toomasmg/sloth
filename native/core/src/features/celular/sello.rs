@@ -78,20 +78,23 @@ pub struct Abierto {
     pub iv: Vec<u8>,
 }
 
-fn abrir(c: &Claves, prefijo: &[u8], sobre: &str) -> Option<Abierto> {
-    if sobre.len() > MAX_SOBRE_BYTES {
-        return None;
-    }
-    let bytes = decodificar(sobre)?;
+/// `(iv, cifrado)` de un sobre crudo, solo si el tag es de esta clave y este prefijo.
+fn verificado<'a>(c: &Claves, prefijo: &[u8], bytes: &'a [u8]) -> Option<(&'a [u8], &'a [u8])> {
     if bytes.len() < IV_BYTES + TAG_BYTES {
         return None;
     }
     let (iv, resto) = bytes.split_at(IV_BYTES);
     let (ct, tag) = resto.split_at(resto.len() - TAG_BYTES);
     let esperado = hmac(&c.mac, &[prefijo, iv, ct]);
-    if !bool::from(tag.ct_eq(&esperado)) {
+    bool::from(tag.ct_eq(&esperado)).then_some((iv, ct))
+}
+
+fn abrir(c: &Claves, prefijo: &[u8], sobre: &str) -> Option<Abierto> {
+    if sobre.len() > MAX_SOBRE_BYTES {
         return None;
     }
+    let bytes = decodificar(sobre)?;
+    let (iv, ct) = verificado(c, prefijo, &bytes)?;
     // `toString('utf8')` reemplaza lo inválido en vez de fallar.
     Some(Abierto { json: String::from_utf8_lossy(&ctr(c, iv, ct)).into_owned(), iv: iv.to_vec() })
 }
@@ -116,6 +119,23 @@ pub fn sellar_pedido(c: &Claves, ruta: &str, json: &str, iv: &[u8]) -> Result<St
 
 pub fn abrir_pedido(c: &Claves, ruta: &str, sobre: &str) -> Option<Abierto> {
     abrir(c, &prefijo_pedido(ruta), sobre)
+}
+
+/// Lo que se sella en la cabecera de una subida. Otro prefijo que el del cuerpo: uno no vale como el otro.
+pub const RUTA_PERMISO: &str = "/api/subir/permiso";
+
+/// El pedido de `/api/subir`: el mismo sello sobre los bytes crudos, sin base64. Devuelve `(claro, iv)`. El tope de
+/// tamaño lo pone el servidor antes de leer.
+pub fn abrir_binario(c: &Claves, ruta: &str, sobre: &[u8]) -> Option<(Vec<u8>, Vec<u8>)> {
+    let (iv, ct) = verificado(c, &prefijo_pedido(ruta), sobre)?;
+    Some((ctr(c, iv, ct), iv.to_vec()))
+}
+
+#[cfg(test)]
+pub fn sellar_binario(c: &Claves, ruta: &str, claro: &[u8], iv: &[u8; IV_BYTES]) -> Vec<u8> {
+    let ct = ctr(c, iv, claro);
+    let tag = hmac(&c.mac, &[&prefijo_pedido(ruta), iv, &ct]);
+    [iv.as_slice(), &ct, &tag].concat()
 }
 
 pub fn sellar_respuesta(c: &Claves, iv_pedido: &[u8], json: &str, iv: &[u8]) -> Result<String, String> {
@@ -382,6 +402,29 @@ mod tests {
             assert!(!fecha_valida(Some(&malo), ahora), "{malo}");
         }
         assert!(!fecha_valida(None, ahora));
+    }
+
+    // El mismo vector está en `SubidaTest.kt`: la app de Android tiene que sellar byte a byte igual. Se generó con openssl.
+    #[test]
+    fn el_sobre_binario_coincide_con_el_vector_que_tambien_prueba_android() {
+        let c = base();
+        let iv: [u8; 16] = std::array::from_fn(|i| i as u8);
+        let cabecera = br#"{"t":1700000000000,"b":{"id":"w1","tipo":"foto"}}"#;
+        let claro = [&(cabecera.len() as u32).to_be_bytes()[..], cabecera, &[0xFF, 0xD8, 0xFF, 0x00, 0xFF, 0xD9]].concat();
+        let sobre = sellar_binario(&c, "/api/subir", &claro, &iv);
+        assert_eq!(
+            hex::encode(&sobre),
+            "000102030405060708090a0b0c0d0e0f8b248e21a1af690f2623ab677ccc56a2f3efdb0e817541e8e2d988ff19a64078002d5ef0c95c11029689ddf22c77e4fb6cc9a1d22565b556e00ff587c8270a25fd747dd8ad5769ee505e88a73614f0c2f16935193f8be7863e8472"
+        );
+        assert_eq!(abrir_binario(&c, "/api/subir", &sobre), Some((claro, iv.to_vec())));
+        assert!(abrir_binario(&c, "/api/terminal", &sobre).is_none());
+        assert!(abrir_binario(&claves(&clave_de(8)), "/api/subir", &sobre).is_none());
+        for i in [0, 16, sobre.len() - 1] {
+            let mut roto = sobre.clone();
+            roto[i] ^= 1;
+            assert!(abrir_binario(&c, "/api/subir", &roto).is_none(), "byte {i}");
+        }
+        assert!(abrir_binario(&c, "/api/subir", &sobre[..47]).is_none());
     }
 
     // Vectores que generó la versión TypeScript (celular-sello.ts sobre node:crypto): fijan el formato que ya hablan los celus.

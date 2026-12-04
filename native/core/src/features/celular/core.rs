@@ -477,7 +477,7 @@ pub fn armar_estado(e: &Entrada, p: &dyn ClasificadorPermisos) -> EstadoCelular 
             PedidoCelular { id: pe.id.clone(), sesion_id: pe.ws.clone(), sesion: corto(nombres[pe.ws.as_str()], 60), texto: v.texto, titulo: v.titulo, destructivo: v.destructivo, cortado: v.cortado, desde: pe.at, vence: pe.expires_at }
         })
         .collect();
-    EstadoCelular { ahora: e.ahora, aprobar: e.aprobar, terminal: e.terminal, terminal_en_wifi: None, cuentas, sesiones, pedidos }
+    EstadoCelular { ahora: e.ahora, aprobar: e.aprobar, terminal: e.terminal, terminal_en_wifi: None, adjuntos: None, cuentas, sesiones, pedidos }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

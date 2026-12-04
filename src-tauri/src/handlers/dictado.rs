@@ -7,6 +7,7 @@ use super::arg;
 use crate::entorno::Entorno;
 use crate::router::Router;
 use serde_json::{json, Value};
+use sloth_core::features::celular::contexto::DICTADO_OCUPADO;
 use sloth_core::features::dictado_core::{
     ajustes_por_nombre, buscar_modelo, detalle_de_fallo, error_de_modelo, error_dictado, hilos, modelo_elegido, previo_de, segundos_de_audio, texto_de_salida, timeout_ms,
     tope_del_modelo, wav_valido, whisper_args, ArgsWhisper, ErrorDictado, ModeloWhisper, TipoErrorDictado, AVISO_MS, MAX_WAV_BYTES, MODELO_CHICO, MODELO_HOSTS,
@@ -17,10 +18,21 @@ use std::collections::HashMap;
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, TryLockError};
 use std::time::{Duration, Instant};
 
 pub const NOMBRE: &str = "dictado";
+
+/// La app del celu espera la respuesta 300 s: más tarde que esto el texto ya no le llega a nadie.
+const PLAZO_CELU: Duration = Duration::from_secs(270);
+/// Desde el celu no se baja nada: la bajada no entra en ese plazo y nadie en la PC la pidió.
+const SIN_MODELO: &str = "Falta el modelo de dictado: dictá una vez en la PC y probá de nuevo.";
+
+#[derive(Clone, Copy, PartialEq)]
+enum Origen {
+    Pc,
+    Celu,
+}
 
 /// Si esta carpeta existe, cada parte dictada se guarda ahí (audio y texto) para revisar qué falló.
 const DIAGNOSTICO: &str = "diagnostico";
@@ -183,6 +195,11 @@ impl Dictado {
         Ok((chico, MODELO_CHICO.archivo))
     }
 
+    fn modelo_instalado(&self) -> Option<(PathBuf, &'static str)> {
+        let preciso = comun::ajuste(&self.entorno, "terminal").and_then(|t| t.get("dictadoPreciso").and_then(Value::as_bool)).unwrap_or(false);
+        [modelo_elegido(preciso), &MODELO_CHICO].into_iter().find_map(|m| self.buscar(m).map(|p| (p, m.archivo)))
+    }
+
     fn guardar_diagnostico(&self, wav: &[u8], datos: &Value) {
         let dir = self.carpeta_modelos().join(DIAGNOSTICO);
         if !dir.is_dir() {
@@ -205,7 +222,7 @@ impl Dictado {
         }
     }
 
-    fn transcribir(self: &Arc<Self>, wav: &[u8], previo: &str) -> Value {
+    fn transcribir(self: &Arc<Self>, wav: &[u8], previo: &str, origen: Origen) -> Value {
         if !cfg!(windows) {
             return resultado_error(error_dictado(TipoErrorDictado::Sistema, None));
         }
@@ -215,12 +232,18 @@ impl Dictado {
             sloth_core::logger_global::aviso(NOMBRE, &format!("[dictado] falta whisper en {}", dir.display()));
             return resultado_error(error_dictado(TipoErrorDictado::SinMotor, None));
         }
-        let (modelo, archivo) = match self.modelo_listo() {
-            Ok(m) => m,
-            Err(e) => {
-                sloth_core::logger_global::aviso(NOMBRE, &format!("[dictado] no se pudo bajar el modelo: {}", e.mensaje));
-                return resultado_error(error_de_modelo(&e));
-            }
+        let (modelo, archivo) = match origen {
+            Origen::Celu => match self.modelo_instalado() {
+                Some(m) => m,
+                None => return json!({ "ok": false, "error": { "mensaje": SIN_MODELO } }),
+            },
+            Origen::Pc => match self.modelo_listo() {
+                Ok(m) => m,
+                Err(e) => {
+                    sloth_core::logger_global::aviso(NOMBRE, &format!("[dictado] no se pudo bajar el modelo: {}", e.mensaje));
+                    return resultado_error(error_de_modelo(&e));
+                }
+            },
         };
         let tmp = std::env::temp_dir().join(format!("sloth-dictado-{}.wav", comun::nuevo_uuid()));
         if let Err(e) = fs::write(&tmp, wav) {
@@ -230,7 +253,10 @@ impl Dictado {
         let (m, w) = (modelo.to_string_lossy().into_owned(), tmp.to_string_lossy().into_owned());
         let args = whisper_args(&ArgsWhisper { model: &m, wav: &w, threads: hilos(cpus), previo: Some(previo) });
         let inicio = Instant::now();
-        let plazo = Duration::from_millis(timeout_ms(wav.len() as u64) as u64);
+        let mut plazo = Duration::from_millis(timeout_ms(wav.len() as u64) as u64);
+        if origen == Origen::Celu {
+            plazo = plazo.min(PLAZO_CELU);
+        }
         let salida = self.ejecutor.ejecutar(&exe.to_string_lossy(), &args, Some(&dir), plazo);
         if let Err(e) = fs::remove_file(&tmp) {
             sloth_core::logger_global::aviso(NOMBRE, &format!("[dictado] no se pudo borrar {}: {e}", tmp.display()));
@@ -248,6 +274,20 @@ impl Dictado {
         json!({ "ok": true, "texto": texto })
     }
 
+    /// El audio que manda el celu: misma instancia que el dictado de la PC, así comparten el turno y las bajadas.
+    pub fn transcribir_wav(self: &Arc<Self>, wav: &[u8]) -> Result<String, String> {
+        if !wav_valido(wav) {
+            return Err("Audio inválido.".into());
+        }
+        let _turno = match self.turno.try_lock() {
+            Ok(g) => g,
+            Err(TryLockError::Poisoned(e)) => e.into_inner(),
+            Err(TryLockError::WouldBlock) => return Err(DICTADO_OCUPADO.into()),
+        };
+        let r = self.transcribir(wav, "", Origen::Celu);
+        r["texto"].as_str().map(String::from).ok_or_else(|| r["error"]["mensaje"].as_str().unwrap_or("No se pudo dictar.").into())
+    }
+
     fn pedido_transcribir(self: &Arc<Self>, raw: &Value) -> Result<Value, String> {
         // Llega el WAV solo o { wav, previo }: lo ya dictado, para que la parte siga la oración.
         let (wav, previo) = match raw.get("wav") {
@@ -257,7 +297,7 @@ impl Dictado {
         let wav = bytes_de(wav).filter(|b| wav_valido(b)).ok_or("Audio inválido.")?;
         let previo = previo_de(previo);
         let _turno = self.turno.lock().unwrap_or_else(|e| e.into_inner());
-        Ok(self.transcribir(&wav, &previo))
+        Ok(self.transcribir(&wav, &previo, Origen::Pc))
     }
 
     fn ajustes(&self, tipo: &Value) -> Result<Value, String> {
@@ -271,8 +311,10 @@ pub fn armar(entorno: Arc<Entorno>, ejecutor: Arc<dyn Ejecutor>, deps: FabricaDe
     Arc::new(Dictado { entorno, ejecutor, deps, bajadas: Mutex::default(), turno: Mutex::new(()) })
 }
 
-pub fn registrar(router: &mut Router, entorno: Arc<Entorno>) {
-    registrar_con(router, armar(entorno, Arc::new(Real), Arc::new(|| Box::new(DepsReales) as Box<dyn ModeloDeps>)));
+pub fn registrar(router: &mut Router, entorno: Arc<Entorno>) -> Arc<Dictado> {
+    let d = armar(entorno, Arc::new(Real), Arc::new(|| Box::new(DepsReales) as Box<dyn ModeloDeps>));
+    registrar_con(router, d.clone());
+    d
 }
 
 fn registrar_con(router: &mut Router, d: Arc<Dictado>) {
@@ -393,6 +435,48 @@ mod tests {
         assert_eq!(*plazo, Duration::from_millis(timeout_ms(wav().len() as u64) as u64));
         let wav_tmp = &args[args.iter().position(|a| a == "-f").unwrap() + 1];
         assert!(!Path::new(wav_tmp).exists(), "el WAV temporal se borra");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn el_audio_del_celu_devuelve_el_texto_o_el_mensaje_del_error() {
+        let p = armar_prueba("dict-celu", true, Salida::ok(" hola che
+"));
+        p.con_modelo_chico();
+        let whisper = p.whisper.clone();
+        let d = armar(p.t.entorno.clone(), whisper, Arc::new(|| panic!("el modelo ya está")));
+        assert_eq!(d.transcribir_wav(&wav()), Ok("hola che".into()));
+        assert_eq!(d.transcribir_wav(b"no es un wav"), Err("Audio inválido.".into()));
+        let sin = armar_prueba("dict-celu-sin", false, Salida::ok(""));
+        let d = armar(sin.t.entorno.clone(), sin.whisper.clone(), Arc::new(|| panic!("sin motor no se baja nada")));
+        assert_eq!(d.transcribir_wav(&wav()), Err(error_dictado(TipoErrorDictado::SinMotor, None).mensaje));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn el_audio_del_celu_tiene_un_plazo_menor_que_la_espera_de_la_app_y_no_hace_cola() {
+        let p = armar_prueba("dict-celu-plazo", true, Salida::ok("hola"));
+        p.con_modelo_chico();
+        let d = armar(p.t.entorno.clone(), p.whisper.clone(), Arc::new(|| panic!("el modelo ya está")));
+        let largo = encode_wav(&vec![0.1f32; 16_000 * 120], 16_000);
+        assert!(timeout_ms(largo.len() as u64) > 300_000.0);
+        assert_eq!(d.transcribir_wav(&largo), Ok("hola".into()));
+        assert_eq!(p.whisper.llamadas.lock().unwrap()[0].3, PLAZO_CELU);
+        let dictando = d.turno.lock().unwrap();
+        assert_eq!(d.transcribir_wav(&wav()), Err(DICTADO_OCUPADO.into()));
+        drop(dictando);
+        assert_eq!(p.whisper.llamadas.lock().unwrap().len(), 1);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn sin_modelo_el_celu_no_dispara_la_bajada() {
+        let p = armar_prueba("dict-celu-modelo", true, Salida::ok("hola"));
+        let d = armar(p.t.entorno.clone(), p.whisper.clone(), Arc::new(|| panic!("desde el celu no se baja")));
+        // La carpeta del motor de prueba no trae modelos.
+        assert_eq!(d.transcribir_wav(&wav()), Err(SIN_MODELO.into()));
+        assert!(p.whisper.llamadas.lock().unwrap().is_empty());
+        assert!(p.pedidas.lock().unwrap().is_empty());
     }
 
     #[tokio::test]

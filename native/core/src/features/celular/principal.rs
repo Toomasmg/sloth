@@ -4,10 +4,11 @@
 //! celus conectados, pedidos de entrada que vencen, visores sin uso y revisar la IP) son plazos de un solo hilo.
 use super::acceso::{para_vista, permisos_de, sin_vencidos, usar, CeluGuardado, Entradas, ResultadoPedir, MAX_CELUS};
 use super::actividad::{Actividad, Quien};
+use super::adjuntos::{audio_valido, foto_valida, guardar_foto, limpiar_dictado, Subida, TipoAdjunto};
 use super::ahora_ms;
 use super::ajuste::{Ajustes, Dueno};
 use super::config::{ArchivoCelular, Config, Sorteado};
-use super::contexto::ContextoCelular;
+use super::contexto::{ContextoCelular, DICTADO_OCUPADO};
 use super::core::{
     armar_estado, clave_valida_json, cuerpo_ntfy, debe_avisar, elegir_ip, enlace_aviso, https_tailscale, ip_tailscale, leer_limites, pedido_para_celu, puerto_valido, puertos_a_probar, resumen_permiso, servidor_ntfy, tema_valido, texto_aviso, texto_aviso_privado,
     token_ntfy_tras, token_ntfy_valido, CuentaEntrada, DePermisos, Entrada, OrigenesAviso, TextoAviso, TipoAviso, LIMITES_ARCHIVO, TEMA_MIN, VENTANA_AVISOS_MS,
@@ -16,7 +17,7 @@ use super::escrituras::Escrituras;
 use super::espera::{Esperas, Inicio, MotivoEspera};
 use super::remoto::{CambioRemoto, FuenteRemota, OpcionesRemota};
 use super::remoto_core::{enlace_celu, Emparejamiento, CELU_WEB_URL};
-use super::sello::{codificar, Repetidos};
+use super::sello::{codificar, iv_aleatorio, Repetidos};
 use super::servidor::{Decision, ErrorTerminal, FuenteWifi, OpcionesWifi, ProveedorDeEstado};
 use super::terminal_core::{debe_esperar, nuevo_visor, poner_foto, salida_desde, sin_automaticas, sin_salida, sumar_salida, vencidos, PedidoTerminal, RespuestaTerminal, Salida, Tam, Visor, MAX_DATOS_PESO, VISOR_VENCE_MS};
 use super::tipos::{CelularVista, EstadoRemoto, NivelCelu, NtfyVista, RemotoVista, TailscaleVista, TipoEventoCelu};
@@ -28,6 +29,7 @@ use crate::features::permissions::tipo_de;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
@@ -40,6 +42,7 @@ const VENCER_VISORES_MS: i64 = 10_000;
 const NTFY_MS: u64 = 8000;
 const VALOR_INVALIDO: &str = "Valor inválido.";
 const TERMINAL_APAGADA: &str = "La terminal desde el celu está apagada en Sloth.";
+const SIN_PERMISO_DE_TERMINAL: &str = "Este celu no tiene permiso para abrir las terminales. En la PC, panel «Celular», podés dárselo.";
 const DEMASIADOS: &str = "Esta PC ya tiene demasiados celus con acceso.";
 
 /// Lo que cambia en las pruebas: la red de ntfy, el socket del canal remoto y los ritmos.
@@ -132,6 +135,8 @@ struct Interno {
     esperas: Esperas,
     escrituras: Escrituras,
     repetidos: Arc<Repetidos>,
+    /// Un audio del celu a la vez: whisper ocupa la PC.
+    transcribiendo: AtomicBool,
     enviados: Mutex<HashMap<String, i64>>,
     /// Abrir y cerrar los servidores no se pisa entre dos pedidos de la UI.
     aplicando: Mutex<()>,
@@ -189,6 +194,7 @@ impl Celular {
             esperas: Esperas::default(),
             escrituras: Escrituras::default(),
             repetidos: Arc::default(),
+            transcribiendo: AtomicBool::new(false),
             enviados: Mutex::default(),
             aplicando: Mutex::new(()),
             plazos: Mutex::default(),
@@ -1114,17 +1120,74 @@ impl Interno {
         bloquear(&self.visores).get_mut(id).map(|v| v.usado_en = ahora_ms()).is_some()
     }
 
-    fn terminal(&self, p: &PedidoTerminal, cancelada: &dyn Fn() -> bool, quien: Option<&Quien>) -> Result<RespuestaTerminal, ErrorTerminal> {
-        let error = |status, e: &str| Err(ErrorTerminal { status, error: e.into() });
+    fn acceso_a_terminal(&self, id: &str, quien: Option<&Quien>) -> Result<(), ErrorTerminal> {
         if !self.e().cfg.terminal {
             return error(403, TERMINAL_APAGADA);
         }
         if !self.permisos(quien).1 {
-            return error(403, "Este celu no tiene permiso para abrir las terminales. En la PC, panel «Celular», podés dárselo.");
+            return error(403, SIN_PERMISO_DE_TERMINAL);
         }
-        if self.ctx.nombre_espacio(&p.id).is_none() {
+        if self.ctx.nombre_espacio(id).is_none() {
             return error(404, "Ese espacio ya no está en la PC.");
         }
+        Ok(())
+    }
+
+    /// Un adjunto pide lo mismo que escribir en esa terminal, abierta, y además la clave de un celu: sin ella no hay a
+    /// quién medirle el permiso.
+    fn puede_adjuntar(&self, id: &str, quien: Option<&Quien>) -> Result<(), ErrorTerminal> {
+        if !quien.is_some_and(|q| q.celu.is_some()) {
+            return error(403, "Solo un celu con acceso puede mandar adjuntos.");
+        }
+        self.acceso_a_terminal(id, quien)?;
+        if !self.ctx.terminal_viva(id) {
+            return error(409, "Esa sesión no está abierta.");
+        }
+        Ok(())
+    }
+
+    fn subir(&self, s: &Subida, quien: Option<&Quien>) -> Result<Value, ErrorTerminal> {
+        self.puede_adjuntar(&s.id, quien)?;
+        let respuesta = match s.tipo {
+            TipoAdjunto::Audio => self.dictar(s, quien)?,
+            TipoAdjunto::Foto => self.recibir_foto(s.bytes)?,
+        };
+        self.anotar_celu(quien, TipoEventoCelu::Adjunto, &s.id);
+        Ok(respuesta)
+    }
+
+    fn dictar(&self, s: &Subida, quien: Option<&Quien>) -> Result<Value, ErrorTerminal> {
+        if !audio_valido(s.bytes) {
+            return error(400, "Ese audio no sirve.");
+        }
+        let Some(_turno) = Turno::tomar(&self.transcribiendo) else { return error(429, "La PC está transcribiendo otro audio.") };
+        let texto = self.ctx.transcribir(s.bytes).map_err(|e| ErrorTerminal { status: if e == DICTADO_OCUPADO { 429 } else { 409 }, error: e })?;
+        // Transcribir tarda: mientras tanto pudieron sacar el celu, apagar la terminal o cerrarse la sesión.
+        self.puede_adjuntar(&s.id, quien)?;
+        let texto = limpiar_dictado(&texto);
+        if texto.is_empty() {
+            return error(409, "No se escuchó nada.");
+        }
+        Ok(json!({ "texto": texto }))
+    }
+
+    fn recibir_foto(&self, bytes: &[u8]) -> Result<Value, ErrorTerminal> {
+        if !foto_valida(bytes) {
+            return error(400, "Esa foto no sirve.");
+        }
+        let nombre = format!("{}.jpg", hex::encode(iv_aleatorio()));
+        let guardada = self.ctx.carpeta_adjuntos().ok_or_else(|| "no hay dónde".to_string()).and_then(|dir| guardar_foto(&dir, &nombre, bytes).map_err(|e| e.to_string()));
+        match guardada {
+            Ok(ruta) => Ok(json!({ "ruta": ruta.to_string_lossy() })),
+            Err(e) => {
+                self.ctx.log(&format!("no se pudo guardar la foto del celu: {e}"));
+                error(409, "La PC no pudo guardar la foto.")
+            }
+        }
+    }
+
+    fn terminal(&self, p: &PedidoTerminal, cancelada: &dyn Fn() -> bool, quien: Option<&Quien>) -> Result<RespuestaTerminal, ErrorTerminal> {
+        self.acceso_a_terminal(&p.id, quien)?;
         if p.desde == -1 && !p.solo_escribir {
             self.anotar_celu(quien, TipoEventoCelu::Abrio, &p.id);
         }
@@ -1204,6 +1267,24 @@ impl Interno {
     }
 }
 
+fn error<T>(status: u16, texto: &str) -> Result<T, ErrorTerminal> {
+    Err(ErrorTerminal { status, error: texto.into() })
+}
+
+struct Turno<'a>(&'a AtomicBool);
+
+impl<'a> Turno<'a> {
+    fn tomar(ocupado: &'a AtomicBool) -> Option<Self> {
+        (!ocupado.swap(true, Ordering::SeqCst)).then(|| Turno(ocupado))
+    }
+}
+
+impl Drop for Turno<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
+
 impl ProveedorDeEstado for Proveedor {
     fn estado(&self, quien: Option<&Quien>) -> super::tipos::EstadoCelular {
         let Some(i) = self.0.upgrade() else { return armar_estado(&vacio(), &DePermisos) };
@@ -1243,7 +1324,9 @@ impl ProveedorDeEstado for Proveedor {
             limites: i.limites(&cuentas),
             pedidos: i.ctx.pedidos_pendientes(),
         };
-        armar_estado(&entrada, &DePermisos)
+        let mut estado = armar_estado(&entrada, &DePermisos);
+        estado.adjuntos = (terminal && quien.is_some_and(|q| q.celu.is_some())).then_some(true);
+        estado
     }
 
     fn decidir(&self, id: &str, decision: Decision, quien: Option<&Quien>) -> Result<(), String> {
@@ -1315,6 +1398,15 @@ impl ProveedorDeEstado for Proveedor {
 
     fn xterm(&self) -> Option<(String, String)> {
         self.0.upgrade()?.ctx.xterm()
+    }
+
+    fn admite_subida(&self) -> bool {
+        self.0.upgrade().is_some_and(|i| i.e().cfg.terminal)
+    }
+
+    fn subir(&self, s: &Subida, quien: Option<&Quien>) -> Result<Value, ErrorTerminal> {
+        let i = self.0.upgrade().ok_or_else(|| ErrorTerminal { status: 403, error: TERMINAL_APAGADA.into() })?;
+        i.subir(s, quien)
     }
 }
 

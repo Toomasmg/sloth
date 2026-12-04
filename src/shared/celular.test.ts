@@ -9,5 +9,6 @@ test('textoEvento dice qué hizo el celu y dónde, sin contenidos', () => {
   assert.equal(textoEvento({ ...base, tipo: 'rechazo', espacio: 'api' }), 'Rechazó un permiso en api')
   assert.equal(textoEvento({ ...base, tipo: 'abrio', espacio: 'web' }), 'Abrió la terminal de web')
   assert.equal(textoEvento({ ...base, tipo: 'escribio', espacio: 'web' }), 'Escribió en la terminal de web')
+  assert.equal(textoEvento({ ...base, tipo: 'adjunto', espacio: 'web' }), 'Mandó un adjunto a web')
   assert.equal(textoEvento({ ...base, tipo: 'escribio', espacio: 'web', veces: 12 }), 'Escribió en la terminal de web (12 veces)')
 })

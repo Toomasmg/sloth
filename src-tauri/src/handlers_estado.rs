@@ -1123,7 +1123,7 @@ mod tests {
         let mut a = armar("celular", Some(estado_con_espacio(&repo)), None);
         crate::handlers::celular::registrar(&mut a.router, &a.nucleo);
         assert_eq!(invocar(&a, "feat:celular:vista", vec![]).unwrap_err(), "Sloth todavía está arrancando.");
-        a.nucleo.arrancar_celular(Arc::new(|| None));
+        a.nucleo.arrancar_celular(Arc::new(|| None), Arc::new(|_| Err("sin dictado".into())));
 
         let v = invocar(&a, "feat:celular:vista", vec![]).unwrap();
         assert_eq!((v["encendido"].clone(), v["escuchando"].clone(), v["remoto"]["estado"].clone()), (json!(false), json!(false), json!("apagado")));

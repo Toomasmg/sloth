@@ -9,6 +9,10 @@ use crate::features::chat::principal::SesionChat;
 use crate::usage::UsoCuenta;
 use serde_json::Value;
 use std::collections::HashMap;
+use std::path::PathBuf;
+
+/// Con este error de `transcribir`, el celu recibe un 429: no es el audio, hay que probar en un rato.
+pub const DICTADO_OCUPADO: &str = "La PC está dictando: probá en un momento.";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CuentaInfo {
@@ -58,6 +62,15 @@ pub trait ContextoCelular: Send + Sync {
     fn tam_pty(&self, id: &str) -> Option<(u32, u32)>;
     /// Cambia el tamaño de la PTY sin tocar el que recuerda la PC (`tam_pty`).
     fn redimensionar_pty(&self, id: &str, cols: u32, rows: u32);
+
+    /// El texto de un WAV que ya pasó `adjuntos::audio_valido`, con el dictado de la PC. El error se le muestra al celu.
+    fn transcribir(&self, _wav: &[u8]) -> Result<String, String> {
+        Err("Esta PC no puede dictar.".into())
+    }
+    /// Dónde quedan las fotos que manda el celu.
+    fn carpeta_adjuntos(&self) -> Option<PathBuf> {
+        None
+    }
 
     fn interfaces_de_red(&self) -> Vec<(String, Vec<InterfazRed>)>;
     /// Los PNG de la página: sin archivo, el de 192 px.

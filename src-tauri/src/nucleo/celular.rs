@@ -14,12 +14,16 @@ use sloth_core::features::chat::principal::SesionChat;
 use sloth_core::features::permissions::Eleccion;
 use sloth_core::usage::UsoCuenta;
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{Arc, Weak};
 
 pub use sloth_core::features::celular::principal::NOMBRE;
 
 /// La sesión del chat, que es de otra función (`handlers/chat.rs`): el canal remoto publica por ella.
 pub type SesionDelChat = Arc<dyn Fn() -> Option<SesionChat> + Send + Sync>;
+
+/// El dictado de la PC, que también es de otra función (`handlers/dictado.rs`): un WAV a texto.
+pub type Transcriptor = Arc<dyn Fn(&[u8]) -> Result<String, String> + Send + Sync>;
 
 const ICONO_192: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../src/celu-web/iconos/icono-192.png"));
 const ICONO_512: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../src/celu-web/iconos/icono-512.png"));
@@ -31,6 +35,7 @@ const XTERM_CSS: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../no
 struct Contexto {
     n: Weak<Nucleo>,
     sesion: SesionDelChat,
+    transcriptor: Transcriptor,
 }
 
 impl Contexto {
@@ -156,6 +161,14 @@ impl ContextoCelular for Contexto {
         }
     }
 
+    fn transcribir(&self, wav: &[u8]) -> Result<String, String> {
+        (self.transcriptor)(wav)
+    }
+
+    fn carpeta_adjuntos(&self) -> Option<PathBuf> {
+        Some(self.n()?.arranque.perfil.join("features").join("celu-adjuntos"))
+    }
+
     fn interfaces_de_red(&self) -> Vec<(String, Vec<InterfazRed>)> {
         interfaces_de_red()
     }
@@ -188,8 +201,8 @@ impl ContextoCelular for Contexto {
 }
 
 /// Arma la función (lee `celular.json`) y en otro hilo abre lo que quedó prendido.
-pub fn armar(n: &Arc<Nucleo>, sesion: SesionDelChat) -> Celular {
-    let ctx = Arc::new(Contexto { n: Arc::downgrade(n), sesion });
+pub fn armar(n: &Arc<Nucleo>, sesion: SesionDelChat, transcriptor: Transcriptor) -> Celular {
+    let ctx = Arc::new(Contexto { n: Arc::downgrade(n), sesion, transcriptor });
     Celular::nuevo(ctx, Opciones::nuevas(n.arranque.perfil.join("features")))
 }
 

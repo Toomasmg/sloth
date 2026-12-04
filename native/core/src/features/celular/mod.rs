@@ -4,6 +4,7 @@
 //! `contexto::ContextoCelular`, que implementa la cáscara.
 pub mod acceso;
 pub mod actividad;
+pub mod adjuntos;
 pub mod ajuste;
 pub mod conexiones;
 pub mod config;

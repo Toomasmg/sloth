@@ -326,9 +326,9 @@ impl Nucleo {
     }
 
     /// Arma «celular» y, en otro hilo, abre lo que quedó prendido (servidor del Wi-Fi, canal remoto).
-    pub fn arrancar_celular(&self, sesion: celular::SesionDelChat) {
+    pub fn arrancar_celular(&self, sesion: celular::SesionDelChat, transcriptor: celular::Transcriptor) {
         let Some(yo) = self.yo.upgrade() else { return };
-        if self.celular.set(celular::armar(&yo, sesion)).is_err() {
+        if self.celular.set(celular::armar(&yo, sesion, transcriptor)).is_err() {
             return;
         }
         std::thread::spawn(move || {

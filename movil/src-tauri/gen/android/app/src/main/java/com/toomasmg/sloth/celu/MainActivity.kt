@@ -10,7 +10,12 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
+  lateinit var adjuntos: Adjuntos
+    private set
+
   override fun onCreate(savedInstanceState: Bundle?) {
+    // Antes de `super`: ahí ya puede nacer el WebView con su puente.
+    adjuntos = Adjuntos(this)
     val barras = SystemBarStyle.dark(Color.TRANSPARENT)
     enableEdgeToEdge(statusBarStyle = barras, navigationBarStyle = barras)
     super.onCreate(savedInstanceState)
@@ -25,6 +30,11 @@ class MainActivity : TauriActivity() {
     }
     // Si el teléfono mató el servicio sin reponerlo, abrir la app alcanza para que vuelva.
     VigiaService.revivir(this)
+  }
+
+  override fun onStop() {
+    adjuntos.cortar()
+    super.onStop()
   }
 
   // La página que sirve la PC reconoce la app por esta marca y le ofrece volver a escanear.

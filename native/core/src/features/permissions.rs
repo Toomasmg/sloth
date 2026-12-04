@@ -261,7 +261,7 @@ pub fn etiqueta_de(kind: Tipo, tool: &str, input: &Entrada) -> String {
 }
 
 /// `\p{Cc}`, `\p{Cf}`, `\p{Zl}` y `\p{Zp}`: hacen que el aviso muestre algo distinto de lo que corre.
-fn es_invisible(c: char) -> bool {
+pub(crate) fn es_invisible(c: char) -> bool {
     c.is_control()
         || matches!(c as u32,
             0xAD | 0x600..=0x605 | 0x61C | 0x6DD | 0x70F | 0x890..=0x891 | 0x8E2 | 0x180E | 0x200B..=0x200F | 0x2028..=0x202E | 0x2060..=0x2064
