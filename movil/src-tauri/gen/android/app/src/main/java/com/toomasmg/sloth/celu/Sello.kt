@@ -11,11 +11,16 @@ import javax.crypto.spec.SecretKeySpec
 /** El mismo sello que `sello.rs` y `sello.js`: AES-256-CTR más HMAC-SHA256, `iv || cifrado || tag` en base64url. */
 class Sello private constructor(private val enc: ByteArray, private val mac: ByteArray) {
   class Pedido(val sobre: String, val iv: ByteArray)
+  class Binario(val sobre: ByteArray, val iv: ByteArray)
 
-  fun sellar(ruta: String, json: String, iv: ByteArray = ivAleatorio()): Pedido {
-    val cifrado = ctr(iv, json.toByteArray(Charsets.UTF_8))
+  fun sellar(ruta: String, json: String, iv: ByteArray = ivAleatorio()) =
+    Pedido(Base64.getUrlEncoder().withoutPadding().encodeToString(sellarBytes(ruta, json.toByteArray(Charsets.UTF_8), iv).sobre), iv)
+
+  /** El mismo sobre sin base64, para lo que sube: audios y fotos. */
+  fun sellarBytes(ruta: String, claro: ByteArray, iv: ByteArray = ivAleatorio()): Binario {
+    val cifrado = ctr(iv, claro)
     val tag = hmac(mac, "q$ruta\u0000".toByteArray(Charsets.UTF_8), iv, cifrado)
-    return Pedido(Base64.getUrlEncoder().withoutPadding().encodeToString(iv + cifrado + tag), iv)
+    return Binario(iv + cifrado + tag, iv)
   }
 
   /** La respuesta ata el iv del pedido: una respuesta vieja repetida no se abre. */

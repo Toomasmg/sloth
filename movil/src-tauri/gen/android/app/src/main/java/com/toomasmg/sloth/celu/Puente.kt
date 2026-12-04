@@ -8,8 +8,8 @@ import android.webkit.WebView
 import androidx.core.app.ActivityCompat
 
 /**
- * Lo único que la página puede pedirle a Android: que avise con la app cerrada. La dirección no la elige la página,
- * sale de la que está abierta; así solo puede anotarse a sí misma.
+ * Lo único que la página puede pedirle a Android: que avise con la app cerrada y que le mande a la PC un audio o una
+ * foto. La dirección no la elige la página, sale de la que está abierta; así solo puede anotarse y mandarse a sí misma.
  */
 class Puente(private val actividad: MainActivity, private val web: WebView) {
   @JavascriptInterface
@@ -39,4 +39,33 @@ class Puente(private val actividad: MainActivity, private val web: WebView) {
 
   @JavascriptInterface
   fun apagar() = VigiaService.apagar(actividad)
+
+  @JavascriptInterface
+  fun grabar(clave: String, id: String) = conDestino(clave, id) { actividad.adjuntos.grabar(it) }
+
+  @JavascriptInterface
+  fun soltar() = actividad.runOnUiThread { actividad.adjuntos.soltar() }
+
+  @JavascriptInterface
+  fun cancelar() = actividad.runOnUiThread { actividad.adjuntos.cancelar() }
+
+  @JavascriptInterface
+  fun foto(clave: String, id: String, origen: String) {
+    if (origen != "camara" && origen != "galeria") return
+    conDestino(clave, id) { actividad.adjuntos.foto(it, origen == "camara") }
+  }
+
+  private fun conDestino(clave: String, id: String, seguir: (Adjuntos.Destino) -> Unit) {
+    val sello = Sello.de(clave) ?: return
+    if (!ID.matches(id)) return
+    actividad.runOnUiThread {
+      val url = Uri.parse(web.url ?: return@runOnUiThread)
+      if (!Pc.aceptable(url.scheme, url.host)) return@runOnUiThread
+      seguir(Adjuntos.Destino(web, Pc("${url.scheme}://${url.encodedAuthority}", sello), id))
+    }
+  }
+
+  private companion object {
+    val ID = Regex("[A-Za-z0-9_-]{1,80}")
+  }
 }
