@@ -121,6 +121,9 @@ pub fn abrir_pedido(c: &Claves, ruta: &str, sobre: &str) -> Option<Abierto> {
     abrir(c, &prefijo_pedido(ruta), sobre)
 }
 
+/// Lo que se sella en la cabecera de una subida. Otro prefijo que el del cuerpo: uno no vale como el otro.
+pub const RUTA_PERMISO: &str = "/api/subir/permiso";
+
 /// El pedido de `/api/subir`: el mismo sello sobre los bytes crudos, sin base64. Devuelve `(claro, iv)`. El tope de
 /// tamaño lo pone el servidor antes de leer.
 pub fn abrir_binario(c: &Claves, ruta: &str, sobre: &[u8]) -> Option<(Vec<u8>, Vec<u8>)> {

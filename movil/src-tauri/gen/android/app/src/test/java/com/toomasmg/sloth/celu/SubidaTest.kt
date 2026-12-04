@@ -30,6 +30,13 @@ class SubidaTest {
   }
 
   @Test
+  fun el_permiso_dice_cuando_y_cuanto() {
+    val json = JSONObject(Pc.permiso(5, 123))
+    assertEquals(5, json.getLong("t"))
+    assertEquals(123, json.getInt("largo"))
+  }
+
+  @Test
   fun lo_que_sube_lleva_el_largo_la_cabecera_y_los_bytes() {
     val b = ByteBuffer.wrap(Pc.claro(5, "w1", "foto", foto))
     val cabecera = ByteArray(b.int).also { b.get(it) }

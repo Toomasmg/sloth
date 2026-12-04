@@ -10,7 +10,7 @@ use super::adjuntos::{leer_subida, Subida, MAX_SUBIDA};
 use super::conexiones::Conexiones;
 use super::limite::Limite;
 use super::pagina::{manifiesto, PAGINA_CSS, PAGINA_HTML, PAGINA_JS};
-use super::sello::{abrir_binario, abrir_pedido, derivar_claves, fecha_valida, sellar_respuesta_nueva, Claves, Repetidos};
+use super::sello::{abrir_binario, abrir_pedido, derivar_claves, fecha_valida, sellar_respuesta_nueva, Claves, Repetidos, RUTA_PERMISO};
 use super::terminal_core::{leer_pedido_terminal, PedidoTerminal, RespuestaTerminal};
 use super::tipos::EstadoCelular;
 use super::{ahora_ms, cortar_utf16};
@@ -85,8 +85,11 @@ const PEDIDO_MS: u64 = 10_000;
 const SUBIDA_MS: u64 = 60_000;
 /// El iv y el tag que envuelven lo que sube.
 const SOBRE_BINARIO: usize = 48;
-/// Cada adjunto ocupa megas en memoria desde que se lee hasta que se contesta.
+/// Cada adjunto ocupa megas en memoria desde que se lee hasta que se contesta. Además, uno por celu: así ninguno se
+/// queda con los dos lugares.
 const MAX_SUBIDAS_A_LA_VEZ: usize = 2;
+/// Sellado con la clave del celu, dice cuánto va a subir: sin él no se toma lugar ni se guarda un byte.
+const CABECERA_PERMISO: &str = "x-sloth-permiso";
 const MAX_SUBIDAS_POR_MINUTO: usize = 10;
 
 /// Los íconos que pide el manifiesto: el de 192 y, para instalarla como app (por HTTPS), los de 512.
@@ -133,27 +136,35 @@ struct Pedido {
     ruta: String,
     cabeceras: HashMap<String, String>,
     cuerpo: Vec<u8>,
-    /// El cuerpo pasa el tope de su ruta, o no había lugar para otro adjunto: no se leyó.
+    /// El cuerpo pasa el tope de su ruta: no se leyó.
     demasiado_grande: bool,
-    sin_cupo: bool,
-    /// Se libera al soltar el pedido, ya contestado.
-    _cupo: Option<CupoSubida>,
+    /// Una subida que no se admitió: la respuesta ya está decidida y el cuerpo se tiró sin guardarlo.
+    rechazo: Option<Respuesta>,
+    /// El celu del permiso. Su lugar se libera al soltar el pedido, ya contestado.
+    cupo: Option<CupoSubida>,
 }
 
-struct CupoSubida(Arc<AtomicUsize>);
+type SubidasEnCurso = Arc<Mutex<Vec<String>>>;
+
+struct CupoSubida {
+    en_curso: SubidasEnCurso,
+    celu: String,
+}
 
 impl CupoSubida {
-    fn tomar(en_curso: &Arc<AtomicUsize>) -> Option<Self> {
-        let antes = en_curso.fetch_add(1, Ordering::SeqCst);
-        // Sin lugar, soltarlo acá mismo devuelve la cuenta a como estaba.
-        let cupo = CupoSubida(en_curso.clone());
-        (antes < MAX_SUBIDAS_A_LA_VEZ).then_some(cupo)
+    fn tomar(en_curso: &SubidasEnCurso, celu: String) -> Option<Self> {
+        let mut lista = en_curso.lock().unwrap_or_else(|e| e.into_inner());
+        if lista.len() >= MAX_SUBIDAS_A_LA_VEZ || lista.contains(&celu) {
+            return None;
+        }
+        lista.push(celu.clone());
+        Some(CupoSubida { en_curso: en_curso.clone(), celu })
     }
 }
 
 impl Drop for CupoSubida {
     fn drop(&mut self) {
-        self.0.fetch_sub(1, Ordering::SeqCst);
+        self.en_curso.lock().unwrap_or_else(|e| e.into_inner()).retain(|c| *c != self.celu);
     }
 }
 
@@ -178,11 +189,13 @@ pub struct OpcionesWifi {
     pub log: Option<Arc<dyn Fn(&str) + Send + Sync>>,
     /// Pedidos de terminal por cliente (200 en 5 s). Los tests ensanchan la ventana para no depender de la velocidad de la máquina.
     pub limite: Option<Limite>,
+    /// Cuánto puede tardar en llegar un adjunto (60 s).
+    pub plazo_subida_ms: Option<u64>,
 }
 
 impl OpcionesWifi {
     pub fn nuevas(host: &str, puerto: u16, proveedor: Arc<dyn ProveedorDeEstado>) -> Self {
-        OpcionesWifi { host: host.into(), puerto, proveedor, max_conexiones_por_ip: None, ocioso_ms: None, repetidos: None, etiqueta: None, log: None, limite: None }
+        OpcionesWifi { host: host.into(), puerto, proveedor, max_conexiones_por_ip: None, ocioso_ms: None, repetidos: None, etiqueta: None, log: None, limite: None, plazo_subida_ms: None }
     }
 }
 
@@ -191,7 +204,8 @@ struct Compartido {
     repetidos: Arc<Repetidos>,
     limite: Limite,
     limite_subidas: Limite,
-    subidas_en_curso: Arc<AtomicUsize>,
+    subidas_en_curso: SubidasEnCurso,
+    plazo_subida: Duration,
     conexiones: Conexiones,
     etiqueta: Option<String>,
     ocioso: Duration,
@@ -259,10 +273,43 @@ fn quien_de(c: &Compartido, p: &Pedido, ip_remota: &str, celu: Option<String>) -
     Quien { ip: c.etiqueta.clone().unwrap_or_else(|| ip_remota.to_string()), ua: cortar_utf16(p.cabecera("user-agent").unwrap_or(""), 400), celu }
 }
 
+/// Se decide solo con las cabeceras, antes de leer el cuerpo: un equipo sin clave de celu no ocupa ningún lugar. El `Err`
+/// lleva además cuánto esperar mientras se tira lo que sube, para que el celu termine de mandar y pueda leer el motivo.
+fn admitir_subida(c: &Compartido, permiso: Option<&str>, largo: usize) -> Result<CupoSubida, (Respuesta, Duration)> {
+    let ajeno = Duration::from_millis(PEDIDO_MS);
+    let abierto = permiso.and_then(|sobre| {
+        c.llaves().into_iter().find_map(|(celu, claves)| {
+            let celu = celu?;
+            abrir_pedido(&claves, RUTA_PERMISO, sobre).map(|a| (celu, claves, a))
+        })
+    });
+    let Some((celu, claves, ab)) = abierto else { return Err((vacia(401), ajeno)) };
+    let dicho: Value = serde_json::from_str(&ab.json).unwrap_or(Value::Null);
+    if dicho.get("largo").and_then(Value::as_u64) != Some(largo as u64) {
+        return Err((vacia(401), ajeno));
+    }
+    let error = |status: u16, texto: &str, espera: Duration| Err((sellado(&claves, &ab.iv, status, &json!({ "error": texto })), espera));
+    let ahora = ahora_ms();
+    if !fecha_valida(dicho.get("t"), ahora) {
+        return error(409, "reloj", ajeno);
+    }
+    if c.repetidos.visto_antes(&ab.iv, ahora) {
+        return error(409, "repetido", ajeno);
+    }
+    if !c.proveedor.admite_subida() {
+        return error(413, "La PC no lo recibe: revisá que la terminal desde el celu siga prendida.", c.plazo_subida);
+    }
+    match CupoSubida::tomar(&c.subidas_en_curso, celu) {
+        Some(cupo) => Ok(cupo),
+        None => error(429, "La PC está ocupada con otros adjuntos: probá en un momento.", c.plazo_subida),
+    }
+}
+
 /// El cuerpo va crudo y solo abre con la clave de un celu: con la del QR no se sube nada.
 fn atender_subida(c: &Compartido, p: &Pedido, ip_remota: &str) -> Respuesta {
+    let Some(admitido) = p.cupo.as_ref().map(|k| k.celu.as_str()) else { return vacia(401) };
     let abierto = c.llaves().into_iter().find_map(|(celu, claves)| {
-        let celu = celu?;
+        let celu = celu.filter(|id| id == admitido)?;
         abrir_binario(&claves, &p.ruta, &p.cuerpo).map(|(claro, iv)| (celu, claves, claro, iv))
     });
     let Some((celu, claves, claro, iv)) = abierto else { return vacia(401) };
@@ -297,7 +344,7 @@ fn atender(c: &Compartido, p: &Pedido, ip_remota: &str, cancelada: &dyn Fn() -> 
             return Some(Respuesta { extra: vec![("allow", "POST".into())], ..vacia(405) });
         }
         if p.demasiado_grande {
-            return Some(vacia(if p.sin_cupo { 429 } else { 413 }));
+            return Some(vacia(413));
         }
         if ruta == "/api/subir" {
             return Some(atender_subida(c, p, ip_remota));
@@ -471,30 +518,56 @@ fn leer_pedido(s: &mut TcpStream, pendiente: &mut Vec<u8>, c: &Compartido) -> Le
     };
     let ruta = objetivo.split('?').next().unwrap_or("/");
     let ruta = if ruta.is_empty() { "/" } else { ruta };
-    let es_subida = metodo == "POST" && ruta == "/api/subir" && c.proveedor.admite_subida();
-    let mut demasiado_grande = largo > if es_subida { MAX_SUBIDA + SOBRE_BINARIO } else { MAX_CUERPO };
-    let cupo = (es_subida && !demasiado_grande).then(|| CupoSubida::tomar(&c.subidas_en_curso)).flatten();
-    let sin_cupo = es_subida && !demasiado_grande && cupo.is_none();
-    demasiado_grande |= sin_cupo;
-    let plazo = Duration::from_millis(if es_subida { SUBIDA_MS } else { PEDIDO_MS });
-    let mut cuerpo = Vec::new();
-    if !demasiado_grande {
-        while pendiente.len() < largo {
-            let Some(restante) = plazo.checked_sub(inicio.map_or(Duration::ZERO, |t| t.elapsed())).filter(|r| !r.is_zero()) else { return Lectura::Cerrado };
-            if s.set_read_timeout(Some(restante)).is_err() {
-                return Lectura::Cerrado;
+    let es_subida = metodo == "POST" && ruta == "/api/subir";
+    let demasiado_grande = largo > if es_subida { MAX_SUBIDA + SOBRE_BINARIO } else { MAX_CUERPO };
+    let mut cupo = None;
+    let mut rechazo = None;
+    let mut plazo = Duration::from_millis(PEDIDO_MS);
+    if es_subida && !demasiado_grande {
+        match admitir_subida(c, cabeceras.get(CABECERA_PERMISO).map(String::as_str), largo) {
+            Ok(k) => {
+                cupo = Some(k);
+                plazo = c.plazo_subida;
             }
+            Err((r, espera)) => {
+                rechazo = Some(r);
+                plazo = espera;
+            }
+        }
+    }
+    let vence = inicio.unwrap_or_else(Instant::now) + plazo;
+    let mut cuerpo = Vec::new();
+    if rechazo.is_some() {
+        tirar(s, largo.saturating_sub(pendiente.len()), vence);
+        pendiente.clear();
+    } else if !demasiado_grande {
+        while pendiente.len() < largo {
             let mut buf = [0u8; 4096];
-            match s.read(&mut buf) {
-                Ok(0) | Err(_) => return Lectura::Cerrado,
-                Ok(n) => pendiente.extend_from_slice(&buf[..n]),
+            match leer_hasta(s, &mut buf, vence) {
+                Some(n) => pendiente.extend_from_slice(&buf[..n]),
+                None => return Lectura::Cerrado,
             }
         }
         // Sin copiar: un adjunto de megas no queda dos veces en memoria ni agranda el búfer de la conexión.
         let resto = pendiente.split_off(largo);
         cuerpo = std::mem::replace(pendiente, resto);
     }
-    Lectura::Pedido(Pedido { metodo: metodo.to_string(), ruta: ruta.to_string(), cabeceras, cuerpo, demasiado_grande, sin_cupo, _cupo: cupo })
+    Lectura::Pedido(Pedido { metodo: metodo.to_string(), ruta: ruta.to_string(), cabeceras, cuerpo, demasiado_grande, rechazo, cupo })
+}
+
+/// Lo que llegue antes de `vence`; `None` si se venció el plazo o se cortó.
+fn leer_hasta(s: &mut TcpStream, buf: &mut [u8], vence: Instant) -> Option<usize> {
+    let restante = vence.checked_duration_since(Instant::now()).filter(|r| !r.is_zero())?;
+    s.set_read_timeout(Some(restante)).ok()?;
+    s.read(buf).ok().filter(|n| *n > 0)
+}
+
+fn tirar(s: &mut TcpStream, mut faltan: usize, vence: Instant) {
+    let mut buf = [0u8; 4096];
+    while faltan > 0 {
+        let Some(n) = leer_hasta(s, &mut buf, vence) else { return };
+        faltan = faltan.saturating_sub(n);
+    }
 }
 
 fn escribir_respuesta(s: &mut TcpStream, r: &Respuesta, solo_cabecera: bool, seguir: bool) -> std::io::Result<()> {
@@ -541,7 +614,7 @@ fn atender_conexion(c: &Arc<Compartido>, mut s: TcpStream, ip: &str) {
         if c.parar.load(Ordering::SeqCst) {
             return;
         }
-        let p = match leer_pedido(&mut s, &mut pendiente, c) {
+        let mut p = match leer_pedido(&mut s, &mut pendiente, c) {
             Lectura::Pedido(p) => p,
             Lectura::Cerrado => return,
             Lectura::Invalido(status) => {
@@ -552,9 +625,10 @@ fn atender_conexion(c: &Arc<Compartido>, mut s: TcpStream, ip: &str) {
         let version_1_1 = p.cabecera(":version") == Some("HTTP/1.1");
         let conexion = p.cabecera("connection").map(str::to_ascii_lowercase);
         let mut seguir = if version_1_1 { conexion.as_deref() != Some("close") } else { conexion.as_deref() == Some("keep-alive") };
-        seguir &= !p.demasiado_grande;
+        seguir &= !p.demasiado_grande && p.rechazo.is_none();
         let cancelada = || c.parar.load(Ordering::SeqCst) || cortada(&sonda);
-        let respuesta = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| atender(c, &p, ip, &cancelada))) {
+        let rechazo = p.rechazo.take();
+        let respuesta = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| rechazo.or_else(|| atender(c, &p, ip, &cancelada)))) {
             Ok(r) => r,
             Err(_) => {
                 c.registrar("celular: error atendiendo una ruta");
@@ -613,6 +687,7 @@ impl FuenteWifi {
             limite: o.limite.unwrap_or_default(),
             limite_subidas: Limite::nuevo(MAX_SUBIDAS_POR_MINUTO, 60_000, 256),
             subidas_en_curso: Arc::default(),
+            plazo_subida: Duration::from_millis(o.plazo_subida_ms.unwrap_or(SUBIDA_MS)),
             conexiones: o.max_conexiones_por_ip.map_or_else(Conexiones::default, Conexiones::nuevas),
             etiqueta: o.etiqueta,
             ocioso: Duration::from_millis(o.ocioso_ms.unwrap_or(40_000)),
@@ -949,9 +1024,120 @@ mod tests {
         (claves, iv, sobre)
     }
 
+    fn permiso_de(claves: &Claves, t: i64, largo: usize, iv: &[u8; 16]) -> String {
+        sellar_pedido(claves, RUTA_PERMISO, &json!({ "t": t, "largo": largo }).to_string(), iv).unwrap()
+    }
+
+    fn mandar_con(puerto: u16, claves: &Claves, ivs: &[&[u8; 16]], permiso: &str, sobre: &[u8]) -> (u16, Option<Value>) {
+        let r = pedir(puerto, "POST", "/api/subir", &[("content-type", "application/octet-stream"), (CABECERA_PERMISO, permiso)], sobre);
+        let plano = ivs.iter().find_map(|iv| abrir_respuesta(claves, *iv, &r.texto()));
+        (r.status, plano.map(|p| serde_json::from_str(&p).unwrap()))
+    }
+
     fn mandar_subida(puerto: u16, (claves, iv, sobre): &(Claves, [u8; 16], Vec<u8>)) -> (u16, Option<Value>) {
-        let r = pedir(puerto, "POST", "/api/subir", &[("content-type", "application/octet-stream")], sobre);
-        (r.status, abrir_respuesta(claves, iv, &r.texto()).map(|p| serde_json::from_str(&p).unwrap()))
+        let del_permiso = iv_aleatorio();
+        let permiso = permiso_de(claves, ahora_ms(), sobre.len(), &del_permiso);
+        mandar_con(puerto, claves, &[iv, &del_permiso], &permiso, sobre)
+    }
+
+    /// Las cabeceras de una subida de `largo` bytes, sin el cuerpo.
+    fn abrir_subida(puerto: u16, permiso: &str, largo: usize) -> TcpStream {
+        let mut s = TcpStream::connect(("127.0.0.1", puerto)).unwrap();
+        s.write_all(format!("POST /api/subir HTTP/1.1\r\nhost: x\r\n{CABECERA_PERMISO}: {permiso}\r\ncontent-length: {largo}\r\n\r\n").as_bytes()).unwrap();
+        s
+    }
+
+    fn tres_celus() -> Falso {
+        let mut f = con_adjuntos();
+        f.celus = Mutex::new(vec![("c1".into(), clave_de(3)), ("c2".into(), clave_de(4)), ("c3".into(), clave_de(5))]);
+        f
+    }
+
+    fn con_fuente(proveedor: Falso, plazo_ms: Option<u64>, f: impl FnOnce(&FuenteWifi, &Arc<Falso>)) {
+        let p = Arc::new(proveedor);
+        let mut o = OpcionesWifi::nuevas("127.0.0.1", 0, p.clone());
+        o.max_conexiones_por_ip = Some(1000);
+        o.plazo_subida_ms = plazo_ms;
+        let fuente = FuenteWifi::nueva(o);
+        fuente.iniciar().unwrap();
+        f(&fuente, &p);
+        fuente.detener();
+    }
+
+    fn en_curso(fuente: &FuenteWifi) -> usize {
+        fuente.compartido.subidas_en_curso.lock().unwrap().len()
+    }
+
+    /// Una subida que se queda sin mandar el cuerpo, ya con su lugar tomado.
+    fn lugar_tomado(fuente: &FuenteWifi, clave: u8) -> TcpStream {
+        let antes = en_curso(fuente);
+        let claves = derivar_claves(&clave_de(clave)).unwrap();
+        let s = abrir_subida(fuente.puerto(), &permiso_de(&claves, ahora_ms(), MAX_SUBIDA, &iv_aleatorio()), MAX_SUBIDA);
+        esperar(|| en_curso(fuente) > antes);
+        s
+    }
+
+    fn ocupada() -> (u16, Option<Value>) {
+        (429, Some(json!({ "error": "La PC está ocupada con otros adjuntos: probá en un momento." })))
+    }
+
+    #[test]
+    fn sin_un_permiso_de_celu_no_se_toma_lugar_aunque_se_declare_un_cuerpo_enorme() {
+        con_servidor(tres_celus(), |p, prov| {
+            let qr = permiso_de(&claves_qr(), ahora_ms(), MAX_SUBIDA, &iv_aleatorio());
+            let celu = derivar_claves(&clave_de(3)).unwrap();
+            let otro_largo = permiso_de(&celu, ahora_ms(), 10, &iv_aleatorio());
+            let viejo = permiso_de(&celu, ahora_ms() - 600_000, MAX_SUBIDA, &iv_aleatorio());
+            let _colgadas: Vec<_> = ["basura", &qr, &otro_largo, &viejo].iter().map(|permiso| abrir_subida(p, permiso, MAX_SUBIDA)).collect();
+            thread::sleep(Duration::from_millis(200));
+            for clave in [3, 4] {
+                assert_eq!(mandar_subida(p, &sobre_subida(clave, ahora_ms(), "w1", b"x")).0, 200, "{clave}");
+            }
+            assert_eq!(prov.vistos.lock().unwrap().len(), 2);
+        });
+    }
+
+    #[test]
+    fn un_permiso_copiado_no_vale_dos_veces_y_el_cuerpo_tiene_que_ser_del_mismo_celu() {
+        con_servidor(tres_celus(), |p, prov| {
+            let (claves, iv, sobre) = sobre_subida(3, ahora_ms(), "w1", b"x");
+            let del_permiso = iv_aleatorio();
+            let permiso = permiso_de(&claves, ahora_ms(), sobre.len(), &del_permiso);
+            assert_eq!(mandar_con(p, &claves, &[&iv], &permiso, &sobre).0, 200);
+            assert_eq!(mandar_con(p, &claves, &[&del_permiso], &permiso, &sobre), (409, Some(json!({ "error": "repetido" }))));
+            let (_, _, ajeno) = sobre_subida(4, ahora_ms(), "w1", b"x");
+            let permiso = permiso_de(&claves, ahora_ms(), ajeno.len(), &iv_aleatorio());
+            assert_eq!(mandar_con(p, &claves, &[], &permiso, &ajeno), (401, None));
+            assert_eq!(prov.vistos.lock().unwrap().len(), 1);
+        });
+    }
+
+    #[test]
+    fn cada_celu_ocupa_un_solo_lugar_son_dos_en_total_y_el_429_llega_aunque_el_adjunto_sea_grande() {
+        con_fuente(tres_celus(), None, |fuente, _| {
+            let p = fuente.puerto();
+            let _una = lugar_tomado(fuente, 3);
+            assert_eq!(mandar_subida(p, &sobre_subida(3, ahora_ms(), "w1", b"x")), ocupada());
+            assert_eq!(mandar_subida(p, &sobre_subida(4, ahora_ms(), "w1", b"x")).0, 200);
+            esperar(|| en_curso(fuente) == 1);
+            let _otra = lugar_tomado(fuente, 4);
+            assert_eq!(mandar_subida(p, &sobre_subida(5, ahora_ms(), "w1", &vec![9; 3 * 1024 * 1024])), ocupada());
+        });
+    }
+
+    #[test]
+    fn un_adjunto_que_no_termina_de_llegar_se_corta_al_vencer_el_plazo_y_libera_el_lugar() {
+        con_fuente(tres_celus(), Some(600), |fuente, prov| {
+            let desde = Instant::now();
+            let mut colgada = lugar_tomado(fuente, 3);
+            colgada.write_all(&[1; 100]).unwrap();
+            colgada.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+            assert!(!matches!(colgada.read(&mut [0u8; 64]), Ok(n) if n > 0), "no contesta nada");
+            assert!(desde.elapsed() >= Duration::from_millis(500) && desde.elapsed() < Duration::from_secs(8), "{:?}", desde.elapsed());
+            esperar(|| en_curso(fuente) == 0);
+            assert_eq!(mandar_subida(fuente.puerto(), &sobre_subida(3, ahora_ms(), "w1", b"x")).0, 200);
+            assert_eq!(prov.vistos.lock().unwrap().len(), 1);
+        });
     }
 
     #[test]
@@ -992,7 +1178,7 @@ mod tests {
     fn la_tercera_subida_a_la_vez_es_429_y_al_terminar_las_otras_vuelve_a_haber_lugar() {
         let adentro = Arc::new(AtomicUsize::new(0));
         let soltar = Arc::new(AtomicBool::new(false));
-        let mut f = con_adjuntos();
+        let mut f = tres_celus();
         let (a, s) = (adentro.clone(), soltar.clone());
         f.subir = Box::new(move |_| {
             a.fetch_add(1, Ordering::SeqCst);
@@ -1002,14 +1188,14 @@ mod tests {
             Ok(json!({ "texto": "ya" }))
         });
         con_servidor(f, |p, _| {
-            let colgadas: Vec<_> = (0..2).map(|_| thread::spawn(move || mandar_subida(p, &sobre_subida(3, ahora_ms(), "w1", b"x")).0)).collect();
+            let colgadas: Vec<_> = [3, 4].into_iter().map(|c| thread::spawn(move || mandar_subida(p, &sobre_subida(c, ahora_ms(), "w1", b"x")).0)).collect();
             let limite = Instant::now() + Duration::from_secs(10);
             while adentro.load(Ordering::SeqCst) < 2 && Instant::now() < limite {
                 thread::sleep(Duration::from_millis(5));
             }
-            let tercera = mandar_subida(p, &sobre_subida(3, ahora_ms(), "w1", b"x"));
+            let tercera = mandar_subida(p, &sobre_subida(5, ahora_ms(), "w1", b"x"));
             soltar.store(true, Ordering::SeqCst);
-            assert_eq!(tercera, (429, None));
+            assert_eq!(tercera, ocupada());
             assert_eq!(colgadas.into_iter().map(|h| h.join().unwrap()).collect::<Vec<_>>(), [200, 200]);
             let limite = Instant::now() + Duration::from_secs(10);
             while mandar_subida(p, &sobre_subida(3, ahora_ms(), "w1", b"x")).0 == 429 {
