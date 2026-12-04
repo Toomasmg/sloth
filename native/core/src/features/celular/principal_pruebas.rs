@@ -1,9 +1,11 @@
 use super::*;
+use crate::features::celular::adjuntos::{Subida, TipoAdjunto};
 use crate::features::celular::contexto::{CuentaInfo, FotoTerminal};
 use crate::features::celular::core::{AgenteEstado, EspacioEntrada, InterfazRed, LimitesLeidos, PedidoPendiente};
 use crate::features::celular::pruebas::{carpeta_temporal, clave_de};
 use crate::features::chat::http::pruebas::{json_resp, HttpFalso};
 use crate::features::chat::principal::SesionChat;
+use crate::features::dictado_core::encode_wav;
 use crate::usage::UsoCuenta;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -21,6 +23,11 @@ struct Falso {
     /// El tamaño de la PC; `None` = 120x30.
     pc: Mutex<Option<(u32, u32)>>,
     tamanos: Mutex<Vec<(u32, u32)>>,
+    /// Lo que contesta el dictado; `None` = falla.
+    dictado: Mutex<Option<String>>,
+    /// Corre una vez, mientras se transcribe.
+    al_transcribir: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    adjuntos: Mutex<Option<PathBuf>>,
 }
 
 impl ContextoCelular for Falso {
@@ -96,6 +103,16 @@ impl ContextoCelular for Falso {
     }
     fn sesion_chat(&self) -> Option<SesionChat> {
         None
+    }
+    fn transcribir(&self, _: &[u8]) -> Result<String, String> {
+        let durante = self.al_transcribir.lock().unwrap().take();
+        if let Some(f) = durante {
+            f();
+        }
+        self.dictado.lock().unwrap().clone().ok_or_else(|| "No se pudo dictar.".into())
+    }
+    fn carpeta_adjuntos(&self) -> Option<PathBuf> {
+        self.adjuntos.lock().unwrap().clone()
     }
 }
 
@@ -471,4 +488,97 @@ fn un_hook_en_fondo_o_un_aviso_de_permiso_de_claude_no_manda_otro_ntfy() {
     assert_eq!(pedidos.len(), 1, "solo el del permiso");
     let cuerpo: Value = serde_json::from_slice(pedidos[0].cuerpo.as_deref().unwrap()).unwrap();
     assert_eq!((cuerpo["title"].clone(), cuerpo["message"].clone()), (json!("web pide permiso"), json!("Claude quiere correr un comando.")));
+}
+
+const FOTO: [u8; 6] = [0xFF, 0xD8, 0xFF, 0xE0, 0xFF, 0xD9];
+
+fn subir(c: &Celular, id: &str, tipo: TipoAdjunto, bytes: &[u8], quien: Option<&Quien>) -> Result<Value, (u16, String)> {
+    c.proveedor().subir(&Subida { id: id.into(), tipo, t: Value::Null, bytes }, quien).map_err(|e| (e.status, e.error))
+}
+
+fn con_adjuntos(nombre: &str) -> (Celular, Arc<Falso>, Quien, PathBuf) {
+    let (c, ctx) = con_terminal(nombre);
+    let dir = carpeta_temporal(nombre).join("celu-adjuntos");
+    *ctx.adjuntos.lock().unwrap() = Some(dir.clone());
+    let quien = con_celu(&c);
+    (c, ctx, quien, dir)
+}
+
+#[test]
+fn una_foto_del_celu_queda_en_su_carpeta_con_nombre_propio_y_no_toca_la_terminal() {
+    let (c, ctx, quien, dir) = con_adjuntos("foto");
+    let r = subir(&c, "w1", TipoAdjunto::Foto, &FOTO, Some(&quien)).unwrap();
+    let ruta = PathBuf::from(r["ruta"].as_str().unwrap());
+    assert_eq!(ruta.parent(), Some(dir.as_path()));
+    let nombre = ruta.file_name().unwrap().to_str().unwrap();
+    assert!(nombre.len() == 36 && nombre.ends_with(".jpg") && nombre[..32].bytes().all(|b| b.is_ascii_hexdigit()), "{nombre}");
+    assert_eq!(std::fs::read(&ruta).unwrap(), FOTO);
+    assert!(ctx.escrito.lock().unwrap().is_empty(), "subir nunca escribe en la terminal");
+    assert_eq!(c.vista().actividad[0].tipo, TipoEventoCelu::Adjunto);
+    assert_eq!(subir(&c, "w1", TipoAdjunto::Foto, b"GIF89a", Some(&quien)).unwrap_err().0, 400);
+    assert_eq!(subir(&c, "nada", TipoAdjunto::Foto, &FOTO, Some(&quien)).unwrap_err().0, 404);
+    *ctx.adjuntos.lock().unwrap() = Some(ruta.clone());
+    let (status, texto) = subir(&c, "w1", TipoAdjunto::Foto, &FOTO, Some(&quien)).unwrap_err();
+    assert_eq!((status, texto.as_str()), (409, "La PC no pudo guardar la foto."));
+}
+
+#[test]
+fn sin_clave_de_celu_sin_permiso_de_controlar_o_sin_sesion_abierta_no_se_guarda_nada() {
+    let (c, ctx, quien, dir) = con_adjuntos("sin-permiso");
+    let sin_celu = Quien::nuevo("192.168.1.9", "x");
+    for q in [None, Some(&sin_celu)] {
+        assert_eq!(subir(&c, "w1", TipoAdjunto::Foto, &FOTO, q).unwrap_err().0, 403);
+    }
+    c.nivel(&json!({ "id": "c1", "nivel": "aprobar" })).unwrap();
+    assert_eq!(subir(&c, "w1", TipoAdjunto::Foto, &FOTO, Some(&quien)).unwrap_err(), (403, SIN_PERMISO_DE_TERMINAL.to_string()));
+    c.nivel(&json!({ "id": "c1", "nivel": "controlar" })).unwrap();
+    ctx.viva.store(false, Ordering::SeqCst);
+    assert_eq!(subir(&c, "w1", TipoAdjunto::Foto, &FOTO, Some(&quien)).unwrap_err(), (409, "Esa sesión no está abierta.".to_string()));
+    ctx.viva.store(true, Ordering::SeqCst);
+    c.terminal(&json!(false)).unwrap();
+    assert!(!c.proveedor().admite_subida());
+    assert_eq!(subir(&c, "w1", TipoAdjunto::Foto, &FOTO, Some(&quien)).unwrap_err(), (403, TERMINAL_APAGADA.to_string()));
+    assert!(!dir.exists());
+}
+
+#[test]
+fn el_estado_anuncia_los_adjuntos_solo_a_un_celu_que_puede_abrir_la_terminal() {
+    let (c, _ctx, quien, _) = con_adjuntos("anuncia");
+    let p = c.proveedor();
+    assert_eq!(p.estado(Some(&quien)).adjuntos, Some(true));
+    assert_eq!(p.estado(None).adjuntos, None, "por «desde cualquier red» no se sube nada");
+    c.nivel(&json!({ "id": "c1", "nivel": "aprobar" })).unwrap();
+    assert_eq!(p.estado(Some(&quien)).adjuntos, None);
+    c.nivel(&json!({ "id": "c1", "nivel": "controlar" })).unwrap();
+    c.terminal(&json!(false)).unwrap();
+    assert_eq!(p.estado(Some(&quien)).adjuntos, None);
+}
+
+#[test]
+fn un_audio_vuelve_como_texto_limpio_de_a_uno_y_revisando_el_permiso_al_terminar() {
+    let (c, ctx, quien, _) = con_adjuntos("audio");
+    let wav = encode_wav(&[0.1; 1600], 16_000);
+    let dictar = |c: &Celular| subir(c, "w1", TipoAdjunto::Audio, &wav, Some(&quien));
+    assert_eq!(subir(&c, "w1", TipoAdjunto::Audio, &FOTO, Some(&quien)).unwrap_err().0, 400);
+    assert_eq!(dictar(&c).unwrap_err(), (409, "No se pudo dictar.".to_string()));
+    *ctx.dictado.lock().unwrap() = Some(" \u{1b} \r\n".into());
+    assert_eq!(dictar(&c).unwrap_err(), (409, "No se escuchó nada.".to_string()));
+
+    *ctx.dictado.lock().unwrap() = Some("corré los tests\r\n".into());
+    let c = Arc::new(c);
+    let otro: Arc<Mutex<Option<u16>>> = Arc::default();
+    let (c2, otro2, q2, w2) = (Arc::downgrade(&c), otro.clone(), quien.clone(), wav.clone());
+    *ctx.al_transcribir.lock().unwrap() = Some(Box::new(move || {
+        let c = c2.upgrade().unwrap();
+        *otro2.lock().unwrap() = subir(&c, "w1", TipoAdjunto::Audio, &w2, Some(&q2)).err().map(|e| e.0);
+    }));
+    assert_eq!(dictar(&c).unwrap(), json!({ "texto": "corré los tests" }));
+    assert_eq!(*otro.lock().unwrap(), Some(429));
+    assert!(ctx.escrito.lock().unwrap().is_empty());
+
+    let c3 = Arc::downgrade(&c);
+    *ctx.al_transcribir.lock().unwrap() = Some(Box::new(move || {
+        c3.upgrade().unwrap().sacar(&json!("c1")).unwrap();
+    }));
+    assert_eq!(dictar(&c).unwrap_err().0, 403, "sacaron al celu mientras se transcribía");
 }

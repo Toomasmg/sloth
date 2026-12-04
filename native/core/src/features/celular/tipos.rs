@@ -125,6 +125,9 @@ pub struct EstadoCelular {
     /// lo deja el spread de TypeScript al sumarlo a un estado que ya existe.
     #[serde(rename = "terminalEnWifi", skip_serializing_if = "Option::is_none")]
     pub terminal_en_wifi: Option<bool>,
+    /// Este celu puede mandar audios y fotos: terminal permitida y clave propia.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub adjuntos: Option<bool>,
 }
 
 /// Ver: solo mira. Aprobar: también responde permisos. Controlar: también abre las terminales.
@@ -185,6 +188,7 @@ pub enum TipoEventoCelu {
     Abrio,
     Escribio,
     Entro,
+    Adjunto,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -286,6 +290,7 @@ pub fn texto_evento(e: &EventoCelu) -> String {
         TipoEventoCelu::Aprobo => format!("Aprobó un permiso en {donde}"),
         TipoEventoCelu::Rechazo => format!("Rechazó un permiso en {donde}"),
         TipoEventoCelu::Abrio => format!("Abrió la terminal de {donde}"),
+        TipoEventoCelu::Adjunto => format!("Mandó un adjunto a {donde}"),
         TipoEventoCelu::Escribio => match e.veces {
             Some(v) if v > 1 => format!("Escribió en la terminal de {donde} ({v} veces)"),
             _ => format!("Escribió en la terminal de {donde}"),
@@ -309,6 +314,7 @@ mod tests {
             aprobar: false,
             terminal: true,
             terminal_en_wifi: None,
+            adjuntos: None,
             cuentas: vec![CuentaCelular {
                 id: "a".into(),
                 nombre: "Fusion".into(),
@@ -328,7 +334,7 @@ mod tests {
 
     #[test]
     fn terminal_en_wifi_va_al_final_y_solo_si_esta() {
-        let mut e = EstadoCelular { ahora: 1, aprobar: false, terminal: false, terminal_en_wifi: Some(true), cuentas: vec![], sesiones: vec![], pedidos: vec![] };
+        let mut e = EstadoCelular { ahora: 1, aprobar: false, terminal: false, terminal_en_wifi: Some(true), adjuntos: None, cuentas: vec![], sesiones: vec![], pedidos: vec![] };
         assert!(serde_json::to_string(&e).unwrap().ends_with(r#""pedidos":[],"terminalEnWifi":true}"#));
         e.terminal_en_wifi = None;
         assert!(!serde_json::to_string(&e).unwrap().contains("terminalEnWifi"));
@@ -358,6 +364,7 @@ mod tests {
         assert_eq!(texto_evento(&evento(TipoEventoCelu::Aprobo, Some("api"), None)), "Aprobó un permiso en api");
         assert_eq!(texto_evento(&evento(TipoEventoCelu::Rechazo, None, None)), "Rechazó un permiso en un espacio");
         assert_eq!(texto_evento(&evento(TipoEventoCelu::Abrio, Some("web"), None)), "Abrió la terminal de web");
+        assert_eq!(texto_evento(&evento(TipoEventoCelu::Adjunto, Some("web"), None)), "Mandó un adjunto a web");
         assert_eq!(texto_evento(&evento(TipoEventoCelu::Escribio, Some("web"), Some(12))), "Escribió en la terminal de web (12 veces)");
         assert_eq!(texto_evento(&evento(TipoEventoCelu::Escribio, Some("web"), Some(1))), "Escribió en la terminal de web");
     }

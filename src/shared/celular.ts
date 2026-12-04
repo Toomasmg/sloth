@@ -70,6 +70,8 @@ export interface EstadoCelular {
   terminal: boolean
   /** Solo en «desde cualquier red»: la terminal está prendida, pero se abre con el QR del Wi-Fi. */
   terminalEnWifi?: boolean
+  /** Este celu puede mandar audios y fotos: terminal permitida y clave propia. */
+  adjuntos?: boolean
   cuentas: CuentaCelular[]
   sesiones: SesionCelular[]
   pedidos: PedidoCelular[]
@@ -147,7 +149,7 @@ export interface CeluConectado {
   ultimo: number
 }
 
-export type TipoEventoCelu = 'conecto' | 'aprobo' | 'rechazo' | 'abrio' | 'escribio' | 'entro'
+export type TipoEventoCelu = 'conecto' | 'aprobo' | 'rechazo' | 'abrio' | 'escribio' | 'entro' | 'adjunto'
 
 export interface EventoCelu {
   at: number
@@ -182,5 +184,6 @@ export function textoEvento(e: EventoCelu): string {
   if (e.tipo === 'aprobo') return `Aprobó un permiso en ${donde}`
   if (e.tipo === 'rechazo') return `Rechazó un permiso en ${donde}`
   if (e.tipo === 'abrio') return `Abrió la terminal de ${donde}`
+  if (e.tipo === 'adjunto') return `Mandó un adjunto a ${donde}`
   return `Escribió en la terminal de ${donde}${e.veces && e.veces > 1 ? ` (${e.veces} veces)` : ''}`
 }

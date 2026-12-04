@@ -723,7 +723,7 @@ mod tests {
     type FnSubir = Box<dyn Fn(&Subida) -> Result<Value, ErrorTerminal> + Send + Sync>;
 
     fn estado() -> EstadoCelular {
-        EstadoCelular { ahora: 1, aprobar: false, terminal: false, terminal_en_wifi: None, cuentas: vec![], sesiones: vec![], pedidos: vec![] }
+        EstadoCelular { ahora: 1, aprobar: false, terminal: false, terminal_en_wifi: None, adjuntos: None, cuentas: vec![], sesiones: vec![], pedidos: vec![] }
     }
 
     fn sin_salida() -> RespuestaTerminal {
