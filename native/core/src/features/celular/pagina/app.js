@@ -239,6 +239,7 @@
   // Solo la app de Android avisa con todo cerrado, y solo cuando habla directo con la PC (no por «Desde cualquier red»).
   var avisos = !remota && window.SlothAvisos ? window.SlothAvisos : null;
   $('aj-avisos').hidden = !avisos;
+  $('aj-fuera').hidden = !enSlothApp || remota;
   $('aj-avisos').addEventListener('click', function () {
     if (avisos.activo()) avisos.apagar();
     else if (token) avisos.vigilar(token);
