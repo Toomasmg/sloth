@@ -22,16 +22,23 @@ pub enum PlanSesion {
 
 /// El nuevo no hereda rama, ticket, primer mensaje ni color: del elegido solo salen la carpeta y el nombre.
 pub fn plan_sesion(origen: &Value, cuenta: &str, corriendo: bool, nombres: &[String]) -> PlanSesion {
-    if origen["accountId"] == cuenta && !corriendo {
+    // Sin `autoStartClaude`, arrancarlo daría una consola pelada.
+    if origen["accountId"] == cuenta && !corriendo && origen["autoStartClaude"] == true {
         return PlanSesion::Arrancar;
     }
-    let base: String = origen["name"].as_str().unwrap_or_default().chars().take(MAX_BASE).collect();
+    let base: String = sin_marca(origen["name"].as_str().unwrap_or_default()).chars().take(MAX_BASE).collect();
     let base = base.trim_end();
     let nombre = (1..)
         .map(|n| if n == 1 { format!("{base} (celu)") } else { format!("{base} (celu {n})") })
         .find(|candidato| !nombres.contains(candidato))
         .expect("los nombres tomados son finitos");
     PlanSesion::Crear(json!({ "name": nombre, "repoPath": origen["cwd"], "accountId": cuenta, "autoStartClaude": true, "resume": false }))
+}
+
+fn sin_marca(nombre: &str) -> &str {
+    let Some((base, marca)) = nombre.strip_suffix(')').and_then(|n| n.rsplit_once(" (celu")) else { return nombre };
+    let numerada = marca.strip_prefix(' ').is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+    if marca.is_empty() || numerada { base } else { nombre }
 }
 
 #[cfg(test)]
@@ -71,16 +78,28 @@ mod tests {
     }
 
     #[test]
-    fn el_elegido_se_arranca_solo_si_es_de_esa_cuenta_y_esta_apagado() {
-        assert_eq!(plan_sesion(&origen(), "a1", false, &[]), PlanSesion::Arrancar);
-        assert!(matches!(plan_sesion(&origen(), "a1", true, &[]), PlanSesion::Crear(_)));
-        assert!(matches!(plan_sesion(&origen(), "a2", false, &[]), PlanSesion::Crear(_)));
+    fn el_elegido_se_arranca_solo_si_es_de_esa_cuenta_esta_apagado_y_abre_el_agente() {
+        assert!(matches!(plan_sesion(&origen(), "a1", false, &[]), PlanSesion::Crear(_)), "sin agente no se arranca");
+        let mut con_agente = origen();
+        con_agente["autoStartClaude"] = json!(true);
+        assert_eq!(plan_sesion(&con_agente, "a1", false, &[]), PlanSesion::Arrancar);
+        assert!(matches!(plan_sesion(&con_agente, "a1", true, &[]), PlanSesion::Crear(_)));
+        assert!(matches!(plan_sesion(&con_agente, "a2", false, &[]), PlanSesion::Crear(_)));
     }
 
     #[test]
     fn el_nuevo_lleva_la_carpeta_del_elegido_y_nada_de_lo_demas() {
         let PlanSesion::Crear(input) = plan_sesion(&origen(), "a2", false, &["api".into()]) else { panic!("tenía que crear") };
         assert_eq!(input, json!({ "name": "api (celu)", "repoPath": "C:/repo-worktrees/x", "accountId": "a2", "autoStartClaude": true, "resume": false }));
+    }
+
+    #[test]
+    fn la_marca_del_celu_no_se_acumula() {
+        for (de, queda) in [("api (celu)", "api (celu)"), ("api (celu 12)", "api (celu)"), ("api (celular)", "api (celular) (celu)"), ("api (celu x)", "api (celu x) (celu)")] {
+            let mut o = origen();
+            o["name"] = json!(de);
+            assert_eq!(nombre_de(plan_sesion(&o, "a2", false, &[])), queda, "{de}");
+        }
     }
 
     #[test]
