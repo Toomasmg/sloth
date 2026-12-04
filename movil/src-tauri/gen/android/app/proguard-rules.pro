@@ -19,3 +19,8 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# ML Kit (lector de QR) arma sus componentes por reflexión: si R8 los recorta o renombra,
+# la app se cierra al abrir el lector, y solo en la versión compilada para publicar.
+-keep class com.google.mlkit.** { *; }
+-keep class com.google.android.gms.internal.mlkit_** { *; }
