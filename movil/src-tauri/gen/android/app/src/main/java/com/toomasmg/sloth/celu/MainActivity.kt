@@ -44,9 +44,12 @@ class MainActivity : TauriActivity() {
     atender(intent)
   }
 
-  /** El «Actualizar» de la notificación. Otra app podría mandar lo mismo: solo adelanta la versión oficial. */
+  /** El «Actualizar» de la notificación entra por un alias sin exportar: otra app no lo puede mandar. */
   private fun atender(intent: Intent) {
-    if (intent.action == Actualizador.ACTUALIZAR) Actualizador.pedir(this)
+    if (intent.component?.className != Actualizador.POR_AVISO) return
+    // Reabrir desde recientes repite el intent con el que nació la tarea: eso no es un toque.
+    if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) Actualizador.pedir(this)
+    setIntent(Intent(this, MainActivity::class.java))
   }
 
   // Tauri pone el WebView como contenido, y eso saca lo que hubiera: la tapa del bloqueo se vuelve a poner encima.

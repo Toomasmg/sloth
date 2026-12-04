@@ -29,7 +29,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * hilo propio, de a un paso. Nada de acá recibe una dirección ni un archivo de la página.
  */
 object Actualizador {
-  const val ACTUALIZAR = "com.toomasmg.sloth.celu.ACTUALIZAR"
+  /** El alias de `MainActivity` por el que entra el «Actualizar» de la notificación. */
+  const val POR_AVISO = "com.toomasmg.sloth.celu.PorAviso"
   private const val ETIQUETA = "Actualizador"
   private const val BAJANDO = "bajando"
   private const val INSTALANDO = "instalando"

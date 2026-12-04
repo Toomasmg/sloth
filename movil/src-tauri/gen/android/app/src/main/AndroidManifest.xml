@@ -38,6 +38,11 @@
             </intent-filter>
         </activity>
 
+        <activity-alias
+            android:name=".PorAviso"
+            android:targetActivity=".MainActivity"
+            android:exported="false" />
+
         <service
             android:name=".VigiaService"
             android:exported="false"

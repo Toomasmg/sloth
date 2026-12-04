@@ -112,7 +112,7 @@ object Avisos {
   }
 
   fun hayVersion(c: Context, nueva: String) {
-    val abrir = Intent(c, MainActivity::class.java).setAction(Actualizador.ACTUALIZAR)
+    val abrir = Intent().setClassName(c, Actualizador.POR_AVISO)
     version(c, "Hay una versión nueva", "Sloth $nueva para el celu.", PendingIntent.getActivity(c, 0, abrir, PendingIntent.FLAG_IMMUTABLE))
   }
 
