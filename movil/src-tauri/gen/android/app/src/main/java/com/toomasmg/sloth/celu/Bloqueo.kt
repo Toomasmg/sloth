@@ -13,6 +13,7 @@ import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
 
 /** Cuándo se vuelve a pedir la huella. */
 object ReglaBloqueo {
@@ -33,6 +34,8 @@ class Bloqueo(private val actividad: MainActivity) {
   /** Ya se pidió solo en esta visita: cancelar no lo reabre. */
   private var intentado = false
   private var pidiendo = false
+  /** Se salió de la app con el cartel abierto. */
+  private var seFue = false
 
   private val respuesta = object : BiometricPrompt.AuthenticationCallback() {
     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
@@ -46,6 +49,14 @@ class Bloqueo(private val actividad: MainActivity) {
     override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
       pidiendo = false
       cambio = null
+      // El que cancela Android al salir no lo canceló la persona: al volver se pide de nuevo. La respuesta puede llegar
+      // ya de vuelta, y pedir dentro del mismo aviso se pierde.
+      if (seFue && errorCode == BiometricPrompt.ERROR_CANCELED && cerrado) {
+        seFue = false
+        intentado = false
+        actividad.window.decorView.post { if (actividad.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) alVolver() }
+        return
+      }
       if (errorCode != BiometricPrompt.ERROR_USER_CANCELED && errorCode != BiometricPrompt.ERROR_CANCELED) avisar(errString)
     }
   }
@@ -72,6 +83,7 @@ class Bloqueo(private val actividad: MainActivity) {
 
   fun alSalir() {
     salioEn = SystemClock.elapsedRealtime()
+    seFue = pidiendo
     // En Android viejo el pedido del PIN es otra actividad: eso no cuenta como una visita nueva.
     if (!pidiendo) intentado = false
   }
@@ -99,13 +111,8 @@ class Bloqueo(private val actividad: MainActivity) {
       return avisar("El teléfono ya no tiene bloqueo de pantalla: Sloth dejó de pedirlo.")
     }
     pidiendo = true
-    pedido.authenticate(
-      BiometricPrompt.PromptInfo.Builder()
-        .setTitle("Desbloqueá Sloth")
-        .setSubtitle(motivo)
-        .setAllowedAuthenticators(AUTENTICADORES)
-        .build()
-    )
+    seFue = false
+    pedido.authenticate(cartel(motivo))
   }
 
   private fun abrir() {
@@ -156,6 +163,13 @@ class Bloqueo(private val actividad: MainActivity) {
     private fun datos(c: Context) = c.getSharedPreferences("bloqueo", Context.MODE_PRIVATE)
 
     fun activo(c: Context): Boolean = datos(c).getBoolean("activo", false)
+
+    fun cartel(motivo: String?): BiometricPrompt.PromptInfo =
+      BiometricPrompt.PromptInfo.Builder()
+        .setTitle("Desbloqueá Sloth")
+        .setSubtitle(motivo)
+        .setAllowedAuthenticators(AUTENTICADORES)
+        .build()
 
     fun puede(c: Context): Boolean = BiometricManager.from(c).canAuthenticate(AUTENTICADORES) == BiometricManager.BIOMETRIC_SUCCESS
   }

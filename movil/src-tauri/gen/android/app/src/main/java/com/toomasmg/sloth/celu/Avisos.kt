@@ -72,8 +72,12 @@ object Avisos {
 
   private fun accion(c: Context, p: Novedades.Permiso, decision: String, rotulo: String): NotificationCompat.Action {
     // El dato distingue un PendingIntent de otro: sin él, un botón respondería el pedido de otra notificación.
-    val intento = Intent(c, RespuestaReceiver::class.java).setData(Uri.parse("sloth://permiso/${Uri.encode(p.id)}/$decision"))
-    val pendiente = PendingIntent.getBroadcast(c, 0, intento, PendingIntent.FLAG_IMMUTABLE)
+    val dato = Uri.parse("sloth://permiso/${Uri.encode(p.id)}/$decision")
+    val pendiente = if (decision == "allow" && Bloqueo.activo(c)) {
+      PendingIntent.getActivity(c, 0, Intent(c, AprobarActivity::class.java).setData(dato), PendingIntent.FLAG_IMMUTABLE)
+    } else {
+      PendingIntent.getBroadcast(c, 0, Intent(c, RespuestaReceiver::class.java).setData(dato), PendingIntent.FLAG_IMMUTABLE)
+    }
     return NotificationCompat.Action.Builder(0, rotulo, pendiente).setAuthenticationRequired(decision == "allow").build()
   }
 

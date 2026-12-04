@@ -44,6 +44,13 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Avisar cuando un agente de la PC del usuario pide permiso" />
         </service>
+        <activity
+            android:name=".AprobarActivity"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <receiver android:name=".RespuestaReceiver" android:exported="false" />
         <receiver android:name=".Arranque" android:exported="false">
             <intent-filter>
