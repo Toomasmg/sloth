@@ -82,6 +82,9 @@ class Puente(private val actividad: MainActivity, private val web: WebView) {
   fun actualizar() = actividad.runOnUiThread { if (web.url?.startsWith(PROPIA) == true) Actualizador.pedir(actividad) }
 
   @JavascriptInterface
+  fun desistir() = Actualizador.desistir()
+
+  @JavascriptInterface
   fun actualizarSolo(si: Boolean) = actividad.runOnUiThread {
     if (si == Actualizador.solo(actividad) || consulta?.isShowing == true) return@runOnUiThread
     consulta = MaterialAlertDialogBuilder(actividad)

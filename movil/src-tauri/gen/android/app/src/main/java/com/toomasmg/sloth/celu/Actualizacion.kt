@@ -20,6 +20,8 @@ object Actualizacion {
   const val RELEASES = "https://api.github.com/repos/Toomasmg/sloth/releases?per_page=100&page="
   const val REVISAR_MS = 6 * 60 * 60_000L
   const val REINTENTAR_MS = 24 * 60 * 60_000L
+  // Más larga, Android puede congelar el proceso antes de que llegue a instalar.
+  const val GRACIA_MS = 30_000L
   const val MAX_APK = 128L * 1024 * 1024
   private const val MAX_RELEASES = 4L * 1024 * 1024
   private const val POR_PAGINA = 100
@@ -100,6 +102,17 @@ object Actualizacion {
 
   fun frenada(version: String, intento: Intento?, ahora: Long): Boolean =
     intento != null && intento.version == version && (intento.definitivo || ahora - intento.cuando in 0 until REINTENTAR_MS)
+
+  /** Recién salida cuenta como a la vista: quien va a copiar algo a otra app y vuelve no se encuentra Sloth reiniciada. */
+  fun enUso(aLaVista: Boolean, ahora: Long, ocultaDesde: Long?): Boolean =
+    aLaVista || (ocultaDesde != null && ahora - ocultaDesde < GRACIA_MS)
+
+  /**
+   * Si al abrir hay que ofrecerle la versión a la persona. `quedo`: ya estaba bajada y sin instalar; salir con Atrás
+   * cierra el proceso antes de que se instale sola, y sin esto no habría ningún botón.
+   */
+  fun pide(solo: Boolean, version: String, intento: Intento?, quedo: Boolean): Boolean =
+    !solo || quedo || intento?.version == version
 
   /** Qué hacer con una versión nueva. `conPersona`: alguien tocó «Actualizar» y está mirando. */
   fun paso(solo: Boolean, conPersona: Boolean, frenada: Boolean, bajada: Boolean, aLaVista: Boolean, ocupada: Boolean): Paso = when {

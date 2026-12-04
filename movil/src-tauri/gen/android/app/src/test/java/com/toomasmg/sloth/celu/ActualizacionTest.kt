@@ -186,6 +186,25 @@ class ActualizacionTest {
   }
 
   @Test
+  fun unaVersionQueQuedoBajadaSeOfreceAlAbrirAunqueSeActualiceSola() {
+    val intento = Intento("1.0.0", 0, false)
+    assertFalse(Actualizacion.pide(true, "1.0.0", null, false))
+    assertTrue(Actualizacion.pide(true, "1.0.0", null, true))
+    assertTrue(Actualizacion.pide(true, "1.0.0", intento, false))
+    assertFalse(Actualizacion.pide(true, "1.0.1", intento, false))
+    assertTrue(Actualizacion.pide(false, "1.0.0", null, false))
+  }
+
+  @Test
+  fun recienSalidaSigueContandoComoEnUso() {
+    val ahora = 10 * Actualizacion.GRACIA_MS
+    assertTrue(Actualizacion.enUso(true, ahora, null))
+    assertFalse(Actualizacion.enUso(false, ahora, null))
+    assertTrue(Actualizacion.enUso(false, ahora, ahora - 1000))
+    assertFalse(Actualizacion.enUso(false, ahora, ahora - Actualizacion.GRACIA_MS))
+  }
+
+  @Test
   fun soloSeInstalaUnaVersionMasNuevaDeEstaAppFirmadaIgual() {
     val propia = Apk("com.toomasmg.sloth.celu", 2001, setOf("firma"))
     assertNull(Actualizacion.rechazo(propia, propia.copy(codigo = 2002)))

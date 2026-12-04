@@ -111,6 +111,7 @@ function ofrecer(nueva, direccion) {
   }
   $('version-no').onclick = () => {
     clearInterval(avance)
+    window.SlothAvisos.desistir()
     $('version').hidden = true
     if (direccion) entrar()
   }
