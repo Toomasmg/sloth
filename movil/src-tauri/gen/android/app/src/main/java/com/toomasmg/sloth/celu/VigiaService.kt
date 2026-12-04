@@ -57,11 +57,14 @@ class VigiaService : Service() {
           Avisos.suelto(this, "Este celu ya no tiene acceso a tu PC")
           Pc.borrar(this)
           parar()
+          ResumenWidget.guardar(this, null, "Este celu ya no tiene acceso a tu PC")
           return
         }
         val estado = r.cuerpo
         if (estado == null) {
-          contar(if (r.codigo == 409) "La hora del celu y la de la PC no coinciden" else "Tu PC no contesta bien")
+          val falla = if (r.codigo == 409) "La hora del celu y la de la PC no coinciden" else "Tu PC no contesta bien"
+          contar(falla)
+          mostrar(null, falla)
           espera = SIN_PC_MS
         } else {
           val cambios = Novedades.comparar(memoria, estado)
@@ -71,25 +74,42 @@ class VigiaService : Service() {
           cambios.esperan.forEach { Avisos.sesion(this, it, "te necesita") }
           cambios.terminaron.forEach { Avisos.sesion(this, it, "terminó") }
           contar("Escuchando a tu PC")
+          mostrar(Novedades.resumen(estado), "")
         }
       } catch (e: Exception) {
         Log.w("Sloth", "no llegué a la PC: ${e.javaClass.simpleName}")
         contar("Sin conexión con tu PC")
+        mostrar(null, "Sin conexión con tu PC")
         espera = SIN_PC_MS
       }
       try { Thread.sleep(espera) } catch (e: InterruptedException) { return }
     }
   }
 
-  private fun parar() {
+  // Un pedido que vuelve tarde no puede pisar en el widget lo que se guardó al apagar.
+  @Synchronized
+  private fun mostrar(resumen: Novedades.Resumen?, aviso: String) {
+    if (hilo === Thread.currentThread()) ResumenWidget.guardar(this, resumen, aviso)
+  }
+
+  @Synchronized
+  private fun soltar() {
     hilo = null
+    ResumenWidget.guardar(this, null, "Avisos apagados: abrí Sloth para prenderlos")
+  }
+
+  private fun parar() {
+    soltar()
     ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
     stopSelf()
   }
 
   override fun onDestroy() {
-    hilo?.interrupt()
-    hilo = null
+    // Si `parar()` ya corrió no hay hilo, y no se pisa el motivo que haya quedado en el widget.
+    hilo?.let {
+      it.interrupt()
+      soltar()
+    }
     despierto?.takeIf { it.isHeld }?.release()
     despierto = null
     super.onDestroy()

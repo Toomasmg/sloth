@@ -39,6 +39,14 @@
                 android:value="Avisar cuando un agente de la PC del usuario pide permiso" />
         </service>
         <receiver android:name=".RespuestaReceiver" android:exported="false" />
+        <receiver android:name=".ResumenWidget" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_resumen_info" />
+        </receiver>
 
         <provider
           android:name="androidx.core.content.FileProvider"
