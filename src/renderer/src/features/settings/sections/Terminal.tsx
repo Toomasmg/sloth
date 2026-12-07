@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react'
-import { fuenteInstalada, hayFuenteNerd, termFontStack, useSettings } from '../store'
+import { useMemo } from 'react'
+import { hayFuenteNerd, termFontStack, useSettings } from '../store'
 import { ansiDe } from '../apariencia'
-import { LINE_HEIGHT, MAX_FUENTE_PROPIA, SCROLLBACK, SHELLS, TERM_FONTS, TERM_FONT, TERM_PALETTES, type CursorShape, type ShellChoice, type TermFont, type TermPalette } from '../../../../../shared/settings-model'
+import { LINE_HEIGHT, SCROLLBACK, SHELLS, TERM_FONTS, TERM_FONT, TERM_PALETTES, type CursorShape, type ShellChoice, type TermFont, type TermPalette } from '../../../../../shared/settings-model'
 import { Group, Row, Slider, ToggleRow, useSave } from '../ui'
 import { Segmented } from '../../../ui'
 
@@ -95,7 +95,6 @@ export function TerminalSection(): React.JSX.Element {
           <Segmented<TermPalette> aria-label="Paleta de colores de la terminal" value={t.palette} options={TERM_PALETTES.map((x) => ({ value: x, label: PALETTE_LABEL[x] }))} onChange={(palette) => save({ terminal: { palette } })} />
         </Row>
         <ToggleRow title="Copiar al seleccionar" hint="Al soltar el mouse con texto seleccionado, se copia solo." checked={t.copyOnSelect} onChange={(copyOnSelect) => save({ terminal: { copyOnSelect } })} />
-        <FuentePropiaRow value={t.fuentePropia} onCommit={(fuentePropia) => save({ terminal: { fuentePropia } })} />
         <ToggleRow
           title="Dictado más preciso"
           hint="Usa un modelo más grande: se equivoca mucho menos, pero tarda bastante más en transcribir. La primera vez baja 574 MB."
@@ -113,43 +112,4 @@ function termTheme(p: ReturnType<typeof useSettings>, palette: TermPalette): { b
   const base = { background: 'var(--term-bg)', foreground: 'var(--term-fg)', cursor: 'var(--accent)', blue: 'var(--accent)', ...(dark ? { green: '#5fd4a6', brightBlack: '#6f7480' } : { green: '#1a7f57', brightBlack: '#6b7280' }) }
   const ansi = ansiDe(palette, dark)
   return ansi ? { ...base, blue: ansi.blue ?? base.blue, green: ansi.green ?? base.green, brightBlack: ansi.brightBlack ?? base.brightBlack } : base
-}
-
-/** Una fuente instalada en Windows, por nombre, que va antes de la elegida arriba. Se guarda al salir del campo o al Enter. */
-function FuentePropiaRow({ value, onCommit }: { value: string; onCommit(fuente: string): void }): React.JSX.Element {
-  const [draft, setDraft] = useState(value)
-  const [error, setError] = useState(false)
-  const commit = (): void => {
-    const t = draft.trim()
-    const ok = /^[\p{L}\p{N} ._-]*$/u.test(t)
-    setError(!ok)
-    if (ok && t !== value) onCommit(t)
-  }
-  const falta = useMemo(() => value !== '' && !fuenteInstalada(value), [value])
-  const hint = error
-    ? 'Solo letras, números, espacios, guiones y puntos.'
-    : falta
-      ? `«${value}» no está instalada en Windows: la terminal usa la fuente de arriba.`
-      : 'Una fuente instalada en Windows, por ejemplo «Monocraft». Vacío: la de arriba.'
-  return (
-    <Row title={<label htmlFor="f-set-tfont-propia">Fuente propia</label>} hint={hint}>
-      <input
-        id="f-set-tfont-propia"
-        className="f-set-input"
-        value={draft}
-        maxLength={MAX_FUENTE_PROPIA}
-        placeholder="Ninguna"
-        spellCheck={false}
-        aria-invalid={error || falta}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault()
-            commit()
-          }
-        }}
-      />
-    </Row>
-  )
 }
