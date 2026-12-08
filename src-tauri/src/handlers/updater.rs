@@ -458,14 +458,34 @@ fn momento(app: &AppHandle) -> Momento {
     Momento { inactivo_ms: crate::sistema::inactivo_ms(), agentes_ocupados: trabajando || !n.permisos_pendientes().is_empty(), cierra_terminales: cierra }
 }
 
+/// La fuente de los e2e: nunca hay una versión nueva.
+struct SinVersiones;
+
+impl Fuente for SinVersiones {
+    fn buscar(&self, _: Canal) -> Result<Option<Encontrada>, String> {
+        Ok(None)
+    }
+    fn bajar(&self, _: &mut dyn FnMut(u64, Option<u64>)) -> Result<(), String> {
+        Err("No hay ninguna versión para bajar.".into())
+    }
+    fn instalar(&self) -> Result<(), String> {
+        Err("No hay ninguna versión para instalar.".into())
+    }
+    fn release_en_github(&self, _: &str) -> (Option<String>, Option<String>) {
+        (None, None)
+    }
+}
+
 /// Arma el actualizador sobre `tauri_plugin_updater` y programa la búsqueda; sus canales los registra `canales.rs`.
 pub fn armar_en_tauri(entorno: Arc<Entorno>, app: AppHandle) -> Arc<Actualizador> {
-    let fuente = Arc::new(FuenteTauri::nueva(app.clone(), API_GITHUB));
+    // Las pruebas e2e corren sobre el build instalable: no salen a GitHub (ni con «Buscar actualizaciones»), porque una
+    // release publicada abriría su cartel encima de lo que se prueba. Tampoco se reinicia nada.
+    let e2e = std::env::var_os("SLOTH_E2E").is_some();
+    let fuente: Arc<dyn Fuente> = if e2e { Arc::new(SinVersiones) } else { Arc::new(FuenteTauri::nueva(app.clone(), API_GITHUB)) };
     let app_salir = app.clone();
     // Sale como el menú «Salir» de la bandeja; el instalador corre en `al_salir_final`.
     let a = Actualizador::nuevo(entorno, fuente, instalada(&app), Arc::new(move || super::tray::salir_de_la_app(&app_salir)));
-    // Las pruebas e2e corren sobre el build instalable: ahí no se sale a buscar versiones ni se reinicia nada.
-    if std::env::var_os("SLOTH_E2E").is_some() {
+    if e2e {
         return a;
     }
     let app_v = app.clone();
