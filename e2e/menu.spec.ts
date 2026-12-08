@@ -16,7 +16,9 @@ test('el menú del panel se despliega debajo del «…» y Esc devuelve el foco'
   const t = (await trigger.boundingBox())!
   const m = (await menu.boundingBox())!
   expect(m.y, 'el menú arranca debajo del botón').toBeGreaterThanOrEqual(t.y + t.height)
-  expect(Math.abs(m.x + m.width - (t.x + t.width)), 'alineado con el borde derecho del botón').toBeLessThan(2)
+  // Alineado con el borde derecho del botón, salvo que eso lo deje a menos de 8 px del borde de la ventana (pantallas angostas).
+  const ancho = await page.evaluate(() => window.innerWidth)
+  expect(Math.abs(m.x + m.width - Math.min(t.x + t.width, ancho - 8)), 'alineado con el borde derecho del botón').toBeLessThan(2)
   await expect(menu.getByRole('menuitem').first(), 'el foco entra al primer ítem').toBeFocused()
   await page.keyboard.press('Escape')
   await expect(menu).toBeHidden()
@@ -93,7 +95,8 @@ test('Ctrl+1 sigue siendo «ir al panel 1» y no abre ningún destino', async ({
 test('el riel marca el destino y el menú del logo ya no existe', async ({ sloth: { page } }) => {
   await expect(page.getByRole('button', { name: 'Menú de Sloth' })).toHaveCount(0)
   const rail = page.getByRole('navigation', { name: 'Navegación' })
-  await expect(rail.getByRole('button')).toHaveCount(8)
+  // Mostrar u ocultar la barra lateral, los 6 destinos (Espacios, Tickets, Equipo, Historial, Ramas, PRs), Ayuda y Ajustes.
+  await expect(rail.getByRole('button')).toHaveCount(9)
   await rail.getByRole('button', { name: 'Configuración' }).click()
   await expect(rail.getByRole('button', { name: 'Configuración' })).toHaveAttribute('aria-current', 'page')
   await expect(page).toHaveScreenshot('riel-configuracion.png')
