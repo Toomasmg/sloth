@@ -845,8 +845,13 @@ html[data-lite='true'] .pane-viborita {
 .terminal-host {
   flex: 1;
   min-height: 0;
-  padding: 20px var(--s-4) 0 24px;
   overflow: clip;
+}
+/* El margen va en .xterm y no en el host: el fit de xterm descuenta el padding de .xterm, pero mide el host con el suyo
+   adentro (border-box) y armaba filas de más que quedaban cortadas abajo (la statusline de Claude). */
+.terminal-host .xterm {
+  height: 100%;
+  padding: 20px var(--s-4) 0 24px;
 }
 /* Sin barra de desplazamiento: el historial se mueve con el touchpad o la rueda.
    La prioridad forzada es porque xterm le pone style en línea. */
