@@ -16,7 +16,9 @@ test('el menú del panel se despliega debajo del «…» y Esc devuelve el foco'
   const t = (await trigger.boundingBox())!
   const m = (await menu.boundingBox())!
   expect(m.y, 'el menú arranca debajo del botón').toBeGreaterThanOrEqual(t.y + t.height)
-  expect(Math.abs(m.x + m.width - (t.x + t.width)), 'alineado con el borde derecho del botón').toBeLessThan(2)
+  // Alineado con el borde derecho del botón, salvo que eso lo deje a menos de 8 px del borde de la ventana (pantallas angostas).
+  const ancho = await page.evaluate(() => window.innerWidth)
+  expect(Math.abs(m.x + m.width - Math.min(t.x + t.width, ancho - 8)), 'alineado con el borde derecho del botón').toBeLessThan(2)
   await expect(menu.getByRole('menuitem').first(), 'el foco entra al primer ítem').toBeFocused()
   await page.keyboard.press('Escape')
   await expect(menu).toBeHidden()
