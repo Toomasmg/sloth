@@ -9,6 +9,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.11.1',
+    date: '2026-12-07',
+    title: 'La terminal entera a la vista',
+    items: [
+      'La última línea de la terminal ya no queda cortada: la barra de estado de Claude (modelo, cupo de 5 h y de la semana) se ve siempre entera, con uno o con varios paneles.',
+      'El menú del clic derecho en la barra lateral se abre al lado del espacio aunque la ventana sea baja, en vez de quedar pegado arriba.'
+    ]
+  },
+  {
     version: '0.11.0',
     date: '2026-12-04',
     title: 'Más cosas desde el celu',
