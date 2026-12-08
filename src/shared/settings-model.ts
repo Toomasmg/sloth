@@ -38,7 +38,8 @@ export type ShortcutId = 'palette' | 'new' | 'sidebar' | 'layout' | 'settings' |
 export interface TerminalSettings {
   fontSize: number
   fontFamily: TermFont
-  /** Fuente instalada en Windows que va antes de `fontFamily` (por ejemplo «Monocraft»). Vacío: solo `fontFamily`. */
+  /** Fuente instalada en Windows que va antes de `fontFamily` (por ejemplo «Monocraft»). Vacío: solo `fontFamily`. Sin campo en
+   *  Ajustes: es una preferencia personal que se escribe a mano en `features/settings.json`. */
   fuentePropia: string
   lineHeight: number
   cursorStyle: CursorShape
