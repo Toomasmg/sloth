@@ -1,4 +1,4 @@
-import { test, expect } from './sloth'
+import { test, expect, fijarTamanoDeContenido } from './sloth'
 
 /**
  * Riel de navegación y menú único del espacio. El menú del logo ya no existe: lo global vive en el
@@ -43,6 +43,23 @@ test('el «…», el clic derecho de la barra lateral y el de la pestaña muestr
   for (const esperado of ['Renombrar', 'Ver cambios (Git)', 'Historial de este espacio', 'Guardar como plantilla', 'Ocultar panel', 'Cerrar panel', 'Quitar espacio']) {
     expect(delPanel).toContain(esperado)
   }
+})
+
+test('el clic derecho abre el menú al lado del clic aunque no entre ni abajo ni arriba', async ({ sloth: { page, app } }) => {
+  // Más baja que el menú entero dos veces: abajo del clic no entra, y arriba tampoco.
+  await fijarTamanoDeContenido(app, 1280, 640)
+  await expect.poll(() => page.evaluate(() => window.innerHeight)).toBe(640)
+  const fila = page.locator('[data-ws-btn="ws-web"]')
+  const f = (await fila.boundingBox())!
+  const y = f.y + f.height / 2
+  await fila.click({ button: 'right', position: { x: f.width / 2, y: f.height / 2 } })
+  const menu = page.getByRole('menu', { name: 'Acciones de web' })
+  await expect(menu).toBeVisible()
+  const m = (await menu.boundingBox())!
+  expect(m.y, 'no queda pegado arriba de todo').toBeGreaterThan(8)
+  expect(m.y + m.height, 'entra en la ventana').toBeLessThanOrEqual(640 - 8 + 1)
+  expect(m.y + m.height, 'el clic queda a la altura del menú').toBeGreaterThanOrEqual(y)
+  await page.keyboard.press('Escape')
 })
 
 test('un espacio sin abrir no ofrece ocultar ni cerrar su panel', async ({ sloth: { page } }) => {

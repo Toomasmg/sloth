@@ -84,7 +84,9 @@ function MenuPopup({
       left = a.align === 'end' ? a.rect.right - w : a.rect.left
     } else {
       left = a.x
-      top = a.y + h > window.innerHeight - 8 ? Math.max(8, a.y - h) : a.y
+      // Abajo del clic; si no entra, arriba; si tampoco (un menú largo en una ventana baja), lo justo para que entre.
+      const max = window.innerHeight - 8
+      top = a.y + h <= max ? a.y : a.y - h >= 8 ? a.y - h : Math.max(8, max - h)
     }
     setPos({ left: Math.min(Math.max(8, left), window.innerWidth - w - 8), top })
     // eslint-disable-next-line react-hooks/exhaustive-deps
