@@ -100,6 +100,38 @@ where
         .collect()
 }
 
+/// La línea de argumentos para `ShellExecuteExW`, que no recibe un argv: cada argumento se cita con las reglas de
+/// `CommandLineToArgvW` para que el daemon reciba lo mismo que con `Command`.
+pub fn linea_de_argumentos(args: &[&str]) -> String {
+    args.iter().map(|a| citar_argumento(a)).collect::<Vec<_>>().join(" ")
+}
+
+fn citar_argumento(a: &str) -> String {
+    if !a.is_empty() && !a.contains([' ', '\t', '"']) {
+        return a.to_string();
+    }
+    let mut out = String::from('"');
+    let mut barras = 0;
+    for c in a.chars() {
+        match c {
+            '\\' => barras += 1,
+            '"' => {
+                out.push_str(&"\\".repeat(barras * 2 + 1));
+                out.push('"');
+                barras = 0;
+            }
+            _ => {
+                out.push_str(&"\\".repeat(barras));
+                out.push(c);
+                barras = 0;
+            }
+        }
+    }
+    out.push_str(&"\\".repeat(barras * 2));
+    out.push('"');
+    out
+}
+
 /// Lo que se le manda a `start`. La shell elegida solo afecta terminales nuevas: las vivas no se tocan. `paste` es el texto
 /// que hay que pegar en el agente cuando arranque, si no se pudo pasar como argumento.
 pub fn a_spawn_spec(spec: &PtySpec, cols: u32, rows: u32, shell: &ShellElegida) -> (SpawnSpec, Option<String>) {
@@ -181,6 +213,13 @@ mod tests {
     fn entorno_limpio_agrega_term_program_si_no_estaba() {
         let e = entorno_limpio(vec![par("PATH", "x")], &|_| false);
         assert_eq!(e, vec![par("PATH", "x"), par("TERM_PROGRAM", "Sloth")]);
+    }
+
+    #[test]
+    fn linea_de_argumentos_cita_como_commandlinetoargvw() {
+        assert_eq!(linea_de_argumentos(&["--pipe", r"\\.\pipe\x"]), r"--pipe \\.\pipe\x");
+        assert_eq!(linea_de_argumentos(&[r"C:\Users\Ana Paz\Sloth", ""]), r#""C:\Users\Ana Paz\Sloth" """#);
+        assert_eq!(linea_de_argumentos(&[r"C:\con espacio\", r#"di "hola""#]), r#""C:\con espacio\\" "di \"hola\"""#);
     }
 
     #[test]

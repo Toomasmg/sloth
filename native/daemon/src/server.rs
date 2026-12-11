@@ -323,7 +323,10 @@ pub fn run() {
             apagando: AtomicBool::new(false),
         });
         // Otro daemon ya escucha en este pipe (arranque simultáneo): nos vamos sin tocar nada.
-        let mut servidor = match ServerOptions::new().first_pipe_instance(true).reject_remote_clients(true).create(&pipe) {
+        let atributos = crate::seguridad::atributos_del_pipe().unwrap_or_else(|e| fallar(&log, &e));
+        // SAFETY: los atributos son 'static y Windows solo los lee al crear la instancia.
+        let crear = |primera: bool| unsafe { ServerOptions::new().first_pipe_instance(primera).reject_remote_clients(true).create_with_security_attributes_raw(&pipe, atributos.puntero()) };
+        let mut servidor = match crear(true) {
             Ok(s) => s,
             Err(e) => {
                 log.write(&format!("error del pipe: {e}"));
@@ -342,7 +345,7 @@ pub fn run() {
                 std::process::exit(1);
             }
             let conectado = servidor;
-            servidor = match ServerOptions::new().reject_remote_clients(true).create(&pipe) {
+            servidor = match crear(false) {
                 Ok(s) => s,
                 Err(e) => fallar(&log, &format!("no se pudo abrir otra instancia del pipe: {e}")),
             };

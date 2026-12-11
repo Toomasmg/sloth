@@ -167,7 +167,7 @@ mod tests {
         let t = EntornoDePrueba::nuevo("canales-ui");
         let raiz = t.carpeta.join("datos");
         let arranque = arrancar(&raiz, None, sloth_core::avisos::Avisos::global());
-        let nucleo = Nucleo::nuevo(t.plataforma.clone(), arranque, ConfDaemon { raiz: raiz.clone(), version: "0.0.0-prueba".into(), exe: None });
+        let nucleo = Nucleo::nuevo(t.plataforma.clone(), arranque, ConfDaemon { raiz: raiz.clone(), version: "0.0.0-prueba".into(), exe: None, admin: false });
         let mut router = Router::nuevo();
         let piezas = Piezas {
             bandeja: Bandeja::nueva(t.entorno.clone(), Arc::new(SinEscritorio)),

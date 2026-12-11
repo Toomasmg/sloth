@@ -432,7 +432,7 @@ mod tests {
         }
         antes(&arranque.perfil);
         let plataforma = Arc::new(PlataformaSimulada::default());
-        let conf = ConfDaemon { raiz: raiz.clone(), version: "0.0.0-prueba".into(), exe };
+        let conf = ConfDaemon { raiz: raiz.clone(), version: "0.0.0-prueba".into(), exe, admin: false };
         let nucleo = Nucleo::nuevo(plataforma.clone(), arranque, conf);
         let mut router = Router::nuevo();
         registrar(&mut router, &nucleo, Arc::new(|| None));
@@ -576,7 +576,7 @@ mod tests {
         let arranque = arrancar(&raiz, None, sloth_core::avisos::Avisos::global());
         let archivo = arranque.perfil.join("sloth-state.json");
         std::fs::write(&archivo, &texto).unwrap();
-        let n = Nucleo::nuevo(Arc::new(PlataformaSimulada::default()), arranque, ConfDaemon { raiz: raiz.clone(), version: "x".into(), exe: None });
+        let n = Nucleo::nuevo(Arc::new(PlataformaSimulada::default()), arranque, ConfDaemon { raiz: raiz.clone(), version: "x".into(), exe: None, admin: false });
         let e = n.store().solo_lectura().map(|s| s.causa);
         assert_eq!(e, Some(sloth_core::store::CausaSoloLectura::VersionFutura));
         assert!(n.store().exigir_escritura().is_err());
@@ -1078,7 +1078,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&raiz);
         let mut arranque = arrancar(&raiz, None, &sloth_core::avisos::Avisos::nuevo());
         arranque.modo_raiz = true;
-        let n = Nucleo::nuevo(Arc::new(PlataformaSimulada::default()), arranque, ConfDaemon { raiz: raiz.clone(), version: "x".into(), exe: None });
+        let n = Nucleo::nuevo(Arc::new(PlataformaSimulada::default()), arranque, ConfDaemon { raiz: raiz.clone(), version: "x".into(), exe: None, admin: false });
         let mut router = Router::nuevo();
         crate::handlers::perfiles::registrar(&mut router, &n);
         let pedir = |canal: &str, args: Vec<Value>| tauri::async_runtime::block_on(router.invocar(canal.into(), args));
