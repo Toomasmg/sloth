@@ -68,7 +68,7 @@ fn arrancar(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         std::process::exit(1);
     }
     entorno.fijar_perfil(arranque.perfil.clone());
-    let conf = nucleo::terminales::ConfDaemon { raiz: raiz.clone(), version: app.package_info().version.to_string(), exe: exe_del_daemon(app.handle(), &raiz) };
+    let conf = nucleo::terminales::ConfDaemon { raiz: raiz.clone(), version: app.package_info().version.to_string(), exe: exe_del_daemon(app.handle(), &raiz), admin: plataforma.empaquetada() && !e2e::activas() };
     let nucleo = nucleo::Nucleo::nuevo(plataforma.clone(), arranque, conf);
     nucleo.fijar_sesion(marca, crash_previo);
     nucleo.cuentas.fijar_origen_del_helper(recursos::exe_de_la_app(app.handle(), "sloth-hook.exe"));

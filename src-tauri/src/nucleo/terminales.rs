@@ -20,6 +20,9 @@ pub struct ConfDaemon {
     pub version: String,
     /// El ejecutable del daemon; None si no está compilado (no hay terminales).
     pub exe: Option<PathBuf>,
+    /// El daemon (y con él cada terminal) corre como administrador. La app no: así el arrastre desde el Explorador y el
+    /// inicio con Windows siguen andando.
+    pub admin: bool,
 }
 
 type Linea = tokio::sync::mpsc::UnboundedSender<String>;
@@ -158,8 +161,18 @@ impl Conector for ConectorReal {
             return Err("No hay otro daemon de terminales para probar.".into());
         }
         let exe = self.conf.exe.clone().ok_or("No está el daemon de terminales (sloth-daemon.exe).")?;
+        let raiz = self.conf.raiz.to_string_lossy();
+        let args = ["--user-data", &raiz, "--pipe", &self.pipe, "--app-version", &self.conf.version];
+        #[cfg(windows)]
+        if self.conf.admin {
+            // Si se cancela el permiso, las terminales andan igual, sin administrador.
+            match lanzar_como_admin(&exe, &args, &self.conf.raiz) {
+                Ok(()) => return Ok(Lanzado::Rust),
+                Err(e) => log(&format!("[daemon] sin administrador: {e}")),
+            }
+        }
         let mut cmd = std::process::Command::new(&exe);
-        cmd.args(["--user-data", &self.conf.raiz.to_string_lossy(), "--pipe", &self.pipe, "--app-version", &self.conf.version])
+        cmd.args(args)
             .current_dir(&self.conf.raiz)
             .env_clear()
             .envs(sloth_core::ptys_core::entorno_del_daemon(std::env::vars()))
@@ -183,6 +196,35 @@ impl Conector for ConectorReal {
     fn ahora_ms(&mut self) -> u64 {
         super::arranque::ahora_ms()
     }
+}
+
+/// `runas` muestra el pedido de permiso de Windows. El daemon elevado arranca con el entorno del usuario, no con el de la
+/// app: lo que `entorno_del_daemon` saca no llega igual.
+#[cfg(windows)]
+fn lanzar_como_admin(exe: &Path, args: &[&str], dir: &Path) -> Result<(), String> {
+    use windows_sys::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW};
+    use windows_sys::Win32::UI::WindowsAndMessaging::SW_HIDE;
+    let ancho = |s: &std::ffi::OsStr| -> Vec<u16> {
+        use std::os::windows::ffi::OsStrExt;
+        s.encode_wide().chain([0]).collect()
+    };
+    let verbo = ancho("runas".as_ref());
+    let archivo = ancho(exe.as_os_str());
+    let parametros = ancho(sloth_core::ptys_core::linea_de_argumentos(args).as_ref());
+    let carpeta = ancho(dir.as_os_str());
+    // SAFETY: todas las cadenas terminan en 0 y viven hasta que vuelve la llamada.
+    let mut info: SHELLEXECUTEINFOW = unsafe { std::mem::zeroed() };
+    info.cbSize = std::mem::size_of::<SHELLEXECUTEINFOW>() as u32;
+    info.fMask = SEE_MASK_NOASYNC;
+    info.lpVerb = verbo.as_ptr();
+    info.lpFile = archivo.as_ptr();
+    info.lpParameters = parametros.as_ptr();
+    info.lpDirectory = carpeta.as_ptr();
+    info.nShow = SW_HIDE;
+    if unsafe { ShellExecuteExW(&mut info) } == 0 {
+        return Err(std::io::Error::last_os_error().to_string());
+    }
+    Ok(())
 }
 
 impl Terminales {
@@ -475,7 +517,7 @@ mod tests_retenido {
 
     fn sin_daemon() -> Arc<Terminales> {
         let raiz = std::env::temp_dir().join(format!("sloth-retenido-{}", std::process::id()));
-        Terminales::nuevas(ConfDaemon { raiz, version: "0.0.0-prueba".into(), exe: None }, Arc::new(|_| {}))
+        Terminales::nuevas(ConfDaemon { raiz, version: "0.0.0-prueba".into(), exe: None, admin: false }, Arc::new(|_| {}))
     }
 
     fn cortado(t: &Terminales) {
@@ -535,7 +577,7 @@ mod tests {
         std::fs::create_dir_all(&raiz).unwrap();
         let eventos: Arc<Mutex<Vec<Evento>>> = Arc::default();
         let ev = eventos.clone();
-        let t = Terminales::nuevas(ConfDaemon { raiz: raiz.clone(), version: "0.0.0-prueba".into(), exe: Some(exe) }, Arc::new(move |e| ev.lock().unwrap().push(e)));
+        let t = Terminales::nuevas(ConfDaemon { raiz: raiz.clone(), version: "0.0.0-prueba".into(), exe: Some(exe), admin: false }, Arc::new(move |e| ev.lock().unwrap().push(e)));
         t.asegurar().unwrap();
         assert!(t.conectado());
         assert!(t.hook().0.starts_with("http://127.0.0.1:"));

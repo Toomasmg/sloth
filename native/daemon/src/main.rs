@@ -12,6 +12,8 @@ mod log;
 mod utf8;
 
 #[cfg(windows)]
+mod seguridad;
+#[cfg(windows)]
 mod server;
 
 #[cfg(windows)]
