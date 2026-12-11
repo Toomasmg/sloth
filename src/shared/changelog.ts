@@ -9,6 +9,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.12.0',
+    date: '2026-12-10',
+    title: 'Terminales con permisos de administrador',
+    items: [
+      'Las terminales corren como administrador: Claude Code puede instalar programas, tocar servicios o carpetas protegidas sin que tengas que abrir otra consola. Windows te pide el permiso una vez, cuando arranca el motor de las terminales.',
+      'La ventana de Sloth sigue sin elevar, así que arrastrar archivos desde el Explorador y abrirse con Windows andan como siempre.',
+      'Si tenías terminales abiertas al actualizar, los permisos llegan cuando las cierres todas y vuelvas a abrir Sloth.'
+    ]
+  },
+  {
     version: '0.11.1',
     date: '2026-12-07',
     title: 'La terminal entera a la vista',
